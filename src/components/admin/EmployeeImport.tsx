@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Link2, Loader2, Upload } from "lucide-react";
-import { Button, Input, Modal, Pill } from "@/components/ui";
+import { Button, IconSwap, Input, Modal, Pill } from "@/components/ui";
 import type { AdminEmployeeRow, EmployeeAdminData } from "@/components/admin/content-types";
 import type { ImportPlan, ImportRowPlan } from "@/components/admin/import-types";
 import { applyEmployeeImport, fetchGoogleSheet, previewEmployeeImport } from "@/server/employee-import";
@@ -225,7 +225,7 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
               {tt("Choose another", "เลือกไฟล์อื่น")}
             </Button>
             <Button onClick={apply} disabled={busy || toApply === 0}>
-              {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+              <IconSwap on={busy} whenOn={<Loader2 size={15} className="animate-spin" />} whenOff={<CheckCircle2 size={15} />} />
               {tt(`Import ${toApply} row(s)`, `นำเข้า ${toApply} รายการ`)}
             </Button>
           </>

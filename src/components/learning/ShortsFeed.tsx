@@ -21,7 +21,9 @@ import {
 import { LMS_POINTS, pick } from "@/components/learning/model";
 import type { ShortCard } from "@/components/learning/media-types";
 import { recordShortProgress, setShortLike } from "@/server/learning-media";
+import { IconSwap } from "@/components/ui";
 import { useT } from "@/lib/i18n";
+import { rubberBand } from "@/lib/motion";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import { useCaptionsPref, useTrackMode } from "./captions-pref";
@@ -62,15 +64,29 @@ export function ShortsFeed({ shorts, startId }: { shorts: ShortCard[]; startId?:
     const onScroll = () => {
       if (el.clientHeight) setActive(Math.round(el.scrollTop / el.clientHeight));
     };
+    // a mouse wheel against either end of the feed meets resistance instead of
+    // a dead stop (touch screens already do this natively, so only the wheel)
+    const onWheel = (e: WheelEvent) => {
+      const atTop = el.scrollTop <= 0;
+      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      if (atTop && e.deltaY < 0) rubberBand(el, -1);
+      else if (atEnd && e.deltaY > 0) rubberBand(el, 1);
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    el.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", onWheel);
+    };
   }, []);
 
   const goTo = useCallback((index: number) => {
     const el = scroller.current;
     if (!el) return;
     const max = el.querySelectorAll("[data-index]").length - 1;
-    const to = Math.min(max, Math.max(0, index));
+    // asked to go past the first or last slide: give a little, then spring back
+    if (index < 0 || index > max) return rubberBand(el, index < 0 ? -1 : 1);
+    const to = index;
     el.scrollTo({ top: to * el.clientHeight, behavior: "smooth" });
   }, []);
 
@@ -408,7 +424,7 @@ function Slide({
             caption={muted ? tt("Sound", "เสียง") : tt("Mute", "ปิดเสียง")}
             onClick={onMute}
           >
-            {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+            <IconSwap on={muted} whenOn={<VolumeX size={24} />} whenOff={<Volume2 size={24} />} />
           </Action>
           {short.captionsId ? (
             <Action
@@ -416,7 +432,11 @@ function Slide({
               caption={tt("Subtitles", "คำบรรยาย")}
               onClick={() => setCaptions(!captions)}
             >
-              {captions ? <Captions size={24} /> : <CaptionsOff size={24} className="opacity-70" />}
+              <IconSwap
+                on={captions}
+                whenOn={<Captions size={24} />}
+                whenOff={<CaptionsOff size={24} className="opacity-70" />}
+              />
             </Action>
           ) : null}
           <Action label={tt("Copy link", "คัดลอกลิงก์")} caption={tt("Share", "แชร์")} onClick={share}>

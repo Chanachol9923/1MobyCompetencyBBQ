@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Target } from "lucide-react";
-import { Card } from "@/components/ui";
+import { Card, Expand } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -123,8 +123,8 @@ function LevelBox({
               className={cn("transition-transform", open && "rotate-180")}
             />
           </button>
-          {open ? (
-            <div className="mt-2 space-y-2">
+          <Expand open={open}>
+            <div className="space-y-2 pt-2">
               {bullets.length ? (
                 <ul className="list-disc space-y-1 pl-4 text-[11px] font-light leading-relaxed text-muted">
                   {bullets.map((b, i) => (
@@ -145,7 +145,7 @@ function LevelBox({
                 </div>
               ) : null}
             </div>
-          ) : null}
+          </Expand>
         </div>
       ) : null}
     </div>

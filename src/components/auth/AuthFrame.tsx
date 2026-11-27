@@ -6,6 +6,7 @@ import { AlertCircle, Check, Eye, EyeOff, Languages } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { Logo } from "@/components/layout/Logo";
+import { IconSwap } from "@/components/ui";
 import { passwordProblems, type PasswordProblem } from "@/lib/password-rules";
 
 /**
@@ -130,7 +131,8 @@ export function PasswordInput({
           aria-label={shown ? tt("Hide password", "ซ่อนรหัสผ่าน") : tt("Show password", "แสดงรหัสผ่าน")}
           className="absolute right-1 top-1 grid size-10 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink"
         >
-          {shown ? <EyeOff size={17} /> : <Eye size={17} />}
+          <IconSwap on={shown} whenOn={<EyeOff size={17} />} whenOff={<Eye size={17} />} />
+
         </button>
       </span>
     </label>

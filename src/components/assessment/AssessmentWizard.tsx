@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Send,
 } from "lucide-react";
-import { Button, Card, Modal, PageHeading, Pill } from "@/components/ui";
+import { Button, Card, IconSwap, Modal, PageHeading, Pill } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { CompetencyRatingCard } from "./CompetencyRatingCard";
 import { ResultStep } from "./ResultStep";
@@ -367,11 +367,11 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
                   )
             }
           >
-            {pending ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <Send size={18} />
-            )}
+            <IconSwap
+              on={pending}
+              whenOn={<Loader2 size={18} className="animate-spin" />}
+              whenOff={<Send size={18} />}
+            />
             {tt("Submit assessment", "ส่งแบบประเมิน")}
           </Button>
         ) : (

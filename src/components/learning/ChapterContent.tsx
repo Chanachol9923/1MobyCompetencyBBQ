@@ -13,7 +13,7 @@ import {
   Play,
   PlayCircle,
 } from "lucide-react";
-import { Button, Pill } from "@/components/ui";
+import { Button, Expand, IconSwap, Pill } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -171,11 +171,11 @@ function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: Pa
                 aria-pressed={captions}
                 title={captions ? tt("Hide subtitles", "ปิดคำบรรยาย") : tt("Show subtitles", "เปิดคำบรรยาย")}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition",
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition max-lg:-my-1.5 max-lg:min-h-10 max-lg:px-3",
                   captions ? "bg-white/15 text-white hover:bg-white/25" : "text-white/60 hover:bg-white/10 hover:text-white",
                 )}
               >
-                {captions ? <Captions size={14} /> : <CaptionsOff size={14} />}
+                <IconSwap on={captions} whenOn={<Captions size={14} />} whenOff={<CaptionsOff size={14} />} />
                 {tt("Subtitles", "คำบรรยาย")}
               </button>
             ) : null}
@@ -249,7 +249,7 @@ function TranscriptList({
         </span>
         <ChevronRight size={16} className={cn("text-muted transition-transform", open && "rotate-90")} />
       </button>
-      {open ? (
+      <Expand open={open}>
         <ol ref={list} className="scroll-thin relative max-h-72 overflow-y-auto border-t border-line/70 px-2 py-2">
           {cues.map((c, i) => (
             <li key={i}>
@@ -267,7 +267,7 @@ function TranscriptList({
             </li>
           ))}
         </ol>
-      ) : null}
+      </Expand>
     </div>
   );
 }
@@ -493,7 +493,7 @@ function PdfPanel({ course, chapter, index, complete, onComplete }: PanelProps) 
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
           aria-label={tt("Previous page", "หน้าก่อนหน้า")}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-35"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-35 max-lg:size-11"
         >
           <ChevronLeft size={16} />
         </button>
@@ -520,7 +520,7 @@ function PdfPanel({ course, chapter, index, complete, onComplete }: PanelProps) 
           onClick={() => setPage((p) => Math.min(pages, p + 1))}
           disabled={page >= pages}
           aria-label={tt("Next page", "หน้าถัดไป")}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:brightness-95 disabled:opacity-35"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:brightness-95 disabled:opacity-35 max-lg:size-11"
         >
           <ChevronRight size={16} />
         </button>
