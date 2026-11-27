@@ -17,6 +17,7 @@ import {
   Target,
 } from "lucide-react";
 import {
+  AnimatedNumber,
   Button,
   Card,
   EmptyState,
@@ -109,7 +110,11 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
         <p className="text-xl font-medium sm:text-2xl">
           {tt("Points remaining", "คะแนนคงเหลือ")}
         </p>
-        <p className="mt-1 text-4xl font-bold sm:text-5xl">{formatNumber(balance)}</p>
+        {/* after a redemption the balance counts down to its new value, so
+            spending points is seen, not just stated */}
+        <p className="mt-1 text-4xl font-bold tabular-nums sm:text-5xl">
+          <AnimatedNumber value={balance} duration={600} format={(n) => formatNumber(Math.round(n))} />
+        </p>
         <p className="mt-2 text-xs text-white/75">
           {tt(
             "Earn points by finishing courses, assessments and your development plan, then spend them below.",

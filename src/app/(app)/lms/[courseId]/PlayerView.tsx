@@ -33,6 +33,7 @@ import {
   pick,
 } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
+import { useJustBecame } from "@/lib/motion";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import type { PlayerView as PlayerData } from "@/server/learning";
@@ -117,6 +118,9 @@ function Player({ view }: { view: PlayerData }) {
     ? chapters.findIndex((c) => c.id === chapter.id)
     : -1;
   const chapterDone = chapter ? isDone(chapter.id) : false;
+  // finishing a chapter is acknowledged once, as it happens — not every time
+  // a finished chapter is opened again
+  const justFinished = useJustBecame(chapterDone, chapter?.id);
   const nextChapter = chapters[chapterIndex + 1];
 
   const errorText = (code: LmsError) =>
@@ -652,8 +656,13 @@ function Player({ view }: { view: PlayerData }) {
 
         <div className="flex flex-wrap gap-3">
           {chapterDone ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
-              <CheckCircle2 size={16} />{" "}
+            <span
+              className={cn(
+                "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-success transition-colors duration-300 max-lg:min-h-11",
+                justFinished && "animate-success-ring bg-success/10",
+              )}
+            >
+              <CheckCircle2 size={16} className={cn(justFinished && "animate-celebrate")} />{" "}
               {tt("Chapter complete", "เรียนจบบทนี้แล้ว")}
             </span>
           ) : (

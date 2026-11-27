@@ -207,7 +207,9 @@ export function CourseTestModal({
           </>
         )
       ) : (
-        <div>
+        // the result is uncovered with a wipe; a passed post-test (the moment
+        // a certificate is issued) also gets the score landing with a ring
+        <div className="animate-reveal">
           <div className="flex flex-wrap items-center gap-4 rounded-xl bg-surface p-4">
             <div>
               <p className="text-xs text-muted">{tt("Score", "คะแนน")}</p>
@@ -215,9 +217,21 @@ export function CourseTestModal({
                 className={cn(
                   "text-3xl font-bold",
                   score >= PASS_MARK ? "text-success" : "text-accent",
+                  variant === "post" &&
+                    score >= PASS_MARK &&
+                    "animate-celebrate rounded-lg [animation-delay:.25s]",
                 )}
               >
-                {score}%
+                <span
+                  className={cn(
+                    "inline-block rounded-lg px-1 -mx-1",
+                    variant === "post" &&
+                      score >= PASS_MARK &&
+                      "animate-success-ring [animation-delay:.4s]",
+                  )}
+                >
+                  {score}%
+                </span>
               </p>
             </div>
             <div className="min-w-0 flex-1">

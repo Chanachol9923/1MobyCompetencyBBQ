@@ -205,8 +205,14 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
     return (
       <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
         {heading}
-        <Card className="grid place-items-center gap-3 px-6 py-14 text-center">
-          <CheckCircle2 className="text-success" size={56} strokeWidth={1.5} />
+        {/* the one big moment of the cycle: the card is uncovered rather than
+            faded in, and the tick lands with a ring — once, then it is still */}
+        <Card animate={false} className="animate-reveal grid place-items-center gap-3 px-6 py-14 text-center">
+          <span className="animate-celebrate grid place-items-center rounded-full [animation-delay:.18s]">
+            <span className="animate-success-ring grid place-items-center rounded-full [animation-delay:.3s]">
+              <CheckCircle2 className="text-success" size={56} strokeWidth={1.5} />
+            </span>
+          </span>
           <h2 className="text-3xl font-bold text-ink lg:text-4xl">
             {tt("Assessment complete", "ประเมินเสร็จสมบูรณ์")}
           </h2>

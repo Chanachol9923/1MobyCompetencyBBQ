@@ -14,6 +14,7 @@ import {
 import { Button, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 import { pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
+import { useUi } from "@/lib/ui-state";
 import type { CertificateOption, EvidenceItem } from "@/server/learning";
 import {
   attachEvidenceAction,
@@ -56,6 +57,7 @@ export function GoalEvidencePanel({
 }) {
   const { t, tt, lang } = useT();
   const router = useRouter();
+  const { notify } = useUi();
 
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("CERTIFICATE");
@@ -135,6 +137,8 @@ export function GoalEvidencePanel({
         return;
       }
       onDone?.();
+      // the dialog closes on success, so say (and show) that it was saved
+      notify(tt("Evidence added to this goal", "เพิ่มหลักฐานในเป้าหมายนี้แล้ว"));
       router.refresh();
     });
   };
