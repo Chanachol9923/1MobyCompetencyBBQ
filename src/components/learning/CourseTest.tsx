@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check, ClipboardCheck, TrendingUp, X } from "lucide-react";
-import { Button, Modal, Pill, Progress } from "@/components/ui";
+import { Check, ClipboardCheck, Loader2, TrendingUp, X } from "lucide-react";
+import { Button, IconSwap, Modal, Pill, Progress, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PASS_MARK } from "./model";
@@ -135,7 +135,11 @@ export function CourseTestModal({
               {tt("Cancel", "ยกเลิก")}
             </Button>
             <Button onClick={submit} disabled={!ready || pending}>
-              <ClipboardCheck size={16} />
+              <IconSwap
+                on={pending}
+                whenOn={<Loader2 size={16} className="animate-spin" />}
+                whenOff={<ClipboardCheck size={16} />}
+              />
               {tt("Submit answers", "ส่งคำตอบ")}
             </Button>
           </>
@@ -146,9 +150,20 @@ export function CourseTestModal({
     >
       {score === null ? (
         paper === null ? (
-          <p className="py-10 text-center text-sm text-muted">
-            {tt("Loading questions…", "กำลังโหลดคำถาม…")}
-          </p>
+          // the shape of the paper while it loads, so the dialog is never blank
+          <div role="status" aria-label={tt("Loading questions…", "กำลังโหลดคำถาม…")} className="space-y-4">
+            <Skeleton className="h-2 w-full" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-xl border border-line/70 p-4">
+                <Skeleton className="h-3.5 w-3/4" />
+                <div className="mt-3 space-y-1.5">
+                  {[0, 1, 2, 3].map((j) => (
+                    <Skeleton key={j} className="h-8 w-full rounded-lg" />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <>
             <div className="mb-4">
@@ -177,7 +192,7 @@ export function CourseTestModal({
                             setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))
                           }
                           className={cn(
-                            "flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+                            "flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors max-lg:min-h-11 max-lg:items-center max-lg:py-2.5",
                             picked
                               ? "border-brand bg-brand-tint text-ink"
                               : "border-line bg-white text-muted hover:border-line-2",

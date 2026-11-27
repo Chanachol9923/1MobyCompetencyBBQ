@@ -4,14 +4,16 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
+  Check,
   ExternalLink,
   Link2,
+  Loader2,
   Paperclip,
   Plus,
   StickyNote,
   Trash2,
 } from "lucide-react";
-import { Button, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { Button, Field, IconSwap, Input, Modal, Select, Textarea } from "@/components/ui";
 import { pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
@@ -296,6 +298,7 @@ export function GoalEvidencePanel({
               {t("action.cancel")}
             </Button>
             <Button onClick={save} disabled={pending}>
+              <IconSwap on={pending} whenOn={<Loader2 size={15} className="animate-spin" />} whenOff={<Check size={15} />} />
               {t("action.save")}
             </Button>
           </>

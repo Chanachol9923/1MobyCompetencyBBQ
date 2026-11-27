@@ -10,10 +10,11 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  Loader2,
   Lock,
   Sparkles,
 } from "lucide-react";
-import { Button, Card, PageHeading, Pill, Progress } from "@/components/ui";
+import { Button, Card, IconSwap, PageHeading, Pill, Progress } from "@/components/ui";
 import { AiStudyPanel } from "@/components/learning/AiStudyPanel";
 import {
   ChapterContent,
@@ -504,6 +505,56 @@ function Player({ view }: { view: PlayerData }) {
               </span>
             </div>
           </div>
+          {/* chapter actions sit right under the lesson, where the eye and the
+              thumb already are — not below the tests and the assistant */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="outline"
+              onClick={() => {
+                const prev = chapters[chapterIndex - 1];
+                if (prev) setActiveId(prev.id);
+              }}
+              disabled={chapterIndex <= 0}
+            >
+              <ArrowLeft size={16} /> {tt("Previous chapter", "บทก่อนหน้า")}
+            </Button>
+
+            <div className="flex flex-wrap gap-3">
+              {chapterDone ? (
+                <span
+                  className={cn(
+                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-success transition-colors duration-300 max-lg:min-h-11",
+                    justFinished && "animate-success-ring bg-success/10",
+                  )}
+                >
+                  <CheckCircle2 size={16} className={cn(justFinished && "animate-celebrate")} />{" "}
+                  {tt("Chapter complete", "เรียนจบบทนี้แล้ว")}
+                </span>
+              ) : (
+                <Button
+                  disabled={pending}
+                  onClick={() => completeChapter(chapter.id)}
+                >
+                  <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />{" "}
+                  {tt("Mark chapter complete", "เรียนจบบทนี้แล้ว")}
+                </Button>
+              )}
+              {nextChapter ? (
+                <Button
+                  variant={chapterDone ? "primary" : "outline"}
+                  onClick={() => setActiveId(nextChapter.id)}
+                >
+                  {tt("Next chapter", "บทถัดไป")}
+                </Button>
+              ) : (
+                <Link href="/lms">
+                  <Button variant="outline">
+                    {tt("Back to courses", "กลับไปหน้าหลักสูตร")}
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* ------------------------------------------------- chapter list */}
@@ -639,56 +690,6 @@ function Player({ view }: { view: PlayerData }) {
           <Sparkles size={12} /> {tt("Built-in assistant", "ผู้ช่วยในตัว")}
         </p>
         <AiStudyPanel course={view} chapter={chapter} />
-      </div>
-
-      {/* --------------------------------------------------------- footer */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <Button
-          variant="outline"
-          onClick={() => {
-            const prev = chapters[chapterIndex - 1];
-            if (prev) setActiveId(prev.id);
-          }}
-          disabled={chapterIndex <= 0}
-        >
-          <ArrowLeft size={16} /> {tt("Previous chapter", "บทก่อนหน้า")}
-        </Button>
-
-        <div className="flex flex-wrap gap-3">
-          {chapterDone ? (
-            <span
-              className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-success transition-colors duration-300 max-lg:min-h-11",
-                justFinished && "animate-success-ring bg-success/10",
-              )}
-            >
-              <CheckCircle2 size={16} className={cn(justFinished && "animate-celebrate")} />{" "}
-              {tt("Chapter complete", "เรียนจบบทนี้แล้ว")}
-            </span>
-          ) : (
-            <Button
-              disabled={pending}
-              onClick={() => completeChapter(chapter.id)}
-            >
-              <Check size={16} />{" "}
-              {tt("Mark chapter complete", "เรียนจบบทนี้แล้ว")}
-            </Button>
-          )}
-          {nextChapter ? (
-            <Button
-              variant={chapterDone ? "primary" : "outline"}
-              onClick={() => setActiveId(nextChapter.id)}
-            >
-              {tt("Next chapter", "บทถัดไป")}
-            </Button>
-          ) : (
-            <Link href="/lms">
-              <Button variant="outline">
-                {tt("Back to courses", "กลับไปหน้าหลักสูตร")}
-              </Button>
-            </Link>
-          )}
-        </div>
       </div>
 
       <CourseTestModal

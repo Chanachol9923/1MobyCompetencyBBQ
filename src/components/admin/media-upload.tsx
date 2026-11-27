@@ -219,7 +219,7 @@ export function FileField({
             type="button"
             onClick={() => onChange(null)}
             aria-label={tt("Remove file", "นำไฟล์ออก")}
-            className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent"
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent max-lg:size-11"
           >
             <X size={15} />
           </button>

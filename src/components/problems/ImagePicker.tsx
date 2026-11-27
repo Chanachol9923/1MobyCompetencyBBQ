@@ -107,7 +107,7 @@ export function ImagePicker({
                 onChange(value.filter((u) => u !== url));
                 void discardReportImage({ url }).catch(() => {});
               }}
-              className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white opacity-90 hover:opacity-100"
+              className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 max-lg:size-8 text-white opacity-90 hover:opacity-100"
             >
               <X size={13} />
             </button>

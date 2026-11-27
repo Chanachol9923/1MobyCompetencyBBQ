@@ -675,7 +675,7 @@ function ChapterRow({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={tt("Open the file", "เปิดไฟล์")}
-                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink"
+                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink max-lg:size-11"
                   >
                     <ExternalLink size={14} />
                   </a>
@@ -690,7 +690,7 @@ function ChapterRow({
                     type="button"
                     onClick={onRemoveFile}
                     aria-label={tt("Remove file", "นำไฟล์ออก")}
-                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent"
+                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent max-lg:size-11"
                   >
                     <X size={15} />
                   </button>
