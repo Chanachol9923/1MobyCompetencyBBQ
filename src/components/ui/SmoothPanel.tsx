@@ -1,9 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-
-const reducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { reducedMotion } from "@/lib/motion";
 
 /**
  * Content that changes in place — a tab, a filter — eases in instead of

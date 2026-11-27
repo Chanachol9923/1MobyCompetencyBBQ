@@ -39,6 +39,10 @@
   --animate-drawer-in: drawer-in 0.2s cubic-bezier(0.22, 0.8, 0.36, 1) both;
   --animate-toast-in: toast-in 0.2s cubic-bezier(0.22, 0.8, 0.36, 1) both;
   --animate-toast-out: toast-out 0.18s ease-in both;
+  /* rare, meaningful moments only (see "Moments" below) */
+  --animate-reveal: reveal 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-celebrate: celebrate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-success-ring: success-ring 0.6s ease-out 0.12s backwards;
 }
 
 :root {
@@ -189,6 +193,52 @@ body {
   to {
     opacity: 0;
     transform: translateY(10px) scale(0.97);
+  }
+}
+
+/* ---------------------------------------------------------------
+   Moments — kept for the few things that matter: an assessment sent,
+   a post-test passed, an import finished, a save confirmed. Things
+   done many times a day (tabs, ratings, "next", table rows) never
+   use these; the more often something happens, the quieter it is.
+   --------------------------------------------------------------- */
+
+/* A wipe from the top edge: the panel is uncovered rather than faded in,
+   which reads as an arrival. `backwards` fill, so once it has played the
+   clip is gone and shadows are not cut off. */
+@keyframes reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* A success mark arriving: grows past its size and settles. */
+@keyframes celebrate {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* One soft green ring spreading out — "saved", felt rather than read.
+   Box-shadow only, so nothing around it moves. Give the element a radius. */
+@keyframes success-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(0 185 22 / 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 14px rgb(0 185 22 / 0);
   }
 }
 

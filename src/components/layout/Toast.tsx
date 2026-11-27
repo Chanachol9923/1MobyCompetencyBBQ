@@ -53,14 +53,24 @@ export function Toast() {
         {error ? (
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
         ) : (
-          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" />
+          // "saved" is felt, not just read: the tick lands with a small bounce
+          // and one ring spreads from it. Keyed on the toast, so a second
+          // confirmation replays it; reduced motion collapses both.
+          <span
+            key={shown.id}
+            className="animate-celebrate mt-0.5 grid shrink-0 place-items-center rounded-full"
+          >
+            <span className="animate-success-ring grid place-items-center rounded-full">
+              <CheckCircle2 size={18} className="text-success" />
+            </span>
+          </span>
         )}
         <span className="min-w-0 flex-1 leading-relaxed">{shown.message}</span>
         <button
           type="button"
           onClick={dismissToast}
           aria-label={tt("Dismiss", "ปิด")}
-          className="-mr-1 grid size-7 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/15 hover:text-white"
+          className="-mr-1 grid size-7 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/15 hover:text-white max-lg:-my-1.5 max-lg:size-10"
         >
           <X size={15} />
         </button>

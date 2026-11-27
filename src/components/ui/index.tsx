@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/motion";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import {
@@ -61,6 +62,68 @@ export function Button({
       )}
       {...props}
     />
+  );
+}
+
+/* ---------------------------------------------------------------- IconSwap */
+
+/**
+ * Two icons in one place — show/hide, on/off, idle/working. Swapping them
+ * outright reads as a glitch; here the outgoing one blurs and shrinks away while
+ * the incoming one sharpens in, so it looks like one icon changing shape. Both
+ * sit in the same grid cell, so the button never changes width.
+ */
+export function IconSwap({
+  on,
+  whenOn,
+  whenOff,
+  className,
+}: {
+  on: boolean;
+  whenOn: ReactNode;
+  whenOff: ReactNode;
+  className?: string;
+}) {
+  const layer =
+    "col-start-1 row-start-1 grid place-items-center transition-[opacity,filter,transform] duration-200 ease-out";
+  const shown = "opacity-100 blur-0 scale-100";
+  const hidden = "opacity-0 blur-[3px] scale-50";
+  return (
+    <span aria-hidden className={cn("inline-grid shrink-0 place-items-center", className)}>
+      <span className={cn(layer, on ? shown : hidden)}>{whenOn}</span>
+      <span className={cn(layer, on ? hidden : shown)}>{whenOff}</span>
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ Expand */
+
+/**
+ * A disclosure that grows out of the row that opened it instead of popping in
+ * underneath — the eye follows one element getting taller. The content stays
+ * mounted (and `inert` while closed, so it is neither focusable nor read out),
+ * which is what lets the height animate in both directions.
+ */
+export function Expand({
+  open,
+  children,
+  className,
+}: {
+  open: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      inert={!open}
+      className={cn(
+        "grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(.2,.8,.2,1)]",
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        className,
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 
@@ -514,7 +577,9 @@ export function Modal({
   return createPortal(
     <div
       className={cn(
-        "animate-backdrop fixed inset-0 z-50 flex bg-ink/45",
+        // the page behind is dimmed and softened, so the one thing to look
+        // at is the dialog
+        "animate-backdrop fixed inset-0 z-50 flex bg-ink/45 backdrop-blur-[2px]",
         // desktop and tablet: centred, with breathing room
         "sm:items-center sm:justify-center sm:p-6",
         // phones: a sheet anchored to the bottom edge
@@ -712,10 +777,6 @@ export function SkeletonCard({ className }: { className?: string }) {
 
 /* --------------------------------------------------------- AnimatedNumber */
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * Eases between two values when the number changes. The first render paints the
  * real value (so SSR and hydration agree and nothing flashes) — only subsequent
@@ -741,7 +802,7 @@ export function AnimatedNumber({
   useEffect(() => {
     const from = fromRef.current;
     if (from === value) return;
-    if (prefersReducedMotion()) {
+    if (reducedMotion()) {
       fromRef.current = value;
       setShown(value);
       return;
