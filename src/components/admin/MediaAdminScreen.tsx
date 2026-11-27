@@ -15,7 +15,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { Button, Card, Field, Input, Modal, Pill, Select, Textarea } from "@/components/ui";
+import { Button, Card, Field, IconSwap, Input, Modal, Pill, Select, Textarea } from "@/components/ui";
 import {
   CountTile,
   IconAction,
@@ -421,7 +421,7 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
                           run(() => setShortPublished({ id: s.id, publish: s.status !== "PUBLISHED" }))
                         }
                       >
-                        {s.status === "PUBLISHED" ? <EyeOff size={14} /> : <Eye size={14} />}
+                        <IconSwap on={s.status === "PUBLISHED"} whenOn={<EyeOff size={14} />} whenOff={<Eye size={14} />} />
                       </IconAction>
                       <IconAction
                         tone="brand"
@@ -872,7 +872,7 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
                           )
                         }
                       >
-                        {d.status === "PUBLISHED" ? <EyeOff size={14} /> : <Eye size={14} />}
+                        <IconSwap on={d.status === "PUBLISHED"} whenOn={<EyeOff size={14} />} whenOff={<Eye size={14} />} />
                       </IconAction>
                       <IconAction
                         tone="brand"

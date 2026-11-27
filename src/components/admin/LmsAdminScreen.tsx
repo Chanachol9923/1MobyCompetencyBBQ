@@ -20,6 +20,7 @@ import {
   Button,
   Card,
   Field,
+  IconSwap,
   Input,
   Modal,
   Pill,
@@ -409,11 +410,11 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
                           )
                         }
                       >
-                        {c.status === "PUBLISHED" ? (
-                          <EyeOff size={14} />
-                        ) : (
-                          <Eye size={14} />
-                        )}
+                        <IconSwap
+                          on={c.status === "PUBLISHED"}
+                          whenOn={<EyeOff size={14} />}
+                          whenOff={<Eye size={14} />}
+                        />
                       </IconAction>
                       <IconAction
                         disabled={busy || c.status === "ARCHIVED"}

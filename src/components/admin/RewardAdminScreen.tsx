@@ -23,6 +23,7 @@ import {
   Card,
   CardHeader,
   Field,
+  IconSwap,
   Input,
   Modal,
   PageHeading,
@@ -405,7 +406,7 @@ export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
                                 )
                               }
                             >
-                              {r.active ? <EyeOff size={14} /> : <Eye size={14} />}
+                              <IconSwap on={r.active} whenOn={<EyeOff size={14} />} whenOff={<Eye size={14} />} />
                             </IconAction>
                             <IconAction
                               tone="brand"
