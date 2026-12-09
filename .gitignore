@@ -16,3 +16,6 @@ gpu-*.ps1
 
 # throwaway DB scripts (see CLAUDE.md)
 scripts-tmp-*.ts
+
+# full chat export handed to teammates privately (see docs/ONBOARDING-TH.md)
+chat-history.md

@@ -3,6 +3,7 @@
 Claude Code reads this file automatically. These are rules for any Claude working in this repo.
 - Current status and the work left: `docs/HANDOFF.md`
 - The brief and where each item lives in the system: `docs/brief/README.md`
+- **What the owner asked for over months of chat — decisions, reasons, preferences, past mistakes:** `docs/PROJECT-CONTEXT.md`. Read it before changing behaviour or UI.
 - ER diagram and data dictionary: `docs/erd/`
 
 The team speaks Thai. Answer in Thai unless asked otherwise. Write code, comments and commit messages in English.
@@ -29,9 +30,16 @@ Stack:
 - Vercel Blob for uploaded videos and PDFs
 - Typhoon API (OpenAI-compatible) for subtitles (ASR), PDF OCR and the study assistant
 
-## ⚠ Hard rules: the database is LIVE
+## ⚠ Hard rules: know which database `.env` points at
 
-`.env` points at the **production** Supabase database. The live site uses the same data. A wrong write is real damage.
+There are two ways to work, described in `docs/ONBOARDING-TH.md`. **If you don't know which one this machine uses, ask the human before any database command.**
+
+**Mode 1 — their own Supabase project.** This is a teammate's fork plus their own Vercel.
+- `npm run db:migrate` and `npm run db:seed` are fine here.
+- Writing test data is fine here.
+- Their work reaches production only through a Pull Request to the main repo. The owner migrates production before merging.
+
+**Mode 2, or the owner's machine — `.env` is the PRODUCTION database.** The live site uses the same data, so a wrong write is real damage.
 
 1. **Never run `npx prisma migrate deploy` / `npm run db:migrate` without the human's explicit OK in chat**, every time.
 2. **Never run `npm run db:seed` against production.** It upserts the source data and would overwrite admin edits made on the site.
@@ -46,6 +54,9 @@ Stack:
    4. Then `git push`.
 
    Pushing first breaks the live site, because the code expects the new schema.
+
+**In both modes:**
+
 6. **Never print secrets:**
    - DB password, `AUTH_SECRET`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`, `TYPHOON_API_KEY`, Supabase keys
    - account passwords
