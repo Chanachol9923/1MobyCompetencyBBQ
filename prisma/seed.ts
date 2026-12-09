@@ -468,6 +468,37 @@ const COURSE_LEVELS: Record<string, number> = {
   "process-case-eleven-approvals": 4,
 };
 
+/** [course, the course it requires] — mirrors migration 0018. */
+const COURSE_PREREQUISITES: [string, string][] = [
+  ["impact-prioritisation", "measuring-your-work"],
+  ["impact-case-dashboard", "impact-prioritisation"],
+  ["ownership-clinic-status", "end-to-end-ownership"],
+  ["blameless-problem-solving", "ownership-clinic-status"],
+  ["staying-steady-under-pressure", "learning-agility"],
+  ["adaptive-change-workshop", "staying-steady-under-pressure"],
+  ["team-charter-workshop", "cross-team-collaboration"],
+  ["process-improvement", "leadership-team-dynamics"],
+  ["process-case-eleven-approvals", "process-improvement"],
+  ["delegation-and-decisions", "strategy-to-daily-work"],
+  ["purpose-mandate-workshop", "delegation-and-decisions"],
+  ["project-management-essentials", "cross-team-collaboration"],
+  ["coaching-and-feedback", "project-management-essentials"],
+  ["people-clinic-first-thirty-days", "coaching-and-feedback"],
+  ["delivery-cadence", "goal-setting-and-kpis"],
+  ["result-case-green-dashboard", "delivery-cadence"],
+  ["testing-fundamentals", "programming101"],
+  ["refactoring-lab", "programming101"],
+  ["nodejs-expert", "testing-fundamentals"],
+  ["nodejs-expert", "refactoring-lab"],
+  ["architecture-decision-lab", "design-system"],
+  ["advanced-aws", "architecture-decision-lab"],
+  ["query-tuning-lab", "data-modelling-essentials"],
+  ["clean-code-and-reviews", "git-in-practice"],
+  ["repo-rescue-lab", "clean-code-and-reviews"],
+  ["root-cause-analysis", "prioritisation-and-time"],
+  ["analytical-case-three-problems", "root-cause-analysis"],
+];
+
 async function seedLearning() {
   const comps = await db.competency.findMany({ select: { id: true, key: true } });
   const compByKey = new Map(comps.map((c) => [c.key, c.id]));
@@ -540,6 +571,15 @@ async function seedLearning() {
   const courseBySlug = new Map(
     (await db.course.findMany({ select: { id: true, slug: true } })).map((c) => [c.slug, c.id]),
   );
+
+  // the same starting chains migration 0018 adds; on a fresh database the
+  // migration runs before any course exists, so the seed has to add them too
+  const prerequisites = COURSE_PREREQUISITES.flatMap(([course, requires]) => {
+    const courseId = courseBySlug.get(course);
+    const requiresCourseId = courseBySlug.get(requires);
+    return courseId && requiresCourseId ? [{ courseId, requiresCourseId }] : [];
+  });
+  await db.coursePrerequisite.createMany({ data: prerequisites, skipDuplicates: true });
 
   for (const p of LEARNING_PATHS) {
     const path = await db.learningPath.upsert({
