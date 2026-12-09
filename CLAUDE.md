@@ -1,0 +1,153 @@
+# CLAUDE.md — 1Moby Comprehensive Assessment System
+
+Claude Code reads this file automatically. These are rules for any Claude working in this repo.
+- Current status and the work left: `docs/HANDOFF.md`
+- The brief and where each item lives in the system: `docs/brief/README.md`
+- ER diagram and data dictionary: `docs/erd/`
+
+The team speaks Thai. Answer in Thai unless asked otherwise. Write code, comments and commit messages in English.
+
+## What this is
+
+A school project for 1MOBY:
+- competency assessment (180°: self + supervisor)
+- gap analysis
+- IDP
+- mini LMS with pre/post-tests and certificates
+- points and rewards
+- admin
+
+Deployment:
+- `main` on GitHub auto-deploys to Vercel: https://1moby-competency-bbq.vercel.app
+- **Every push to `main` goes live.**
+
+Stack:
+- Next.js 15 App Router, React 19, TypeScript, Tailwind v4
+- Prisma 7 (adapter-pg) on Supabase Postgres
+- Auth.js v5
+- zod
+- Vercel Blob for uploaded videos and PDFs
+- Typhoon API (OpenAI-compatible) for subtitles (ASR), PDF OCR and the study assistant
+
+## ⚠ Hard rules: the database is LIVE
+
+`.env` points at the **production** Supabase database. The live site uses the same data. A wrong write is real damage.
+
+1. **Never run `npx prisma migrate deploy` / `npm run db:migrate` without the human's explicit OK in chat**, every time.
+2. **Never run `npm run db:seed` against production.** It upserts the source data and would overwrite admin edits made on the site.
+3. **Never write test data to the database.** No test submissions, fake employees or "just checking" inserts.
+   - Read-only queries are fine.
+   - To test writes, use the local database. See "Local database" below.
+4. **A migration that deletes data** (DROP, DELETE, destructive ALTER) goes in its own file, with separate approval.
+5. **Deploy order when the schema changes:**
+   1. Write the code and the migration.
+   2. Commit locally.
+   3. The human approves, then migrate.
+   4. Then `git push`.
+
+   Pushing first breaks the live site, because the code expects the new schema.
+6. **Never print secrets:**
+   - DB password, `AUTH_SECRET`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`, `TYPHOON_API_KEY`, Supabase keys
+   - account passwords
+
+   Never commit `.env` or `.env.local`.
+7. **Don't sign in on the production site to test.** Test on localhost.
+
+## Local database (safe playground)
+
+```bash
+npm run db:dev          # PGlite (real Postgres in WASM) on 127.0.0.1:5433; leave it running
+```
+
+Then, in another shell, point both URLs at it. Shell variables win over `.env`, because dotenv never overrides them.
+
+```bash
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres
+export DIRECT_URL=$DATABASE_URL
+npx prisma migrate deploy && npx prisma db seed && npm run dev
+```
+
+- Always check that Prisma prints `at "127.0.0.1:5433"` before you trust that a command is local.
+- The local data is the seed only. Courses an admin created on the site, and uploaded videos and PDFs, exist only in production.
+
+## Commands
+
+- `npm run dev` — dev server on :3000. On Windows PowerShell use `npm.cmd`.
+- `npx tsc --noEmit -p .` — type-check. Run before every commit.
+- `npx next build` — full build. Run before pushing anything big.
+- `npx prisma generate` — after editing `prisma/schema.prisma`.
+- `npm run db:check` — read-only health check.
+- **Do not run prettier.** There is no config, so it reformats whole files. There is no eslint config either.
+
+## Conventions
+
+- **Every user-facing string is bilingual:**
+  - Client: `const { tt } = useT(); tt("English", "ไทย")`.
+  - Server actions return `{ en, th }` messages.
+- **Server code:**
+  - Server logic lives in `src/server/*`.
+  - Guards and permissions are in `src/lib/permissions.ts` and `src/server/session.ts`.
+  - Validate input with zod on the server.
+  - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
+- **Migrations are hand-written SQL:**
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0018_course_prerequisites`.
+  - Keep `schema.prisma` in sync.
+  - New tables need `ENABLE ROW LEVEL SECURITY`.
+  - Add CHECK constraints the way existing files do.
+  - If a migration adds seed rows, add the same rows to `prisma/seed.ts`. On a fresh DB the migration runs before any course exists.
+- **UI primitives** live in `src/components/ui`; motion helpers in `src/lib/motion.ts`.
+  - **Keep the existing layout when asked to "polish" or "improve".** Change details, not structure. The owner rejected a rework that removed the IDP tabs.
+- **Commits:**
+  - One topic per commit.
+  - The message explains *why*.
+- **Bash gotcha:** heredocs can turn `\n` and `\uXXXX` in code into real characters. Edit code that contains escapes with the Edit/Write tools.
+- **Temporary DB scripts:**
+  - Put them in `scripts-tmp-*.ts` (gitignored).
+  - Run with `node --env-file=.env --env-file=.env.local --conditions react-server --import tsx scripts-tmp-x.ts`.
+  - Delete them afterwards.
+
+## Testing the UI locally
+
+Set `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="true"` in your own `.env`. Then click the Login ID field and pick a seeded account:
+- `neo.hro@1moby.com` — HROD admin
+- `boss.kit@1moby.com` — manager
+- `apisit.nak@1moby.com` — employee
+
+Signing in from a script on the localhost page:
+1. GET `/api/auth/csrf`.
+2. POST `/api/auth/callback/test`:
+   - form-urlencoded fields: `account`, `csrfToken`, `callbackUrl`
+   - header: `X-Auth-Return-Redirect: 1`
+
+## Decisions already made by the product owner (don't reopen)
+
+- **No KPI.** The score comes from the Core / Functional / Managerial weights, which sum to 100. The `weightKpi` column stays at 0.
+- **No peer assessment. No SSO yet. No email yet.** Email channels are hidden in `src/lib/delivery.ts`.
+- **No move to shadcn/antd/class-validator.** This is listed in README under "Deliberate differences from the brief".
+- **Pre-test** is mandatory and taken once.
+  - A pre-test shows the score only.
+  - A post-test pass reveals the answer key; a failed post-test shows right/wrong only.
+- **Functional competencies depend on the employee's Position** (`PositionCompetency`). With no set, they fall back to `Competency.defaultFunctional`. Single source: `src/server/assessed-competencies.ts`.
+- **Course assignment:**
+  - A course is assigned when score < course level ≤ expected level.
+  - It is due in 30 days.
+  - It creates an IDP goal automatically.
+  - It is withdrawn when the gap closes, unless the employee has started it.
+- **Employees cannot add, edit or delete their own IDP goals.** The system and their manager do that. Employees attach evidence.
+- **Courses can require earlier courses** (`CoursePrerequisite`). This is enforced on the server. Anyone who already has progress in a course keeps access.
+- **C Suite** (level 6, G11) is not assessed.
+
+## Map
+
+```
+prisma/schema.prisma, prisma/migrations/, prisma/seed.ts
+src/app/(app)/            signed-in pages: dashboard, assessment, idp, lms, reward, achievements,
+                          team-profile, reports, announcements, problems, account, admin/*
+src/server/               queries + server actions (assessment, course-assignment, course-test,
+                          course-prerequisites, study-ai, pdf-text, typhoon, employee-import, ...)
+src/components/           ui, charts, layout, profile, learning, assessment, admin
+src/lib/                  db, auth, permissions, i18n, delivery, motion
+src/data/                 framework + course content (the seed's source)
+vercel.json               crons: /api/keepalive 02:00 UTC, /api/transcripts/run 02:30 UTC
+docs/                     brief/, erd/, HANDOFF.md (design-brief.md / phase*-brief.md are historical)
+```

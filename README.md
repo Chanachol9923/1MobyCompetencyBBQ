@@ -255,12 +255,12 @@ src/
   components/            ui · charts · layout · profile · learning · assessment · admin
   data/                  framework and content, the seed's source
   lib/                   db, auth, permissions, viewer, i18n
-docs/                    design brief and the phase briefs
+docs/                    brief/ (the brief + status), erd/, HANDOFF.md, ONBOARDING-TH.md; design/phase briefs are historical
 ```
 
 ## Known limits
 
 - Scheduled announcements publish the next time anyone opens the system after their time, not by a background job.
 - No mailer is wired: older rows with channel EMAIL/BOTH are shown in the app only (see `src/lib/delivery.ts`).
-- Exports are CSV rather than `.xlsx`; certificates render in the browser, not as PDFs.
+- Reports export as CSV (the employee list exports as `.xlsx`); certificates render in the browser, not as PDFs.
 - Activation and reset links are handed over by the administrator; no mailer sends them.

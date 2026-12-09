@@ -1,0 +1,450 @@
+﻿Table Name,Field Name,Description,Data Type,Length,Required,Key
+User,id,Primary key (cuid),TEXT,,Y,PK
+User,email,"the company login id, always stored lower-case: name.sur@1moby.com",TEXT,,Y,UNIQUE
+User,name,Name,TEXT,,N,
+User,image,Image,TEXT,,N,
+User,roleId,Reference to Role,TEXT,,N,FK -> Role
+User,status,Status (default PENDING),ENUM(UserStatus),,Y,
+User,passwordHash,Password hash,TEXT,,N,
+User,passwordSetAt,Password set at,TIMESTAMP,,N,
+User,mustChangePassword,Must change password (default false),BOOLEAN,,Y,
+User,failedLoginCount,Failed login count (default 0),INTEGER,,Y,
+User,lockedUntil,Locked until,TIMESTAMP,,N,
+User,lastLoginAt,Last login at,TIMESTAMP,,N,
+User,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+User,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+AccessToken,id,Primary key (cuid),TEXT,,Y,PK
+AccessToken,userId,Reference to User,TEXT,,Y,FK -> User
+AccessToken,purpose,Purpose,ENUM(AccessTokenPurpose),,Y,
+AccessToken,tokenHash,Token hash,TEXT,,Y,UNIQUE
+AccessToken,expiresAt,Expires at,TIMESTAMP,,Y,
+AccessToken,usedAt,Used at,TIMESTAMP,,N,
+AccessToken,createdById,Created by id,TEXT,,N,
+AccessToken,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Role,id,Primary key (cuid),TEXT,,Y,PK
+Role,key,employee | manager | admin | ...,TEXT,,Y,UNIQUE
+Role,nameEn,Name in English,TEXT,,Y,
+Role,nameTh,Name in Thai,TEXT,,Y,
+Role,description,Description,TEXT,,N,
+Role,isSystem,"system roles cannot be deleted, only edited (default false)",BOOLEAN,,Y,
+Role,sortOrder,Display order (default 0),INTEGER,,Y,
+Role,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Role,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Permission,id,Primary key (cuid),TEXT,,Y,PK
+Permission,key,see_own_result | manage_users | ...,TEXT,,Y,UNIQUE
+Permission,nameEn,Name in English,TEXT,,Y,
+Permission,nameTh,Name in Thai,TEXT,,Y,
+Permission,category,"Category (default ""general"")",TEXT,,Y,
+Permission,descEn,Desc en,TEXT,,N,
+Permission,descTh,Desc th,TEXT,,N,
+RolePermission,roleId,Reference to Role,TEXT,,Y,PK FK -> Role
+RolePermission,permissionId,Reference to Permission,TEXT,,Y,PK FK -> Permission
+Department,id,Primary key (cuid),TEXT,,Y,PK
+Department,name,Name,TEXT,,Y,UNIQUE
+Department,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Division,id,Primary key (cuid),TEXT,,Y,PK
+Division,name,Name,TEXT,,Y,
+Division,departmentId,Reference to Department,TEXT,,Y,FK -> Department
+Position,id,Primary key (cuid),TEXT,,Y,PK
+Position,name,Name,TEXT,,Y,
+Position,departmentId,Reference to Department,TEXT,,N,FK -> Department
+JobRole,id,Primary key (cuid),TEXT,,Y,PK
+JobRole,key,executive | senior | team-lead | ...,TEXT,,Y,UNIQUE
+JobRole,name,"""Team Lead""",TEXT,,Y,UNIQUE
+JobRole,level,"""Level 3: Supervise""",TEXT,,Y,
+JobRole,levelRank,"1..6, for ordering and comparisons",INTEGER,,Y,
+JobRole,gradeFrom,Grade from,TEXT,,Y,
+JobRole,gradeTo,Grade to,TEXT,,Y,
+JobRole,sortOrder,Display order (default 0),INTEGER,,Y,
+Employee,id,Primary key (cuid),TEXT,,Y,PK
+Employee,employeeCode,Employee_ID from the HR data set — 3 to 4 characters (checked in the database),TEXT,,Y,UNIQUE
+Employee,name,"display name, kept as ""firstName lastName"" by every write path",TEXT,,Y,
+Employee,prefix,คำนำหน้า — นาย / นาง / นางสาว / Mr / Ms,TEXT,,N,
+Employee,firstName,First name,TEXT,,N,
+Employee,lastName,Last name,TEXT,,N,
+Employee,nameTh,Thai full name when HR supplies one,TEXT,,N,
+Employee,nickname,Nickname,TEXT,,N,
+Employee,email,work email; for a provisioned account it matches the login id,TEXT,,Y,UNIQUE
+Employee,grade,Grade,TEXT,,N,
+Employee,businessUnit,Business unit,TEXT,,N,
+Employee,remark,Remark,TEXT,,N,
+Employee,active,Whether the record is active (default true),BOOLEAN,,Y,
+Employee,userId,Reference to User,TEXT,,N,FK -> User UNIQUE
+Employee,jobRoleId,Reference to JobRole,TEXT,,Y,FK -> JobRole
+Employee,departmentId,Reference to Department,TEXT,,N,FK -> Department
+Employee,divisionId,Reference to Division,TEXT,,N,FK -> Division
+Employee,positionId,Reference to Position,TEXT,,N,FK -> Position
+Employee,managerId,Reference to Employee,TEXT,,N,FK -> Employee
+Employee,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Employee,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Competency,id,Primary key (cuid),TEXT,,Y,PK
+Competency,key,create-impact | programming | ...,TEXT,,Y,UNIQUE
+Competency,group,Group,ENUM(CompetencyGroup),,Y,
+Competency,nameEn,Name in English,TEXT,,Y,
+Competency,nameTh,Name in Thai,TEXT,,N,
+Competency,definitionEn,Definition in English,TEXT,,N,
+Competency,definitionTh,Definition in Thai,TEXT,,N,
+Competency,subTh,Sub th,TEXT,,N,
+Competency,indicatorsEn,Indicators en (default []),TEXT[],,Y,
+Competency,sortOrder,Display order (default 0),INTEGER,,Y,
+Competency,defaultFunctional,FUNCTIONAL only: in the set used by every position without its own (migration 0017; the five original functional competencies) (default false),BOOLEAN,,Y,
+PositionCompetency,positionId,Reference to Position,TEXT,,Y,PK FK -> Position
+PositionCompetency,competencyId,Reference to Competency,TEXT,,Y,PK FK -> Competency
+PositionCompetency,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CompetencyLevel,id,Primary key (cuid),TEXT,,Y,PK
+CompetencyLevel,competencyId,Reference to Competency,TEXT,,Y,FK -> Competency
+CompetencyLevel,score,1..4,INTEGER,,Y,
+CompetencyLevel,labelEn,Label en,TEXT,,Y,
+CompetencyLevel,labelTh,Label th,TEXT,,Y,
+CompetencyLevel,descTh,Desc th,TEXT,,N,
+CompetencyLevel,descEn,Desc en,TEXT,,N,
+CompetencyLevel,behaviorTh,Behavior th,TEXT,,N,
+CompetencyLevel,behaviorEn,Behavior en,TEXT,,N,
+ExpectedLevel,jobRoleId,Reference to JobRole,TEXT,,Y,PK FK -> JobRole
+ExpectedLevel,competencyId,Reference to Competency,TEXT,,Y,PK FK -> Competency
+ExpectedLevel,level,Level,INTEGER,,N,
+AssessmentCycle,id,Primary key (cuid),TEXT,,Y,PK
+AssessmentCycle,key,2026-Q3,TEXT,,Y,UNIQUE
+AssessmentCycle,nameEn,Name in English,TEXT,,Y,
+AssessmentCycle,nameTh,Name in Thai,TEXT,,Y,
+AssessmentCycle,startsAt,Starts at,TIMESTAMP,,Y,
+AssessmentCycle,endsAt,Ends at,TIMESTAMP,,Y,
+AssessmentCycle,status,Status (default OPEN),ENUM(CycleStatus),,Y,
+AssessmentCycle,weightCore,Weight core (default 35),INTEGER,,Y,
+AssessmentCycle,weightFunctional,Weight functional (default 40),INTEGER,,Y,
+AssessmentCycle,weightManagerial,Weight managerial (default 25),INTEGER,,Y,
+AssessmentCycle,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+AssessmentCycle,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Assessment,id,Primary key (cuid),TEXT,,Y,PK
+Assessment,cycleId,Reference to AssessmentCycle,TEXT,,Y,FK -> AssessmentCycle
+Assessment,subjectId,Reference to Employee,TEXT,,Y,FK -> Employee
+Assessment,reviewerId,Reference to Employee,TEXT,,Y,FK -> Employee
+Assessment,mode,Mode,ENUM(AssessmentMode),,Y,
+Assessment,submittedAt,Submitted at,TIMESTAMP,,N,
+Assessment,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Assessment,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+AssessmentScore,assessmentId,Reference to Assessment,TEXT,,Y,PK FK -> Assessment
+AssessmentScore,competencyId,Reference to Competency,TEXT,,Y,PK FK -> Competency
+AssessmentScore,score,1..4,INTEGER,,Y,
+IdpGoal,id,Primary key (cuid),TEXT,,Y,PK
+IdpGoal,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+IdpGoal,competencyId,Reference to Competency,TEXT,,Y,FK -> Competency
+IdpGoal,courseId,Reference to Course,TEXT,,N,FK -> Course
+IdpGoal,fromLevel,From level,INTEGER,,Y,
+IdpGoal,toLevel,To level,INTEGER,,Y,
+IdpGoal,activity,Activity (default ONLINE_COURSE),ENUM(DevelopmentActivity),,Y,
+IdpGoal,startDate,Start date,TIMESTAMP,,Y,
+IdpGoal,dueDate,Due date,TIMESTAMP,,Y,
+IdpGoal,remark,Remark,TEXT,,N,
+IdpGoal,manualProgress,only used when the goal is not backed by a course (default 0),INTEGER,,Y,
+IdpGoal,completedAt,Completed at,TIMESTAMP,,N,
+IdpGoal,createdById,Reference to Employee,TEXT,,N,FK -> Employee
+IdpGoal,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+IdpGoal,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+GoalEvidence,id,Primary key (cuid),TEXT,,Y,PK
+GoalEvidence,goalId,Reference to IdpGoal,TEXT,,Y,FK -> IdpGoal
+GoalEvidence,kind,Kind,ENUM(EvidenceKind),,Y,
+GoalEvidence,label,Label,TEXT,,Y,
+GoalEvidence,reference,Reference,TEXT,,Y,
+GoalEvidence,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CoachingNote,id,Primary key (cuid),TEXT,,Y,PK
+CoachingNote,subjectId,Reference to Employee,TEXT,,Y,FK -> Employee
+CoachingNote,authorId,Reference to Employee,TEXT,,Y,FK -> Employee
+CoachingNote,body,Body,TEXT,,Y,
+CoachingNote,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CoachingNote,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Course,id,Primary key (cuid),TEXT,,Y,PK
+Course,slug,Slug,TEXT,,Y,UNIQUE
+Course,titleEn,Title in English,TEXT,,Y,
+Course,titleTh,Title in Thai,TEXT,,N,
+Course,descriptionEn,Description in English,TEXT,,N,
+Course,descriptionTh,Description in Thai,TEXT,,N,
+Course,category,Category,ENUM(CourseCategory),,Y,
+Course,competencyId,Reference to Competency,TEXT,,N,FK -> Competency
+Course,hours,Hours (default 0),INTEGER,,Y,
+Course,cover,Cover,TEXT,,N,
+Course,status,Status (default PUBLISHED),ENUM(PublishStatus),,Y,
+Course,glossary,"words the course uses (product names, English jargon) - helps the AI correct what speech recognition mishears (default [])",TEXT[],,Y,
+Course,level,the competency level (1-4) this course brings a learner up to. Courses are assigned to people whose assessed score is below it and whose position expects at least it; null means it is never assigned automatically,INTEGER,,N,
+Course,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Course,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+CoursePrerequisite,courseId,The course that stays locked until the required course is completed,TEXT,,Y,PK FK -> Course
+CoursePrerequisite,requiresCourseId,The course that must be completed first (never the same course),TEXT,,Y,PK FK -> Course
+CoursePrerequisite,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CourseAssignment,id,Primary key (cuid),TEXT,,Y,PK
+CourseAssignment,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+CourseAssignment,courseId,Reference to Course,TEXT,,Y,FK -> Course
+CourseAssignment,competencyId,Reference to Competency,TEXT,,Y,FK -> Competency
+CourseAssignment,score,the supervisor's score and the expected level it was assigned from,INTEGER,,Y,
+CourseAssignment,expected,Expected,INTEGER,,Y,
+CourseAssignment,cycleId,Cycle id,TEXT,,N,
+CourseAssignment,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CourseAssignment,dueAt,"when it should be finished: 30 days after it was assigned, set by the database (migration 0016). The app never writes it, so assigning still works on a database without the column; readers fall back to createdAt + 30 days there (course-assignment.ts)",TIMESTAMP,,Y,
+CourseQuestion,id,Primary key (cuid),TEXT,,Y,PK
+CourseQuestion,courseId,Reference to Course,TEXT,,Y,FK -> Course
+CourseQuestion,sortOrder,Display order,INTEGER,,Y,
+CourseQuestion,stemEn,Stem en,TEXT,,Y,
+CourseQuestion,stemTh,Stem th,TEXT,,N,
+CourseQuestion,options,Options,JSONB,,Y,
+CourseQuestion,answerIndex,Answer index,INTEGER,,Y,
+CourseQuestion,explainEn,Explain en,TEXT,,N,
+CourseQuestion,explainTh,Explain th,TEXT,,N,
+CourseQuestion,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+CourseQuestion,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Chapter,id,Primary key (cuid),TEXT,,Y,PK
+Chapter,courseId,Reference to Course,TEXT,,Y,FK -> Course
+Chapter,sortOrder,Display order,INTEGER,,Y,
+Chapter,kind,Kind (default VIDEO),ENUM(ChapterKind),,Y,
+Chapter,titleEn,Title in English,TEXT,,Y,
+Chapter,titleTh,Title in Thai,TEXT,,N,
+Chapter,summaryEn,Summary en,TEXT,,N,
+Chapter,summaryTh,Summary th,TEXT,,N,
+Chapter,bulletsEn,Bullets en (default []),TEXT[],,Y,
+Chapter,bulletsTh,Bullets th (default []),TEXT[],,Y,
+Chapter,bodyEn,Body text in English,TEXT,,N,
+Chapter,bodyTh,Body text in Thai,TEXT,,N,
+Chapter,minutes,Minutes (default 0),INTEGER,,Y,
+Chapter,pages,Pages,INTEGER,,N,
+Chapter,mediaUrl,the uploaded video or PDF for this chapter; null keeps the built-in preview,TEXT,,N,
+Chapter,mediaBytes,Media bytes,INTEGER,,N,
+Enrollment,id,Primary key (cuid),TEXT,,Y,PK
+Enrollment,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+Enrollment,courseId,Reference to Course,TEXT,,Y,FK -> Course
+Enrollment,startedAt,Started at (default now()),TIMESTAMP,,Y,
+Enrollment,completedAt,Completed at,TIMESTAMP,,N,
+ChapterProgress,enrollmentId,Reference to Enrollment,TEXT,,Y,PK FK -> Enrollment
+ChapterProgress,chapterId,Reference to Chapter,TEXT,,Y,PK FK -> Chapter
+ChapterProgress,completedAt,Completed at (default now()),TIMESTAMP,,Y,
+TestResult,id,Primary key (cuid),TEXT,,Y,PK
+TestResult,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+TestResult,courseId,Reference to Course,TEXT,,Y,FK -> Course
+TestResult,kind,Kind,ENUM(TestKind),,Y,
+TestResult,score,Score,INTEGER,,Y,
+TestResult,takenAt,Taken at (default now()),TIMESTAMP,,Y,
+LearningPath,id,Primary key (cuid),TEXT,,Y,PK
+LearningPath,slug,Slug,TEXT,,Y,UNIQUE
+LearningPath,titleEn,Title in English,TEXT,,Y,
+LearningPath,titleTh,Title in Thai,TEXT,,N,
+LearningPath,descriptionEn,Description in English,TEXT,,N,
+LearningPath,descriptionTh,Description in Thai,TEXT,,N,
+LearningPath,targetLevel,Target level,TEXT,,N,
+LearningPath,audience,Audience,TEXT,,N,
+LearningPath,cover,Cover,TEXT,,N,
+LearningPath,status,Status (default PUBLISHED),ENUM(PublishStatus),,Y,
+LearningPath,projectTitleEn,Project title en,TEXT,,N,
+LearningPath,projectTitleTh,Project title th,TEXT,,N,
+LearningPath,projectBriefEn,Project brief en,TEXT,,N,
+LearningPath,projectBriefTh,Project brief th,TEXT,,N,
+LearningPath,projectDeliverableEn,Project deliverable en,TEXT,,N,
+LearningPath,projectDeliverableTh,Project deliverable th,TEXT,,N,
+LearningPath,projectPoints,Project points (default 150),INTEGER,,Y,
+LearningPathStep,id,Primary key (cuid),TEXT,,Y,PK
+LearningPathStep,pathId,Reference to LearningPath,TEXT,,Y,FK -> LearningPath
+LearningPathStep,courseId,Reference to Course,TEXT,,Y,FK -> Course
+LearningPathStep,sortOrder,Display order,INTEGER,,Y,
+PathCompletion,id,Primary key (cuid),TEXT,,Y,PK
+PathCompletion,pathId,Reference to LearningPath,TEXT,,Y,FK -> LearningPath
+PathCompletion,employeeId,Employee id,TEXT,,Y,
+PathCompletion,deliverable,Deliverable,TEXT,,N,
+PathCompletion,completedAt,Completed at (default now()),TIMESTAMP,,Y,
+Certificate,id,Primary key (cuid),TEXT,,Y,PK
+Certificate,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+Certificate,courseId,Reference to Course,TEXT,,N,FK -> Course
+Certificate,pathId,Reference to LearningPath,TEXT,,N,FK -> LearningPath
+Certificate,titleEn,Title in English,TEXT,,Y,
+Certificate,titleTh,Title in Thai,TEXT,,N,
+Certificate,score,Score,INTEGER,,N,
+Certificate,issuedAt,Issued at (default now()),TIMESTAMP,,Y,
+Certificate,code,"short public code printed on the certificate, for verification",TEXT,,Y,UNIQUE
+Badge,id,Primary key (cuid),TEXT,,Y,PK
+Badge,key,Stable machine key,TEXT,,Y,UNIQUE
+Badge,nameEn,Name in English,TEXT,,Y,
+Badge,nameTh,Name in Thai,TEXT,,N,
+Badge,requirementEn,Requirement en,TEXT,,N,
+Badge,requirementTh,Requirement th,TEXT,,N,
+Badge,points,Points (default 0),INTEGER,,Y,
+Badge,tone,Tone,TEXT,,N,
+Badge,source,"courses | certificates | assessments | paths | manual (default ""manual"")",TEXT,,Y,
+Badge,target,Target,INTEGER,,N,
+Badge,active,Whether the record is active (default true),BOOLEAN,,Y,
+EmployeeBadge,employeeId,Reference to Employee,TEXT,,Y,PK FK -> Employee
+EmployeeBadge,badgeId,Reference to Badge,TEXT,,Y,PK FK -> Badge
+EmployeeBadge,earnedAt,Earned at (default now()),TIMESTAMP,,Y,
+PointLedger,id,Primary key (cuid),TEXT,,Y,PK
+PointLedger,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+PointLedger,delta,Delta,INTEGER,,Y,
+PointLedger,reason,Reason,TEXT,,Y,
+PointLedger,refType,Ref type,TEXT,,N,
+PointLedger,refId,Ref id,TEXT,,N,
+PointLedger,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Reward,id,Primary key (cuid),TEXT,,Y,PK
+Reward,key,Stable machine key,TEXT,,Y,UNIQUE
+Reward,nameEn,Name in English,TEXT,,Y,
+Reward,nameTh,Name in Thai,TEXT,,N,
+Reward,points,Points,INTEGER,,Y,
+Reward,stock,Stock (default 0),INTEGER,,Y,
+Reward,image,Image,TEXT,,N,
+Reward,tone,Tone,TEXT,,N,
+Reward,active,Whether the record is active (default true),BOOLEAN,,Y,
+Redemption,id,Primary key (cuid),TEXT,,Y,PK
+Redemption,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+Redemption,rewardId,Reference to Reward,TEXT,,Y,FK -> Reward
+Redemption,points,Points,INTEGER,,Y,
+Redemption,status,Status (default PREPARING),ENUM(RedemptionStatus),,Y,
+Redemption,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Redemption,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+Announcement,id,Primary key (cuid),TEXT,,Y,PK
+Announcement,titleEn,Title in English,TEXT,,Y,
+Announcement,titleTh,Title in Thai,TEXT,,N,
+Announcement,bodyEn,Body text in English,TEXT,,Y,
+Announcement,bodyTh,Body text in Thai,TEXT,,N,
+Announcement,audience,Audience (default ALL),ENUM(AnnouncementAudience),,Y,
+Announcement,audienceRef,"department / division / job role / employee id, depending on audience",TEXT,,N,
+Announcement,channel,Channel (default IN_APP),ENUM(NotificationChannel),,Y,
+Announcement,status,Status (default DRAFT),ENUM(PublishStatus),,Y,
+Announcement,pinned,Pinned (default false),BOOLEAN,,Y,
+Announcement,publishAt,Publish at,TIMESTAMP,,N,
+Announcement,publishedAt,Published at,TIMESTAMP,,N,
+Announcement,createdById,Created by id,TEXT,,N,
+Announcement,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+Announcement,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+AnnouncementRead,announcementId,Reference to Announcement,TEXT,,Y,PK FK -> Announcement
+AnnouncementRead,employeeId,Reference to Employee,TEXT,,Y,PK FK -> Employee
+AnnouncementRead,readAt,Read at (default now()),TIMESTAMP,,Y,
+Notification,id,Primary key (cuid),TEXT,,Y,PK
+Notification,employeeId,Reference to Employee,TEXT,,N,FK -> Employee
+Notification,userId,Reference to User,TEXT,,N,FK -> User
+Notification,kind,Kind (default SYSTEM),ENUM(NotificationKind),,Y,
+Notification,channel,Channel (default IN_APP),ENUM(NotificationChannel),,Y,
+Notification,titleEn,Title in English,TEXT,,Y,
+Notification,titleTh,Title in Thai,TEXT,,N,
+Notification,bodyEn,Body text in English,TEXT,,N,
+Notification,bodyTh,Body text in Thai,TEXT,,N,
+Notification,href,Href,TEXT,,N,
+Notification,readAt,Read at,TIMESTAMP,,N,
+Notification,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+ProblemReport,id,Primary key (cuid),TEXT,,Y,PK
+ProblemReport,number,"the short number people quote: ""#12"" (default autoincrement())",INTEGER,,Y,UNIQUE
+ProblemReport,reporterId,Reference to User,TEXT,,Y,FK -> User
+ProblemReport,category,Category (default BUG),ENUM(ProblemCategory),,Y,
+ProblemReport,title,Title,TEXT,,Y,
+ProblemReport,description,Description,TEXT,,Y,
+ProblemReport,pageUrl,where the reporter was when they opened the form,TEXT,,N,
+ProblemReport,userAgent,User agent,TEXT,,N,
+ProblemReport,attachments,"screenshots, Blob URLs (default [])",TEXT[],,Y,
+ProblemReport,status,Status (default OPEN),ENUM(ProblemStatus),,Y,
+ProblemReport,resolutionNote,Resolution note,TEXT,,N,
+ProblemReport,resolutionImages,"evidence of the fix, Blob URLs (default [])",TEXT[],,Y,
+ProblemReport,resolvedById,Reference to User,TEXT,,N,FK -> User
+ProblemReport,resolvedAt,Resolved at,TIMESTAMP,,N,
+ProblemReport,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+ProblemReport,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+ProblemClaim,reportId,Reference to ProblemReport,TEXT,,Y,PK FK -> ProblemReport
+ProblemClaim,userId,Reference to User,TEXT,,Y,PK FK -> User
+ProblemClaim,claimedAt,Claimed at (default now()),TIMESTAMP,,Y,
+NotificationRule,id,Primary key (cuid),TEXT,,Y,PK
+NotificationRule,key,idp_activity | cycle_open | deadline | course_assigned,TEXT,,Y,UNIQUE
+NotificationRule,nameEn,Name in English,TEXT,,Y,
+NotificationRule,nameTh,Name in Thai,TEXT,,Y,
+NotificationRule,channel,Channel (default IN_APP),ENUM(NotificationChannel),,Y,
+NotificationRule,enabled,Enabled (default true),BOOLEAN,,Y,
+ActivityLog,id,Primary key (cuid),TEXT,,Y,PK
+ActivityLog,actorId,Reference to User,TEXT,,N,FK -> User
+ActivityLog,actorLabel,Actor label,TEXT,,Y,
+ActivityLog,action,Action,TEXT,,Y,
+ActivityLog,targetType,Target type,TEXT,,N,
+ActivityLog,targetId,Target id,TEXT,,N,
+ActivityLog,targetLabel,Target label,TEXT,,N,
+ActivityLog,detail,Detail,TEXT,,N,
+ActivityLog,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+ShortVideo,id,Primary key (cuid),TEXT,,Y,PK
+ShortVideo,titleEn,Title in English,TEXT,,Y,
+ShortVideo,titleTh,Title in Thai,TEXT,,N,
+ShortVideo,captionEn,Caption en,TEXT,,N,
+ShortVideo,captionTh,Caption th,TEXT,,N,
+ShortVideo,videoUrl,Video url,TEXT,,Y,
+ShortVideo,posterUrl,Poster url,TEXT,,N,
+ShortVideo,videoBytes,Video bytes (default 0),INTEGER,,Y,
+ShortVideo,durationSec,Duration sec,INTEGER,,Y,
+ShortVideo,competencyId,Reference to Competency,TEXT,,N,FK -> Competency
+ShortVideo,courseId,Reference to Course,TEXT,,N,FK -> Course
+ShortVideo,status,Status (default DRAFT),ENUM(PublishStatus),,Y,
+ShortVideo,publishedAt,Published at,TIMESTAMP,,N,
+ShortVideo,createdById,Created by id,TEXT,,N,
+ShortVideo,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+ShortVideo,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+ShortView,id,Primary key (cuid),TEXT,,Y,PK
+ShortView,shortId,Reference to ShortVideo,TEXT,,Y,FK -> ShortVideo
+ShortView,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+ShortView,firstSeenAt,First seen at (default now()),TIMESTAMP,,Y,
+ShortView,completedAt,Completed at,TIMESTAMP,,N,
+ShortView,liked,Liked (default false),BOOLEAN,,Y,
+LearningDocument,id,Primary key (cuid),TEXT,,Y,PK
+LearningDocument,titleEn,Title in English,TEXT,,Y,
+LearningDocument,titleTh,Title in Thai,TEXT,,N,
+LearningDocument,descriptionEn,Description in English,TEXT,,N,
+LearningDocument,descriptionTh,Description in Thai,TEXT,,N,
+LearningDocument,fileUrl,File url,TEXT,,Y,
+LearningDocument,fileBytes,File bytes (default 0),INTEGER,,Y,
+LearningDocument,pages,Pages,INTEGER,,Y,
+LearningDocument,competencyId,Reference to Competency,TEXT,,N,FK -> Competency
+LearningDocument,courseId,Reference to Course,TEXT,,N,FK -> Course
+LearningDocument,status,Status (default DRAFT),ENUM(PublishStatus),,Y,
+LearningDocument,publishedAt,Published at,TIMESTAMP,,N,
+LearningDocument,createdById,Created by id,TEXT,,N,
+LearningDocument,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+LearningDocument,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+DocumentRead,id,Primary key (cuid),TEXT,,Y,PK
+DocumentRead,documentId,Reference to LearningDocument,TEXT,,Y,FK -> LearningDocument
+DocumentRead,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee
+DocumentRead,lastPage,Last page (default 1),INTEGER,,Y,
+DocumentRead,completedAt,Completed at,TIMESTAMP,,N,
+DocumentRead,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+MediaTranscript,id,Primary key (cuid),TEXT,,Y,PK
+MediaTranscript,mediaUrl,Media url,TEXT,,Y,UNIQUE
+MediaTranscript,status,Status (default PENDING),ENUM(TranscriptStatus),,Y,
+MediaTranscript,language,"Language (default ""th"")",TEXT,,Y,
+MediaTranscript,durationSec,Duration sec,DOUBLE PRECISION,,N,
+MediaTranscript,cursorSec,"how far transcription has got, so a long video resumes where it stopped (default 0)",DOUBLE PRECISION,,Y,
+MediaTranscript,attempts,Attempts (default 0),INTEGER,,Y,
+MediaTranscript,error,Error,TEXT,,N,
+MediaTranscript,lockedUntil,a runner holds the job until then; another runner leaves it alone,TIMESTAMP,,N,
+MediaTranscript,correctedAt,when the AI pass that fixes misheard words ran,TIMESTAMP,,N,
+MediaTranscript,correctionError,Correction error,TEXT,,N,
+MediaTranscript,summaryTh,written once the transcript is ready,TEXT,,N,
+MediaTranscript,summaryEn,Summary en,TEXT,,N,
+MediaTranscript,keyPointsTh,Key points th (default []),TEXT[],,Y,
+MediaTranscript,keyPointsEn,Key points en (default []),TEXT[],,Y,
+MediaTranscript,summaryError,Summary error,TEXT,,N,
+MediaTranscript,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+MediaTranscript,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+MediaTranscript,completedAt,Completed at,TIMESTAMP,,N,
+TranscriptCue,id,Primary key (cuid),TEXT,,Y,PK
+TranscriptCue,transcriptId,Reference to MediaTranscript,TEXT,,Y,FK -> MediaTranscript
+TranscriptCue,startMs,Start ms,INTEGER,,Y,
+TranscriptCue,endMs,End ms,INTEGER,,Y,
+TranscriptCue,text,Text,TEXT,,Y,
+TranscriptCue,edited,corrected by hand; never overwritten by a re-run (default false),BOOLEAN,,Y,
+TranscriptCue,rawText,"what speech recognition heard, kept when the AI pass changed the line",TEXT,,N,
+DocumentText,id,Primary key (cuid),TEXT,,Y,PK
+DocumentText,fileUrl,File url,TEXT,,Y,UNIQUE
+DocumentText,status,Status (default PENDING),ENUM(TranscriptStatus),,Y,
+DocumentText,pageCount,Page count,INTEGER,,N,
+DocumentText,cursorPage,pages read so far; a run that stops mid-way carries on from here (default 0),INTEGER,,Y,
+DocumentText,attempts,Attempts (default 0),INTEGER,,Y,
+DocumentText,error,Error,TEXT,,N,
+DocumentText,lockedUntil,Locked until,TIMESTAMP,,N,
+DocumentText,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
+DocumentText,updatedAt,When the row was last updated,TIMESTAMP,,Y,
+DocumentText,completedAt,Completed at,TIMESTAMP,,N,
+DocumentPageText,id,Primary key (cuid),TEXT,,Y,PK
+DocumentPageText,documentTextId,Reference to DocumentText,TEXT,,Y,FK -> DocumentText
+DocumentPageText,page,Page,INTEGER,,Y,
+DocumentPageText,text,Text,TEXT,,Y,
+DocumentPageText,source,"""ocr"" or ""text"" (the PDF's own text layer)",TEXT,,Y,
+AiQuestion,id,Primary key (cuid),TEXT,,Y,PK
+AiQuestion,userId,Reference to User,TEXT,,Y,FK -> User
+AiQuestion,courseId,Course id,TEXT,,N,
+AiQuestion,question,Question,TEXT,,Y,
+AiQuestion,answer,Answer,TEXT,,N,
+AiQuestion,createdAt,When the row was created (default now()),TIMESTAMP,,Y,

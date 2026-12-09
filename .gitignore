@@ -13,3 +13,6 @@ gpu-*.ps1
 
 # local PGlite dev database
 .pglite*/
+
+# throwaway DB scripts (see CLAUDE.md)
+scripts-tmp-*.ts

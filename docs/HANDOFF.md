@@ -1,0 +1,60 @@
+# Handoff: current status (updated 2026-12-09)
+
+Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief → system).
+
+## Overall status
+
+- `main` is in sync with GitHub, and the latest Vercel deploy is Ready.
+- **Migrations 0001–0018 have all been applied to production.** No migration is pending.
+- Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
+- The repo is **public** on GitHub. Never commit a secret.
+
+## Work by phase (summary, most recent first)
+
+| Topic | Main files |
+|---|---|
+| Motion/UX pass:<br>• pulse on success<br>• expand in place<br>• icon cross-fade<br>• rubber-band<br>• skeleton/spinner<br>• lesson buttons within reach | `src/lib/motion.ts`, `src/components/ui/index.tsx` (IconSwap, Expand), `globals.css` |
+| IDP:<br>• Core/Functional/Managerial tabs, one row per assessed competency<br>• status text when a row has no goal<br>• the height does not jump when switching tabs<br>• resume card shows the latest course's cover | `src/app/(app)/idp/IdpView.tsx` |
+| Employees cannot add/edit/delete goals; the system creates them from assigned courses | `src/server/course-assignment.ts` (`syncAssignedGoals`) |
+| Courses must be taken in sequence (prerequisites) | `src/server/course-prerequisites.ts`, migration 0018 |
+| Brand image on the login page | `src/components/auth/AuthFrame.tsx`, `public/login-brand.webp` |
+| In-app deadline reminders at 7 days and 1 day (via the keepalive cron) | `src/server/deadline-reminders.ts` |
+| Functional competencies by position | `src/server/assessed-competencies.ts`, `functional-sets.ts`, migration 0017 |
+| Real Pre/Post-tests, graded on the server; question bank | `src/server/course-test.ts`, `course-questions-admin.ts`, migration 0015 |
+| C Suite (level 6), grades/career path per the brief | migrations 0011, 0013 |
+| Rating labels per brief 1.2 | migration 0012 |
+| Demo data cleanup | migration 0014 |
+| Employee import/export (Excel + Google Sheet) with the brief's column names | `src/server/employee-import*.ts`, `src/components/admin/EmployeeImport.tsx` |
+| Course assignment from the assessment score (due in 30 days) | `src/server/course-assignment.ts`, migrations 0010, 0016 |
+| KPI removed | migration 0009 |
+| AI:<br>• reads PDFs (OCR)<br>• corrects loanwords in subtitles<br>• answers questions outside the course with an HR fallback reply<br>• real quiz | `src/server/study-ai.ts`, `pdf-text.ts`, `typhoon.ts`, `transcribe.ts` |
+| Subtitles: small text, on/off switch for viewers | `useCaptionsPref` (localStorage `1moby-captions`) |
+
+## Not done yet / possible next work
+
+1. **Question banks for each course.** No course has one yet; the system falls back to papers generated from the chapters. Work: Admin → LMS → the course → questions.
+2. **Functional sets for HR / PMO positions.** None yet; these positions fall back to `defaultFunctional`. Set them in Admin.
+3. **Click-test the save flows** that are not tested yet. They write to the database, so test on a local DB or with the owner's approval:
+   - submitting a test
+   - saving the question bank
+   - the AI draft
+   - the supervisor reminder button
+   - setting a position's functional set
+   - deadline reminders
+4. **Before real use:** set `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=false` on Vercel.
+5. **Later, if the owner asks:**
+   - email (mailer)
+   - SSO (OIDC; there is a slot in `.env.example`)
+   - assigning courses before the assessment
+   - auto-raising the expected level
+6. If the owner wants the lesson "Mark complete / Next" buttons back in their old place, they are in `src/app/(app)/lms/[courseId]/PlayerView.tsx`.
+
+## Gotchas found during development
+
+- **pdf.js** detaches the ArrayBuffer. Pass `bytes.slice()`.
+  - `@napi-rs/canvas` and `unpdf` must stay in `serverExternalPackages`.
+  - The canvas Linux binary is pulled in through `outputFileTracingIncludes` in `next.config.ts`.
+- **Typhoon OCR** (`typhoon-ocr-v1.5`) needs its own fixed prompt and settings: repetition_penalty 1.1, temperature 0.1, top_p 0.6.
+- **Vercel cron** routes check `CRON_SECRET`.
+- **A free Supabase project pauses after 7 days without use.** The keepalive cron prevents this.
+- **`git push` from Windows** sometimes fails once on the credential prompt. Retrying works.
