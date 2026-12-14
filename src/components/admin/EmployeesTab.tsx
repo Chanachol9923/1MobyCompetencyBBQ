@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Check, Download, FileDown, KeyRound, Lock, Pencil, Power, PowerOff, Plus, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Check, ChevronDown, Download, FileDown, KeyRound, Lock, Pencil, Power, PowerOff, Plus, Upload } from "lucide-react";
 import { Avatar, Button, Field, Input, Modal, Pill, Select, Textarea } from "@/components/ui";
 import {
   IconAction,
@@ -572,8 +572,8 @@ export function EmployeesTab({
             hint={
               draft.departmentId && draftDivisions.length
                 ? tt(
-                    "Press + to add every division they work in, at least one. The first one added is their main division.",
-                    "กด + เพื่อเพิ่มทุกแผนกที่ทำงานอยู่ อย่างน้อย 1 แผนก แผนกแรกที่เพิ่มคือแผนกหลัก",
+                    "Pick every division they work in, at least one. The first one picked is their main division.",
+                    "เลือกทุกแผนกที่ทำงานอยู่ได้หลายแผนก อย่างน้อย 1 แผนก แผนกแรกที่เลือกคือแผนกหลัก",
                   )
                 : undefined
             }
@@ -588,42 +588,14 @@ export function EmployeesTab({
                 )}
               />
             ) : (
-              <div role="group" aria-label={t("label.division")} className="flex flex-wrap gap-2">
-                {draftDivisions.map((v) => {
-                  const on = draft.divisionIds.includes(v.id);
-                  const main = draft.divisionIds[0] === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      onClick={() =>
-                        setDraft((d) => ({
-                          ...d,
-                          divisionIds: on ? d.divisionIds.filter((x) => x !== v.id) : [...d.divisionIds, v.id],
-                        }))
-                      }
-                      aria-label={on ? tt(`Remove ${v.name}`, `เอา ${v.name} ออก`) : tt(`Add ${v.name}`, `เพิ่ม ${v.name}`)}
-                      className={cn(
-                        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                        on
-                          ? "border-brand bg-brand font-medium text-white hover:bg-brand/90"
-                          : "border-dashed border-line-2 bg-white text-muted hover:border-brand hover:text-brand",
-                      )}
-                    >
-                      {on ? null : <Plus size={14} strokeWidth={2.5} />}
-                      {v.name}
-                      {main && draft.divisionIds.length > 1 ? (
-                        <span className="rounded-full bg-white/25 px-1.5 py-px text-[10px] font-bold">
-                          {tt("Main", "หลัก")}
-                        </span>
-                      ) : null}
-                      {on ? <X size={14} strokeWidth={2.5} className="opacity-80" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
+              <MultiSelect
+                label={t("label.division")}
+                options={draftDivisions}
+                value={draft.divisionIds}
+                onChange={(divisionIds) => setDraft((d) => ({ ...d, divisionIds }))}
+                placeholder={tt("Select divisions", "เลือกแผนก")}
+                firstTag={tt("Main", "หลัก")}
+              />
             )}
           </Step>
 
@@ -861,6 +833,104 @@ function Locked({ text }: { text: string }) {
     <div className="flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg border border-line bg-[#f1f3f5] px-3 text-sm text-muted">
       <Lock size={14} className="shrink-0" />
       {text}
+    </div>
+  );
+}
+
+/**
+ * A dropdown that looks like the other selects but takes several picks: the
+ * closed box lists what is picked, the open list has a checkbox per option.
+ * The first option picked is tagged (the main division).
+ */
+function MultiSelect({
+  label,
+  options,
+  value,
+  onChange,
+  placeholder,
+  firstTag,
+}: {
+  label: string;
+  options: { id: string; name: string }[];
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder: string;
+  firstTag: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+  const picked = value.map((id) => options.find((o) => o.id === id)?.name).filter(Boolean);
+
+  return (
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(e) => {
+        // Esc closes the list, not the whole dialog
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-sm outline-none transition-colors max-lg:min-h-11",
+          "focus:border-brand focus:ring-2 focus:ring-brand/20",
+          open ? "border-brand ring-2 ring-brand/20" : "border-line",
+        )}
+      >
+        <span className={cn("truncate", picked.length ? "text-ink" : "text-muted")}>
+          {picked.length ? picked.join(", ") : placeholder}
+        </span>
+        <ChevronDown size={16} className={cn("shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={label}
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-line bg-white py-1 shadow-lg"
+        >
+          {options.map((o) => {
+            const on = value.includes(o.id);
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="option"
+                aria-selected={on}
+                onClick={() => onChange(on ? value.filter((x) => x !== o.id) : [...value, o.id])}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink hover:bg-brand/5 focus:bg-brand/5 focus:outline-none"
+              >
+                <span
+                  className={cn(
+                    "grid size-4 shrink-0 place-items-center rounded border transition-colors",
+                    on ? "border-brand bg-brand text-white" : "border-line-2 bg-white",
+                  )}
+                >
+                  {on ? <Check size={12} strokeWidth={3} /> : null}
+                </span>
+                <span className="flex-1">{o.name}</span>
+                {value[0] === o.id && value.length > 1 ? <span className="text-[11px] text-muted">{firstTag}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -151,7 +151,7 @@ Signing in from a script on the localhost page:
   - A position carries its career role (`Position.jobRoleId`). Picking the position sets the role, and a mismatch is refused.
   - A supervisor sits on a higher career level. The only equal-level exception: a specialist-track person (Specialist, Specialist Lead, Expertise) under a management-track one.
   - The employee form is four numbered steps: Department → Divisions → Position → Reports to. A step that cannot be used yet stays visible as a grey locked box; nothing is hidden.
-  - Divisions are required: at least one of the department's divisions, no upper limit (table `EmployeeDivision`). The first one ticked is the main one and is also kept in `Employee.divisionId`.
+  - Divisions are required: at least one of the department's divisions, no upper limit, picked from a multi-select dropdown (table `EmployeeDivision`). The first one ticked is the main one and is also kept in `Employee.divisionId`.
   - Grade is not asked in the form. An existing grade stays as it is; the import can still set it. Business unit is not asked; it is saved as the department's name.
 - **Assessment cycles go by their dates** (`src/lib/cycle-phase.ts`): upcoming before `startsAt`, active through the end of `endsAt`, then ended. The stored `status` is not trusted.
   - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
