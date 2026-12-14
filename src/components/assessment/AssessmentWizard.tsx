@@ -451,11 +451,11 @@ function GroupStep({
 
   const intro =
     mode === "self"
-      ? tt("Rate yourself against the description of each level. The expected level for your career role is marked on the scale.",
-          "ให้คะแนนตนเองตามคำอธิบายของแต่ละระดับ ระดับที่คาดหวังของบทบาทสายอาชีพของคุณมีเครื่องหมายไว้บนสเกล",
+      ? tt("Pick the level that best describes you today. Open “What each level means” if unsure.",
+          "เลือกระดับที่ตรงกับตัวคุณตอนนี้มากที่สุด ถ้าไม่แน่ใจ กด “เกณฑ์แต่ละระดับ”",
         )
-      : tt(`Rate ${subjectName} against the expected level for their career role. This review is the official record.`,
-          `ให้คะแนน ${subjectName} เทียบกับระดับที่คาดหวังของบทบาทสายอาชีพ ผลนี้คือผลอย่างเป็นทางการ`,
+      : tt(`Pick the level that best describes ${subjectName} today. This review is the official record.`,
+          `เลือกระดับที่ตรงกับ ${subjectName} ตอนนี้มากที่สุด ผลนี้คือผลอย่างเป็นทางการ`,
         );
 
   return (
@@ -472,7 +472,8 @@ function GroupStep({
         </Pill>
       </div>
 
-      <div className="mt-5 space-y-5">
+      {/* one list, not a card per competency: lighter, and easier to scan */}
+      <Card className="mt-4 divide-y divide-line overflow-hidden p-0">
         {list.map((c, i) => (
           <CompetencyRatingCard
             key={c.id}
@@ -482,7 +483,7 @@ function GroupStep({
             onChange={(r) => onChange(c.id, r)}
           />
         ))}
-      </div>
+      </Card>
     </>
   );
 }
