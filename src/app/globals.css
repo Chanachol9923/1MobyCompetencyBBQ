@@ -461,6 +461,70 @@ video::cue {
   animation: streak-roll-out 0.3s ease-in both;
 }
 
+/* sunburst behind the big flame: soft rays, slowly turning */
+.streak-rays {
+  background: repeating-conic-gradient(from 0deg, var(--ray, rgba(255, 190, 60, 0.32)) 0deg 9deg, transparent 9deg 22.5deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 38%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 38%, transparent 68%);
+  animation: streak-spin 18s linear infinite;
+}
+@keyframes streak-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* the whole screen flashes when the fire catches */
+@keyframes streak-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.animate-streak-flash {
+  animation: streak-flash 0.7s ease-out both;
+}
+
+/* embers drifting up from a burning flame, forever */
+@keyframes streak-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -240px) scale(0.3); }
+}
+.animate-streak-rise {
+  animation: streak-rise var(--dur, 2.4s) ease-out var(--delay, 0s) infinite;
+}
+
+/* the comet tail behind the flying flame */
+@keyframes streak-trail {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.1); }
+}
+.animate-streak-trail {
+  animation: streak-trail 0.7s ease-out both;
+}
+
+/* the menu item lights up as the flame lands in it */
+@keyframes streak-glow {
+  0% { box-shadow: inset 0 0 0 0 rgba(255, 210, 63, 0); background-color: transparent; }
+  25% { box-shadow: inset 4px 0 0 0 #ffd23f, 0 0 28px 4px rgba(255, 160, 40, 0.55); background-color: rgba(255, 255, 255, 0.22); }
+  100% { box-shadow: inset 0 0 0 0 rgba(255, 210, 63, 0); background-color: transparent; }
+}
+.streak-glow {
+  animation: streak-glow 1.3s ease-out both;
+}
+
+/* the podium's cards rise into place when its ranking changes */
+@keyframes podium-rise {
+  0% { opacity: 0; transform: translateY(28px) scale(0.96); }
+  70% { opacity: 1; transform: translateY(-4px) scale(1.01); }
+  100% { opacity: 1; transform: none; }
+}
+.animate-podium-rise {
+  animation: podium-rise 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes podium-timer {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 /* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.

@@ -109,6 +109,7 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
   const { tt } = useT();
   const [step, setStep] = useState(0);
   const flyer = useRef<HTMLDivElement>(null);
+  const flameRef = useRef<HTMLDivElement>(null);
   const flown = useRef(false);
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const { before, after } = event;
@@ -128,20 +129,39 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
     return () => window.removeEventListener("keydown", onKey);
   }, [skip]);
 
-  // fly into the menu
+  // what the flame is made of right now
+  const material: "fire" | "ice" | "stone" | "spark" =
+    kind === "thaw-step" ? "ice"
+    : kind === "thaw" ? (step >= 2 ? "fire" : "ice")
+    : kind === "stone" ? (step >= 3 ? "fire" : step >= 2 ? "spark" : "stone")
+    : kind === "first" ? (step >= 3 ? "fire" : "spark")
+    : "fire";
+
+  // fly into the menu: a short wind-up, an arc with a comet tail, then the
+  // menu item lights up and sparks where the flame lands
   useEffect(() => {
     if (step < 4 || flown.current) return;
     flown.current = true;
     const el = flyer.current;
-    const finish = () => {
-      landStreakBadge();
-      window.setTimeout(onDone, 220);
-    };
+    const flame = flameRef.current;
     const target = [...document.querySelectorAll<HTMLElement>("[data-streak-target]")].find(
       (t) => t.getClientRects().length > 0 && t.getBoundingClientRect().width > 0,
     );
+    const land = () => {
+      landStreakBadge();
+      if (target && !reduced) {
+        const r = target.getBoundingClientRect();
+        landingBurst(r.left + r.width / 2, r.top + r.height / 2, material === "ice" ? ICE_COLORS : SPARK_COLORS);
+        const item = target.closest("a") ?? target;
+        item.classList.remove("streak-glow");
+        void item.offsetWidth; // restart the animation
+        item.classList.add("streak-glow");
+        window.setTimeout(() => item.classList.remove("streak-glow"), 1400);
+      }
+      window.setTimeout(onDone, 250);
+    };
     if (!el || reduced) {
-      window.setTimeout(finish, reduced ? 400 : 0);
+      window.setTimeout(land, reduced ? 400 : 0);
       return;
     }
     const from = el.getBoundingClientRect();
@@ -152,35 +172,59 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
       const to = target.getBoundingClientRect();
       const dx = to.left + to.width / 2 - fx;
       const dy = to.top + to.height / 2 - fy;
-      const s = Math.max(0.08, 22 / from.height);
+      const s = Math.max(0.06, 26 / from.height);
       frames = [
-        { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: `translate(${dx * 0.12}px, ${-40}px) scale(1.08)`, opacity: 1, offset: 0.18 },
-        { transform: `translate(${dx * 0.6}px, ${dy * 0.45 - 60}px) scale(0.5)`, opacity: 1, offset: 0.6 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0.85 },
+        { transform: "translate(0,0) scale(1) rotate(0deg)", offset: 0 },
+        { transform: "translate(0,-26px) scale(1.12) rotate(0deg)", offset: 0.16, easing: "cubic-bezier(.5,0,.6,1)" },
+        { transform: `translate(${dx * 0.35}px, ${Math.min(dy, 0) * 0.4 - 150}px) scale(0.62) rotate(-10deg)`, offset: 0.52, easing: "cubic-bezier(.4,0,.6,1)" },
+        { transform: `translate(${dx * 0.85}px, ${dy - 30}px) scale(${s * 1.6}) rotate(-4deg)`, offset: 0.88 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(0deg)`, offset: 1 },
       ];
     } else {
       frames = [
         { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: "translate(0,-160px) scale(0.2)", opacity: 0 },
+        { transform: "translate(0,-220px) scale(0.2)", opacity: 0 },
       ];
     }
-    const anim = el.animate(frames, { duration: 850, easing: "cubic-bezier(.45,.05,.35,1)", fill: "forwards" });
-    anim.onfinish = finish;
-  }, [step, onDone, reduced]);
+    const anim = el.animate(frames, { duration: 1450, fill: "forwards" });
+
+    // the tail: embers dropped where the flame passes
+    const colors = material === "ice" ? ICE_COLORS : SPARK_COLORS;
+    let raf = 0;
+    let lastDrop = 0;
+    let i = 0;
+    const tick = (t: number) => {
+      if (flame && t - lastDrop > 22) {
+        lastDrop = t;
+        const r = flame.getBoundingClientRect();
+        const jitter = r.width * 0.18;
+        spawnFixed(
+          "animate-streak-trail rounded-full",
+          {
+            left: `${r.left + r.width / 2 + (Math.random() - 0.5) * jitter}px`,
+            top: `${r.top + r.height * 0.6 + (Math.random() - 0.5) * jitter}px`,
+            width: `${Math.max(6, r.width * 0.16)}px`,
+            height: `${Math.max(6, r.width * 0.16)}px`,
+            background: colors[i++ % colors.length],
+            boxShadow: `0 0 12px ${colors[0]}`,
+          },
+          750,
+        );
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    anim.onfinish = () => {
+      cancelAnimationFrame(raf);
+      el.style.opacity = "0";
+      land();
+    };
+  }, [step, onDone, reduced, material]);
 
   const cracked = step >= 1;
   const broken = step >= 2;
   const lit = step >= 3;
   const flying = step >= 4;
-
-  // what the flame is made of right now
-  const material: "fire" | "ice" | "stone" | "spark" =
-    kind === "thaw-step" ? "ice"
-    : kind === "thaw" ? (broken ? "fire" : "ice")
-    : kind === "stone" ? (lit ? "fire" : broken ? "spark" : "stone")
-    : kind === "first" ? (lit ? "fire" : "spark")
-    : "fire";
 
   const number =
     kind === "continue" ? (lit ? after.days : before.days)
@@ -190,7 +234,13 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
     : lit ? 1 : broken ? 0 : before.lost;
 
   const numberColor =
-    material === "ice" ? "text-[#3ea6f5]" : material === "stone" ? "text-[#78716c]" : material === "spark" ? "text-line-2" : "text-[#ff5a00]";
+    material === "ice"
+      ? "bg-gradient-to-b from-white via-[#bfe6ff] to-[#3ea6f5] [filter:drop-shadow(0_4px_0_rgba(20,80,140,.45))]"
+      : material === "stone"
+        ? "bg-gradient-to-b from-[#e7e5e4] to-[#78716c] [filter:drop-shadow(0_4px_0_rgba(40,30,20,.5))]"
+        : material === "spark"
+          ? "bg-gradient-to-b from-white/70 to-white/30"
+          : "bg-gradient-to-b from-[#fff3a6] via-[#ffaa1f] to-[#ff4d00] [filter:drop-shadow(0_5px_0_rgba(140,40,0,.45))]";
 
   // how a frozen fire introduces itself: fresh ice, or a repair under way
   const frozenIntro = (): [string, string] => {
@@ -236,36 +286,65 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
       aria-modal="true"
       aria-label={text[0]}
       onClick={skip}
-      className={cn(
-        "fixed inset-0 z-[100] grid cursor-pointer place-items-center bg-[#1b1208]/55 backdrop-blur-[3px] transition-opacity duration-500",
-        flying ? "pointer-events-none opacity-0" : "animate-backdrop",
-      )}
-      style={flying ? { transitionDelay: "150ms" } : undefined}
+      className={cn("fixed inset-0 z-[100] grid cursor-pointer place-items-center overflow-hidden", flying && "pointer-events-none")}
     >
-      <div className="flex flex-col items-center px-6 text-center">
+      {/* the dark stage fades on its own, so the flying flame stays visible */}
+      <div
+        className={cn(
+          "absolute inset-0 backdrop-blur-[4px] transition-opacity duration-700",
+          material === "ice"
+            ? "bg-[radial-gradient(circle_at_50%_40%,rgba(30,70,110,.72),rgba(6,16,28,.88))]"
+            : material === "stone"
+              ? "bg-[radial-gradient(circle_at_50%_40%,rgba(60,55,50,.75),rgba(12,10,9,.9))]"
+              : "bg-[radial-gradient(circle_at_50%_40%,rgba(120,45,0,.7),rgba(20,8,2,.9))]",
+          flying ? "opacity-0" : "animate-backdrop",
+        )}
+      />
+      {lit ? <div key="flash" className="animate-streak-flash pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(255,236,170,.95),rgba(255,150,40,.35)_40%,transparent_70%)]" /> : null}
+
+      <div className="relative flex flex-col items-center px-6 text-center">
+        {/* sunburst */}
+        <div
+          className={cn(
+            "streak-rays pointer-events-none absolute left-1/2 top-[150px] -ml-[340px] -mt-[340px] size-[680px] rounded-full transition-opacity duration-500",
+            flying && "opacity-0",
+          )}
+          style={
+            {
+              "--ray":
+                material === "ice" ? "rgba(160,220,255,.28)" : material === "stone" ? "rgba(214,211,209,.12)" : material === "spark" ? "rgba(255,190,60,.12)" : "rgba(255,190,60,.34)",
+            } as CSSProperties
+          }
+        />
+
         {/* the flame and its number travel together */}
-        <div ref={flyer} className="flex flex-col items-center will-change-transform">
-          <div className="relative grid size-44 place-items-center">
+        <div ref={flyer} className="relative flex flex-col items-center will-change-transform">
+          <div ref={flameRef} className="relative grid size-[300px] place-items-center">
             {/* glow behind */}
             <span
               className={cn(
-                "absolute inset-4 rounded-full blur-2xl transition-colors duration-500",
-                material === "fire" ? "bg-[#ff8a1f]/45" : material === "ice" ? "bg-[#7cc8ff]/40" : "bg-white/10",
+                "absolute inset-10 rounded-full blur-3xl transition-colors duration-500",
+                material === "fire" ? "bg-[#ff8a1f]/60" : material === "ice" ? "bg-[#7cc8ff]/50" : "bg-white/10",
               )}
             />
+            {material === "fire" && !flying ? <Embers /> : null}
             <Flame kind={kind} material={material} cracked={cracked} broken={broken} lit={lit} />
-            {lit ? <Burst key="burst" /> : null}
+            {lit ? <Burst key="burst" scale={1.8} /> : null}
             {kind === "thaw" && broken ? <Shards /> : null}
             {kind === "thaw-step" && broken ? <Drips /> : null}
             {kind === "stone" && broken ? <Chunks /> : null}
           </div>
-          <RollingNumber value={number} className={cn("-mt-1 text-6xl font-black tabular-nums drop-shadow-[0_2px_0_rgba(0,0,0,.08)]", numberColor)} />
-          <span className="mt-0.5 text-sm font-bold uppercase tracking-[0.2em] text-white/80">{tt("day streak", "วันต่อเนื่อง")}</span>
+          <RollingNumber
+            value={number}
+            className="-my-6 text-[112px] font-black tabular-nums"
+            ink={cn("bg-clip-text px-[0.06em] text-transparent", numberColor)}
+          />
+          <span className="mt-1 text-base font-black uppercase tracking-[0.3em] text-white/85">{tt("day streak", "วันต่อเนื่อง")}</span>
         </div>
 
-        <div className={cn("mt-5 transition-opacity duration-200", flying && "opacity-0")}>
-          <p key={text[0]} className="animate-fade-up text-2xl font-bold text-white">{text[0]}</p>
-          <p key={text[1]} className="animate-fade-up mx-auto mt-1.5 max-w-sm text-sm text-white/80">{text[1]}</p>
+        <div className={cn("mt-6 transition-opacity duration-200", flying && "opacity-0")}>
+          <p key={text[0]} className="animate-fade-up text-3xl font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.4)] sm:text-4xl">{text[0]}</p>
+          <p key={text[1]} className="animate-fade-up mx-auto mt-2 max-w-md text-base text-white/85">{text[1]}</p>
           {kind === "thaw" || kind === "thaw-step" ? (
             <ThawPips
               need={before.thaw?.need ?? 1}
@@ -295,7 +374,7 @@ function Flame({
   broken: boolean;
   lit: boolean;
 }) {
-  const size = 104;
+  const size = 168;
   return (
     <div className="relative grid place-items-center" style={{ width: size * 1.3, height: size * 1.4 }}>
       {/* ice, part-melted: cracks, then thins and drips — the fire stays inside */}
@@ -342,8 +421,8 @@ function Flame({
       {/* a spark waiting to catch */}
       {material === "spark" ? (
         <span className="animate-streak-pop absolute bottom-[22%] grid place-items-center">
-          <span className="absolute size-8 animate-ping rounded-full bg-[#ffb02e]/40" />
-          <span className="size-4 rounded-full bg-gradient-to-b from-[#fff3a6] to-[#ff8a1f] shadow-[0_0_18px_6px_rgba(255,138,31,.55)]" />
+          <span className="absolute size-14 animate-ping rounded-full bg-[#ffb02e]/40" />
+          <span className="size-6 rounded-full bg-gradient-to-b from-[#fff3a6] to-[#ff8a1f] shadow-[0_0_18px_6px_rgba(255,138,31,.55)]" />
         </span>
       ) : null}
 
@@ -392,6 +471,78 @@ function Cracks({ color, count = 4 }: { color: string; count?: number }) {
 }
 
 const SPARK_COLORS = ["#ffd23f", "#ff8a1f", "#ff5a00", "#fff3a6"];
+const ICE_COLORS = ["#ffffff", "#bfe6ff", "#7cc8ff", "#e6f7ff"];
+
+/** a short-lived element on top of everything, outside React (the tail, the landing) */
+function spawnFixed(className: string, style: Record<string, string>, ms: number) {
+  const el = document.createElement("span");
+  el.className = `pointer-events-none fixed z-[110] ${className}`;
+  Object.assign(el.style, style);
+  for (const [k, v] of Object.entries(style)) if (k.startsWith("--")) el.style.setProperty(k, v);
+  document.body.appendChild(el);
+  window.setTimeout(() => el.remove(), ms);
+}
+
+/** sparks and a ring where the flame lands in the menu */
+function landingBurst(x: number, y: number, colors: string[]) {
+  spawnFixed(
+    "animate-streak-ring rounded-full border-[3px]",
+    { left: `${x - 28}px`, top: `${y - 28}px`, width: "56px", height: "56px", borderColor: colors[0] },
+    900,
+  );
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const d = 34 + (i % 3) * 12;
+    spawnFixed(
+      "animate-streak-spark rounded-full",
+      {
+        left: `${x}px`,
+        top: `${y}px`,
+        width: "6px",
+        height: "6px",
+        background: colors[i % colors.length],
+        boxShadow: `0 0 8px ${colors[i % colors.length]}`,
+        "--dx": `${Math.cos(a) * d}px`,
+        "--dy": `${Math.sin(a) * d}px`,
+      },
+      900,
+    );
+  }
+}
+
+/** embers drifting up off a burning flame */
+function Embers() {
+  const embers = Array.from({ length: 16 }, (_, i) => ({
+    left: `${30 + ((i * 37) % 40)}%`,
+    dx: `${((i * 53) % 60) - 30}px`,
+    size: 4 + (i % 3) * 2,
+    delay: `${(i * 0.17) % 2.4}s`,
+    dur: `${2 + (i % 4) * 0.35}s`,
+    color: SPARK_COLORS[i % SPARK_COLORS.length],
+  }));
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      {embers.map((e, i) => (
+        <span
+          key={i}
+          className="animate-streak-rise absolute bottom-[28%] rounded-full"
+          style={
+            {
+              left: e.left,
+              width: e.size,
+              height: e.size,
+              background: e.color,
+              boxShadow: `0 0 10px ${e.color}`,
+              "--dx": e.dx,
+              "--delay": e.delay,
+              "--dur": e.dur,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
 
 /** a ring of light and sparks flying out; `scale` shrinks it for small flames */
 export function Burst({ scale = 1 }: { scale?: number }) {
@@ -438,13 +589,13 @@ export function Burst({ scale = 1 }: { scale?: number }) {
 function Shards() {
   const shards = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2 + 0.3;
-    const dist = 95 + (i % 3) * 30;
+    const dist = 150 + (i % 3) * 45;
     return {
       dx: `${Math.cos(a) * dist}px`,
       dy: `${Math.sin(a) * dist + 30}px`,
       rot: `${(i % 2 ? 1 : -1) * (120 + i * 25)}deg`,
-      w: 14 + (i % 3) * 8,
-      h: 18 + (i % 4) * 7,
+      w: 22 + (i % 3) * 12,
+      h: 28 + (i % 4) * 10,
       clip: i % 3 === 0 ? "polygon(50% 0,100% 100%,0 80%)" : i % 3 === 1 ? "polygon(0 0,100% 30%,40% 100%)" : "polygon(20% 0,100% 50%,60% 100%,0 60%)",
     };
   });
@@ -479,7 +630,7 @@ function Chunks() {
     top: `${22 + Math.floor(i / 5) * 30 + (i % 2) * 8}%`,
     dx: `${(i % 5 - 2) * 26}px`,
     rot: `${(i % 2 ? 1 : -1) * (60 + i * 18)}deg`,
-    size: 16 + (i % 3) * 7,
+    size: 26 + (i % 3) * 11,
     delay: `${(i % 4) * 0.05}s`,
     clip: i % 2 ? "polygon(10% 0,100% 20%,85% 100%,0 75%)" : "polygon(0 15%,70% 0,100% 70%,25% 100%)",
   }));
@@ -551,7 +702,7 @@ function ThawPips({ need, done }: { need: number; done: number }) {
 }
 
 /** a number that rolls to its next value, up when it grows, down when it drops */
-function RollingNumber({ value, className }: { value: number; className?: string }) {
+function RollingNumber({ value, className, ink }: { value: number; className?: string; ink?: string }) {
   const [shown, setShown] = useState({ cur: value, prev: null as number | null, n: 0 });
   useEffect(() => {
     setShown((s) => (s.cur === value ? s : { cur: value, prev: s.cur, n: s.n + 1 }));
@@ -559,13 +710,13 @@ function RollingNumber({ value, className }: { value: number; className?: string
   const up = shown.prev === null || shown.cur >= shown.prev;
   const dir = { "--from": up ? "100%" : "-100%", "--to": up ? "-100%" : "100%" } as CSSProperties;
   return (
-    <span className={cn("relative inline-grid overflow-hidden leading-none", className)} style={{ paddingBlock: "0.08em" }}>
+    <span className={cn("relative inline-grid overflow-hidden leading-none", className)} style={{ paddingBlock: "0.2em", lineHeight: 1 }}>
       {shown.prev !== null ? (
-        <span key={`o${shown.n}`} className="animate-streak-roll-out col-start-1 row-start-1" style={dir}>
+        <span key={`o${shown.n}`} className={cn("animate-streak-roll-out col-start-1 row-start-1", ink)} style={dir}>
           {shown.prev}
         </span>
       ) : null}
-      <span key={`i${shown.n}`} className={cn("col-start-1 row-start-1", shown.n > 0 && "animate-streak-roll-in")} style={dir}>
+      <span key={`i${shown.n}`} className={cn("col-start-1 row-start-1", ink, shown.n > 0 && "animate-streak-roll-in")} style={dir}>
         {shown.cur}
       </span>
     </span>
