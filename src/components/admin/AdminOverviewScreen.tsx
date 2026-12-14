@@ -369,8 +369,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     <InfoTip
                       align="left"
                       text={tt(
-                        "How much of this person's assessment is scored in the current cycle: the share of the competencies they are assessed on that have a score. The supervisor's score counts; their own self-score stands in until the supervisor reviews.",
-                        "การประเมินของคนนี้ในรอบปัจจุบันมีคะแนนแล้วกี่เปอร์เซ็นต์ คิดจากสมรรถนะที่ต้องประเมินทั้งหมด ว่ามีคะแนนแล้วกี่ข้อ ใช้คะแนนของหัวหน้าเป็นหลัก ถ้าหัวหน้ายังไม่ประเมิน จะใช้คะแนนประเมินตนเองแทนไปก่อน",
+                        "How much of this person's supervisor review is done in the current cycle: the share of the competencies they are assessed on that the supervisor has scored. Self-assessment scores are not counted here.",
+                        "หัวหน้าประเมินคนนี้ในรอบปัจจุบันไปแล้วกี่เปอร์เซ็นต์ คิดจากสมรรถนะที่ต้องประเมินทั้งหมด ว่าหัวหน้าให้คะแนนแล้วกี่ข้อ ไม่นับคะแนนประเมินตนเอง",
                       )}
                     />
                   </Th>
@@ -378,8 +378,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     {tt("Skill index", "ดัชนีสมรรถนะ")}
                     <InfoTip
                       text={tt(
-                        "The average score (1-5) across the competencies scored so far, using the same rule: the supervisor's score, or the self-score until the review.",
-                        "คะแนนเฉลี่ย (1–5) ของสมรรถนะที่มีคะแนนแล้ว ใช้คะแนนของหัวหน้าเป็นหลัก ถ้าหัวหน้ายังไม่ประเมิน จะใช้คะแนนประเมินตนเองแทน",
+                        "The average of the supervisor's scores so far, on the brief's 1–4 rating scale (4 Exceeds, 3 Meets, 2 Needs Improvement, 1 Unacceptable). Self-assessment scores are not counted; it shows — until the supervisor has scored.",
+                        "คะแนนเฉลี่ยที่หัวหน้าให้ ตามเกณฑ์ 1–4 ของโจทย์ (4 เกินความคาดหวัง, 3 ตามมาตรฐาน, 2 ต้องพัฒนา, 1 ต่ำกว่ามาตรฐาน) ไม่นับคะแนนประเมินตนเอง ถ้าหัวหน้ายังไม่ประเมินจะแสดง —",
                       )}
                     />
                   </Th>

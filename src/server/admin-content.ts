@@ -1095,10 +1095,9 @@ async function loadWorkforce(cycleId: string | null, rulesIn?: AssessmentRules) 
     const scores = scoresBySubject.get(e.id);
     const values: number[] = [];
     for (const competencyId of assessed.keys()) {
-      // the supervisor's score is the one that counts; the self score stands in
-      // only until the review happens — the same rule as the gap engine
-      const score =
-        scores?.manager.get(competencyId) ?? scores?.self.get(competencyId) ?? null;
+      // the admin's staff table shows the supervisor's scores only: a self
+      // score is the employee's own view and is not shown here
+      const score = scores?.manager.get(competencyId) ?? null;
       if (score !== null) values.push(score);
     }
     const skillIndex = values.length
