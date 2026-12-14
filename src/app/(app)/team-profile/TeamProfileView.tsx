@@ -48,7 +48,7 @@ import {
 } from "@/components/profile/gap";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
-import { initials } from "@/lib/utils";
+import { cn, initials } from "@/lib/utils";
 import {
   deleteGoalAction,
   saveCoachingNoteAction,
@@ -403,79 +403,108 @@ export function TeamProfileView({
         </Card>
       </div>
 
-      {/* ------------------------------------ group selector + distribution */}
-      <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-[240px_1fr]">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
-          {groupChoices.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setGroup(g)}
-              className={`min-h-[86px] flex-1 rounded-xl px-3 py-4 text-xl font-bold transition-colors ${
-                activeGroup === g
-                  ? "bg-ink text-white"
-                  : "bg-surface text-muted hover:text-ink"
-              }`}
-            >
-              {groupLabel(g)}
-            </button>
-          ))}
+      {/* ------------------- one panel per competency group: tabs on top, the
+          distribution and the heat map inside, so the choice clearly drives both */}
+      <section className="mt-6">
+        <h2 className="text-2xl font-bold text-ink lg:text-[32px]">
+          {tt("Team competency heat map", "ฮีตแมปสมรรถนะของทีม")}
+        </h2>
+        <p className="mt-1 mb-4 text-sm text-muted">
+          {tt(
+            "Pick a competency group. The chart and the heat map below both show that group.",
+            "เลือกกลุ่มสมรรถนะ กราฟและฮีตแมปด้านล่างจะแสดงเฉพาะกลุ่มที่เลือก",
+          )}
+        </p>
+
+        <div
+          role="tablist"
+          aria-label={tt("Competency group", "กลุ่มสมรรถนะ")}
+          className="relative z-10 -mb-px flex gap-1 overflow-x-auto"
+        >
+          {groupChoices.map((g) => {
+            const active = activeGroup === g;
+            const count = competencies.filter((c) => c.group === g).length;
+            return (
+              <button
+                key={g}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setGroup(g)}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 rounded-t-xl border px-5 py-3 text-sm font-bold transition-colors",
+                  active
+                    ? "border-line border-b-white bg-white text-ink"
+                    : "border-transparent bg-surface text-muted hover:bg-line/40 hover:text-ink",
+                )}
+              >
+                {active ? <span className="size-2 rounded-full bg-brand" aria-hidden /> : null}
+                {groupLabel(g)}
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-px text-[11px] font-semibold",
+                    active ? "bg-brand/10 text-brand" : "bg-white text-muted",
+                  )}
+                >
+                  {tt(`${count} competencies`, `${count} สมรรถนะ`)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-col items-center gap-6 rounded-xl bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_35%,#006bff_100%)] p-6 sm:flex-row sm:justify-around">
-          <Donut
-            data={distribution}
-            total={rated}
-            totalLabel={tt("Total", "ทั้งหมด")}
-            size={175}
-            dark
-          />
-          <div className="w-full max-w-[260px]">
-            <p className="mb-3 text-base font-bold text-white">
-              {tt("Performance distribution", "การกระจายผลงาน")}
-            </p>
-            <DonutLegend data={distribution} dark />
-            <p className="mt-3 text-[11px] text-white/70">
-              {tt(
-                `${rated} of ${members.length} scored on ${groupLabel(activeGroup)}`,
-                `${rated} จาก ${members.length} คน มีคะแนนในกลุ่ม ${groupLabel(activeGroup)}`,
+        <div role="tabpanel" className="rounded-2xl rounded-tl-none border border-line bg-white p-4 sm:p-5">
+          {/* how the team spreads on this group */}
+          <div className="flex flex-col items-center gap-5 rounded-xl bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_35%,#006bff_100%)] p-5 sm:flex-row sm:gap-10">
+            <Donut
+              data={distribution}
+              total={rated}
+              totalLabel={tt("Total", "ทั้งหมด")}
+              size={140}
+              dark
+            />
+            <div className="w-full max-w-[300px]">
+              <p className="mb-3 text-base font-bold text-white">
+                {tt(
+                  `Performance distribution · ${groupLabel(activeGroup)}`,
+                  `การกระจายผลงาน · ${groupLabel(activeGroup)}`,
+                )}
+              </p>
+              <DonutLegend data={distribution} dark />
+              <p className="mt-3 text-[11px] text-white/70">
+                {tt(
+                  `${rated} of ${members.length} scored on ${groupLabel(activeGroup)}`,
+                  `${rated} จาก ${members.length} คน มีคะแนนในกลุ่ม ${groupLabel(activeGroup)}`,
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* who scores what on this group */}
+          <div className="mt-5">
+            <HeatMapTable
+              members={members}
+              competencies={groupCompetencies}
+              scoreOf={(id, cid) =>
+                members.find((m) => m.id === id)?.cells[cid]?.score ?? null
+              }
+              expectedOf={(id, cid) =>
+                members.find((m) => m.id === id)?.cells[cid]?.expected ?? null
+              }
+              selectedId={selected.id}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setNote(null);
+                setError(null);
+              }}
+            />
+            <p className="mt-3 text-xs text-muted">
+              {tt("Select someone to see their details below. N/A means their role is not assessed on that competency.",
+                "เลือกสมาชิกเพื่อดูรายละเอียดด้านล่าง “ไม่ประเมิน” หมายถึงบทบาทของคนนั้นไม่ได้ประเมินสมรรถนะนี้",
               )}
             </p>
           </div>
         </div>
-      </div>
-
-      {/* -------------------------------------------------------- heat map */}
-      <section className="mt-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-ink lg:text-[32px]">
-            {tt("Team competency heat map", "ฮีตแมปสมรรถนะของทีม")}
-          </h2>
-          <Pill tone="brand">{groupLabel(activeGroup)}</Pill>
-        </div>
-        <Card className="p-4">
-          <HeatMapTable
-            members={members}
-            competencies={groupCompetencies}
-            scoreOf={(id, cid) =>
-              members.find((m) => m.id === id)?.cells[cid]?.score ?? null
-            }
-            expectedOf={(id, cid) =>
-              members.find((m) => m.id === id)?.cells[cid]?.expected ?? null
-            }
-            selectedId={selected.id}
-            onSelect={(id) => {
-              setSelectedId(id);
-              setNote(null);
-              setError(null);
-            }}
-          />
-          <p className="mt-3 text-xs text-muted">
-            {tt("Select someone to see their details below. N/A means their role is not assessed on that competency.",
-              "เลือกสมาชิกเพื่อดูรายละเอียดด้านล่าง “ไม่ประเมิน” หมายถึงบทบาทของคนนั้นไม่ได้ประเมินสมรรถนะนี้",
-            )}
-          </p>
-        </Card>
       </section>
 
       {/* ----------------------------------------------- selected employee */}
