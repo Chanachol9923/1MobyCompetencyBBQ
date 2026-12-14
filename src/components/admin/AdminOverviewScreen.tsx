@@ -20,6 +20,7 @@ import { Card, CardHeader, Modal, PageHeading, Pill, Progress } from "@/componen
 import { Donut, DonutLegend, type DonutSlice } from "@/components/charts";
 import {
   IconAction,
+  InfoTip,
   SearchInput,
   TableWrap,
   Td,
@@ -363,8 +364,25 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
               <thead>
                 <tr className="border-y border-line/70 bg-white">
                   <Th>{t("label.employee")}</Th>
-                  <Th className="w-48">{tt("Progress", "ความคืบหน้า")}</Th>
-                  <Th>{tt("Skill index", "ดัชนีสมรรถนะ")}</Th>
+                  <Th className="w-48">
+                    {tt("Progress", "ความคืบหน้า")}
+                    <InfoTip
+                      align="left"
+                      text={tt(
+                        "How much of this person's assessment is scored in the current cycle: the share of the competencies they are assessed on that have a score. The supervisor's score counts; their own self-score stands in until the supervisor reviews.",
+                        "การประเมินของคนนี้ในรอบปัจจุบันมีคะแนนแล้วกี่เปอร์เซ็นต์ คิดจากสมรรถนะที่ต้องประเมินทั้งหมด ว่ามีคะแนนแล้วกี่ข้อ ใช้คะแนนของหัวหน้าเป็นหลัก ถ้าหัวหน้ายังไม่ประเมิน จะใช้คะแนนประเมินตนเองแทนไปก่อน",
+                      )}
+                    />
+                  </Th>
+                  <Th>
+                    {tt("Skill index", "ดัชนีสมรรถนะ")}
+                    <InfoTip
+                      text={tt(
+                        "The average score (1-5) across the competencies scored so far, using the same rule: the supervisor's score, or the self-score until the review.",
+                        "คะแนนเฉลี่ย (1–5) ของสมรรถนะที่มีคะแนนแล้ว ใช้คะแนนของหัวหน้าเป็นหลัก ถ้าหัวหน้ายังไม่ประเมิน จะใช้คะแนนประเมินตนเองแทน",
+                      )}
+                    />
+                  </Th>
                   <Th>{t("label.department")}</Th>
                   <Th className="text-right">{t("label.actions")}</Th>
                 </tr>
@@ -587,7 +605,6 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 [t("label.nickname"), detail.nickname ?? "—"],
                 [t("label.email"), detail.email],
                 [t("label.role"), detail.jobRoleName],
-                [t("label.grade"), detail.grade ?? "—"],
                 [t("label.businessUnit"), detail.businessUnit ?? "—"],
                 [t("label.department"), detail.departmentName ?? "—"],
                 [t("label.division"), detail.divisionName ?? "—"],

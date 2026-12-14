@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Info, Search } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { AnimatedNumber, Card, Input, ResponsiveTable } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -87,6 +87,37 @@ export function TableWrap({
     >
       {children}
     </ResponsiveTable>
+  );
+}
+
+/**
+ * A small "i" that explains a column or a number. Hover or focus it to read
+ * the text; it works by keyboard and screen readers read the text as its label.
+ */
+export function InfoTip({ text, align = "center" }: { text: string; align?: "center" | "left" | "right" }) {
+  return (
+    <span className="group/tip relative ml-1 inline-flex align-middle normal-case tracking-normal">
+      <span
+        tabIndex={0}
+        role="img"
+        aria-label={text}
+        className="grid size-4 cursor-help place-items-center rounded-full text-muted outline-none hover:text-brand focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-brand/30"
+      >
+        <Info size={13} />
+      </span>
+      <span
+        role="tooltip"
+        className={cn(
+          "pointer-events-none invisible absolute top-full z-30 mt-1.5 w-64 whitespace-normal rounded-lg bg-ink px-3 py-2 text-left text-xs font-normal leading-relaxed text-white opacity-0 shadow-lg transition-opacity duration-150",
+          "group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100",
+          align === "center" && "left-1/2 -translate-x-1/2",
+          align === "left" && "left-0",
+          align === "right" && "right-0",
+        )}
+      >
+        {text}
+      </span>
+    </span>
   );
 }
 
