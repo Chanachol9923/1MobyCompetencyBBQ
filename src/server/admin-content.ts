@@ -65,7 +65,7 @@ import { enqueueTranscript, recheckTranscripts } from "@/server/transcribe";
 import { kickTranscription } from "@/server/transcript-kick";
 import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
-import { canSupervise, gradeOptions, supervisorProblem } from "@/lib/org-rules";
+import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
@@ -1617,6 +1617,7 @@ export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
           jobRole: { select: { name: true, level: true } },
           department: { select: { id: true, name: true } },
           division: { select: { id: true, name: true } },
+          divisions: { orderBy: { createdAt: "asc" }, select: { division: { select: { id: true, name: true } } } },
           position: { select: { id: true, name: true } },
           _count: { select: { reports: true } },
         },
@@ -1693,6 +1694,11 @@ export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
     departmentName: e.department?.name ?? null,
     divisionId: e.division?.id ?? null,
     divisionName: e.division?.name ?? null,
+    // the primary division first, then the rest in the order they were added
+    divisions: [
+      ...(e.division ? [e.division] : []),
+      ...e.divisions.map((x) => x.division).filter((x) => x.id !== e.division?.id),
+    ],
     positionId: e.position?.id ?? null,
     positionName: e.position?.name ?? null,
     managerId: e.managerId,
@@ -1761,12 +1767,12 @@ const employeeFields = z.object({
   name: shortText,
   nickname: z.string().trim().max(60).optional().default(""),
   email: z.string().trim().email().max(160),
-  grade: z.string().trim().max(20).optional().default(""),
   businessUnit: z.string().trim().max(120).optional().default(""),
   remark: longText,
   jobRoleId: idSchema,
   departmentId: z.string().max(64).optional().default(""),
-  divisionId: z.string().max(64).optional().default(""),
+  /** one or more divisions of the department; the first is the primary one */
+  divisionIds: z.array(z.string().max(64)).max(200).optional().default([]),
   positionId: z.string().max(64).optional().default(""),
   managerId: z.string().max(64).optional().default(""),
 });
@@ -1797,17 +1803,16 @@ async function validateEmployeeShape(
   d: z.infer<typeof employeeFields>,
   employeeId: string | null,
 ): Promise<{ ok: false; error: Bilingual } | { ok: true }> {
-  const [jobRole, division, position, manager, reports] = await Promise.all([
+  const divisionIds = [...new Set(d.divisionIds.filter(Boolean))];
+  const [jobRole, divisions, departmentDivisions, position, manager, reports] = await Promise.all([
     db.jobRole.findUnique({
       where: { id: d.jobRoleId },
-      select: { id: true, key: true, levelRank: true, name: true, gradeFrom: true, gradeTo: true },
+      select: { id: true, key: true, levelRank: true, name: true },
     }),
-    d.divisionId
-      ? db.division.findUnique({
-          where: { id: d.divisionId },
-          select: { departmentId: true, name: true },
-        })
-      : Promise.resolve(null),
+    divisionIds.length
+      ? db.division.findMany({ where: { id: { in: divisionIds } }, select: { departmentId: true, name: true } })
+      : Promise.resolve([]),
+    d.departmentId ? db.division.count({ where: { departmentId: d.departmentId } }) : Promise.resolve(0),
     d.positionId
       ? db.position.findUnique({
           where: { id: d.positionId },
@@ -1828,16 +1833,27 @@ async function validateEmployeeShape(
         })
       : Promise.resolve([]),
   ]);
-  // the form walks department → position → grade; every step below depends on the one above
+  // the form walks department → divisions → position → supervisor; each step depends on the one above
   if (!d.departmentId) return fail("Pick a department.", "กรุณาเลือกฝ่าย");
+  if (!departmentDivisions) {
+    return fail(
+      "This department has no divisions yet. Add one in the Divisions tab first.",
+      "ฝ่ายนี้ยังไม่มีแผนก กรุณาเพิ่มแผนกที่แท็บแผนกก่อน",
+    );
+  }
+  if (!divisionIds.length) return fail("Pick at least one division.", "กรุณาเลือกแผนกอย่างน้อย 1 แผนก");
+  if (divisions.length !== divisionIds.length) {
+    return fail("One of the divisions no longer exists.", "มีแผนกที่เลือกไว้ถูกลบไปแล้ว");
+  }
   if (!d.positionId || !position) return fail("Pick a position.", "กรุณาเลือกตำแหน่ง");
   if (!jobRole) {
     return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
   }
-  if (division && d.departmentId && division.departmentId !== d.departmentId) {
+  const stray = divisions.find((v) => v.departmentId !== d.departmentId);
+  if (stray) {
     return fail(
-      `"${division.name}" is not a division of the department you picked.`,
-      `"${division.name}" ไม่ได้อยู่ภายใต้ฝ่ายที่คุณเลือก`,
+      `"${stray.name}" is not a division of the department you picked.`,
+      `"${stray.name}" ไม่ได้อยู่ภายใต้ฝ่ายที่คุณเลือก`,
     );
   }
   if (position && d.departmentId && position.departmentId && position.departmentId !== d.departmentId) {
@@ -1850,16 +1866,6 @@ async function validateEmployeeShape(
     return fail(
       `"${position.name}" is a ${position.jobRole?.name ?? "different"} position, not a ${jobRole.name} one.`,
       `ตำแหน่ง "${position.name}" เป็นบทบาท ${position.jobRole?.name ?? "อื่น"} ไม่ใช่ ${jobRole.name}`,
-    );
-  }
-  const grades = gradeOptions(jobRole.gradeFrom, jobRole.gradeTo);
-  if (!d.grade && grades.length) {
-    return fail(`Pick a grade (${grades.join(" or ")}).`, `กรุณาเลือก Grade (${grades.join(" หรือ ")})`);
-  }
-  if (d.grade && grades.length && !grades.includes(d.grade)) {
-    return fail(
-      `A ${jobRole.name} has grade ${grades.join(" or ")}, not ${d.grade}.`,
-      `${jobRole.name} ต้องมี Grade ${grades.join(" หรือ ")} ไม่ใช่ ${d.grade}`,
     );
   }
   if (d.managerId && !manager) {
@@ -1906,6 +1912,18 @@ async function validateEmployeeShape(
   return { ok: true };
 }
 
+/** the person's divisions become exactly the ones picked */
+function setDivisions(employeeId: string, divisionIds: string[]) {
+  const ids = [...new Set(divisionIds.filter(Boolean))];
+  return [
+    db.employeeDivision.deleteMany({ where: { employeeId, divisionId: { notIn: ids } } }),
+    db.employeeDivision.createMany({
+      data: ids.map((divisionId) => ({ employeeId, divisionId })),
+      skipDuplicates: true,
+    }),
+  ];
+}
+
 function employeeData(d: z.infer<typeof employeeFields>) {
   // the split the login-id rule works from: first word, then the rest
   const [firstName, ...rest] = d.name.split(/\s+/);
@@ -1916,12 +1934,11 @@ function employeeData(d: z.infer<typeof employeeFields>) {
     lastName: rest.join(" ") || null,
     nickname: d.nickname || null,
     email: d.email.toLowerCase(),
-    grade: d.grade || null,
     businessUnit: d.businessUnit || null,
     remark: d.remark || null,
     jobRoleId: d.jobRoleId,
     departmentId: d.departmentId || null,
-    divisionId: d.divisionId || null,
+    divisionId: d.divisionIds[0] || null,
     positionId: d.positionId || null,
     managerId: d.managerId || null,
   };
@@ -1960,6 +1977,7 @@ export async function createEmployee(
       data: employeeData(d),
       select: { id: true, name: true, jobRole: { select: { name: true } } },
     });
+    await db.$transaction(setDivisions(employee.id, d.divisionIds));
 
     await recordActivity({
       viewer,
@@ -2038,7 +2056,10 @@ export async function updateEmployee(
         })
       : null;
 
-    await db.employee.update({ where: { id: existing.id }, data: employeeData(d) });
+    await db.$transaction([
+      db.employee.update({ where: { id: existing.id }, data: employeeData(d) }),
+      ...setDivisions(existing.id, d.divisionIds),
+    ]);
     // career role and position decide what they are assessed on, and so which
     // courses the assessment assigns them
     if (roleChanged || (existing.positionId ?? "") !== (d.positionId || "")) {

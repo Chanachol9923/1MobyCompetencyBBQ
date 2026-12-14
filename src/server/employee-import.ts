@@ -113,8 +113,13 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
       ...(d.division && d.department ? { divisionId: await ensureDivision(d.department, d.division) } : {}),
       ...(d.position ? { positionId: await ensurePosition(d.position, d.department ?? null, d.jobRoleId ?? null) } : {}),
     };
+    const addDivision = (employeeId: string) =>
+      "divisionId" in data && data.divisionId
+        ? db.employeeDivision.createMany({ data: [{ employeeId, divisionId: data.divisionId }], skipDuplicates: true })
+        : null;
     if (p.employeeId) {
       if (Object.keys(data).length) await db.employee.update({ where: { id: p.employeeId }, data });
+      await addDivision(p.employeeId);
       updated += 1;
       touched.push(p.employeeId);
     } else {
@@ -130,6 +135,7 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
         },
         select: { id: true },
       });
+      await addDivision(row.id);
       idOfCode.set(ci(d.employeeCode), row.id);
       created += 1;
       touched.push(row.id);

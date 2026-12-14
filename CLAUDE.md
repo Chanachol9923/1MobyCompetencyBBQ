@@ -101,7 +101,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0020_login_day`.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0021_employee_divisions`.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -149,9 +149,10 @@ Signing in from a script on the localhost page:
 - **C Suite** (level 6, G11) is not assessed.
 - **Org chart rules** (`src/lib/org-rules.ts`, enforced on the server, in the import, and in the admin form):
   - A position carries its career role (`Position.jobRoleId`). Picking the position sets the role, and a mismatch is refused.
-  - A grade must come from the role's range (a Senior is SR1 or SR2).
   - A supervisor sits on a higher career level. The only equal-level exception: a specialist-track person (Specialist, Specialist Lead, Expertise) under a management-track one.
-  - The employee form is a waterfall: Department → Division (only when the department has some) → Position → Grade → Reports to. Department, position and grade are required. Business unit is not asked; it is saved as the department's name.
+  - The employee form is four numbered steps: Department → Divisions → Position → Reports to. A step that cannot be used yet stays visible as a grey locked box; nothing is hidden.
+  - Divisions are required: at least one of the department's divisions, no upper limit (table `EmployeeDivision`). The first one ticked is the main one and is also kept in `Employee.divisionId`.
+  - Grade is not asked in the form. An existing grade stays as it is; the import can still set it. Business unit is not asked; it is saved as the department's name.
 - **Assessment cycles go by their dates** (`src/lib/cycle-phase.ts`): upcoming before `startsAt`, active through the end of `endsAt`, then ended. The stored `status` is not trusted.
   - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
   - HR sets a cycle up ahead (name, dates, weights) and can edit or delete it only until it starts. Started and ended cycles are read-only. Cycles may not overlap.

@@ -413,6 +413,8 @@ export type AdminEmployeeRow = {
   departmentName: string | null;
   divisionId: string | null;
   divisionName: string | null;
+  /** every division the person works in (at least one), the primary one first */
+  divisions: { id: string; name: string }[];
   positionId: string | null;
   positionName: string | null;
   managerId: string | null;

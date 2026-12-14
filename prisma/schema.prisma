@@ -160,6 +160,7 @@ model Division {
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   employees  Employee[]
+  members    EmployeeDivision[]
 
   @@unique([departmentId, name])
   @@index([departmentId])
@@ -246,6 +247,8 @@ model Employee {
   badges              EmployeeBadge[]
   pointEntries        PointLedger[]
   loginDays           LoginDay[]
+  /// one or more divisions; divisionId above is the first of them
+  divisions           EmployeeDivision[]
   redemptions         Redemption[]
   notifications       Notification[]
   announcementReads   AnnouncementRead[]
@@ -821,6 +824,18 @@ model LoginDay {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@id([employeeId, day])
+}
+
+model EmployeeDivision {
+  employeeId String
+  divisionId String
+  createdAt  DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  division Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, divisionId])
+  @@index([divisionId])
 }
 
 model Reward {
