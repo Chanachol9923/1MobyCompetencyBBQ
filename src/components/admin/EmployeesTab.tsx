@@ -352,9 +352,12 @@ export function EmployeesTab({
                 </Td>
                 <Td>
                   <span className="block font-medium text-ink">{p.departmentName ?? "—"}</span>
-                  {p.divisions.length ? (
-                    <span className="block text-[11px] text-muted">{p.divisions.map((d) => d.name).join(", ")}</span>
-                  ) : null}
+                  {/* one line per division: a name can hold a comma itself */}
+                  {p.divisions.map((d) => (
+                    <span key={d.id} className="block text-[11px] text-muted">
+                      {d.name}
+                    </span>
+                  ))}
                 </Td>
                 <Td>
                   <span className="block text-ink">{p.managerName ?? "—"}</span>
@@ -572,8 +575,8 @@ export function EmployeesTab({
             hint={
               draft.departmentId && draftDivisions.length
                 ? tt(
-                    "Pick every division they work in, at least one. The first one picked is their main division.",
-                    "เลือกทุกแผนกที่ทำงานอยู่ได้หลายแผนก อย่างน้อย 1 แผนก แผนกแรกที่เลือกคือแผนกหลัก",
+                    "Pick every division they work in, at least one.",
+                    "เลือกทุกแผนกที่ทำงานอยู่ได้หลายแผนก อย่างน้อย 1 แผนก",
                   )
                 : undefined
             }
@@ -594,7 +597,6 @@ export function EmployeesTab({
                 value={draft.divisionIds}
                 onChange={(divisionIds) => setDraft((d) => ({ ...d, divisionIds }))}
                 placeholder={tt("Select divisions", "เลือกแผนก")}
-                firstTag={tt("Main", "หลัก")}
               />
             )}
           </Step>
@@ -839,8 +841,9 @@ function Locked({ text }: { text: string }) {
 
 /**
  * A dropdown that looks like the other selects but takes several picks: the
- * closed box lists what is picked, the open list has a checkbox per option.
- * The first option picked is tagged (the main division).
+ * closed box shows each pick as its own grey box (names can hold commas), the
+ * open list has a checkbox per option. Picks are kept in the list's order, so
+ * the first one (the main division) is stable and nothing looks reshuffled.
  */
 function MultiSelect({
   label,
@@ -848,14 +851,12 @@ function MultiSelect({
   value,
   onChange,
   placeholder,
-  firstTag,
 }: {
   label: string;
   options: { id: string; name: string }[];
   value: string[];
   onChange: (value: string[]) => void;
   placeholder: string;
-  firstTag: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -867,7 +868,11 @@ function MultiSelect({
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
-  const picked = value.map((id) => options.find((o) => o.id === id)?.name).filter(Boolean);
+  const picked = options.filter((o) => value.includes(o.id));
+  const toggle = (id: string) => {
+    const next = value.includes(id) ? value.filter((x) => x !== id) : [...value, id];
+    onChange(options.map((o) => o.id).filter((x) => next.includes(x)));
+  };
 
   return (
     <div
@@ -888,14 +893,22 @@ function MultiSelect({
         aria-label={label}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-sm outline-none transition-colors max-lg:min-h-11",
+          "flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border bg-white px-2 py-1.5 text-left text-sm outline-none transition-colors max-lg:min-h-11",
           "focus:border-brand focus:ring-2 focus:ring-brand/20",
           open ? "border-brand ring-2 ring-brand/20" : "border-line",
         )}
       >
-        <span className={cn("truncate", picked.length ? "text-ink" : "text-muted")}>
-          {picked.length ? picked.join(", ") : placeholder}
-        </span>
+        {picked.length ? (
+          <span className="flex min-w-0 flex-wrap gap-1.5">
+            {picked.map((o) => (
+              <span key={o.id} className="rounded-md bg-surface px-2 py-0.5 text-[13px] text-ink">
+                {o.name}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="px-1 text-muted">{placeholder}</span>
+        )}
         <ChevronDown size={16} className={cn("shrink-0 text-muted transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
@@ -913,7 +926,7 @@ function MultiSelect({
                 type="button"
                 role="option"
                 aria-selected={on}
-                onClick={() => onChange(on ? value.filter((x) => x !== o.id) : [...value, o.id])}
+                onClick={() => toggle(o.id)}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink hover:bg-brand/5 focus:bg-brand/5 focus:outline-none"
               >
                 <span
@@ -925,7 +938,6 @@ function MultiSelect({
                   {on ? <Check size={12} strokeWidth={3} /> : null}
                 </span>
                 <span className="flex-1">{o.name}</span>
-                {value[0] === o.id && value.length > 1 ? <span className="text-[11px] text-muted">{firstTag}</span> : null}
               </button>
             );
           })}
