@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -11,7 +11,6 @@ import {
   Gift,
   Mail,
   Megaphone,
-  Radio,
   ScrollText,
   Trophy,
   UserCog,
@@ -26,7 +25,6 @@ import {
   Td,
   Th,
   formatDate,
-  formatDateTime,
   saveCsv,
 } from "@/components/admin/shared";
 import { ResultBanner } from "@/components/admin/rbac-shared";
@@ -446,47 +444,60 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
           ) : null}
         </Card>
 
-        <Card className="h-fit p-5">
-          <div className="flex items-center gap-2">
-            <Radio size={16} className="text-brand" />
-            <h3 className="text-base font-bold text-ink">
-              {tt("Live activity", "กิจกรรมล่าสุด")}
-            </h3>
-          </div>
-          <ul className="mt-4 space-y-3">
-            {activity.map((entry) => (
-              <li key={entry.id} className="flex items-start gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-tint text-brand">
-                  <ClipboardList size={14} />
+        {/* as tall as the staff list beside it; the feed scrolls inside */}
+        <div className="relative min-h-[420px]">
+          <Card className="flex flex-col p-5 max-lg:max-h-[520px] lg:absolute lg:inset-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <span className="relative grid size-2.5 place-items-center">
+                  <span className="absolute size-2.5 animate-ping rounded-full bg-brand/40" />
+                  <span className="relative size-2 rounded-full bg-brand" />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-bold text-ink">
-                    {actorLabel(entry.actorLabel, lang)}
-                  </span>
-                  <span className="block truncate text-[10px] text-muted">
-                    {actionLabel(entry.action, lang)}
-                    {entry.targetLabel ? ` · ${entry.targetLabel}` : ""}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[10px] text-muted">
-                  {formatDateTime(entry.createdAt).slice(0, 10)}
-                </span>
-              </li>
-            ))}
-            {activity.length === 0 ? (
-              <li className="py-6 text-center text-xs text-muted">
-                {tt("No activity yet", "ยังไม่มีกิจกรรม")}
-              </li>
-            ) : null}
-          </ul>
-          <Link
-            href="/admin/audit"
-            className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
-          >
-            {t("action.seeAll")}
-            <ChevronRight size={13} />
-          </Link>
-        </Card>
+                <h3 className="text-base font-bold text-ink">{tt("Live activity", "กิจกรรมล่าสุด")}</h3>
+              </span>
+              <Link
+                href="/admin/audit"
+                className="inline-flex items-center gap-0.5 text-xs font-bold text-brand hover:underline"
+              >
+                {t("action.seeAll")}
+                <ChevronRight size={13} />
+              </Link>
+            </div>
+            <ol className="scroll-thin -mx-5 mt-3 min-h-0 flex-1 overflow-y-auto px-5">
+              {activity.map((entry, i) => {
+                const day = dayHeading(entry.createdAt, lang);
+                const showDay = i === 0 || dayHeading(activity[i - 1].createdAt, lang) !== day;
+                return (
+                  <Fragment key={entry.id}>
+                    {showDay ? (
+                      <li className="sticky top-0 z-10 bg-white pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted">
+                        {day}
+                      </li>
+                    ) : null}
+                    <li className="relative flex gap-3 pb-3 pl-1">
+                      <span className="relative mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-brand-tint text-brand">
+                        <ClipboardList size={12} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-ink">
+                          <b>{actorLabel(entry.actorLabel, lang)}</b>{" "}
+                          <span className="text-muted">{actionLabel(entry.action, lang)}</span>
+                        </span>
+                        {entry.targetLabel ? (
+                          <span className="block truncate text-[11px] text-ink/80">{entry.targetLabel}</span>
+                        ) : null}
+                        <span className="block text-[10px] text-line-2">{timeAgo(entry.createdAt, lang)}</span>
+                      </span>
+                    </li>
+                  </Fragment>
+                );
+              })}
+              {activity.length === 0 ? (
+                <li className="py-6 text-center text-xs text-muted">{tt("No activity yet", "ยังไม่มีกิจกรรม")}</li>
+              ) : null}
+            </ol>
+          </Card>
+        </div>
       </div>
 
       {/* --------------------------------------------- department details */}
@@ -615,4 +626,37 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
       </Modal>
     </div>
   );
+}
+
+/* ------------------------------------------------------------ feed times */
+
+const BANGKOK = "Asia/Bangkok";
+
+/** "Today", "Yesterday", else the date — the feed's group headings. */
+function dayHeading(iso: string, lang: string) {
+  const key = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: BANGKOK });
+  const at = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (key(at) === key(today)) return lang === "th" ? "วันนี้" : "Today";
+  if (key(at) === key(yesterday)) return lang === "th" ? "เมื่อวาน" : "Yesterday";
+  return at.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: BANGKOK,
+  });
+}
+
+/** "5 min ago" for recent rows, the clock time for older ones. */
+function timeAgo(iso: string, lang: string) {
+  const mins = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  const th = lang === "th";
+  if (mins < 1) return th ? "เมื่อสักครู่" : "just now";
+  if (mins < 60) return th ? `${mins} นาทีที่แล้ว` : `${mins} min ago`;
+  if (mins < 12 * 60) {
+    const h = Math.floor(mins / 60);
+    return th ? `${h} ชั่วโมงที่แล้ว` : `${h} h ago`;
+  }
+  return new Date(iso).toLocaleTimeString(th ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: BANGKOK });
 }

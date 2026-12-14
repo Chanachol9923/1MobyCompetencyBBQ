@@ -1191,7 +1191,7 @@ export async function getAdminOverviewData(): Promise<AdminOverviewData> {
     db.certificate.count(),
     db.activityLog.findMany({
       orderBy: { createdAt: "desc" },
-      take: 8,
+      take: 40,
       select: {
         id: true,
         actorLabel: true,
