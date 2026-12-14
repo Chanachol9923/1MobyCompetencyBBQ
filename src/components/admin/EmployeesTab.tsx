@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, Download, FileDown, KeyRound, Lock, Pencil, Power, PowerOff, Plus, Upload } from "lucide-react";
+import { Check, Download, FileDown, KeyRound, Lock, Pencil, Power, PowerOff, Plus, Upload, X } from "lucide-react";
 import { Avatar, Button, Field, Input, Modal, Pill, Select, Textarea } from "@/components/ui";
 import {
   IconAction,
@@ -454,6 +454,7 @@ export function EmployeesTab({
           "ช่องที่มีเครื่องหมาย * จำเป็นต้องกรอก",
         )}
         width="max-w-3xl"
+        fixedHeight
         footer={
           <>
             <Button variant="outline" onClick={() => setMode("closed")}>
@@ -571,8 +572,8 @@ export function EmployeesTab({
             hint={
               draft.departmentId && draftDivisions.length
                 ? tt(
-                    "Tick every division they work in, at least one. The first one ticked is their main division.",
-                    "ติ๊กทุกแผนกที่ทำงานอยู่ อย่างน้อย 1 แผนก แผนกแรกที่เลือกคือแผนกหลัก",
+                    "Press + to add every division they work in, at least one. The first one added is their main division.",
+                    "กด + เพื่อเพิ่มทุกแผนกที่ทำงานอยู่ อย่างน้อย 1 แผนก แผนกแรกที่เพิ่มคือแผนกหลัก",
                   )
                 : undefined
             }
@@ -603,27 +604,22 @@ export function EmployeesTab({
                           divisionIds: on ? d.divisionIds.filter((x) => x !== v.id) : [...d.divisionIds, v.id],
                         }))
                       }
+                      aria-label={on ? tt(`Remove ${v.name}`, `เอา ${v.name} ออก`) : tt(`Add ${v.name}`, `เพิ่ม ${v.name}`)}
                       className={cn(
-                        "inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors",
+                        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
                         on
-                          ? "border-brand bg-brand/10 font-medium text-ink"
-                          : "border-line bg-white text-ink hover:border-brand/60",
+                          ? "border-brand bg-brand font-medium text-white hover:bg-brand/90"
+                          : "border-dashed border-line-2 bg-white text-muted hover:border-brand hover:text-brand",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "grid size-4 place-items-center rounded border transition-colors",
-                          on ? "border-brand bg-brand text-white" : "border-line-2 bg-white",
-                        )}
-                      >
-                        {on ? <Check size={12} strokeWidth={3} /> : null}
-                      </span>
+                      {on ? null : <Plus size={14} strokeWidth={2.5} />}
                       {v.name}
                       {main && draft.divisionIds.length > 1 ? (
-                        <span className="rounded bg-brand px-1.5 py-px text-[10px] font-bold text-white">
+                        <span className="rounded-full bg-white/25 px-1.5 py-px text-[10px] font-bold">
                           {tt("Main", "หลัก")}
                         </span>
                       ) : null}
+                      {on ? <X size={14} strokeWidth={2.5} className="opacity-80" /> : null}
                     </button>
                   );
                 })}

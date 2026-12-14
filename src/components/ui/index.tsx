@@ -494,6 +494,7 @@ export function Modal({
   children,
   footer,
   width = "max-w-xl",
+  fixedHeight,
 }: {
   open: boolean;
   onClose: () => void;
@@ -502,6 +503,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   width?: string;
+  /** keep one height while the content grows and shrinks, so the dialog never jumps */
+  fixedHeight?: boolean;
 }) {
   const { tt } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -604,6 +607,7 @@ export function Modal({
         className={cn(
           "flex w-full flex-col bg-white shadow-2xl outline-none",
           "sm:animate-fade-up sm:max-h-[min(88dvh,900px)] sm:rounded-2xl",
+          fixedHeight && "sm:h-[min(88dvh,900px)] max-sm:h-[92dvh]",
           "max-sm:animate-sheet-up max-sm:max-h-[92dvh] max-sm:rounded-t-2xl",
           width,
           "max-sm:max-w-none",
@@ -632,7 +636,7 @@ export function Modal({
         </div>
         <div
           data-modal-body
-          className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5"
+          className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 [scrollbar-gutter:stable]"
         >
           {children}
         </div>
