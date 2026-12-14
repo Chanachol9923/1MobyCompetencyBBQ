@@ -1,15 +1,17 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CalendarDays,
-  ListChecks,
   Download,
+  Lock,
   Mail,
   Plus,
   Save,
-  SlidersHorizontal,
+  Trash2,
 } from "lucide-react";
 import {
   Button,
@@ -21,6 +23,7 @@ import {
   PageHeading,
   Pill,
   Select,
+  Tabs,
 } from "@/components/ui";
 import {
   Note,
@@ -37,25 +40,31 @@ import type {
   ActionResult,
   AssessmentAdminData,
   CompetencyGroupValue,
-  CycleStatusValue,
+  CycleListItem,
   MatrixCompetency,
 } from "@/components/admin/content-types";
 import {
+  deleteCycle,
   remindEmployee,
   remindEveryonePending,
   remindSupervisor,
   saveCycle,
   setExpectedLevel,
-  updateCycleWeights,
 } from "@/server/admin-content";
 import { PERMISSIONS } from "@/lib/permissions";
 import { usePermission } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { todayIso, type CyclePhase } from "@/lib/cycle-phase";
 
 type WeightKey = "core" | "functional" | "managerial";
 const WEIGHT_KEYS: WeightKey[] = ["core", "functional", "managerial"];
 type Weights = Record<WeightKey, number>;
+const WEIGHT_TONE: Record<WeightKey, { bar: string; text: string; accent: string }> = {
+  core: { bar: "bg-amber", text: "text-amber", accent: "accent-[#faa21b]" },
+  functional: { bar: "bg-success", text: "text-success", accent: "accent-[#00b916]" },
+  managerial: { bar: "bg-accent", text: "text-accent", accent: "accent-[#f05123]" },
+};
 
 const GROUPS: CompetencyGroupValue[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
 const GROUP_KEY: Record<CompetencyGroupValue, string> = {
@@ -64,43 +73,45 @@ const GROUP_KEY: Record<CompetencyGroupValue, string> = {
   MANAGERIAL: "group.managerial",
 };
 
-const CYCLE_STATUSES: CycleStatusValue[] = ["DRAFT", "OPEN", "REVIEW", "CLOSED"];
-
 const cellKey = (jobRoleId: string, competencyId: string) =>
   `${jobRoleId}:${competencyId}`;
 
+type CycleDraft = {
+  cycleId: string;
+  nameEn: string;
+  nameTh: string;
+  startsAt: string;
+  endsAt: string;
+  weights: Weights;
+};
+
+const DAY_MS = 86_400_000;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
 /**
- * Moves one slider and squeezes the remaining budget out of the other three, so
- * the four always read 100. The server refuses anything that does not, which is
- * what actually enforces the rule — this only keeps the UI honest while dragging.
+ * A ready-made next cycle: the quarter after the latest one (or the current
+ * quarter's remainder when there is none), with the latest cycle's weighting.
  */
-function rebalance(w: Weights, key: WeightKey, raw: number): Weights {
-  const value = Math.max(0, Math.min(100, Math.round(raw)));
-  const others = WEIGHT_KEYS.filter((k) => k !== key);
-  const rest = 100 - value;
-  const currentSum = others.reduce((a, k) => a + w[k], 0);
-  const next: Weights = { ...w, [key]: value };
-
-  let assigned = 0;
-  others.forEach((k, i) => {
-    if (i === others.length - 1) {
-      next[k] = Math.max(0, rest - assigned);
-    } else {
-      const share =
-        currentSum > 0
-          ? Math.round((w[k] / currentSum) * rest)
-          : Math.floor(rest / others.length);
-      next[k] = Math.max(0, share);
-      assigned += next[k];
-    }
-  });
-
-  const total = WEIGHT_KEYS.reduce((a, k) => a + next[k], 0);
-  if (total !== 100) {
-    const last = others[others.length - 1]!;
-    next[last] = Math.max(0, next[last] + (100 - total));
-  }
-  return next;
+function nextCycleDraft(latest: CycleListItem | undefined): CycleDraft {
+  const today = todayIso();
+  const after = latest ? iso(new Date(new Date(latest.endsAt).getTime() + DAY_MS)) : today;
+  const startsAt = after < today ? today : after;
+  const start = new Date(`${startsAt}T00:00:00.000Z`);
+  const quarter = Math.floor(start.getUTCMonth() / 3);
+  const year = start.getUTCFullYear();
+  const endsAt = iso(new Date(Date.UTC(year, quarter * 3 + 3, 0)));
+  return {
+    cycleId: "",
+    nameEn: `Q${quarter + 1} ${year}`,
+    nameTh: `ไตรมาส ${quarter + 1} ปี ${year + 543}`,
+    startsAt,
+    endsAt,
+    weights: {
+      core: latest?.weightCore ?? 35,
+      functional: latest?.weightFunctional ?? 40,
+      managerial: latest?.weightManagerial ?? 25,
+    },
+  };
 }
 
 type PendingCell = {
@@ -114,48 +125,61 @@ type PendingCell = {
 };
 
 /**
- * The assessment cycle, the weighting and the competency framework.
+ * Assessment cycles and the competency framework.
  *
- * The matrix is the part that matters. Every cell is a row of `ExpectedLevel`,
- * and "Not assessed" is a real, saved null rather than a blank: the gap engine
- * drops that competency from the person's report entirely instead of rendering
- * a zero against them. Because one cell can change what an entire career role is
- * measured on, the change is described — how many people, how many existing
- * scores stop counting — and confirmed before it is written.
+ * Cycles: a list of every quarter, newest first. A cycle is set up before it
+ * starts — names, dates, weighting — and from its first day it is read-only:
+ * opening it shows its progress and who still has to submit. Old cycles stay
+ * one click away.
+ *
+ * Framework: the expected-level matrix. Every cell is a row of `ExpectedLevel`,
+ * and "Not assessed" is a real, saved null. Because one cell can change what a
+ * whole career role is measured on, the change is described and confirmed
+ * before it is written.
  */
-export function AssessmentAdminScreen({ data }: { data: AssessmentAdminData }) {
+export function AssessmentAdminScreen({
+  data,
+  initialTab,
+}: {
+  data: AssessmentAdminData;
+  initialTab: "cycles" | "framework";
+}) {
   const { t, tt, lang, lv } = useT();
+  const router = useRouter();
   const { can } = usePermission();
-  const { cycle, jobRoles, competencies, matrix, scored, affected, employees, counts } = data;
+  const { cycle, cycles, jobRoles, competencies, matrix, scored, affected, employees, counts } = data;
   const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState(initialTab);
 
   const canEditFramework = can(PERMISSIONS.MANAGE_FRAMEWORK);
 
   const [result, setResult] = useState<ActionResult | null>(null);
   const [busy, startTransition] = useTransition();
 
-  const [nameEn, setNameEn] = useState(cycle?.nameEn ?? "");
-  const [nameTh, setNameTh] = useState(cycle?.nameTh ?? "");
-  const [startsAt, setStartsAt] = useState(cycle?.startsAt ?? "");
-  const [endsAt, setEndsAt] = useState(cycle?.endsAt ?? "");
-  const [status, setStatus] = useState<CycleStatusValue>(cycle?.status ?? "OPEN");
+  const selected = cycles.find((c) => c.id === cycle?.id) ?? null;
+  const phase: CyclePhase | null = selected?.phase ?? null;
 
-  const [weights, setWeights] = useState<Weights>({
-    core: cycle?.weightCore ?? 35,
-    functional: cycle?.weightFunctional ?? 40,
-    managerial: cycle?.weightManagerial ?? 25,
-  });
+  const [draft, setDraft] = useState<CycleDraft | null>(() =>
+    selected && selected.phase === "upcoming"
+      ? {
+          cycleId: selected.id,
+          nameEn: selected.nameEn,
+          nameTh: selected.nameTh,
+          startsAt: selected.startsAt,
+          endsAt: selected.endsAt,
+          weights: {
+            core: selected.weightCore,
+            functional: selected.weightFunctional,
+            managerial: selected.weightManagerial,
+          },
+        }
+      : null,
+  );
+  const [newDraft, setNewDraft] = useState<CycleDraft | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [pending, setPending] = useState<PendingCell | null>(null);
   const [query, setQuery] = useState("");
-  const [scaleId, setScaleId] = useState(competencies[0]?.id ?? "");
-
-  const weightTotal = WEIGHT_KEYS.reduce((a, k) => a + weights[k], 0);
-  const weightsDirty =
-    cycle !== null &&
-    (weights.core !== cycle.weightCore ||
-      weights.functional !== cycle.weightFunctional ||
-      weights.managerial !== cycle.weightManagerial);
 
   const competencyName = (c: { nameEn: string; nameTh: string | null }) =>
     lang === "th" ? (c.nameTh ?? c.nameEn) : c.nameEn;
@@ -170,15 +194,44 @@ export function AssessmentAdminScreen({ data }: { data: AssessmentAdminData }) {
     );
   }, [employees, query]);
 
-  const scaleCompetency =
-    competencies.find((c) => c.id === scaleId) ?? competencies[0] ?? null;
-
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => setResult(await fn()));
   }
 
-  function weightLabel(k: WeightKey) {
-    return t(`group.${k}`);
+  function changeTab(next: "cycles" | "framework") {
+    setTab(next);
+    const params = new URLSearchParams(window.location.search);
+    if (next === "framework") params.set("tab", "framework");
+    else params.delete("tab");
+    window.history.replaceState(null, "", `?${params.toString()}`);
+  }
+
+  function submitCycle(d: CycleDraft, onDone?: () => void) {
+    startTransition(async () => {
+      const res = await saveCycle({
+        cycleId: d.cycleId,
+        nameEn: d.nameEn,
+        nameTh: d.nameTh,
+        startsAt: d.startsAt,
+        endsAt: d.endsAt,
+        ...d.weights,
+      });
+      setResult(res);
+      if (res.ok) {
+        onDone?.();
+        router.refresh();
+      }
+    });
+  }
+
+  function removeCycle() {
+    if (!selected) return;
+    setConfirmDelete(false);
+    startTransition(async () => {
+      const res = await deleteCycle({ cycleId: selected.id });
+      setResult(res);
+      if (res.ok) router.replace("/admin/assessment");
+    });
   }
 
   function requestCellChange(
@@ -232,199 +285,305 @@ export function AssessmentAdminScreen({ data }: { data: AssessmentAdminData }) {
     );
   }
 
+  const cycleName = (c: { nameEn: string; nameTh: string }) => (lang === "th" ? c.nameTh : c.nameEn);
+
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
       <PageHeading
         title={tt("Manage assessments", "จัดการการประเมิน")}
         subtitle={tt(
-          "The cycle, how the final score is weighted, and the framework itself.",
-          "รอบการประเมิน การถ่วงน้ำหนักคะแนนสุดท้าย และกรอบสมรรถนะ",
+          "Set up each quarter's cycle before it starts, follow it while it runs, and look back at old ones.",
+          "ตั้งค่ารอบของแต่ละไตรมาสก่อนเริ่ม ติดตามระหว่างรอบ และย้อนดูรอบเก่าได้",
         )}
         right={
-          cycle ? (
-            <Pill tone={cycle.status === "OPEN" ? "brand" : "neutral"}>
-              {cycle.status === "OPEN"
-                ? tt("In progress", "กำลังดำเนินการ")
-                : cycle.status}
-            </Pill>
+          tab === "cycles" ? (
+            <Button onClick={() => setNewDraft(nextCycleDraft(cycles[0]))}>
+              <Plus size={15} />
+              {tt("New cycle", "สร้างรอบใหม่")}
+            </Button>
           ) : null
         }
       />
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
-      {/* -------------------------------------------------- cycle setup */}
-      <Card>
-        <CardHeader
-          title={tt("Assessment cycle", "รอบการประเมิน")}
-          subtitle={tt("Name, dates and status. Every screen works with the cycle that is open.",
-            "ชื่อรอบ ช่วงวันที่ และสถานะ ทุกหน้าจอใช้ข้อมูลของรอบที่เปิดอยู่",
+      <Tabs
+        value={tab}
+        onChange={changeTab}
+        variant="underline"
+        className="mb-5"
+        options={[
+          { value: "cycles", label: tt("Cycles", "รอบการประเมิน") },
+          { value: "framework", label: tt("Expected levels", "ระดับที่คาดหวัง") },
+        ]}
+      />
+
+      {tab === "cycles" ? (
+        <div className="grid items-start gap-5 lg:grid-cols-[280px_1fr]">
+          {/* ------------------------------------------------ the list */}
+          <Card className="overflow-hidden p-0">
+            {cycles.length ? (
+              <ul className="divide-y divide-line">
+                {cycles.map((c) => {
+                  const active = c.id === selected?.id;
+                  return (
+                    <li key={c.id}>
+                      <Link
+                        href={`/admin/assessment?cycle=${c.id}`}
+                        scroll={false}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "block px-4 py-3 transition-colors",
+                          active ? "bg-brand-tint/60" : "hover:bg-surface/60",
+                        )}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={cn("truncate text-sm font-semibold", active ? "text-brand" : "text-ink")}>
+                            {cycleName(c)}
+                          </span>
+                          <PhasePill phase={c.phase} />
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {formatDate(c.startsAt)} – {formatDate(c.endsAt)}
+                        </span>
+                        {c.phase !== "upcoming" ? (
+                          <span className="mt-0.5 block text-xs text-muted">
+                            {tt(
+                              `Self ${c.selfSubmitted} · Supervisor ${c.supervisorSubmitted} submitted`,
+                              `ส่งแล้ว: ตนเอง ${c.selfSubmitted} · หัวหน้า ${c.supervisorSubmitted}`,
+                            )}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="p-5 text-sm text-muted">
+                {tt("No cycles yet. Create the first one.", "ยังไม่มีรอบการประเมิน เริ่มสร้างรอบแรกได้เลย")}
+              </p>
+            )}
+          </Card>
+
+          {/* ---------------------------------------------- the detail */}
+          {selected ? (
+            <div className="min-w-0 space-y-5">
+              <Card className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-xl font-bold text-ink">{cycleName(selected)}</h2>
+                      <PhasePill phase={selected.phase} />
+                    </div>
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                      <CalendarDays size={14} />
+                      {formatDate(selected.startsAt)} – {formatDate(selected.endsAt)}
+                      {selected.phase === "active"
+                        ? tt(` · ${selected.daysRemaining} days left`, ` · เหลืออีก ${selected.daysRemaining} วัน`)
+                        : null}
+                    </p>
+                  </div>
+                  {phase === "upcoming" ? (
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                      <Trash2 size={14} className="text-accent" />
+                      {tt("Delete", "ลบรอบนี้")}
+                    </Button>
+                  ) : null}
+                </div>
+
+                {phase === "upcoming" && draft ? (
+                  <div className="mt-5 border-t border-line pt-5">
+                    <CycleForm draft={draft} onChange={setDraft} />
+                    <div className="mt-5 flex justify-end">
+                      <Button disabled={busy || weightTotal(draft.weights) !== 100} onClick={() => submitCycle(draft)}>
+                        <Save size={15} />
+                        {tt("Save changes", "บันทึกการเปลี่ยนแปลง")}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+                      <Progress
+                        label={tt("Self-assessments", "ประเมินตนเอง")}
+                        done={counts.selfSubmitted}
+                        total={counts.assessable}
+                      />
+                      <Progress
+                        label={tt("Supervisor reviews", "หัวหน้าประเมิน")}
+                        done={counts.supervisorSubmitted}
+                        total={counts.assessable}
+                      />
+                    </div>
+                    <div className="mt-5">
+                      <p className="mb-2 text-xs font-medium text-muted">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
+                      <WeightBar
+                        weights={{
+                          core: selected.weightCore,
+                          functional: selected.weightFunctional,
+                          managerial: selected.weightManagerial,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-4 flex items-center gap-1.5 text-xs text-muted">
+                      <Lock size={12} />
+                      {phase === "active"
+                        ? tt(
+                            "This cycle has started, so its settings are locked. Changes go into the next cycle.",
+                            "รอบนี้เริ่มแล้ว จึงแก้การตั้งค่าไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
+                          )
+                        : tt("This cycle has ended. It is kept as a record.", "รอบนี้สิ้นสุดแล้ว เก็บไว้เป็นข้อมูลย้อนหลัง")}
+                    </p>
+                  </>
+                )}
+              </Card>
+
+              {phase !== "upcoming" ? (
+                <Card className="overflow-hidden p-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                      <h3 className="text-base font-bold text-ink">{tt("People", "รายบุคคล")}</h3>
+                      {counts.headcount > counts.assessable ? (
+                        <p className="mt-0.5 text-xs text-muted">
+                          {tt(
+                            `${counts.headcount - counts.assessable} not assessed (their career role has no competencies)`,
+                            `${counts.headcount - counts.assessable} คนไม่ถูกประเมิน (บทบาทไม่มีสมรรถนะที่ประเมิน)`,
+                          )}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SearchInput
+                        value={query}
+                        onChange={setQuery}
+                        placeholder={t("admin.searchEmployee")}
+                        className="w-full sm:w-56"
+                      />
+                      {phase === "active" ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || counts.selfSubmitted >= counts.assessable}
+                            onClick={() => run(() => remindEveryonePending({ mode: "SELF" }))}
+                          >
+                            <Mail size={13} className="text-brand" />
+                            {tt("Remind everyone pending", "เตือนคนที่ยังไม่ส่ง")}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || counts.supervisorSubmitted >= counts.assessable}
+                            onClick={() => run(() => remindEveryonePending({ mode: "SUPERVISOR" }))}
+                          >
+                            <Mail size={13} className="text-brand" />
+                            {tt("Remind supervisors", "เตือนหัวหน้า")}
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                  <TableWrap>
+                    <table className="w-full min-w-[720px] border-collapse">
+                      <thead>
+                        <tr className="border-y border-line/70 bg-surface/60">
+                          <Th>{t("label.employee")}</Th>
+                          <Th>{t("label.level")}</Th>
+                          <Th>{t("mode.self")}</Th>
+                          <Th>{t("mode.supervisor")}</Th>
+                          {phase === "active" ? <Th className="text-right">{t("label.action")}</Th> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleEmployees.map((p) => (
+                          <tr key={p.id} className="border-b border-line/60 last:border-0">
+                            <Td>
+                              <span className="block font-semibold">{p.name}</span>
+                              <span className="block text-[11px] text-muted">
+                                {p.jobRoleName}
+                                {p.departmentName ? ` · ${p.departmentName}` : ""}
+                              </span>
+                            </Td>
+                            <Td className="whitespace-nowrap text-muted">{lv(p.level)}</Td>
+                            {p.assessedCount === 0 ? (
+                              <Td colSpan={2}>
+                                <Pill tone="neutral">{tt("Not assessed", "ไม่ถูกประเมิน")}</Pill>
+                              </Td>
+                            ) : (
+                              <>
+                                <Td>
+                                  <Pill tone={p.selfSubmitted ? "success" : "neutral"}>
+                                    {p.selfSubmitted ? t("status.completed") : tt("Pending", "ยังไม่ส่ง")}
+                                  </Pill>
+                                </Td>
+                                <Td>
+                                  <Pill tone={p.supervisorSubmitted ? "success" : "neutral"}>
+                                    {p.supervisorSubmitted ? t("status.completed") : tt("Pending", "ยังไม่ส่ง")}
+                                  </Pill>
+                                </Td>
+                              </>
+                            )}
+                            {phase === "active" ? (
+                              <Td>
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  {!p.selfSubmitted && p.assessedCount > 0 ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={busy}
+                                      onClick={() => run(() => remindEmployee({ employeeId: p.id }))}
+                                    >
+                                      <Mail size={13} className="text-brand" />
+                                      {t("action.sendReminder")}
+                                    </Button>
+                                  ) : null}
+                                  {!p.supervisorSubmitted && p.assessedCount > 0 && p.managerName ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={busy}
+                                      title={tt(`Remind ${p.managerName}`, `แจ้งเตือน ${p.managerName}`)}
+                                      onClick={() => run(() => remindSupervisor({ employeeId: p.id }))}
+                                    >
+                                      <Mail size={13} className="text-brand" />
+                                      {tt("Remind supervisor", "เตือนหัวหน้า")}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </Td>
+                            ) : null}
+                          </tr>
+                        ))}
+                        {visibleEmployees.length === 0 ? (
+                          <tr>
+                            <Td colSpan={5} className="py-10 text-center text-muted">
+                              {t("admin.noMatch")}
+                            </Td>
+                          </tr>
+                        ) : null}
+                      </tbody>
+                    </table>
+                  </TableWrap>
+                </Card>
+              ) : null}
+            </div>
+          ) : (
+            <Card className="grid place-items-center p-10 text-center">
+              <p className="text-sm text-muted">
+                {tt("Create a cycle to start the first assessment.", "สร้างรอบการประเมินเพื่อเริ่มการประเมินครั้งแรก")}
+              </p>
+              <Button className="mt-4" onClick={() => setNewDraft(nextCycleDraft(cycles[0]))}>
+                <Plus size={15} />
+                {tt("New cycle", "สร้างรอบใหม่")}
+              </Button>
+            </Card>
           )}
-          right={
-            <span className="text-sm font-bold text-ink">
-              {counts.selfSubmitted}/{counts.assessable}{" "}
-              <span className="font-medium text-muted">{t("status.submitted")}</span>
-            </span>
-          }
-        />
-        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label={tt("Cycle name (English)", "ชื่อรอบ (อังกฤษ)")}>
-            <Input
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              placeholder="2026 Q3 Assessment"
-            />
-          </Field>
-          <Field label={tt("Cycle name (Thai)", "ชื่อรอบ (ไทย)")}>
-            <Input
-              value={nameTh}
-              onChange={(e) => setNameTh(e.target.value)}
-              placeholder="การประเมินไตรมาส 3 ปี 2026"
-            />
-          </Field>
-          <Field label={t("label.status")}>
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as CycleStatusValue)}
-            >
-              {CYCLE_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("label.startDate")}>
-            <Input
-              type="date"
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-            />
-          </Field>
-          <Field label={t("label.dueDate")}>
-            <Input
-              type="date"
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
-            />
-          </Field>
-          <div className="flex items-end">
-            <Button
-              className="w-full"
-              disabled={busy}
-              onClick={() =>
-                run(() =>
-                  saveCycle({
-                    cycleId: cycle?.id ?? "",
-                    nameEn,
-                    nameTh,
-                    startsAt,
-                    endsAt,
-                    status,
-                  }),
-                )
-              }
-            >
-              <Save size={15} />
-              {cycle
-                ? tt("Save cycle", "บันทึกรอบการประเมิน")
-                : tt("Create cycle", "สร้างรอบการประเมิน")}
-            </Button>
-          </div>
         </div>
+      ) : null}
 
-        {/* ------------------------------------------------- weighting */}
-        <div className="border-t border-line/70 px-5 py-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <SlidersHorizontal size={16} className="text-brand" />
-            <h4 className="text-sm font-bold text-ink">
-              {tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}
-            </h4>
-            <Pill tone={weightTotal === 100 ? "success" : "danger"} className="ml-auto">
-              {t("label.total")} {weightTotal}%
-            </Pill>
-          </div>
-          <div className="mt-4 grid gap-6 sm:grid-cols-3">
-            {WEIGHT_KEYS.map((k) => (
-              <label key={k} className="block">
-                <span className="mb-1.5 flex items-center justify-between gap-3 text-sm font-medium text-ink">
-                  <span>{weightLabel(k)}</span>
-                  <span
-                    className={cn(
-                      k === "core" && "text-amber",
-                      k === "functional" && "text-success",
-                      k === "managerial" && "text-accent",
-                    )}
-                  >
-                    {weights[k]}%
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={weights[k]}
-                  disabled={!cycle}
-                  onChange={(e) =>
-                    setWeights((w) => rebalance(w, k, Number(e.target.value)))
-                  }
-                  className={cn(
-                    "w-full",
-                    k === "core" && "accent-[#faa21b]",
-                    k === "functional" && "accent-[#00b916]",
-                    k === "managerial" && "accent-[#f05123]",
-                  )}
-                />
-              </label>
-            ))}
-          </div>
-          <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-surface">
-            <div className="bg-amber" style={{ width: `${weights.core}%` }} />
-            <div className="bg-success" style={{ width: `${weights.functional}%` }} />
-            <div className="bg-accent" style={{ width: `${weights.managerial}%` }} />
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-xl text-xs leading-relaxed text-muted">
-              {tt(
-                "Moving one slider adjusts the others, so the three competency groups always add up to 100%. KPIs are run outside this system and are not part of the score.",
-                "เมื่อเลื่อนแถบหนึ่ง ระบบจะปรับแถบอื่นให้ผลรวมของสมรรถนะทั้งสามกลุ่มเท่ากับ 100% เสมอ (KPI ประเมินนอกระบบนี้ จึงไม่รวมในคะแนน)",
-              )}
-            </p>
-            <Button
-              variant={weightsDirty ? "primary" : "outline"}
-              disabled={!cycle || busy || weightTotal !== 100 || !weightsDirty}
-              onClick={() =>
-                cycle &&
-                run(() =>
-                  updateCycleWeights({
-                    cycleId: cycle.id,
-                    core: weights.core,
-                    functional: weights.functional,
-                    managerial: weights.managerial,
-                  }),
-                )
-              }
-            >
-              <Save size={15} />
-              {tt("Save weighting", "บันทึกการถ่วงน้ำหนัก")}
-            </Button>
-          </div>
-        </div>
-
-        {cycle ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-line/70 px-5 py-4">
-            <p className="flex items-center gap-2 text-xs text-muted">
-              <CalendarDays size={14} />
-              {tt("Active window", "ช่วงเวลาที่เปิด")} {formatDate(cycle.startsAt)} →{" "}
-              {formatDate(cycle.endsAt)} ·{" "}
-              {tt(`${cycle.daysRemaining} days left`, `เหลืออีก ${cycle.daysRemaining} วัน`)}
-            </p>
-          </div>
-        ) : null}
-      </Card>
-
-      {/* --------------------------------------- expected level matrix */}
+      {tab === "framework" ? (
+        <>
       <Card className="mt-5">
         <CardHeader
           title={tt("Expected level matrix", "ตารางระดับที่คาดหวัง")}
@@ -582,213 +741,61 @@ export function AssessmentAdminScreen({ data }: { data: AssessmentAdminData }) {
           </Note>
         </div>
       </Card>
-
-      {/* -------------------------------------------------- rating scale */}
-      {scaleCompetency ? (
-        <Card className="mt-5">
-          <CardHeader
-            title={tt("Rating scale 1–4", "เกณฑ์การให้คะแนน 1–4")}
-            subtitle={tt(
-              "What each level means for this competency, as written in the framework.",
-              "ความหมายของแต่ละระดับในสมรรถนะนี้ ตามกรอบสมรรถนะขององค์กร",
-            )}
-            right={
-              <Select
-                value={scaleCompetency.id}
-                onChange={(e) => setScaleId(e.target.value)}
-                className="h-9 w-56 py-0 text-xs"
-                aria-label={t("label.competency")}
-              >
-                {competencies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {competencyName(c)}
-                  </option>
-                ))}
-              </Select>
-            }
-          />
-          <ul className="grid gap-4 border-t border-line/70 p-5 lg:grid-cols-2">
-            {[4, 3, 2, 1].map((n) => {
-              const level = scaleCompetency.levels.find((l) => l.score === n);
-              return (
-                <li
-                  key={n}
-                  className="flex items-start gap-3 rounded-xl border border-line/70 p-4"
-                >
-                  <span
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold",
-                      n === 4 && "bg-success/10 text-success",
-                      n === 3 && "bg-brand-tint text-brand",
-                      n === 2 && "bg-amber/15 text-amber",
-                      n === 1 && "bg-accent/10 text-accent",
-                    )}
-                  >
-                    {n}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">
-                      {level ? (lang === "th" ? level.labelTh : level.labelEn) : t(`rating.${n}`)}
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-ink/80">
-                      {(lang === "th" ? level?.descTh : level?.descEn) ??
-                        level?.descTh ??
-                        level?.descEn ??
-                        "—"}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+        </>
       ) : null}
 
-      {/* --------------------------------------------- employee statuses */}
-      <Card className="mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div>
-            <h3 className="text-lg font-bold text-ink">
-              {tt("Employee status", "สถานะการประเมินรายบุคคล")}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted">
-              {tt(
-                `Self ${counts.selfSubmitted}/${counts.assessable} · Supervisor ${counts.supervisorSubmitted}/${counts.assessable}`,
-                `ประเมินตนเอง ${counts.selfSubmitted}/${counts.assessable} · หัวหน้าประเมิน ${counts.supervisorSubmitted}/${counts.assessable}`,
-              )}
-              {counts.headcount > counts.assessable
-                ? tt(
-                    ` · ${counts.headcount - counts.assessable} not assessed (their career role has no competencies)`,
-                    ` · ${counts.headcount - counts.assessable} คนไม่ถูกประเมิน (บทบาทไม่มีสมรรถนะที่ประเมิน)`,
-                  )
-                : null}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder={t("admin.searchEmployee")}
-              className="w-full sm:w-64"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || counts.selfSubmitted >= counts.assessable}
-              onClick={() => run(() => remindEveryonePending({ mode: "SELF" }))}
-            >
-              <Mail size={13} className="text-brand" />
-              {tt("Remind everyone pending", "แจ้งเตือนผู้ที่ยังไม่ส่ง")}
+      {/* -------------------------------------------- create a new cycle */}
+      <Modal
+        open={Boolean(newDraft)}
+        onClose={() => setNewDraft(null)}
+        title={tt("New cycle", "สร้างรอบการประเมินใหม่")}
+        subtitle={tt(
+          "Filled in with the next quarter and the last cycle's weighting. Everything can be changed until the start date.",
+          "ระบบใส่ไตรมาสถัดไปและน้ำหนักของรอบล่าสุดไว้ให้ แก้ได้ทุกอย่างจนถึงวันเริ่ม",
+        )}
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setNewDraft(null)}>
+              {t("action.cancel")}
             </Button>
             <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || counts.supervisorSubmitted >= counts.assessable}
-              onClick={() => run(() => remindEveryonePending({ mode: "SUPERVISOR" }))}
+              disabled={busy || !newDraft || weightTotal(newDraft.weights) !== 100}
+              onClick={() => newDraft && submitCycle(newDraft, () => setNewDraft(null))}
             >
-              <Mail size={13} className="text-brand" />
-              {tt("Remind supervisors pending", "แจ้งเตือนหัวหน้าที่ยังไม่ประเมิน")}
+              <Plus size={15} />
+              {tt("Create cycle", "สร้างรอบ")}
             </Button>
-          </div>
-        </div>
-        <TableWrap>
-          <table className="w-full min-w-[900px] xl:min-w-0 border-collapse">
-            <thead>
-              <tr className="border-y border-line/70 bg-surface/60">
-                <Th>{t("label.employee")}</Th>
-                <Th>{t("label.level")}</Th>
-                <Th>{t("mode.self")}</Th>
-                <Th>{t("mode.supervisor")}</Th>
-                <Th className="w-40">{t("label.progress")}</Th>
-                <Th className="text-right">{t("label.action")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleEmployees.map((p) => (
-                <tr key={p.id} className="border-b border-line/60 last:border-0">
-                  <Td>
-                    <span className="block font-bold">{p.name}</span>
-                    <span className="block text-[10px] text-muted">
-                      {p.jobRoleName}
-                      {p.departmentName ? ` · ${p.departmentName}` : ""}
-                    </span>
-                  </Td>
-                  <Td className="whitespace-nowrap text-muted">{lv(p.level)}</Td>
-                  {p.assessedCount === 0 ? (
-                    <Td colSpan={2}>
-                      <Pill tone="neutral">{tt("Not assessed", "ไม่ถูกประเมิน")}</Pill>
-                    </Td>
-                  ) : (
-                    <>
-                      <Td>
-                        <Pill tone={p.selfSubmitted ? "success" : "danger"}>
-                          {p.selfSubmitted ? t("status.completed") : t("status.incomplete")}
-                        </Pill>
-                      </Td>
-                      <Td>
-                        <Pill tone={p.supervisorSubmitted ? "success" : "danger"}>
-                          {p.supervisorSubmitted
-                            ? t("status.completed")
-                            : t("status.incomplete")}
-                        </Pill>
-                      </Td>
-                    </>
-                  )}
-                  <Td className="text-muted">
-                    {tt(
-                      `${p.phase}% of ${p.assessedCount}`,
-                      `${p.phase}% จาก ${p.assessedCount}`,
-                    )}
-                  </Td>
-                  <Td>
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || p.selfSubmitted || p.assessedCount === 0}
-                        onClick={() => run(() => remindEmployee({ employeeId: p.id }))}
-                      >
-                        <Mail size={13} className="text-brand" />
-                        {t("action.sendReminder")}
-                      </Button>
-                      {!p.supervisorSubmitted && p.assessedCount > 0 ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy || !p.managerName}
-                          title={
-                            p.managerName
-                              ? tt(`Remind ${p.managerName}`, `แจ้งเตือน ${p.managerName}`)
-                              : tt("No supervisor to remind", "ไม่มีหัวหน้าให้แจ้งเตือน")
-                          }
-                          onClick={() => run(() => remindSupervisor({ employeeId: p.id }))}
-                        >
-                          <Mail size={13} className="text-brand" />
-                          {tt("Remind supervisor", "เตือนหัวหน้า")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-              {visibleEmployees.length === 0 ? (
-                <tr>
-                  <Td colSpan={6} className="py-10 text-center text-muted">
-                    {t("admin.noMatch")}
-                  </Td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </TableWrap>
-        <div className="border-t border-line/70 p-5">
-          <Note>
-            {tt("Progress = competencies scored ÷ competencies their career role is assessed on (set in the table above). Send reminder notifies that person in the app; Remind supervisor notifies their supervisor to review them.",
-              "ความคืบหน้า = จำนวนสมรรถนะที่มีคะแนน ÷ จำนวนสมรรถนะที่บทบาทของคนนั้นต้องประเมิน (กำหนดในตารางด้านบน) ปุ่มส่งการเตือนจะแจ้งเตือนคนนั้นในระบบ ส่วนปุ่มเตือนหัวหน้าจะแจ้งให้หัวหน้าของคนนั้นเข้ามาประเมิน",
-            )}
-          </Note>
-        </div>
-      </Card>
+          </>
+        }
+      >
+        {newDraft ? <CycleForm draft={newDraft} onChange={setNewDraft} /> : null}
+      </Modal>
+
+      {/* ------------------------------------------- delete an upcoming cycle */}
+      <Modal
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={tt("Delete this cycle?", "ลบรอบนี้?")}
+        width="max-w-md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              {t("action.cancel")}
+            </Button>
+            <Button variant="danger" disabled={busy} onClick={removeCycle}>
+              {tt("Delete", "ลบ")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted">
+          {tt(
+            `"${selected?.nameEn ?? ""}" has not started, so nobody has rated anything in it yet.`,
+            `"${selected?.nameTh ?? ""}" ยังไม่เริ่ม จึงยังไม่มีใครให้คะแนนในรอบนี้`,
+          )}
+        </p>
+      </Modal>
 
       {/* ---------------------------------------- confirm a matrix edit */}
       <Modal
@@ -881,6 +888,146 @@ export function AssessmentAdminScreen({ data }: { data: AssessmentAdminData }) {
         onClose={() => setCreating(false)}
         onResult={setResult}
       />
+    </div>
+  );
+}
+
+const weightTotal = (w: Weights) => w.core + w.functional + w.managerial;
+
+function PhasePill({ phase }: { phase: CyclePhase }) {
+  const { tt } = useT();
+  if (phase === "active") return <Pill tone="brand">{tt("In progress", "กำลังดำเนินการ")}</Pill>;
+  if (phase === "upcoming") return <Pill tone="warn">{tt("Upcoming", "ยังไม่เริ่ม")}</Pill>;
+  return <Pill tone="neutral">{tt("Ended", "สิ้นสุดแล้ว")}</Pill>;
+}
+
+function Progress({ label, done, total }: { label: string; done: number; total: number }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-medium text-ink">{label}</span>
+        <span className="tabular-nums text-muted">
+          <b className="text-ink">{done}</b>/{total}
+        </span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface">
+        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** The three weights as one bar, each part labelled. */
+function WeightBar({ weights }: { weights: Weights }) {
+  const { t } = useT();
+  return (
+    <div>
+      <div className="flex h-2 overflow-hidden rounded-full bg-surface">
+        {WEIGHT_KEYS.map((k) => (
+          <div key={k} className={WEIGHT_TONE[k].bar} style={{ width: `${weights[k]}%` }} />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        {WEIGHT_KEYS.map((k) => (
+          <span key={k} className="inline-flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-full", WEIGHT_TONE[k].bar)} />
+            {t(`group.${k}`)} <b className="text-ink">{weights[k]}%</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Name, dates and weighting of a cycle that has not started. Each weight moves
+ * on its own; the total is shown and has to read 100% before it can be saved.
+ */
+function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: CycleDraft) => void }) {
+  const { t, tt } = useT();
+  const total = weightTotal(draft.weights);
+  const set = (patch: Partial<CycleDraft>) => onChange({ ...draft, ...patch });
+  const setWeight = (k: WeightKey, raw: number) =>
+    set({
+      weights: {
+        ...draft.weights,
+        [k]: Math.max(0, Math.min(100, Math.round(Number.isFinite(raw) ? raw : 0))),
+      },
+    });
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={tt("Name (English)", "ชื่อรอบ (อังกฤษ)")}>
+          <Input value={draft.nameEn} onChange={(e) => set({ nameEn: e.target.value })} placeholder="Q1 2027" />
+        </Field>
+        <Field label={tt("Name (Thai)", "ชื่อรอบ (ไทย)")}>
+          <Input value={draft.nameTh} onChange={(e) => set({ nameTh: e.target.value })} placeholder="ไตรมาส 1 ปี 2570" />
+        </Field>
+        <Field label={t("label.startDate")}>
+          <Input type="date" min={todayIso()} value={draft.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
+        </Field>
+        <Field label={t("label.dueDate")}>
+          <Input type="date" min={draft.startsAt} value={draft.endsAt} onChange={(e) => set({ endsAt: e.target.value })} />
+        </Field>
+      </div>
+
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-ink">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
+          <span className={cn("text-sm font-semibold tabular-nums", total === 100 ? "text-success" : "text-accent")}>
+            {tt(`Total ${total}%`, `รวม ${total}%`)}
+            {total !== 100 ? (
+              <span className="ml-1 font-normal">
+                {total < 100 ? tt(`(${100 - total}% left)`, `(ขาดอีก ${100 - total}%)`) : tt(`(${total - 100}% over)`, `(เกิน ${total - 100}%)`)}
+              </span>
+            ) : null}
+          </span>
+        </div>
+        <div className="space-y-3">
+          {WEIGHT_KEYS.map((k) => (
+            <div key={k} className="grid grid-cols-[110px_1fr_76px] items-center gap-3">
+              <span className="inline-flex items-center gap-2 text-sm text-ink">
+                <span className={cn("size-2.5 rounded-full", WEIGHT_TONE[k].bar)} />
+                {t(`group.${k}`)}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={draft.weights[k]}
+                onChange={(e) => setWeight(k, Number(e.target.value))}
+                aria-label={t(`group.${k}`)}
+                className={cn("w-full", WEIGHT_TONE[k].accent)}
+              />
+              <div className="relative">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100}
+                  value={draft.weights[k]}
+                  onChange={(e) => setWeight(k, e.target.valueAsNumber)}
+                  className="pr-7 text-right tabular-nums"
+                  aria-label={`${t(`group.${k}`)} %`}
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3">
+          <WeightBar weights={draft.weights} />
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          {tt(
+            "Each group moves on its own. The three have to add up to 100%. KPIs are run outside this system.",
+            "แต่ละกลุ่มปรับแยกกัน ผลรวมทั้งสามต้องเท่ากับ 100% (KPI ประเมินนอกระบบนี้)",
+          )}
+        </p>
+      </div>
     </div>
   );
 }

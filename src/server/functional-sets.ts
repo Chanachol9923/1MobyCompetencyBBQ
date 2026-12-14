@@ -21,6 +21,7 @@ import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { NotAuthorised, assertPermission, recordActivity, type Viewer } from "@/server/session";
 import { syncCourseAssignments } from "@/server/course-assignment";
+import { findCurrentCycle } from "@/server/competency";
 import {
   DEFAULT_FUNCTIONAL_EXPECTED,
   assessedSetOf,
@@ -135,7 +136,7 @@ async function plan(input: z.input<typeof setSchema>): Promise<Planned> {
       where: { positionId, active: true },
       select: { id: true, jobRoleId: true, positionId: true },
     }),
-    db.assessmentCycle.findFirst({ where: { status: "OPEN" }, orderBy: { startsAt: "desc" }, select: { id: true } }),
+    findCurrentCycle(),
   ]);
 
   // per person: what leaves their set, what joins it

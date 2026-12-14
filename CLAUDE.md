@@ -152,6 +152,10 @@ Signing in from a script on the localhost page:
   - A grade must come from the role's range (a Senior is SR1 or SR2).
   - A supervisor sits on a higher career level. The only equal-level exception: a specialist-track person (Specialist, Specialist Lead, Expertise) under a management-track one.
   - The employee form is a waterfall: Department → Division (only when the department has some) → Position → Grade → Reports to. Department, position and grade are required. Business unit is not asked; it is saved as the department's name.
+- **Assessment cycles go by their dates** (`src/lib/cycle-phase.ts`): upcoming before `startsAt`, active through the end of `endsAt`, then ended. The stored `status` is not trusted.
+  - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
+  - HR sets a cycle up ahead (name, dates, weights) and can edit or delete it only until it starts. Started and ended cycles are read-only. Cycles may not overlap.
+  - The three weights move independently and must total 100.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

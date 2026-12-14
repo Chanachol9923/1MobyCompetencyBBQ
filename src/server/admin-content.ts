@@ -47,6 +47,7 @@ import type {
   BadgeHolder,
   CycleStatusRow,
   CycleSummary,
+  CycleListItem,
   DepartmentProgressRow,
   EmployeeAdminData,
   ExpectedLevelOutcome,
@@ -65,6 +66,8 @@ import { kickTranscription } from "@/server/transcript-kick";
 import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, gradeOptions, supervisorProblem } from "@/lib/org-rules";
+import { findCurrentCycle } from "@/server/competency";
+import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
 import {
   assessedSetOf,
@@ -1160,7 +1163,8 @@ function toCycleSummary(cycle: {
     nameTh: cycle.nameTh,
     startsAt: cycle.startsAt.toISOString().slice(0, 10),
     endsAt: cycle.endsAt.toISOString().slice(0, 10),
-    status: cycle.status,
+    // the dates decide where a cycle stands, not the last stored status
+    status: STATUS_OF_PHASE[cyclePhase(cycle)],
     weightCore: cycle.weightCore,
     weightFunctional: cycle.weightFunctional,
     weightManagerial: cycle.weightManagerial,
@@ -1171,15 +1175,8 @@ function toCycleSummary(cycle: {
   };
 }
 
-/** The open cycle, or the most recent one when nothing is open. */
-async function currentCycleRow() {
-  return (
-    (await db.assessmentCycle.findFirst({
-      where: { status: "OPEN" },
-      orderBy: { startsAt: "desc" },
-    })) ?? (await db.assessmentCycle.findFirst({ orderBy: { startsAt: "desc" } }))
-  );
-}
+/** The cycle running today, or the last one that started. */
+const currentCycleRow = findCurrentCycle;
 
 /* ==========================================================================
    /admin — the overview
@@ -3058,10 +3055,34 @@ export async function deleteCourse(
 const cellKey = (jobRoleId: string, competencyId: string) =>
   `${jobRoleId}:${competencyId}`;
 
-export async function getAssessmentAdminData(): Promise<AssessmentAdminData> {
+export async function getAssessmentAdminData(selectedId?: string): Promise<AssessmentAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_CYCLE);
 
-  const cycle = await currentCycleRow();
+  // `cycle` is the one running today: matrix edits are weighed against its scores.
+  // `selected` is the one being looked at, any cycle from the list.
+  const [cycle, allCycles, submittedCounts] = await Promise.all([
+    currentCycleRow(),
+    db.assessmentCycle.findMany({ orderBy: { startsAt: "desc" } }),
+    db.assessment.groupBy({
+      by: ["cycleId", "mode"],
+      where: { submittedAt: { not: null } },
+      _count: { _all: true },
+    }),
+  ]);
+  const submitted = (cycleId: string, mode: "SELF" | "SUPERVISOR") =>
+    submittedCounts.find((g) => g.cycleId === cycleId && g.mode === mode)?._count._all ?? 0;
+  const cycles: CycleListItem[] = allCycles.map((c) => ({
+    ...toCycleSummary(c),
+    phase: cyclePhase(c),
+    selfSubmitted: submitted(c.id, "SELF"),
+    supervisorSubmitted: submitted(c.id, "SUPERVISOR"),
+  }));
+  const selectedRow =
+    allCycles.find((c) => c.id === selectedId) ??
+    cycle ??
+    // nothing has started yet: open the next one to set it up
+    [...allCycles].reverse().find((c) => cyclePhase(c) === "upcoming") ??
+    null;
 
   const rules = await loadAssessmentRules();
   const [jobRoles, competencies, workforce, employeesByRole, scores] =
@@ -3098,7 +3119,7 @@ export async function getAssessmentAdminData(): Promise<AssessmentAdminData> {
           },
         },
       }),
-      loadWorkforce(cycle?.id ?? null, rules),
+      loadWorkforce(selectedRow?.id ?? null, rules),
       db.employee.findMany({
         where: { active: true },
         select: { id: true, jobRoleId: true, positionId: true },
@@ -3171,7 +3192,9 @@ export async function getAssessmentAdminData(): Promise<AssessmentAdminData> {
   }));
 
   return {
-    cycle: cycle ? toCycleSummary(cycle) : null,
+    cycle: selectedRow ? toCycleSummary(selectedRow) : null,
+    currentCycleId: cycle?.id ?? null,
+    cycles,
     jobRoles: jobRoles.map((r) => ({
       id: r.id,
       name: r.name,
@@ -3201,15 +3224,30 @@ export async function getAssessmentAdminData(): Promise<AssessmentAdminData> {
 }
 
 const cycleSchema = z.object({
-  /** empty creates the first cycle */
+  /** empty creates a new cycle */
   cycleId: z.string().max(64).optional().default(""),
   nameEn: shortText,
   nameTh: shortText,
   startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
   endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
-  status: z.enum(["DRAFT", "OPEN", "REVIEW", "CLOSED"]),
+  core: z.coerce.number().int().min(0).max(100),
+  functional: z.coerce.number().int().min(0).max(100),
+  managerial: z.coerce.number().int().min(0).max(100),
 });
 
+const CYCLE_STARTED = fail(
+  "This cycle has already started, so it can only be viewed. Create a new cycle instead.",
+  "รอบนี้เริ่มไปแล้ว จึงดูได้อย่างเดียว หากต้องการเปลี่ยน ให้สร้างรอบใหม่",
+);
+
+/**
+ * Creates a cycle, or changes one that has not started.
+ *
+ * A cycle is set up ahead of its quarter — names, dates and weighting — and is
+ * frozen from its first day: everyone rates against the same settings, and an
+ * old cycle stays an honest record. Where a cycle stands comes from its dates
+ * (`cyclePhase`); `status` is written to match for older readers.
+ */
 export async function saveCycle(
   input: z.input<typeof cycleSchema>,
 ): Promise<ActionResult> {
@@ -3217,156 +3255,125 @@ export async function saveCycle(
     const parsed = cycleSchema.safeParse(input);
     if (!parsed.success) {
       return fail(
-        "A cycle needs a name in both languages and a valid start and end date.",
-        "รอบการประเมินต้องมีชื่อทั้งสองภาษา และวันที่เริ่ม-สิ้นสุดที่ถูกต้อง",
+        "A cycle needs a name in both languages, a start and an end date, and whole-number weights.",
+        "รอบการประเมินต้องมีชื่อทั้งสองภาษา วันที่เริ่มและสิ้นสุด และน้ำหนักเป็นจำนวนเต็ม",
       );
     }
     const d = parsed.data;
+    const total = d.core + d.functional + d.managerial;
+    if (total !== 100) {
+      return fail(
+        `The weights add up to ${total}%. They have to make exactly 100%.`,
+        `น้ำหนักรวมได้ ${total}% ต้องเท่ากับ 100% พอดี`,
+      );
+    }
     const startsAt = new Date(`${d.startsAt}T00:00:00.000Z`);
     const endsAt = new Date(`${d.endsAt}T00:00:00.000Z`);
     if (endsAt <= startsAt) {
+      return fail("The cycle has to end after it starts.", "วันสิ้นสุดต้องอยู่หลังวันเริ่ม");
+    }
+    if (d.startsAt < todayIso()) {
       return fail(
-        "The cycle has to close after it opens.",
-        "วันสิ้นสุดรอบต้องอยู่หลังวันเริ่มรอบ",
+        "A cycle cannot start in the past. Pick today or a later date.",
+        "วันเริ่มย้อนหลังไม่ได้ กรุณาเลือกวันนี้หรือวันถัดไป",
       );
     }
 
     const existing = d.cycleId
       ? await db.assessmentCycle.findUnique({
           where: { id: d.cycleId },
-          select: { id: true, nameEn: true, status: true },
+          select: { id: true, nameEn: true, startsAt: true, endsAt: true },
         })
       : null;
     if (d.cycleId && !existing) {
       return fail("That cycle no longer exists.", "ไม่พบรอบการประเมินนี้แล้ว");
     }
+    if (existing && cyclePhase(existing) !== "upcoming") return CYCLE_STARTED;
+
+    // two cycles running on one day would leave "the current cycle" ambiguous
+    const overlap = await db.assessmentCycle.findFirst({
+      where: {
+        id: existing ? { not: existing.id } : undefined,
+        startsAt: { lte: endsAt },
+        endsAt: { gte: startsAt },
+      },
+      select: { nameEn: true, nameTh: true },
+    });
+    if (overlap) {
+      return fail(
+        `These dates overlap "${overlap.nameEn}". Cycles cannot run at the same time.`,
+        `ช่วงวันที่ทับกับรอบ "${overlap.nameTh}" รอบการประเมินต้องไม่ซ้อนกัน`,
+      );
+    }
+
+    const data = {
+      nameEn: d.nameEn,
+      nameTh: d.nameTh,
+      startsAt,
+      endsAt,
+      status: STATUS_OF_PHASE[cyclePhase({ startsAt, endsAt })],
+      weightCore: d.core,
+      weightFunctional: d.functional,
+      weightManagerial: d.managerial,
+    };
+    const weights = `Core ${d.core}% / Functional ${d.functional}% / Managerial ${d.managerial}%`;
 
     if (existing) {
-      await db.assessmentCycle.update({
-        where: { id: existing.id },
-        data: {
-          nameEn: d.nameEn,
-          nameTh: d.nameTh,
-          startsAt,
-          endsAt,
-          status: d.status,
-        },
-      });
+      await db.assessmentCycle.update({ where: { id: existing.id }, data });
       await recordActivity({
         viewer,
         action: "Updated assessment cycle",
         targetType: "cycle",
         targetId: existing.id,
         targetLabel: d.nameEn,
-        detail: `${d.startsAt} → ${d.endsAt}, ${existing.status} → ${d.status}`,
+        detail: `${d.startsAt} → ${d.endsAt}, ${weights}`,
       });
       revalidateContent("/assessment");
-      return done(
-        `"${d.nameEn}" saved — ${d.startsAt} to ${d.endsAt}.`,
-        `บันทึกรอบ "${d.nameTh}" แล้ว — ${d.startsAt} ถึง ${d.endsAt}`,
-      );
+      return done(`"${d.nameEn}" saved.`, `บันทึกรอบ "${d.nameTh}" แล้ว`);
     }
 
     const key = await uniqueKey(slugify(d.nameEn, "cycle"), async (k) =>
-      Boolean(
-        await db.assessmentCycle.findUnique({ where: { key: k }, select: { id: true } }),
-      ),
+      Boolean(await db.assessmentCycle.findUnique({ where: { key: k }, select: { id: true } })),
     );
-    const created = await db.assessmentCycle.create({
-      data: {
-        key,
-        nameEn: d.nameEn,
-        nameTh: d.nameTh,
-        startsAt,
-        endsAt,
-        status: d.status,
-      },
-      select: { id: true },
-    });
+    const created = await db.assessmentCycle.create({ data: { key, ...data }, select: { id: true } });
     await recordActivity({
       viewer,
       action: "Created assessment cycle",
       targetType: "cycle",
       targetId: created.id,
       targetLabel: d.nameEn,
-      detail: `${d.startsAt} → ${d.endsAt}`,
+      detail: `${d.startsAt} → ${d.endsAt}, ${weights}`,
     });
     revalidateContent("/assessment");
     return done(
-      `"${d.nameEn}" created — ${d.startsAt} to ${d.endsAt}.`,
-      `สร้างรอบ "${d.nameTh}" แล้ว — ${d.startsAt} ถึง ${d.endsAt}`,
+      `"${d.nameEn}" created — it opens on ${d.startsAt}.`,
+      `สร้างรอบ "${d.nameTh}" แล้ว — เริ่ม ${d.startsAt}`,
     );
   });
 }
 
-const weightsSchema = z.object({
-  cycleId: idSchema,
-  core: z.coerce.number().int().min(0).max(100),
-  functional: z.coerce.number().int().min(0).max(100),
-  managerial: z.coerce.number().int().min(0).max(100),
-});
-
-/**
- * The three weight columns, one per competency group.
- *
- * The 100% rule is enforced here, not only by the sliders: a client that posts
- * 40/40/40/40 is refused. The UI keeping them balanced is a convenience; this is
- * the rule.
- */
-export async function updateCycleWeights(
-  input: z.input<typeof weightsSchema>,
-): Promise<ActionResult> {
+/** Removes a cycle that has not started. One with any assessment in it stays. */
+export async function deleteCycle(input: { cycleId: string }): Promise<ActionResult> {
   return guarded(PERMISSIONS.MANAGE_CYCLE, async (viewer) => {
-    const parsed = weightsSchema.safeParse(input);
-    if (!parsed.success) {
-      return fail(
-        "Each weight has to be a whole percentage between 0 and 100.",
-        "น้ำหนักแต่ละส่วนต้องเป็นจำนวนเต็มระหว่าง 0 ถึง 100",
-      );
-    }
-    const { cycleId, core, functional, managerial } = parsed.data;
-    const total = core + functional + managerial;
-    if (total !== 100) {
-      return fail(
-        `The three groups add up to ${total}%. They have to make exactly 100%.`,
-        `ผลรวมทั้งสามกลุ่มได้ ${total}% ต้องเท่ากับ 100% พอดี`,
-      );
-    }
-
+    const parsed = z.object({ cycleId: idSchema }).safeParse(input);
+    if (!parsed.success) return fail("That cycle no longer exists.", "ไม่พบรอบการประเมินนี้แล้ว");
     const cycle = await db.assessmentCycle.findUnique({
-      where: { id: cycleId },
-      select: {
-        id: true,
-        nameEn: true,
-        nameTh: true,
-        weightCore: true,
-        weightFunctional: true,
-        weightManagerial: true,
-      },
+      where: { id: parsed.data.cycleId },
+      select: { id: true, nameEn: true, nameTh: true, startsAt: true, endsAt: true, _count: { select: { assessments: true } } },
     });
     if (!cycle) return fail("That cycle no longer exists.", "ไม่พบรอบการประเมินนี้แล้ว");
+    if (cyclePhase(cycle) !== "upcoming" || cycle._count.assessments > 0) return CYCLE_STARTED;
 
-    await db.assessmentCycle.update({
-      where: { id: cycle.id },
-      data: {
-        weightCore: core,
-        weightFunctional: functional,
-        weightManagerial: managerial,
-      },
-    });
+    await db.assessmentCycle.delete({ where: { id: cycle.id } });
     await recordActivity({
       viewer,
-      action: "Updated score weighting",
+      action: "Deleted assessment cycle",
       targetType: "cycle",
       targetId: cycle.id,
       targetLabel: cycle.nameEn,
-      detail: `Core ${cycle.weightCore}→${core}, Functional ${cycle.weightFunctional}→${functional}, Managerial ${cycle.weightManagerial}→${managerial}`,
     });
     revalidateContent("/assessment");
-    return done(
-      `Weighting saved — Core ${core}%, Functional ${functional}%, Managerial ${managerial}%.`,
-      `บันทึกการถ่วงน้ำหนักแล้ว — สมรรถนะหลัก ${core}% สมรรถนะตามสายงาน ${functional}% สมรรถนะการบริหาร ${managerial}%`,
-    );
+    return done(`"${cycle.nameEn}" deleted.`, `ลบรอบ "${cycle.nameTh}" แล้ว`);
   });
 }
 

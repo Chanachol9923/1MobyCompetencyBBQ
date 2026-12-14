@@ -124,6 +124,15 @@ export type CycleSummary = {
   daysRemaining: number;
 };
 
+/** A cycle in the admin list, with where it stands and how far it got. */
+export type CycleListItem = CycleSummary & {
+  phase: "upcoming" | "active" | "ended";
+  /** self-assessments handed in */
+  selfSubmitted: number;
+  /** supervisor reviews handed in */
+  supervisorSubmitted: number;
+};
+
 /**
  * One person on the overview. Every number here is derived from the framework
  * and the cycle's scores — none of them is a stored column.
@@ -222,7 +231,12 @@ export type CycleStatusRow = {
 };
 
 export type AssessmentAdminData = {
+  /** the cycle being looked at (`?cycle=`), else the current one */
   cycle: CycleSummary | null;
+  /** the cycle running today, which matrix edits are weighed against */
+  currentCycleId: string | null;
+  /** every cycle, newest first */
+  cycles: CycleListItem[];
   jobRoles: MatrixJobRole[];
   competencies: MatrixCompetency[];
   /**
