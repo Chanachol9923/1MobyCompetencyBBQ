@@ -360,7 +360,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
               className="w-full sm:w-64"
             />
           </div>
-          <TableWrap>
+          <TableWrap scroll>
             <table className="w-full min-w-[760px] xl:min-w-0 border-collapse">
               <thead>
                 <tr className="border-y border-line/70 bg-white">

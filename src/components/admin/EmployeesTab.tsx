@@ -312,7 +312,7 @@ export function EmployeesTab({
 
       <EmployeeImport open={importing} onClose={() => setImporting(false)} />
 
-      <TableWrap>
+      <TableWrap scroll>
         {/* six columns that fit a laptop screen; grade, business unit and
             remarks live in each person's details and in the Excel export */}
         <table className="w-full border-collapse">

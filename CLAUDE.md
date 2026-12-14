@@ -155,7 +155,7 @@ Signing in from a script on the localhost page:
 - **Assessment cycles go by their dates** (`src/lib/cycle-phase.ts`): upcoming before `startsAt`, active through the end of `endsAt`, then ended. The stored `status` is not trusted.
   - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
   - HR sets a cycle up ahead (name, dates, weights) and can edit or delete it only until it starts. Started and ended cycles are read-only. Cycles may not overlap.
-  - The three weights move independently and must total 100.
+  - The weights always total 100: changing one group moves only the next (Core → Functional → Managerial → Core).
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

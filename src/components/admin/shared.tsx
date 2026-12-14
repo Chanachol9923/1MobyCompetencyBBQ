@@ -67,11 +67,27 @@ export function downloadCsv(
 export function TableWrap({
   children,
   className,
+  scroll = false,
 }: {
   children: ReactNode;
   className?: string;
+  /**
+   * A long list scrolls inside its own box, header pinned, instead of
+   * stretching the page.
+   */
+  scroll?: boolean;
 }) {
-  return <ResponsiveTable className={className}>{children}</ResponsiveTable>;
+  return (
+    <ResponsiveTable
+      className={cn(
+        scroll &&
+          "max-h-[460px] overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-surface",
+        className,
+      )}
+    >
+      {children}
+    </ResponsiveTable>
+  );
 }
 
 export function Th({

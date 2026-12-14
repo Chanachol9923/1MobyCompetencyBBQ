@@ -45,9 +45,7 @@ import type {
 } from "@/components/admin/content-types";
 import {
   deleteCycle,
-  remindEmployee,
   remindEveryonePending,
-  remindSupervisor,
   saveCycle,
   setExpectedLevel,
 } from "@/server/admin-content";
@@ -484,15 +482,14 @@ export function AssessmentAdminScreen({
                       ) : null}
                     </div>
                   </div>
-                  <TableWrap>
-                    <table className="w-full min-w-[720px] border-collapse">
+                  <TableWrap scroll>
+                    <table className="w-full min-w-[560px] border-collapse">
                       <thead>
                         <tr className="border-y border-line/70 bg-surface/60">
                           <Th>{t("label.employee")}</Th>
                           <Th>{t("label.level")}</Th>
                           <Th>{t("mode.self")}</Th>
                           <Th>{t("mode.supervisor")}</Th>
-                          {phase === "active" ? <Th className="text-right">{t("label.action")}</Th> : null}
                         </tr>
                       </thead>
                       <tbody>
@@ -524,40 +521,11 @@ export function AssessmentAdminScreen({
                                 </Td>
                               </>
                             )}
-                            {phase === "active" ? (
-                              <Td>
-                                <div className="flex flex-wrap justify-end gap-2">
-                                  {!p.selfSubmitted && p.assessedCount > 0 ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={busy}
-                                      onClick={() => run(() => remindEmployee({ employeeId: p.id }))}
-                                    >
-                                      <Mail size={13} className="text-brand" />
-                                      {t("action.sendReminder")}
-                                    </Button>
-                                  ) : null}
-                                  {!p.supervisorSubmitted && p.assessedCount > 0 && p.managerName ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={busy}
-                                      title={tt(`Remind ${p.managerName}`, `แจ้งเตือน ${p.managerName}`)}
-                                      onClick={() => run(() => remindSupervisor({ employeeId: p.id }))}
-                                    >
-                                      <Mail size={13} className="text-brand" />
-                                      {tt("Remind supervisor", "เตือนหัวหน้า")}
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              </Td>
-                            ) : null}
                           </tr>
                         ))}
                         {visibleEmployees.length === 0 ? (
                           <tr>
-                            <Td colSpan={5} className="py-10 text-center text-muted">
+                            <Td colSpan={4} className="py-10 text-center text-muted">
                               {t("admin.noMatch")}
                             </Td>
                           </tr>
@@ -592,18 +560,6 @@ export function AssessmentAdminScreen({
           )}
           right={
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="brand">
-                {tt(
-                  `${counts.assessedCells} assessed`,
-                  `ประเมิน ${counts.assessedCells} ช่อง`,
-                )}
-              </Pill>
-              <Pill tone="neutral">
-                {tt(
-                  `${counts.notAssessedCells} not assessed`,
-                  `ไม่ประเมิน ${counts.notAssessedCells} ช่อง`,
-                )}
-              </Pill>
               <Button variant="outline" size="sm" onClick={exportMatrix}>
                 <Download size={14} className="text-brand" />
                 {t("action.exportCsv")}
@@ -638,14 +594,14 @@ export function AssessmentAdminScreen({
           </div>
         ) : null}
         <TableWrap>
-          <table className="w-full min-w-[980px] border-collapse">
+          <table className="w-full min-w-[820px] table-fixed border-collapse">
             <thead>
               <tr className="border-y border-line/70 bg-surface/60">
-                <Th className="sticky left-0 z-10 bg-surface">
+                <Th className="sticky left-0 z-10 w-[170px] bg-surface px-3 py-2">
                   {t("label.competency")}
                 </Th>
                 {jobRoles.map((r) => (
-                  <Th key={r.id} className="text-center">
+                  <Th key={r.id} className="whitespace-normal px-1 py-2 text-center text-[11px] leading-tight">
                     <span className="block">{r.name}</span>
                     <span className="block text-[10px] font-normal text-line-2">
                       {tt(`${r.employeeCount} people`, `${r.employeeCount} คน`)}
@@ -663,14 +619,14 @@ export function AssessmentAdminScreen({
                     <tr className="bg-brand-tint/60">
                       <Td
                         colSpan={jobRoles.length + 1}
-                        className="py-2 text-[11px] font-bold uppercase tracking-wide text-brand"
+                        className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-brand"
                       >
                         {t(GROUP_KEY[g])}
                       </Td>
                     </tr>
                     {inGroup.map((c) => (
                       <tr key={c.id} className="border-b border-line/60">
-                        <Td className="sticky left-0 z-10 bg-white font-bold">
+                        <Td className="sticky left-0 z-10 bg-white px-3 py-1.5 font-semibold leading-snug">
                           {competencyName(c)}
                           {c.group === "FUNCTIONAL" && !c.defaultFunctional ? (
                             <span className="block text-[10px] font-normal text-muted">
@@ -681,10 +637,9 @@ export function AssessmentAdminScreen({
                         {jobRoles.map((role) => {
                           const key = cellKey(role.id, c.id);
                           const value = matrix[key] ?? null;
-                          const hasScores = (scored[key] ?? 0) > 0;
                           return (
-                            <Td key={role.id} className="text-center">
-                              <div className="flex items-center justify-center gap-1">
+                            <Td key={role.id} className="px-1 py-1.5 text-center">
+                              <div className="flex items-center justify-center">
                                 <Select
                                   value={value === null ? "none" : String(value)}
                                   disabled={!canEditFramework || busy}
@@ -700,13 +655,13 @@ export function AssessmentAdminScreen({
                                     )
                                   }
                                   className={cn(
-                                    "h-8 w-[76px] px-2 py-0 text-center text-xs",
+                                    "h-7 w-full max-w-[60px] px-1 py-0 text-center text-xs",
                                     value === null && "text-line-2",
                                   )}
                                   aria-label={`${c.nameEn} — ${role.name}`}
                                 >
                                   <option value="none">
-                                    {tt("–  n/a", "–  ไม่ประเมิน")}
+                                    {tt("–", "–")}
                                   </option>
                                   {[1, 2, 3, 4].map((n) => (
                                     <option key={n} value={n}>
@@ -714,12 +669,6 @@ export function AssessmentAdminScreen({
                                     </option>
                                   ))}
                                 </Select>
-                                {value !== null && hasScores ? (
-                                  <span
-                                    className="size-1.5 shrink-0 rounded-full bg-success"
-                                    aria-label={tt("has scores", "มีคะแนนแล้ว")}
-                                  />
-                                ) : null}
                               </div>
                             </Td>
                           );
@@ -735,8 +684,8 @@ export function AssessmentAdminScreen({
         <div className="border-t border-line/70 p-5">
           <Note>
             {tt(
-              "Each cell is saved as soon as you confirm it. A green dot means someone already has a score there this cycle — turning the cell off keeps their score but stops counting it.",
-              "แต่ละช่องจะบันทึกทันทีที่ยืนยัน จุดสีเขียวหมายถึงมีพนักงานได้คะแนนในช่องนั้นแล้วในรอบนี้ การปิดช่องจะไม่ลบคะแนนเดิม เพียงแต่จะไม่ถูกนำมาคำนวณ",
+              "Each cell is saved as soon as you confirm it. – means that role is not assessed on that competency.",
+              "แต่ละช่องจะบันทึกทันทีที่ยืนยัน เครื่องหมาย – หมายถึงบทบาทนั้นไม่ถูกประเมินสมรรถนะนี้",
             )}
           </Note>
         </div>
@@ -894,6 +843,13 @@ export function AssessmentAdminScreen({
 
 const weightTotal = (w: Weights) => w.core + w.functional + w.managerial;
 
+/** The one group that gives or takes when another is changed. */
+const PARTNER: Record<WeightKey, WeightKey> = {
+  core: "functional",
+  functional: "managerial",
+  managerial: "core",
+};
+
 function PhasePill({ phase }: { phase: CyclePhase }) {
   const { tt } = useT();
   if (phase === "active") return <Pill tone="brand">{tt("In progress", "กำลังดำเนินการ")}</Pill>;
@@ -948,13 +904,15 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
   const { t, tt } = useT();
   const total = weightTotal(draft.weights);
   const set = (patch: Partial<CycleDraft>) => onChange({ ...draft, ...patch });
-  const setWeight = (k: WeightKey, raw: number) =>
-    set({
-      weights: {
-        ...draft.weights,
-        [k]: Math.max(0, Math.min(100, Math.round(Number.isFinite(raw) ? raw : 0))),
-      },
-    });
+  // the total always stays 100: what one group gains comes out of exactly one
+  // other — the next group in the row — and never more than it has
+  const setWeight = (k: WeightKey, raw: number) => {
+    const partner = PARTNER[k];
+    const w = draft.weights;
+    const wanted = Math.max(0, Math.min(100, Math.round(Number.isFinite(raw) ? raw : w[k])));
+    const delta = Math.max(-w[k], Math.min(w[partner], wanted - w[k]));
+    set({ weights: { ...w, [k]: w[k] + delta, [partner]: w[partner] - delta } });
+  };
 
   return (
     <div className="space-y-5">
@@ -976,14 +934,7 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
       <div>
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-sm font-medium text-ink">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
-          <span className={cn("text-sm font-semibold tabular-nums", total === 100 ? "text-success" : "text-accent")}>
-            {tt(`Total ${total}%`, `รวม ${total}%`)}
-            {total !== 100 ? (
-              <span className="ml-1 font-normal">
-                {total < 100 ? tt(`(${100 - total}% left)`, `(ขาดอีก ${100 - total}%)`) : tt(`(${total - 100}% over)`, `(เกิน ${total - 100}%)`)}
-              </span>
-            ) : null}
-          </span>
+          <span className="text-sm font-semibold tabular-nums text-success">{tt(`Total ${total}%`, `รวม ${total}%`)}</span>
         </div>
         <div className="space-y-3">
           {WEIGHT_KEYS.map((k) => (
@@ -1023,8 +974,8 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
         </div>
         <p className="mt-2 text-xs text-muted">
           {tt(
-            "Each group moves on its own. The three have to add up to 100%. KPIs are run outside this system.",
-            "แต่ละกลุ่มปรับแยกกัน ผลรวมทั้งสามต้องเท่ากับ 100% (KPI ประเมินนอกระบบนี้)",
+            "The total always stays 100%. Changing a group moves only the next one: Core → Functional → Managerial → Core. KPIs are run outside this system.",
+            "ผลรวมเป็น 100% เสมอ เมื่อปรับกลุ่มหนึ่ง จะปรับตามเพียงกลุ่มถัดไปกลุ่มเดียว: หลัก → ตามสายงาน → การบริหาร → หลัก (KPI ประเมินนอกระบบนี้)",
           )}
         </p>
       </div>
