@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StreakNavBadge } from "@/components/streak/StreakNavBadge";
 import { useViewer } from "@/lib/viewer";
 import { navFor } from "./nav";
 import { useT } from "@/lib/i18n";
@@ -149,6 +150,9 @@ export function BottomNav() {
                     strokeWidth={active ? 2.4 : 2}
                     className={cn("relative transition-transform duration-300", active && "-translate-y-px")}
                   />
+                  {tab.href === "/achievements" || tab.href === "/admin/achievements" ? (
+                    <StreakNavBadge onDark={false} className="absolute -right-1.5 -top-1.5" />
+                  ) : null}
                 </span>
                 <span
                   className={cn(

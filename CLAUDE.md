@@ -101,7 +101,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0019_position_career_role`.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0020_login_day`.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -156,6 +156,10 @@ Signing in from a script on the localhost page:
   - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
   - HR sets a cycle up ahead (name, dates, weights) and can edit or delete it only until it starts. Started and ended cycles are read-only. Cycles may not overlap.
   - The weights are one bar split by two dividers, so they always total 100; dragging a divider changes only the two groups beside it.
+- **Learning streak** (`src/lib/streak.ts`, table `LoginDay`): the first LMS page of a day (`/lms...`, not other pages) feeds the fire and plays the animation (`src/components/streak/`).
+  - Missing 1–3 days freezes it. It melts after as many days in a row as were missed; the number holds while frozen and the repair days are added when it melts. Missing again mid-repair re-freezes it.
+  - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
+  - The flame flies into the Achievements menu item and stays there as a badge.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

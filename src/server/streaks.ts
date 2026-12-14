@@ -1,81 +1,40 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { SPENDING_REF_TYPES } from "@/server/competency";
+import { EMPTY_STREAK, dateToDay, dayNumber, dayToDate, streakFromDays, type StreakState } from "@/lib/streak";
 
 /**
- * Learning streaks, the way Duolingo and other habit apps keep people coming
- * back: a day counts when the person learned something — finished a chapter or
- * earned points — and the streak is how many days in a row that has happened.
- *
- * Like those apps, a streak is not lost the moment the day turns: until today
- * ends it still shows yesterday's run, flagged `today: false` so the screen can
- * say "learn today to keep it". Days are counted in Bangkok time.
+ * Login streaks for a set of people, from their `LoginDay` rows. The rules
+ * (fire / frozen / stone) live in src/lib/streak.ts.
  */
-export type Streak = {
-  /** consecutive active days, ending today or yesterday; 0 when broken */
-  days: number;
-  /** today already counts */
-  today: boolean;
-  /** the last seven days, oldest first, today last */
-  week: boolean[];
-};
 
-const DAY_MS = 86_400_000;
-const BANGKOK_MS = 7 * 3_600_000; // UTC+7, no daylight saving
-const dayOf = (d: Date) => Math.floor((d.getTime() + BANGKOK_MS) / DAY_MS);
+// far enough back for any run the system could have produced
+const LOOKBACK_DAYS = 400;
 
-export const NO_STREAK: Streak = { days: 0, today: false, week: [false, false, false, false, false, false, false] };
-
-export async function getStreaks(employeeIds: string[]): Promise<Map<string, Streak>> {
-  const out = new Map<string, Streak>();
+export async function getStreaks(employeeIds: string[]): Promise<Map<string, StreakState>> {
+  const out = new Map<string, StreakState>();
   if (!employeeIds.length) return out;
-
-  // a year back is plenty: nobody's streak here is longer than the system is old
-  const since = new Date(Date.now() - 400 * DAY_MS);
-  const [points, chapters] = await Promise.all([
-    db.pointLedger.findMany({
-      where: {
-        employeeId: { in: employeeIds },
-        createdAt: { gte: since },
-        delta: { gt: 0 },
-        OR: [{ refType: null }, { refType: { notIn: SPENDING_REF_TYPES } }],
-      },
-      select: { employeeId: true, createdAt: true },
-    }),
-    db.chapterProgress.findMany({
-      where: { completedAt: { gte: since }, enrollment: { employeeId: { in: employeeIds } } },
-      select: { completedAt: true, enrollment: { select: { employeeId: true } } },
-    }),
-  ]);
-
-  const days = new Map<string, Set<number>>();
-  const mark = (id: string, at: Date) => {
-    const set = days.get(id) ?? new Set<number>();
-    set.add(dayOf(at));
-    days.set(id, set);
-  };
-  for (const p of points) mark(p.employeeId, p.createdAt);
-  for (const c of chapters) mark(c.enrollment.employeeId, c.completedAt);
-
-  const today = dayOf(new Date());
+  const today = dayNumber();
+  const rows = await db.loginDay.findMany({
+    where: { employeeId: { in: employeeIds }, day: { gte: dayToDate(today - LOOKBACK_DAYS) } },
+    select: { employeeId: true, day: true },
+  });
+  const byPerson = new Map<string, number[]>();
+  for (const r of rows) {
+    const list = byPerson.get(r.employeeId) ?? [];
+    list.push(dateToDay(r.day));
+    byPerson.set(r.employeeId, list);
+  }
   for (const id of employeeIds) {
-    const set = days.get(id);
-    if (!set) {
-      out.set(id, NO_STREAK);
-      continue;
-    }
-    const doneToday = set.has(today);
-    let cursor = doneToday ? today : today - 1;
-    let run = 0;
-    while (set.has(cursor)) {
-      run++;
-      cursor--;
-    }
-    out.set(id, {
-      days: run,
-      today: doneToday,
-      week: Array.from({ length: 7 }, (_, i) => set.has(today - 6 + i)),
-    });
+    const days = byPerson.get(id);
+    out.set(id, days ? streakFromDays(days, today) : EMPTY_STREAK);
   }
   return out;
+}
+
+export async function getFedDays(employeeId: string): Promise<number[]> {
+  const rows = await db.loginDay.findMany({
+    where: { employeeId, day: { gte: dayToDate(dayNumber() - LOOKBACK_DAYS) } },
+    select: { day: true },
+  });
+  return rows.map((r) => dateToDay(r.day));
 }

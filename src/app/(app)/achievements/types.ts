@@ -1,3 +1,5 @@
+import type { StreakPhase, StreakState } from "@/lib/streak";
+
 /**
  * View models for `/achievements` — leaderboard, certificates and badges.
  *
@@ -20,10 +22,9 @@ export type LeaderRow = {
   position: string | null;
   points: number;
   isViewer: boolean;
-  /** days in a row with learning activity; see src/server/streaks.ts */
+  /** login streak (src/lib/streak.ts): days in the run, and its state */
   streak: number;
-  /** today already counts toward the streak */
-  streakToday: boolean;
+  streakPhase: StreakPhase;
 };
 
 export type CertificateCard = {
@@ -72,7 +73,7 @@ export type AchievementsScreenData = {
   /** the viewer's own row, even when it falls outside the visible board */
   viewerRow: LeaderRow | null;
   /** the viewer's own streak, with the last seven days */
-  viewerStreak: { days: number; today: boolean; week: boolean[] };
+  viewerStreak: StreakState;
   certificates: CertificateCard[];
   myCertificateCount: number;
   /** own + direct reports', and only when the viewer may see the team at all */

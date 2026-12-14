@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   Award,
   Crown,
-  Flame,
   Lock,
   Medal,
   Route,
@@ -27,6 +26,9 @@ import { Certificate } from "@/components/learning/Certificate";
 import { useT } from "@/lib/i18n";
 import { cn, formatNumber, initials } from "@/lib/utils";
 import type { AchievementsScreenData, BadgeCard, LeaderRow } from "./types";
+import type { StreakPhase, StreakState } from "@/lib/streak";
+import { StreakFlame, type FlameLook } from "@/components/streak/StreakFlame";
+import { Burst } from "@/components/streak/StreakCheckIn";
 
 const BADGE_ICON: Record<string, typeof Trophy> = {
   "code-master": Trophy,
@@ -396,7 +398,7 @@ function LeaderRowItem({
         ) : null}
       </span>
       {row.isViewer ? <Pill tone="brand">{youLabel}</Pill> : null}
-      <StreakChip days={row.streak} lit={row.streakToday} />
+      <StreakChip days={row.streak} phase={row.streakPhase} />
       <span className="shrink-0 text-right">
         <span className="block text-lg font-bold leading-none text-ink">
           {formatNumber(row.points)}
@@ -409,58 +411,126 @@ function LeaderRowItem({
 
 /* ------------------------------------------------------------------ streak */
 
+/** counts from 0 up to `to`, easing out, once */
+function useCountUp(to: number, ms = 900) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (to <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setN(to);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return n;
+}
+
+const LOOK_OF: Record<StreakPhase, FlameLook> = { lit: "fire", thawing: "ice", waiting: "ember", frozen: "ice", none: "ember" };
+
 /**
- * The habit loop from Duolingo and friends: learn something today and the fire
- * grows by a day; miss a whole day and it goes out. Until today ends the fire
- * is only "waiting" (grey), so the card says what keeps it alive.
+ * The learning streak (src/lib/streak.ts): open the LMS each day to feed the
+ * fire. 1–3 missed days freeze it, and it takes that many days in a row to
+ * melt; more than 3 turn it to stone and it starts again. On arrival the flame pops in and bursts, the
+ * number counts up and the week's days light one after another; tapping the
+ * flame bursts it again.
  */
-function StreakCard({ streak }: { streak: { days: number; today: boolean; week: boolean[] } }) {
+function StreakCard({ streak }: { streak: StreakState }) {
   const { tt, lang } = useT();
-  const { days, today, week } = streak;
-  const lit = days > 0 && today;
-  const dayLabels = week.map((_, i) => {
-    const d = new Date(Date.now() - (6 - i) * 86_400_000);
-    return d.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { weekday: "narrow", timeZone: "Asia/Bangkok" });
-  });
-  const message = lit
-    ? tt("Today counts. Come back tomorrow to keep the fire going.", "วันนี้เติมไฟแล้ว กลับมาเรียนพรุ่งนี้เพื่อให้ไฟลุกต่อ")
-    : days > 0
-      ? tt(`Learn something today or your ${days}-day fire goes out.`, `เรียนอะไรสักอย่างวันนี้ ไม่อย่างนั้นไฟ ${days} วันจะดับ`)
-      : tt("Finish a lesson or earn points today to light your fire.", "เรียนจบสักบทหรือได้คะแนนวันนี้ เพื่อจุดไฟวันแรก");
+  const { days, phase, missed, lost, week, thaw } = streak;
+  const icy = phase === "frozen" || phase === "thawing";
+  const shown = useCountUp(days);
+  const [bursts, setBursts] = useState(phase === "lit" ? 1 : 0);
+  const look = phase === "none" && lost > 0 ? "stone" : LOOK_OF[phase];
+  const dayLabels = week.map((_, i) =>
+    new Date(Date.now() - (6 - i) * 86_400_000).toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", {
+      weekday: "narrow",
+      timeZone: "Asia/Bangkok",
+    }),
+  );
+  const left = thaw ? thaw.need - thaw.done : 0;
+  const message =
+    phase === "lit"
+      ? tt("Fire fed today. Learn again tomorrow to keep it burning.", "วันนี้เติมไฟแล้ว พรุ่งนี้เข้าเรียนอีกเพื่อให้ไฟลุกต่อ")
+      : phase === "waiting"
+        ? tt("Open Learning today to feed the fire.", "เข้าหน้าการเรียนรู้วันนี้เพื่อเติมไฟ ไม่อย่างนั้นไฟจะแข็งตัว")
+        : phase === "thawing"
+          ? tt(`Melting: ${thaw!.done} of ${thaw!.need}. Learn ${left} more ${left === 1 ? "day" : "days"} in a row.`, `กำลังละลาย ${thaw!.done}/${thaw!.need} เข้าเรียนติดกันอีก ${left} วันไฟจะกลับมาลุก`)
+          : phase === "frozen"
+            ? thaw && thaw.done > 0
+              ? tt(`Melting ${thaw.done} of ${thaw.need}. Learn today or it refreezes.`, `ละลายไป ${thaw.done}/${thaw.need} เข้าเรียนวันนี้ ไม่อย่างนั้นจะแข็งตัวใหม่`)
+              : tt(`Frozen after ${missed} missed ${missed === 1 ? "day" : "days"}. Learn ${thaw?.need ?? 1} ${(thaw?.need ?? 1) === 1 ? "day" : "days"} in a row to melt it.`, `ไฟแข็งตัว (ขาด ${missed} วัน) เข้าเรียนติดกัน ${thaw?.need ?? 1} วันเพื่อละลาย`)
+            : lost > 0
+              ? tt(`Turned to stone: the ${lost}-day streak is gone. Learn today to start again.`, `ไฟกลายเป็นหิน สตรีค ${lost} วันหายไป เข้าเรียนวันนี้เพื่อเริ่มใหม่`)
+              : tt("Open Learning every day to light your fire.", "เข้าหน้าการเรียนรู้ทุกวันเพื่อจุดไฟ");
 
   return (
-    <Card className="mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+    <Card className="mb-6 flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center">
       <div className="flex items-center gap-4 sm:w-64">
-        <span
+        <button
+          type="button"
+          onClick={() => phase === "lit" && setBursts((n) => n + 1)}
           className={cn(
-            "grid size-14 shrink-0 place-items-center rounded-2xl",
-            lit ? "bg-gradient-to-b from-[#ffb347] to-[#ff6a00] text-white shadow-[0_6px_20px_rgba(255,106,0,.35)]" : "bg-surface text-line-2",
+            "animate-streak-pop relative grid size-16 shrink-0 place-items-center rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand",
+            phase === "lit" ? "bg-gradient-to-b from-[#fff4e0] to-[#ffe2c2]" : icy ? "bg-[#e6f6ff]" : "bg-surface",
+            phase === "lit" && "cursor-pointer",
           )}
+          aria-label={tt(`${days}-day streak`, `ไฟต่อเนื่อง ${days} วัน`)}
         >
-          <Flame size={30} fill="currentColor" strokeWidth={1.5} />
-        </span>
+          <span key={bursts} className={cn(bursts > 1 && "animate-streak-whoosh")}>
+            <StreakFlame look={look} size={34} />
+          </span>
+          {bursts > 0 && phase === "lit" ? <Burst key={bursts} scale={0.45} /> : null}
+        </button>
         <div>
-          <p className={cn("text-3xl font-bold leading-none tabular-nums", lit ? "text-[#ff6a00]" : "text-ink")}>
-            {days}
+          <p
+            className={cn(
+              "text-4xl font-black leading-none tabular-nums",
+              phase === "lit" ? "text-[#ff5a00]" : icy ? "text-[#3ea6f5]" : "text-ink",
+            )}
+          >
+            {shown}
             <span className="ml-1.5 text-sm font-semibold text-muted">{tt(days === 1 ? "day" : "days", "วัน")}</span>
           </p>
           <p className="mt-1 text-xs font-medium text-muted">{tt("Learning streak", "ไฟการเรียนต่อเนื่อง")}</p>
+          {thaw ? (
+            <span className="mt-1.5 flex gap-1" aria-label={tt(`melted ${thaw.done} of ${thaw.need}`, `ละลาย ${thaw.done}/${thaw.need}`)}>
+              {Array.from({ length: thaw.need }, (_, i) => (
+                <span
+                  key={i}
+                  className={cn("animate-streak-dot h-1.5 w-6 rounded-full", i < thaw.done ? "bg-[#3ea6f5]" : "bg-[#d5ecfb]")}
+                  style={{ "--delay": `${0.4 + i * 0.1}s` } as CSSProperties}
+                />
+              ))}
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="flex-1">
         <ol className="flex justify-between gap-1.5 sm:max-w-sm">
-          {week.map((on, i) => {
+          {week.map((d, i) => {
             const isToday = i === week.length - 1;
             return (
               <li key={i} className="flex flex-1 flex-col items-center gap-1">
                 <span
                   className={cn(
-                    "grid size-8 place-items-center rounded-full",
-                    on ? "bg-[#ff8a1f] text-white" : "bg-surface text-line-2",
-                    isToday && !on && "ring-2 ring-[#ff8a1f]/50 ring-offset-1",
+                    "animate-streak-dot grid size-8 place-items-center rounded-full",
+                    d === "fire" ? "bg-[#fff1e3]" : d === "ice" ? "bg-[#e6f6ff]" : "bg-surface",
+                    isToday && d !== "fire" && "ring-2 ring-[#ff8a1f]/50 ring-offset-1",
                   )}
+                  style={{ "--delay": `${0.25 + i * 0.07}s` } as CSSProperties}
                 >
-                  <Flame size={15} fill={on ? "currentColor" : "none"} />
+                  {d === "fire" ? (
+                    <StreakFlame size={14} alive={isToday} />
+                  ) : d === "ice" ? (
+                    <StreakFlame size={11} look="ice" alive={false} />
+                  ) : null}
                 </span>
                 <span className={cn("text-[11px]", isToday ? "font-bold text-ink" : "text-muted")}>{dayLabels[i]}</span>
               </li>
@@ -473,18 +543,22 @@ function StreakCard({ streak }: { streak: { days: number; today: boolean; week: 
   );
 }
 
-function StreakChip({ days, lit }: { days: number; lit: boolean }) {
+function StreakChip({ days, phase }: { days: number; phase: StreakPhase }) {
   const { tt } = useT();
-  if (days <= 0) return null;
+  if (days <= 0 || phase === "none") return null;
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
-        lit ? "bg-[#fff1e3] text-[#ff6a00]" : "bg-surface text-muted",
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+        phase === "lit" ? "bg-[#fff1e3] text-[#ff5a00]" : phase === "frozen" || phase === "thawing" ? "bg-[#e6f6ff] text-[#2b8fd9]" : "bg-surface text-muted",
       )}
-      title={tt(`${days}-day learning streak`, `เรียนต่อเนื่อง ${days} วัน`)}
+      title={
+        phase === "frozen" || phase === "thawing"
+          ? tt(`${days}-day streak, frozen`, `ไฟต่อเนื่อง ${days} วัน (แข็งตัว)`)
+          : tt(`${days}-day learning streak`, `เรียนต่อเนื่อง ${days} วัน`)
+      }
     >
-      <Flame size={13} fill="currentColor" />
+      <StreakFlame size={10} look={LOOK_OF[phase]} alive={false} />
       {days}
     </span>
   );

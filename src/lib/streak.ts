@@ -1,0 +1,149 @@
+/**
+ * The learning streak, Duolingo style. Pure functions, safe on client and server.
+ *
+ * - Opening the LMS on a day "feeds the fire" for that day (a `LoginDay` row).
+ *   Other pages do not.
+ * - Missing 1 to `FREEZE_DAYS` days **freezes** the fire. It is repaired by
+ *   feeding it as many days *in a row* as were missed (missed 2 → 2 days in a
+ *   row). While frozen the number holds; when the ice is gone the repair days
+ *   are added on. Missing a day again mid-repair re-freezes it (the missed
+ *   days are added to what is left, at most `FREEZE_DAYS`) and the
+ *   in-a-row count starts over.
+ * - Missing more than `FREEZE_DAYS` days turns it to **stone**: the run is lost
+ *   and the next feed starts again from 1.
+ *
+ * Days are whole Bangkok calendar days, numbered from the Unix epoch.
+ */
+
+export const FREEZE_DAYS = 3;
+
+const DAY_MS = 86_400_000;
+const BANGKOK_MS = 7 * 3_600_000; // UTC+7, no daylight saving
+
+/** The Bangkok calendar day of a moment, as a day number. */
+export const dayNumber = (at: Date | number = Date.now()) =>
+  Math.floor(((typeof at === "number" ? at : at.getTime()) + BANGKOK_MS) / DAY_MS);
+
+/** A day number as the UTC-midnight Date a Postgres DATE column stores. */
+export const dayToDate = (day: number) => new Date(day * DAY_MS);
+/** A Postgres DATE (UTC midnight) back to a day number. */
+export const dateToDay = (d: Date) => Math.round(d.getTime() / DAY_MS);
+
+/**
+ * - `lit`: fed today, no ice
+ * - `thawing`: fed today, but the ice needs more days in a row
+ * - `waiting`: fed yesterday, no ice; feed it today
+ * - `frozen`: ice, and not fed today (missed days, or mid-repair waiting for today)
+ * - `none`: no run — never started, or turned to stone (`lost` = how long it was)
+ */
+export type StreakPhase = "lit" | "thawing" | "waiting" | "frozen" | "none";
+
+/** One of the last seven days: fed, missed while the fire was kept, or neither. */
+export type WeekDay = "fire" | "ice" | "empty";
+
+export type StreakState = {
+  phase: StreakPhase;
+  /** the streak number (held while frozen; 0 when none) */
+  days: number;
+  /** the ice to melt: days in a row needed, and done so far (null when none) */
+  thaw: { need: number; done: number } | null;
+  /** frozen: days missed in the latest gap */
+  missed: number;
+  /** none after stone: how long the lost run was */
+  lost: number;
+  /** the last seven days, oldest first, today last */
+  week: WeekDay[];
+};
+
+export const EMPTY_STREAK: StreakState = {
+  phase: "none",
+  days: 0,
+  thaw: null,
+  missed: 0,
+  lost: 0,
+  week: ["empty", "empty", "empty", "empty", "empty", "empty", "empty"],
+};
+
+export function streakFromDays(fed: Iterable<number>, today = dayNumber()): StreakState {
+  const days = [...new Set(fed)].filter((d) => d <= today).sort((a, b) => a - b);
+  if (!days.length) return EMPTY_STREAK;
+
+  // walk the fed days in order
+  let run = 0; // the streak number
+  let need = 0; // ice: days in a row needed to melt it (0 = no ice)
+  let done = 0; // ...and fed so far, in a row
+  let lost = 0;
+  let start = days[0]; // first day of the current run
+  let last = -Infinity;
+  for (const d of days) {
+    const gap = d - last - 1; // days missed before this one
+    if (run === 0 || gap > FREEZE_DAYS) {
+      if (run > 0) lost = run;
+      run = 1;
+      need = done = 0;
+      start = d;
+    } else if (gap >= 1) {
+      // (re)freeze: what is left of the ice plus the new gap, and today is day 1 of the repair
+      need = Math.min(FREEZE_DAYS, need - done + gap);
+      done = 1;
+    } else if (need > 0) {
+      done++;
+    } else {
+      run++;
+    }
+    if (need > 0 && done >= need) {
+      run += need; // the ice is gone; the repair days count
+      need = done = 0;
+    }
+    last = d;
+  }
+
+  const gapNow = today - last - 1; // days missed up to yesterday (-1 = fed today)
+  const fedSet = new Set(days);
+  const alive = gapNow <= FREEZE_DAYS;
+  const week: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
+    const d = today - 6 + i;
+    if (fedSet.has(d)) return "fire";
+    return alive && d >= start && d < today ? "ice" : "empty";
+  });
+  const base = { days: run, lost: 0, week };
+
+  if (gapNow < 0) {
+    return need > 0
+      ? { ...base, phase: "thawing", thaw: { need, done }, missed: 0 }
+      : { ...base, phase: "lit", thaw: null, missed: 0 };
+  }
+  if (gapNow === 0) {
+    return need > 0
+      ? { ...base, phase: "frozen", thaw: { need, done }, missed: 0 }
+      : { ...base, phase: "waiting", thaw: null, missed: 0 };
+  }
+  if (alive) {
+    // what the ice will ask for on return: what is left plus the new gap
+    return { ...base, phase: "frozen", thaw: { need: Math.min(FREEZE_DAYS, need - done + gapNow), done: 0 }, missed: gapNow };
+  }
+  return { phase: "none", days: 0, thaw: null, missed: 0, lost: run, week };
+}
+
+/**
+ * What the first LMS visit of a day did to the fire, for the animation:
+ * - `first`: the very first fed day
+ * - `continue`: fed yesterday, one more day
+ * - `thaw-step`: frozen; today melts part of the ice, more days needed
+ * - `thaw`: frozen; today melts the last of it and the fire relights
+ * - `stone`: had turned to stone; the old run is gone and a new one starts
+ */
+export type CheckInKind = "first" | "continue" | "thaw-step" | "thaw" | "stone";
+
+export type CheckInResult = {
+  /** null when today was already fed (no animation) */
+  kind: CheckInKind | null;
+  before: StreakState;
+  after: StreakState;
+};
+
+export function checkInKind(before: StreakState, after: StreakState): CheckInKind {
+  if (before.phase === "frozen") return after.phase === "thawing" ? "thaw-step" : "thaw";
+  if (before.phase === "none") return before.lost > 0 ? "stone" : "first";
+  return "continue";
+}

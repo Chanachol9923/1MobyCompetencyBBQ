@@ -245,6 +245,7 @@ model Employee {
   certificates        Certificate[]
   badges              EmployeeBadge[]
   pointEntries        PointLedger[]
+  loginDays           LoginDay[]
   redemptions         Redemption[]
   notifications       Notification[]
   announcementReads   AnnouncementRead[]
@@ -808,6 +809,18 @@ model PointLedger {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([employeeId, createdAt])
+}
+
+/// One row per day an employee opened the system (Bangkok calendar day). The
+/// streak fire on /achievements is counted from these; see src/lib/streak.ts.
+model LoginDay {
+  employeeId String
+  day        DateTime @db.Date
+  createdAt  DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, day])
 }
 
 model Reward {

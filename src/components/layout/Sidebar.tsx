@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { KeyRound, LogOut, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StreakNavBadge } from "@/components/streak/StreakNavBadge";
 import { signOut } from "next-auth/react";
 import { useViewer } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
@@ -236,6 +237,9 @@ function NavList({
             >
               {drawer && Icon ? <Icon size={18} className="shrink-0 text-white/85" /> : null}
               {t(item.labelKey)}
+              {item.href === "/achievements" || item.href === "/admin/achievements" ? (
+                <StreakNavBadge className="ml-2 align-[-3px]" />
+              ) : null}
               {item.href === "/admin/problems" && openProblems > 0 ? (
                 <span
                   className="ml-2 inline-grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold leading-5 text-white"

@@ -32,7 +32,8 @@ import {
   type Viewer,
 } from "@/server/session";
 import { getActiveCycle, getPointsBalance, getPointsLeaderboard } from "@/server/competency";
-import { NO_STREAK, getStreaks } from "@/server/streaks";
+import { getStreaks } from "@/server/streaks";
+import { EMPTY_STREAK } from "@/lib/streak";
 import type {
   Bilingual,
   RedeemResult,
@@ -405,7 +406,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
 
   const streaks = await getStreaks([...new Set([employeeId, ...leaderboard.map((r) => r.employeeId)])]);
   const board: LeaderRow[] = leaderboard.map((row) => {
-    const s = streaks.get(row.employeeId) ?? NO_STREAK;
+    const s = streaks.get(row.employeeId) ?? EMPTY_STREAK;
     return {
       rank: row.rank,
       employeeId: row.employeeId,
@@ -414,10 +415,10 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
       points: row.points,
       isViewer: row.employeeId === employeeId,
       streak: s.days,
-      streakToday: s.today,
+      streakPhase: s.phase,
     };
   });
-  const viewerStreak = streaks.get(employeeId) ?? NO_STREAK;
+  const viewerStreak = streaks.get(employeeId) ?? EMPTY_STREAK;
 
   const counters = {
     coursesCompleted,
