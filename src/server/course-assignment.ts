@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { getAssessedSets, loadAssessmentRules } from "@/server/assessed-competencies";
+import { getAllPrerequisiteIds } from "@/server/course-prerequisites";
 
 /**
  * Courses assigned from the assessment ("คอร์ส auto assign ตามคะแนนที่ถูกประเมิน").
@@ -12,7 +13,10 @@ import { getAssessedSets, loadAssessmentRules } from "@/server/assessed-competen
  * every competency where the score is below what the position expects, the
  * published courses on that competency whose level sits between the two are
  * assigned: a 2 against an expected 3 gets the level-3 course; a 1 against an
- * expected 3 gets the level-2 and the level-3 ones, in that order.
+ * expected 3 gets the level-2 and the level-3 ones, in that order. A gap with no
+ * course at those levels gets the nearest course above the score instead, and
+ * every course an assigned one requires (and the learner has not finished) is
+ * assigned with it, so nothing in the plan is locked.
  *
  * It is recomputed whenever an input changes, so it never drifts: when a gap
  * closes, an assignment nobody has started is withdrawn; one already started
@@ -30,7 +34,7 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
   if (!people.length) return { added: 0, removed: 0 };
   const ids = people.map((p) => p.id);
 
-  const [reviews, rules, courses, existing, started] = await Promise.all([
+  const [reviews, rules, courses, existing, started, prerequisites] = await Promise.all([
     // the latest submitted supervisor review of each person, whatever the cycle
     db.assessment.findMany({
       where: { mode: "SUPERVISOR", submittedAt: { not: null }, subjectId: { in: ids } },
@@ -51,14 +55,20 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
     // a course someone has begun is theirs to finish
     db.enrollment.findMany({
       where: { employeeId: { in: ids }, OR: [{ completedAt: { not: null } }, { chapters: { some: {} } }] },
-      select: { employeeId: true, courseId: true },
+      select: { employeeId: true, courseId: true, completedAt: true },
     }),
+    // null until migration 0018: then nothing is locked, so nothing is pulled in
+    getAllPrerequisiteIds(),
   ]);
 
   const latestReview = new Map<string, (typeof reviews)[number]>();
   for (const r of reviews) if (!latestReview.has(r.subjectId)) latestReview.set(r.subjectId, r);
   const expectedOf = await getAssessedSets(people, rules);
   const startedKey = new Set(started.map((s) => `${s.employeeId}:${s.courseId}`));
+  const completedKey = new Set(
+    started.filter((s) => s.completedAt).map((s) => `${s.employeeId}:${s.courseId}`),
+  );
+  const courseById = new Map(courses.map((c) => [c.id, c]));
 
   let added = 0;
   let removed = 0;
@@ -71,13 +81,37 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
     const expects = expectedOf.get(person.id) ?? new Map<string, number>();
 
     const desired = new Map<string, Desired>();
+    const scoreOf = new Map(review.scores.map((s) => [s.competencyId, s.score]));
     for (const { competencyId, score } of review.scores) {
       const target = expects.get(competencyId);
       if (target === undefined || score >= target) continue;
-      for (const c of courses) {
-        if (c.competencyId === competencyId && c.level! > score && c.level! <= target) {
-          desired.set(c.id, { courseId: c.id, competencyId, score, expected: target });
-        }
+      const onIt = courses.filter((c) => c.competencyId === competencyId && c.level! > score);
+      const inRange = onIt.filter((c) => c.level! <= target);
+      // a gap with no course at exactly those levels still gets the nearest one
+      // above the score, rather than nothing at all
+      for (const c of inRange.length ? inRange : onIt.slice(0, 1)) {
+        desired.set(c.id, { courseId: c.id, competencyId, score, expected: target });
+      }
+    }
+
+    // a course stays locked until the courses it requires are done, so those
+    // are assigned too — otherwise the plan holds a course nobody can open
+    const queue = [...desired.values()];
+    while (prerequisites && queue.length) {
+      const d = queue.shift()!;
+      for (const reqId of prerequisites.get(d.courseId) ?? []) {
+        const req = courseById.get(reqId);
+        if (!req || desired.has(reqId) || completedKey.has(`${person.id}:${reqId}`)) continue;
+        // filed under its own competency's gap when there is one, otherwise
+        // under the gap of the course that needs it (an assignment is always a gap)
+        const ownScore = scoreOf.get(req.competencyId!);
+        const ownTarget = expects.get(req.competencyId!);
+        const ownGap = ownScore !== undefined && ownTarget !== undefined && ownScore < ownTarget;
+        const pre: Desired = ownGap
+          ? { courseId: reqId, competencyId: req.competencyId!, score: ownScore, expected: ownTarget }
+          : { courseId: reqId, competencyId: d.competencyId, score: d.score, expected: d.expected };
+        desired.set(reqId, pre);
+        queue.push(pre);
       }
     }
 
