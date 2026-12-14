@@ -308,8 +308,8 @@ export function EmployeesTab({
       <EmployeeImport open={importing} onClose={() => setImporting(false)} />
 
       <TableWrap scroll>
-        {/* six columns that fit a laptop screen; grade, business unit and
-            remarks live in each person's details and in the Excel export */}
+        {/* six columns that fit a laptop screen; business unit and remarks
+            live in each person's details and in the Excel export */}
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-y border-line/70 bg-surface/60">
@@ -434,8 +434,8 @@ export function EmployeesTab({
       <div className="border-t border-line/70 px-5 py-4">
         <p className="text-xs text-muted">
           {tt(
-            `Showing ${visible.length} of ${counts.active} active employees · ${counts.withLogin} have a login account. Grade, business unit and remarks are in each person's details and the CSV export.`,
-            `แสดง ${visible.length} จาก ${counts.active} คนที่ทำงานอยู่ · มีบัญชีเข้าสู่ระบบ ${counts.withLogin} คน ระดับเกรด หน่วยธุรกิจ และหมายเหตุ ดูได้ในรายละเอียดของแต่ละคนและไฟล์ CSV`,
+            `Showing ${visible.length} of ${counts.active} active employees · ${counts.withLogin} have a login account. Business unit and remarks are in each person's details and the Excel export.`,
+            `แสดง ${visible.length} จาก ${counts.active} คนที่ทำงานอยู่ · มีบัญชีเข้าสู่ระบบ ${counts.withLogin} คน หน่วยธุรกิจและหมายเหตุ ดูได้ในรายละเอียดของแต่ละคนและไฟล์ Excel`,
           )}
         </p>
       </div>

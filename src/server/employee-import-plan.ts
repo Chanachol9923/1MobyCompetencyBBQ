@@ -27,8 +27,7 @@ type Field =
   | "firstName"
   | "lastName"
   | "email"
-  | "nickname"
-  | "grade";
+  | "nickname";
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s_\-.()/:]+/g, "");
 
@@ -46,8 +45,12 @@ const HEADERS: Record<Field, string[]> = {
   lastName: ["lastname", "surname", "familyname", "นามสกุล"],
   email: ["email", "workemail", "emailaddress", "อีเมล", "อีเมลล์"],
   nickname: ["nickname", "ชื่อเล่น"],
-  grade: ["grade", "เกรด"],
 };
+
+/** a Division cell can name several, split by ";" (names themselves may hold commas) */
+export function splitDivisions(cell: string | undefined | null): string[] {
+  return [...new Set((cell ?? "").split(";").map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean))];
+}
 
 const FIELD_OF = new Map<string, Field>();
 for (const [field, names] of Object.entries(HEADERS) as [Field, string[]][]) {
@@ -94,7 +97,6 @@ export type Planned = ImportRowPlan & {
     lastName?: string | null;
     email?: string;
     nickname?: string;
-    grade?: string;
     businessUnit?: string;
     remark?: string;
     jobRoleId?: string;
@@ -111,7 +113,7 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
   if (!sheet) return null;
 
   const [jobRoles, employees, departments, divisions, positions] = await Promise.all([
-    db.jobRole.findMany({ select: { id: true, key: true, name: true, level: true, levelRank: true, gradeFrom: true, gradeTo: true } }),
+    db.jobRole.findMany({ select: { id: true, key: true, name: true, level: true, levelRank: true } }),
     db.employee.findMany({
       select: {
         id: true,
@@ -119,13 +121,13 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
         name: true,
         email: true,
         nickname: true,
-        grade: true,
         businessUnit: true,
         remark: true,
         jobRoleId: true,
         managerId: true,
         department: { select: { name: true } },
         division: { select: { name: true } },
+        divisions: { orderBy: { createdAt: "asc" }, select: { division: { select: { name: true } } } },
         position: { select: { name: true } },
         jobRole: { select: { name: true } },
       },
@@ -143,25 +145,6 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
       // "2. Senior", "Level 2: Senior Operation"
       jobRoles.find((r) => n.endsWith(norm(r.name)) || norm(r.level) === n) ??
       null
-    );
-  };
-  // the career-path chart's track codes: SR2 is Senior, SP3 Specialist Lead,
-  // EN1/EN2 (Engineer) sit with Executive at level 1. The general G01-G11
-  // grades run across tracks, so they never decide a level on their own.
-  const gradeParts = (g: string) => {
-    const m = /^([A-Z]{2})\s*-?\s*(\d)$/.exec(g.trim().toUpperCase());
-    return m ? { track: m[1]!, n: Number(m[2]) } : null;
-  };
-  const roleOfGrade = (g: string) => {
-    const p = gradeParts(g);
-    if (!p) return null;
-    if (p.track === "EN") return jobRoles.find((r) => r.key === "executive") ?? null;
-    return (
-      jobRoles.find((r) => {
-        const from = gradeParts(r.gradeFrom);
-        const to = gradeParts(r.gradeTo);
-        return from && to && from.track === p.track && p.n >= from.n && p.n <= to.n;
-      }) ?? null
     );
   };
   const byCode = new Map(employees.map((e) => [ci(e.employeeCode), e]));
@@ -185,21 +168,15 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
 
     const name = (r.name ?? [r.firstName, r.lastName].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
     const email = (r.email ?? "").trim().toLowerCase();
-    const fromGrade = r.grade ? roleOfGrade(r.grade) : null;
-    const role = r.level ? roleOf(r.level) : fromGrade;
+    const role = r.level ? roleOf(r.level) : null;
     if (r.level && !role) problems.push(msg(`Unknown Level "${r.level}" — use one of: ${roleNames}`, `ไม่รู้จัก Level "${r.level}" — ใช้ได้: ${roleNames}`));
-    if (role && fromGrade && fromGrade.id !== role.id) {
-      warnings.push(msg(`Grade ${r.grade} belongs to ${fromGrade.name}, but Level says ${role.name} — Level is used.`, `Grade ${r.grade} เป็นของ ${fromGrade.name} แต่ Level ระบุ ${role.name} — ใช้ตาม Level`));
-    }
-    if (!r.level && fromGrade) warnings.push(msg(`No Level — ${fromGrade.name}, from Grade ${r.grade}.`, `ไม่มี Level — ใช้ ${fromGrade.name} ตาม Grade ${r.grade}`));
-    if (!r.level && r.grade && !fromGrade && !existing) {
-      problems.push(msg(`Grade "${r.grade}" does not say the level (G01–G11 span tracks) — add a Level.`, `Grade "${r.grade}" ไม่ได้บอกระดับ (G01–G11 ใช้ได้หลายสาย) — กรุณาระบุ Level`));
-    }
 
     if (!existing) {
       if (!name) problems.push(msg("A new employee needs a Name.", "พนักงานใหม่ต้องมีชื่อ (Name)"));
       if (!email) problems.push(msg("A new employee needs an Email.", "พนักงานใหม่ต้องมีอีเมล (Email)"));
-      if (!r.level && !r.grade && !positions.some((p) => p.jobRoleId && r.role && ci(p.name) === ci(r.role))) problems.push(msg("A new employee needs a Level (or a Grade that gives one, like SR2 or SP3).", "พนักงานใหม่ต้องมี Level (หรือ Grade ที่บอกระดับได้ เช่น SR2, SP3)"));
+      if (!r.level && !positions.some((p) => p.jobRoleId && r.role && ci(p.name) === ci(r.role))) problems.push(msg("A new employee needs a Level.", "พนักงานใหม่ต้องมี Level"));
+      // everyone works in at least one division of their department
+      if (!r.department || !splitDivisions(r.division).length) problems.push(msg("A new employee needs a Department and at least one Division.", "พนักงานใหม่ต้องมี Department และ Division อย่างน้อย 1 แผนก"));
     }
     if (email) {
       if (!EMAIL.test(email)) problems.push(msg(`"${email}" is not a valid email.`, `อีเมล "${email}" ไม่ถูกต้อง`));
@@ -238,9 +215,12 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     if (r.role && diff("Role", existing?.position?.name, r.role)) data.position = r.role;
     if (r.businessUnit && diff("Business Unit", existing?.businessUnit, r.businessUnit)) data.businessUnit = r.businessUnit;
     if (r.department && diff("Department", existing?.department?.name, r.department)) data.department = r.department;
-    if (r.division && diff("Division", existing?.division?.name, r.division)) data.division = r.division;
+    if (splitDivisions(r.division).length) {
+      const had = existing ? [existing.division?.name, ...existing.divisions.map((x) => x.division.name)].filter((n, i, a) => n && a.indexOf(n) === i).join("; ") : undefined;
+      const now = splitDivisions(r.division).join("; ");
+      if (diff("Division", had, now)) data.division = now;
+    }
     if (r.nickname && diff(["Nickname", "ชื่อเล่น"], existing?.nickname, r.nickname)) data.nickname = r.nickname;
-    if (r.grade && diff("Grade", existing?.grade, r.grade)) data.grade = r.grade;
     if (r.remark && diff("Remark", existing?.remark, r.remark)) data.remark = r.remark;
     // a division is filed under a department: keep the pair together
     if (data.division && !data.department) data.department = r.department ?? existing?.department?.name ?? undefined;
@@ -368,8 +348,8 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
   for (const p of planned) {
     if (p.action === "error") continue;
     if (p.data.department && !haveDept.has(ci(p.data.department))) create.departments.add(p.data.department);
-    if (p.data.division && p.data.department && !haveDiv.has(`${ci(p.data.department)}/${ci(p.data.division)}`)) {
-      create.divisions.add(`${p.data.department} / ${p.data.division}`);
+    for (const division of p.data.department ? splitDivisions(p.data.division) : []) {
+      if (!haveDiv.has(`${ci(p.data.department!)}/${ci(division)}`)) create.divisions.add(`${p.data.department} / ${division}`);
     }
     if (p.data.position && !havePos.has(ci(p.data.position))) create.positions.add(p.data.position);
   }

@@ -665,11 +665,14 @@ function LoginIdField({
   onChange,
   loginDomain,
   hint,
+  disabled,
 }: {
   value: string;
   onChange: (v: string) => void;
   loginDomain: string;
   hint?: string;
+  /** a grey, locked box until the step before it is done */
+  disabled?: boolean;
 }) {
   const { tt } = useT();
   const normalised = normaliseLoginId(value);
@@ -689,6 +692,7 @@ function LoginIdField({
       <span className="relative block">
         <Input
           value={value}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => {
             const v = normaliseLoginId(value);
@@ -744,6 +748,8 @@ function CreateAccountModal({
     });
   }
 
+  // for a staff member, the ID and role come after picking who it is for
+  const locked = kind === "staff" && !employeeId;
   const canSubmit =
     isValidLoginId(normaliseLoginId(loginId)) &&
     Boolean(roleId) &&
@@ -773,6 +779,7 @@ function CreateAccountModal({
         "เจ้าของบัญชีจะได้รับลิงก์ใช้ครั้งเดียวเพื่อตั้งรหัสผ่านเอง",
       )}
       width="max-w-2xl"
+      fixedHeight
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -820,8 +827,11 @@ function CreateAccountModal({
             value={loginId}
             onChange={setLoginId}
             loginDomain={loginDomain}
+            disabled={locked}
             hint={
-              proposing
+              locked
+                ? tt("Pick a staff member first", "เลือกพนักงานก่อน")
+                : proposing
                 ? tt("Working out the ID…", "กำลังสร้างไอดี…")
                 : tt(
                     "First name, a dot, the first three letters of the surname. Add a digit if two people clash.",
@@ -830,7 +840,7 @@ function CreateAccountModal({
             }
           />
           <Field label={t("label.role")}>
-            <Select value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+            <Select value={roleId} disabled={locked} onChange={(e) => setRoleId(e.target.value)}>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
                   {tt(r.nameEn, r.nameTh)}

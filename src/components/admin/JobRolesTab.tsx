@@ -20,16 +20,12 @@ type Draft = {
   name: string;
   level: string;
   levelRank: string;
-  gradeFrom: string;
-  gradeTo: string;
 };
 
 const emptyDraft = (nextRank: number): Draft => ({
   name: "",
   level: "",
   levelRank: String(nextRank),
-  gradeFrom: "",
-  gradeTo: "",
 });
 
 /**
@@ -98,8 +94,6 @@ export function JobRolesTab({
       name: r.name,
       level: r.level,
       levelRank: String(r.levelRank),
-      gradeFrom: r.gradeFrom,
-      gradeTo: r.gradeTo,
     });
     setEditing(r);
     setOpen(true);
@@ -133,8 +127,6 @@ export function JobRolesTab({
                   t("label.role"),
                   t("label.level"),
                   tt("Rank", "ลำดับ"),
-                  tt("Grade from", "เกรดเริ่ม"),
-                  tt("Grade to", "เกรดสิ้นสุด"),
                   t("label.headcount"),
                   tt("Competencies assessed", "สมรรถนะที่ประเมิน"),
                 ],
@@ -142,8 +134,6 @@ export function JobRolesTab({
                   r.name,
                   r.level,
                   r.levelRank,
-                  r.gradeFrom,
-                  r.gradeTo,
                   r.employeeCount,
                   r.assessedCount,
                 ]),
@@ -166,7 +156,6 @@ export function JobRolesTab({
             <tr className="border-y border-line/70 bg-surface/60">
               <Th>{t("label.role")}</Th>
               <Th>{t("label.level")}</Th>
-              <Th>{t("label.grade")}</Th>
               <Th>{t("label.headcount")}</Th>
               <Th>{tt("Assessed on", "ประเมินสมรรถนะ")}</Th>
               <Th className="text-right">{t("label.actions")}</Th>
@@ -177,9 +166,6 @@ export function JobRolesTab({
               <tr key={r.id} className="border-b border-line/60 last:border-0">
                 <Td className="font-bold">{r.name}</Td>
                 <Td className="whitespace-nowrap text-muted">{lv(r.level)}</Td>
-                <Td className="text-muted">
-                  {r.gradeFrom === r.gradeTo ? r.gradeFrom : `${r.gradeFrom}–${r.gradeTo}`}
-                </Td>
                 <Td className="font-bold">{r.employeeCount}</Td>
                 <Td>
                   <Pill tone={r.assessedCount ? "brand" : "warn"}>
@@ -280,20 +266,6 @@ export function JobRolesTab({
               min={1}
               value={draft.levelRank}
               onChange={(e) => set("levelRank", e.target.value)}
-            />
-          </Field>
-          <Field label={tt("Grade from", "เกรดเริ่มต้น")}>
-            <Input
-              value={draft.gradeFrom}
-              placeholder="EX1"
-              onChange={(e) => set("gradeFrom", e.target.value)}
-            />
-          </Field>
-          <Field label={tt("Grade to", "เกรดสิ้นสุด")}>
-            <Input
-              value={draft.gradeTo}
-              placeholder="EX3"
-              onChange={(e) => set("gradeTo", e.target.value)}
             />
           </Field>
         </div>

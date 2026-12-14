@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * The columns of the staff data set, named and ordered as in the requirement
  * brief (§4 Data Set & Field): Employee_ID, Level, Role, Business Unit,
  * Department, Division, Report to, Remark — with Name and Email, which a new
- * person needs, and Grade/Nickname. Level is the career level (Senior,
+ * person needs, and Nickname. Level is the career level (Senior,
  * Specialist…), Role is the job title (HROD…), Report to is the manager's
  * Employee_ID. The export, the template and the import all use these, so a
  * downloaded list can be edited and brought straight back in.
@@ -32,11 +32,10 @@ export const SHEET_COLUMNS = [
   "Division",
   "Report to",
   "Remark",
-  "Grade",
   "Nickname",
 ] as const;
 
-const COLUMN_WIDTHS = [12, 26, 30, 16, 32, 28, 28, 28, 12, 24, 8, 12];
+const COLUMN_WIDTHS = [12, 26, 30, 16, 32, 28, 28, 40, 12, 24, 12];
 
 /** The staff list as a real .xlsx, in the brief's columns. */
 export async function exportEmployeesXlsx(rows: AdminEmployeeRow[], all: AdminEmployeeRow[]) {
@@ -52,10 +51,9 @@ export async function exportEmployeesXlsx(rows: AdminEmployeeRow[], all: AdminEm
       p.positionName ?? "",
       p.businessUnit ?? "",
       p.departmentName ?? "",
-      p.divisionName ?? "",
+      p.divisions.map((d) => d.name).join("; "),
       p.managerId ? (codeOf.get(p.managerId) ?? "") : "",
       p.remark ?? "",
-      p.grade ?? "",
       p.nickname ?? "",
     ].map((value) => ({ value, type: String })),
   );
@@ -69,19 +67,18 @@ export async function exportEmployeesXlsx(rows: AdminEmployeeRow[], all: AdminEm
 /** An empty sheet in the brief's columns, with a second sheet saying how to fill it. */
 export async function downloadTemplate(data: EmployeeAdminData) {
   const { default: writeXlsxFile } = await import("write-excel-file/browser");
-  const levels = data.jobRoles.map((r) => `${r.name} (${r.level}${r.gradeFrom ? `, ${r.gradeFrom}–${r.gradeTo}` : ""})`).join("\n");
+  const levels = data.jobRoles.map((r) => `${r.name} (${r.level})`).join("\n");
   const help: [string, string, string][] = [
     ["Employee_ID", "จำเป็น", "รหัสพนักงาน ตัวเลข 3–4 หลักเท่านั้น ใช้จับคู่กับคนที่มีอยู่แล้ว"],
     ["Name", "จำเป็นสำหรับคนใหม่", "ชื่อ-นามสกุล (หรือใช้คอลัมน์ First name / Last name แยกกัน)"],
     ["Email", "จำเป็นสำหรับคนใหม่", "อีเมลบริษัท ใช้เป็นไอดีเข้าสู่ระบบ (SSO)"],
-    ["Level", "จำเป็นสำหรับคนใหม่", `ระดับในสายอาชีพ ใช้ได้:\n${levels}\nถ้าเว้นว่างแต่มี Grade ระบบจะเลือกให้ตาม Grade`],
+    ["Level", "จำเป็นสำหรับคนใหม่", `ระดับในสายอาชีพ ใช้ได้:\n${levels}`],
     ["Role", "", "ตำแหน่งงาน เช่น HROD, Project Management Office Specialist (ถ้ายังไม่มีในระบบจะสร้างให้)"],
     ["Business Unit", "", "หน่วยธุรกิจ"],
-    ["Department", "", "ฝ่าย (ถ้ายังไม่มีในระบบจะสร้างให้)"],
-    ["Division", "", "ส่วนงานภายใต้ Department (ต้องมี Department คู่กัน)"],
+    ["Department", "จำเป็นสำหรับคนใหม่", "ฝ่าย (ถ้ายังไม่มีในระบบจะสร้างให้)"],
+    ["Division", "จำเป็นสำหรับคนใหม่", "แผนกภายใต้ Department อย่างน้อย 1 แผนก หลายแผนกคั่นด้วย ; เช่น Project Development; Software Production แผนกแรกคือแผนกหลัก"],
     ["Report to", "", "หัวหน้า: Employee_ID (แนะนำ) อีเมล ชื่อ หรือชื่อตำแหน่งที่มีคนเดียว เช่น Chief Executive Officer"],
     ["Remark", "", "หมายเหตุ"],
-    ["Grade", "", "เช่น EX1, SR2, SP3, TL1, MG2, EP1"],
     ["Nickname", "", "ชื่อเล่น"],
   ];
   const bold = (value: string) => ({ value, fontWeight: "bold" as const });

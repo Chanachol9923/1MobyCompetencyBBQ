@@ -7,7 +7,6 @@
  *     case the 1Moby career path allows is a specialist-track person under a
  *     management-track one: Expertise (levels 4-5) under a Director, Specialist
  *     Lead under a Team Lead.
- *   - A grade comes from the career role's own range: a Senior is SR1 or SR2.
  *   - A position belongs to the department it was created in.
  */
 
@@ -26,22 +25,6 @@ export function canSupervise(boss: RoleLike, report: RoleLike): boolean {
     MANAGEMENT_TRACK.has(boss.key) &&
     SPECIALIST_TRACK.has(report.key)
   );
-}
-
-/** The grade codes a role's range covers: "SR1".."SR2" → ["SR1", "SR2"]. */
-export function gradeOptions(from: string, to: string): string[] {
-  const a = /^([A-Za-z]*)(\d+)$/.exec(from.trim());
-  const b = /^([A-Za-z]*)(\d+)$/.exec(to.trim());
-  if (!a) return from && from !== "—" ? [from.trim()] : [];
-  if (!b || a[1] !== b[1]) return [from.trim(), ...(to && to !== from && to !== "—" ? [to.trim()] : [])];
-  const width = a[2].length;
-  const lo = Number(a[2]);
-  const hi = Number(b[2]);
-  const out: string[] = [];
-  for (let n = Math.min(lo, hi); n <= Math.max(lo, hi) && out.length < 20; n++) {
-    out.push(a[1] + String(n).padStart(width, "0"));
-  }
-  return out;
 }
 
 /**

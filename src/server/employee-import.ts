@@ -7,7 +7,7 @@ import { parseCsv } from "@/lib/csv-parse";
 import { assertPermission, NotAuthorised, recordActivity } from "@/server/session";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import type { ImportResult } from "@/components/admin/import-types";
-import { MAX_ROWS, buildPlan, cellsSchema, ci, toCells } from "@/server/employee-import-plan";
+import { splitDivisions, MAX_ROWS, buildPlan, cellsSchema, ci, toCells } from "@/server/employee-import-plan";
 
 /**
  * Bringing the staff list in from Excel or Google Sheets (brief §5: "Export
@@ -101,22 +101,27 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
 
   for (const p of todo) {
     const d = p.data;
+    const divisionIds: string[] = [];
+    if (d.department) for (const name of splitDivisions(d.division)) divisionIds.push(await ensureDivision(d.department, name));
     const data = {
       ...(d.name ? { name: d.name, firstName: d.firstName ?? null, lastName: d.lastName ?? null } : {}),
       ...(d.email ? { email: d.email } : {}),
       ...(d.nickname ? { nickname: d.nickname } : {}),
-      ...(d.grade ? { grade: d.grade } : {}),
       ...(d.businessUnit ? { businessUnit: d.businessUnit } : {}),
       ...(d.remark ? { remark: d.remark } : {}),
       ...(d.jobRoleId ? { jobRoleId: d.jobRoleId } : {}),
       ...(d.department ? { departmentId: await ensureDept(d.department) } : {}),
-      ...(d.division && d.department ? { divisionId: await ensureDivision(d.department, d.division) } : {}),
+      ...(divisionIds.length ? { divisionId: divisionIds[0] } : {}),
       ...(d.position ? { positionId: await ensurePosition(d.position, d.department ?? null, d.jobRoleId ?? null) } : {}),
     };
-    const addDivision = (employeeId: string) =>
-      "divisionId" in data && data.divisionId
-        ? db.employeeDivision.createMany({ data: [{ employeeId, divisionId: data.divisionId }], skipDuplicates: true })
-        : null;
+    // a Division cell replaces the person's divisions; an empty cell leaves them alone
+    const addDivision = async (employeeId: string) => {
+      if (!divisionIds.length) return;
+      await db.$transaction([
+        db.employeeDivision.deleteMany({ where: { employeeId, divisionId: { notIn: divisionIds } } }),
+        db.employeeDivision.createMany({ data: divisionIds.map((divisionId) => ({ employeeId, divisionId })), skipDuplicates: true }),
+      ]);
+    };
     if (p.employeeId) {
       if (Object.keys(data).length) await db.employee.update({ where: { id: p.employeeId }, data });
       await addDivision(p.employeeId);
