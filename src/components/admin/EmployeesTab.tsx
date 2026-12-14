@@ -55,6 +55,9 @@ const emptyDraft = (jobRoleId: string): Draft => ({
   managerId: "",
 });
 
+/** Everything below the position hangs on it, so clearing it clears them too. */
+const NO_POSITION = { positionId: "", jobRoleId: "", grade: "", managerId: "" } as const;
+
 const fromRow = (p: AdminEmployeeRow): Draft => ({
   employeeCode: p.employeeCode,
   name: p.name,
@@ -151,6 +154,19 @@ export function EmployeesTab({
   const draftGrades = draftRole ? gradeOptions(draftRole.gradeFrom, draftRole.gradeTo) : [];
   /** the career role the picked position sits on, if it has one */
   const positionRoleId = positionsById.get(draft.positionId)?.jobRoleId ?? null;
+  const sortedRoles = useMemo(
+    () => [...jobRoles].sort((a, b) => a.levelRank - b.levelRank || a.name.localeCompare(b.name)),
+    [jobRoles],
+  );
+  /** the department's positions, one group per career role, lowest level first */
+  const positionGroups = useMemo(() => {
+    const groups = new Map<string, typeof draftPositions>();
+    for (const p of draftPositions) {
+      const key = p.jobRoleId && roleById.has(p.jobRoleId) ? p.jobRoleId : "";
+      groups.set(key, [...(groups.get(key) ?? []), p]);
+    }
+    return [...groups.entries()].map(([id, list]) => [roleById.get(id), list] as const);
+  }, [draftPositions, roleById]);
 
   /** A new career role, with the grade and supervisor kept only if they still fit it. */
   function withRole(d: Draft, jobRoleId: string): Draft {
@@ -173,12 +189,14 @@ export function EmployeesTab({
       const key = p.departmentName ?? tt("No department", "ไม่มีฝ่าย");
       groups.set(key, [...(groups.get(key) ?? []), p]);
     }
+    // the person's own department first: that is where their supervisor usually is
+    const own = departments.find((d) => d.id === draft.departmentId)?.name;
     return [...groups.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => Number(b === own) - Number(a === own) || a.localeCompare(b))
       .map(([dept, people]) => [dept, people.sort(byName)] as const);
     // tt only changes with the language
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employees, editing, draft.jobRoleId, roleById]);
+  }, [employees, editing, draft.jobRoleId, draft.departmentId, departments, roleById]);
 
   const draftDivisions = useMemo(
     () => divisions.filter((d) => d.parentId === draft.departmentId).sort(byName),
@@ -195,14 +213,18 @@ export function EmployeesTab({
 
   function openAdd() {
     setFormError(null);
-    setDraft(emptyDraft(jobRoles[0]?.id ?? ""));
+    // the career role comes from the position, so nothing is picked until that is
+    setDraft(emptyDraft(""));
     setEditing(null);
     setMode("add");
   }
 
   function openEdit(p: AdminEmployeeRow) {
     setFormError(null);
-    setDraft(fromRow(p));
+    const d = fromRow(p);
+    // a record saved before positions carried a role is brought in line, with a note in the form
+    const roleOfPosition = positionsById.get(d.positionId)?.jobRoleId;
+    setDraft(roleOfPosition && roleOfPosition !== d.jobRoleId ? withRole(d, roleOfPosition) : d);
     setEditing(p);
     setMode("edit");
   }
@@ -210,7 +232,9 @@ export function EmployeesTab({
   // the dialog stays open until the save succeeds, so a refusal never costs
   // the administrator what they typed
   function save() {
-    const payload = { ...draft };
+    // the business unit is the department; the form no longer asks for it twice
+    const department = departments.find((d) => d.id === draft.departmentId);
+    const payload = { ...draft, businessUnit: department?.name ?? draft.businessUnit };
     const target = editing;
     setFormError(null);
     startTransition(async () => {
@@ -231,8 +255,6 @@ export function EmployeesTab({
     void exportEmployeesXlsx(visible, employees);
   }
 
-  const levelOfDraftRole =
-    jobRoles.find((r) => r.id === draft.jobRoleId)?.level ?? "—";
 
   return (
     <div>
@@ -507,21 +529,29 @@ export function EmployeesTab({
           </Field>
         </FormSection>
 
-        <FormSection title={tt("Job", "งาน")} className="mt-6">
-          <Field label={t("label.department")}>
+        <FormSection
+          title={tt("Job", "งาน")}
+          hint={tt(
+            "Pick from the top down — each choice narrows the next.",
+            "เลือกจากบนลงล่าง ช่องบนจะกรองตัวเลือกของช่องถัดไป",
+          )}
+          className="mt-6"
+        >
+          <Field
+            label={`${t("label.department")} *`}
+            className={draftDivisions.length ? undefined : "sm:col-span-2"}
+          >
             <Select
               value={draft.departmentId}
               onChange={(e) => {
                 const departmentId = e.target.value;
-                setDraft((d) => ({
-                  ...d,
-                  departmentId,
+                setDraft((d) => {
                   // a division belongs to one department, and so does a position
-                  divisionId: "",
-                  positionId: positionsById.get(d.positionId)?.parentId === departmentId
-                    ? d.positionId
-                    : "",
-                }));
+                  const keepsPosition = positionsById.get(d.positionId)?.parentId === departmentId;
+                  return keepsPosition
+                    ? { ...d, departmentId, divisionId: "" }
+                    : { ...d, departmentId, divisionId: "", ...NO_POSITION };
+                });
               }}
             >
               <option value="">{tt("Select a department", "เลือกฝ่าย")}</option>
@@ -532,25 +562,22 @@ export function EmployeesTab({
               ))}
             </Select>
           </Field>
+          {/* only departments that are split into divisions ask for one */}
+          {draftDivisions.length ? (
+            <Field label={t("label.division")} hint={tt("Optional", "ไม่บังคับ")}>
+              <Select value={draft.divisionId} onChange={(e) => set("divisionId", e.target.value)}>
+                <option value="">{tt("Not in a division", "ไม่อยู่ในแผนกใด")}</option>
+                {draftDivisions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
           <Field
-            label={t("label.division")}
-            hint={draft.departmentId ? undefined : tt("Pick a department first", "เลือกฝ่ายก่อน")}
-          >
-            <Select
-              value={draft.divisionId}
-              disabled={!draft.departmentId}
-              onChange={(e) => set("divisionId", e.target.value)}
-            >
-              <option value="">{tt("None", "ไม่ระบุ")}</option>
-              {draftDivisions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label={t("label.position")}
+            label={`${t("label.position")} *`}
+            className="sm:col-span-2"
             hint={draft.departmentId ? undefined : tt("Pick a department first", "เลือกฝ่ายก่อน")}
           >
             <Select
@@ -560,60 +587,82 @@ export function EmployeesTab({
                 const positionId = e.target.value;
                 const roleOfPosition = positionsById.get(positionId)?.jobRoleId;
                 // the position carries its career role: pick it, and the grade and supervisor follow
-                setDraft((d) => (roleOfPosition ? withRole({ ...d, positionId }, roleOfPosition) : { ...d, positionId }));
+                setDraft((d) =>
+                  !positionId
+                    ? { ...d, ...NO_POSITION }
+                    : roleOfPosition
+                      ? withRole({ ...d, positionId }, roleOfPosition)
+                      : { ...d, positionId },
+                );
               }}
             >
-              <option value="">{tt("None", "ไม่ระบุ")}</option>
-              {draftPositions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.jobRoleId && roleById.get(p.jobRoleId) ? ` · ${roleById.get(p.jobRoleId)!.name}` : ""}
-                </option>
+              <option value="">{tt("Select a position", "เลือกตำแหน่ง")}</option>
+              {positionGroups.map(([role, list]) => (
+                <optgroup
+                  key={role?.id ?? "none"}
+                  label={role ? `${role.name} · ${role.level}` : tt("No career role set", "ยังไม่กำหนดบทบาท")}
+                >
+                  {list.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </Select>
           </Field>
-          <Field
-            label={`${tt("Career role", "บทบาทสายอาชีพ")} *`}
-            hint={
-              positionRoleId && positionRoleId !== draft.jobRoleId
-                ? tt(
-                    `⚠ This position is a ${roleById.get(positionRoleId)?.name ?? "?"} role — pick that, or another position.`,
-                    `⚠ ตำแหน่งนี้เป็นบทบาท ${roleById.get(positionRoleId)?.name ?? "?"} — เลือกบทบาทนั้น หรือเปลี่ยนตำแหน่ง`,
-                  )
-                : positionRoleId
-                ? tt(
-                    `Set by the position · ${levelOfDraftRole}. To change it, pick another position.`,
-                    `กำหนดโดยตำแหน่ง · ${levelOfDraftRole} หากต้องการเปลี่ยนให้เลือกตำแหน่งอื่น`,
-                  )
-                : tt(
-                    `${levelOfDraftRole} — decides which competencies are assessed and at what level.`,
-                    `${levelOfDraftRole} — เป็นตัวกำหนดสมรรถนะที่ประเมินและระดับที่คาดหวัง`,
-                  )
-            }
-          >
-            <Select
-              value={draft.jobRoleId}
-              disabled={Boolean(positionRoleId) && positionRoleId === draft.jobRoleId}
-              onChange={(e) => {
-                const jobRoleId = e.target.value;
-                setDraft((d) => withRole(d, jobRoleId));
-              }}
+
+          {/* the career role follows the position; it is only asked for when the position has none */}
+          {draft.positionId && !positionRoleId ? (
+            <Field
+              label={`${tt("Career role", "บทบาทสายอาชีพ")} *`}
+              className="sm:col-span-2"
+              hint={tt(
+                "This position has no career role yet. Pick one here, or set it once for everyone in the Positions tab.",
+                "ตำแหน่งนี้ยังไม่ได้กำหนดบทบาท เลือกที่นี่ หรือกำหนดครั้งเดียวให้ทุกคนที่แท็บตำแหน่ง",
+              )}
             >
-              {[...jobRoles]
-                .sort((a, b) => a.levelRank - b.levelRank || a.name.localeCompare(b.name))
-                .map((r) => (
+              <Select value={draft.jobRoleId} onChange={(e) => setDraft((d) => withRole(d, e.target.value))}>
+                {!draftRole && <option value="">{tt("Select a career role", "เลือกบทบาทสายอาชีพ")}</option>}
+                {sortedRoles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} · {r.level}
                   </option>
                 ))}
-            </Select>
-          </Field>
+              </Select>
+            </Field>
+          ) : draftRole && draft.positionId ? (
+            <div className="rounded-lg border border-line bg-surface/60 px-3 py-2 text-sm sm:col-span-2">
+              <span className="text-muted">{tt("Career role", "บทบาทสายอาชีพ")}: </span>
+              <span className="font-medium text-ink">{draftRole.name}</span>
+              <span className="text-muted"> · {draftRole.level}</span>
+              <span className="mt-0.5 block text-xs text-muted">
+                {tt(
+                  "Comes with the position. It decides which competencies are assessed and at what level.",
+                  "มาจากตำแหน่ง และเป็นตัวกำหนดสมรรถนะที่ประเมินและระดับที่คาดหวัง",
+                )}
+              </span>
+              {editing && editing.jobRoleId !== draft.jobRoleId ? (
+                <span className="mt-1 block text-xs font-medium text-accent">
+                  {tt(
+                    `⚠ Saved as ${editing.jobRoleName} — saving changes it to ${draftRole.name} to match the position.`,
+                    `⚠ เดิมบันทึกเป็น ${editing.jobRoleName} — เมื่อบันทึกจะเปลี่ยนเป็น ${draftRole.name} ให้ตรงกับตำแหน่ง`,
+                  )}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
           <Field
-            label={t("label.grade")}
-            hint={draftRole ? tt(`Grades of a ${draftRole.name}`, `Grade ของ ${draftRole.name}`) : undefined}
+            label={`${t("label.grade")} *`}
+            hint={
+              draftRole
+                ? tt(`A ${draftRole.name} is ${draftGrades.join(" or ") || "—"}.`, `${draftRole.name} มี Grade ${draftGrades.join(" หรือ ") || "—"}`)
+                : tt("Pick a position first", "เลือกตำแหน่งก่อน")
+            }
           >
-            {draftGrades.length ? (
-              <Select value={draft.grade} onChange={(e) => set("grade", e.target.value)}>
+            {!draftRole || draftGrades.length ? (
+              <Select value={draft.grade} disabled={!draftRole} onChange={(e) => set("grade", e.target.value)}>
                 {!draftGrades.includes(draft.grade) && (
                   <option value="">{tt("Select a grade", "เลือก Grade")}</option>
                 )}
@@ -631,22 +680,19 @@ export function EmployeesTab({
               />
             )}
           </Field>
-          <Field label={t("label.businessUnit")}>
-            <Input
-              value={draft.businessUnit}
-              placeholder={tt("e.g. Software Production", "เช่น Software Production")}
-              onChange={(e) => set("businessUnit", e.target.value)}
-            />
-          </Field>
           <Field
             label={t("label.reportTo")}
-            className="sm:col-span-2"
-            hint={tt(
-              "Only people on a higher career level are listed.",
-              "แสดงเฉพาะคนที่อยู่ระดับสายอาชีพสูงกว่าเท่านั้น",
-            )}
+            hint={
+              draftRole
+                ? tt("Only people on a higher career level are listed.", "แสดงเฉพาะคนที่อยู่ระดับสายอาชีพสูงกว่า")
+                : tt("Pick a position first", "เลือกตำแหน่งก่อน")
+            }
           >
-            <Select value={draft.managerId} onChange={(e) => set("managerId", e.target.value)}>
+            <Select
+              value={draft.managerId}
+              disabled={!draftRole}
+              onChange={(e) => set("managerId", e.target.value)}
+            >
               <option value="">{tt("Nobody", "ไม่มี")}</option>
               {/* a reporting line saved before this rule existed stays visible, marked */}
               {draft.managerId && !managerGroups.some(([, people]) => people.some((p) => p.id === draft.managerId)) && (
@@ -666,8 +712,9 @@ export function EmployeesTab({
               ))}
             </Select>
           </Field>
-          <Field label={t("label.remark")} className="sm:col-span-2">
+          <Field label={t("label.remark")} hint={tt("Optional", "ไม่บังคับ")} className="sm:col-span-2">
             <Textarea
+              rows={2}
               value={draft.remark}
               placeholder={tt(
                 "Anything HR should know (secondment, probation, ...)",
@@ -721,16 +768,21 @@ export function EmployeesTab({
 /** A titled group of fields in a form, two columns from the small breakpoint. */
 function FormSection({
   title,
+  hint,
   className,
   children,
 }: {
   title: string;
+  hint?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className={className}>
-      <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">{title}</h4>
+      <h4 className={cn("text-xs font-bold uppercase tracking-wide text-muted", hint ? "mb-1" : "mb-3")}>
+        {title}
+      </h4>
+      {hint ? <p className="mb-3 text-xs text-muted">{hint}</p> : null}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </section>
   );

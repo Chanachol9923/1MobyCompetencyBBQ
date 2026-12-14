@@ -1831,6 +1831,9 @@ async function validateEmployeeShape(
         })
       : Promise.resolve([]),
   ]);
+  // the form walks department → position → grade; every step below depends on the one above
+  if (!d.departmentId) return fail("Pick a department.", "กรุณาเลือกฝ่าย");
+  if (!d.positionId || !position) return fail("Pick a position.", "กรุณาเลือกตำแหน่ง");
   if (!jobRole) {
     return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
   }
@@ -1853,6 +1856,9 @@ async function validateEmployeeShape(
     );
   }
   const grades = gradeOptions(jobRole.gradeFrom, jobRole.gradeTo);
+  if (!d.grade && grades.length) {
+    return fail(`Pick a grade (${grades.join(" or ")}).`, `กรุณาเลือก Grade (${grades.join(" หรือ ")})`);
+  }
   if (d.grade && grades.length && !grades.includes(d.grade)) {
     return fail(
       `A ${jobRole.name} has grade ${grades.join(" or ")}, not ${d.grade}.`,

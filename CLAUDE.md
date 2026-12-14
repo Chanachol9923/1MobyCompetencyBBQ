@@ -151,6 +151,8 @@ Signing in from a script on the localhost page:
   - A position carries its career role (`Position.jobRoleId`). Picking the position sets the role, and a mismatch is refused.
   - A grade must come from the role's range (a Senior is SR1 or SR2).
   - A supervisor sits on a higher career level. The only equal-level exception: a specialist-track person (Specialist, Specialist Lead, Expertise) under a management-track one.
+  - The employee form is a waterfall: Department → Division (only when the department has some) → Position → Grade → Reports to. Department, position and grade are required. Business unit is not asked; it is saved as the department's name.
+- **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.
   - The earlier courses an assigned course requires are assigned too, so nothing in the plan is locked.
