@@ -20,6 +20,10 @@ export type LeaderRow = {
   position: string | null;
   points: number;
   isViewer: boolean;
+  /** days in a row with learning activity; see src/server/streaks.ts */
+  streak: number;
+  /** today already counts toward the streak */
+  streakToday: boolean;
 };
 
 export type CertificateCard = {
@@ -67,6 +71,8 @@ export type AchievementsScreenData = {
   board: LeaderRow[];
   /** the viewer's own row, even when it falls outside the visible board */
   viewerRow: LeaderRow | null;
+  /** the viewer's own streak, with the last seven days */
+  viewerStreak: { days: number; today: boolean; week: boolean[] };
   certificates: CertificateCard[];
   myCertificateCount: number;
   /** own + direct reports', and only when the viewer may see the team at all */

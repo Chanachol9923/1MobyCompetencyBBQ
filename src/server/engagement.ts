@@ -32,6 +32,7 @@ import {
   type Viewer,
 } from "@/server/session";
 import { getActiveCycle, getPointsBalance, getPointsLeaderboard } from "@/server/competency";
+import { NO_STREAK, getStreaks } from "@/server/streaks";
 import type {
   Bilingual,
   RedeemResult,
@@ -402,14 +403,21 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
     db.learningPath.count({ where: { status: "PUBLISHED" } }),
   ]);
 
-  const board: LeaderRow[] = leaderboard.map((row) => ({
-    rank: row.rank,
-    employeeId: row.employeeId,
-    name: row.name,
-    position: row.position,
-    points: row.points,
-    isViewer: row.employeeId === employeeId,
-  }));
+  const streaks = await getStreaks([...new Set([employeeId, ...leaderboard.map((r) => r.employeeId)])]);
+  const board: LeaderRow[] = leaderboard.map((row) => {
+    const s = streaks.get(row.employeeId) ?? NO_STREAK;
+    return {
+      rank: row.rank,
+      employeeId: row.employeeId,
+      name: row.name,
+      position: row.position,
+      points: row.points,
+      isViewer: row.employeeId === employeeId,
+      streak: s.days,
+      streakToday: s.today,
+    };
+  });
+  const viewerStreak = streaks.get(employeeId) ?? NO_STREAK;
 
   const counters = {
     coursesCompleted,
@@ -480,6 +488,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
   return {
     board,
     viewerRow,
+    viewerStreak,
     certificates: cards,
     myCertificateCount: cards.filter((c) => c.isMine).length,
     visibleCertificateCount: cards.length,

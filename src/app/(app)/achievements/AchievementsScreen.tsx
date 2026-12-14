@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Award,
   Crown,
+  Flame,
   Lock,
   Medal,
   Route,
@@ -61,6 +62,7 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
   const {
     board,
     viewerRow,
+    viewerStreak,
     certificates,
     myCertificateCount,
     visibleCertificateCount,
@@ -112,6 +114,9 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
           })}
         </div>
       ) : null}
+
+      {/* ----------------------------------------------------------- streak */}
+      <StreakCard streak={viewerStreak} />
 
       {/* ------------------------------------------------------ leaderboard */}
       <Card className="mb-10">
@@ -391,6 +396,7 @@ function LeaderRowItem({
         ) : null}
       </span>
       {row.isViewer ? <Pill tone="brand">{youLabel}</Pill> : null}
+      <StreakChip days={row.streak} lit={row.streakToday} />
       <span className="shrink-0 text-right">
         <span className="block text-lg font-bold leading-none text-ink">
           {formatNumber(row.points)}
@@ -398,6 +404,89 @@ function LeaderRowItem({
         <span className="text-[11px] text-muted">{pointsLabel}</span>
       </span>
     </li>
+  );
+}
+
+/* ------------------------------------------------------------------ streak */
+
+/**
+ * The habit loop from Duolingo and friends: learn something today and the fire
+ * grows by a day; miss a whole day and it goes out. Until today ends the fire
+ * is only "waiting" (grey), so the card says what keeps it alive.
+ */
+function StreakCard({ streak }: { streak: { days: number; today: boolean; week: boolean[] } }) {
+  const { tt, lang } = useT();
+  const { days, today, week } = streak;
+  const lit = days > 0 && today;
+  const dayLabels = week.map((_, i) => {
+    const d = new Date(Date.now() - (6 - i) * 86_400_000);
+    return d.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { weekday: "narrow", timeZone: "Asia/Bangkok" });
+  });
+  const message = lit
+    ? tt("Today counts. Come back tomorrow to keep the fire going.", "วันนี้เติมไฟแล้ว กลับมาเรียนพรุ่งนี้เพื่อให้ไฟลุกต่อ")
+    : days > 0
+      ? tt(`Learn something today or your ${days}-day fire goes out.`, `เรียนอะไรสักอย่างวันนี้ ไม่อย่างนั้นไฟ ${days} วันจะดับ`)
+      : tt("Finish a lesson or earn points today to light your fire.", "เรียนจบสักบทหรือได้คะแนนวันนี้ เพื่อจุดไฟวันแรก");
+
+  return (
+    <Card className="mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-4 sm:w-64">
+        <span
+          className={cn(
+            "grid size-14 shrink-0 place-items-center rounded-2xl",
+            lit ? "bg-gradient-to-b from-[#ffb347] to-[#ff6a00] text-white shadow-[0_6px_20px_rgba(255,106,0,.35)]" : "bg-surface text-line-2",
+          )}
+        >
+          <Flame size={30} fill="currentColor" strokeWidth={1.5} />
+        </span>
+        <div>
+          <p className={cn("text-3xl font-bold leading-none tabular-nums", lit ? "text-[#ff6a00]" : "text-ink")}>
+            {days}
+            <span className="ml-1.5 text-sm font-semibold text-muted">{tt(days === 1 ? "day" : "days", "วัน")}</span>
+          </p>
+          <p className="mt-1 text-xs font-medium text-muted">{tt("Learning streak", "ไฟการเรียนต่อเนื่อง")}</p>
+        </div>
+      </div>
+      <div className="flex-1">
+        <ol className="flex justify-between gap-1.5 sm:max-w-sm">
+          {week.map((on, i) => {
+            const isToday = i === week.length - 1;
+            return (
+              <li key={i} className="flex flex-1 flex-col items-center gap-1">
+                <span
+                  className={cn(
+                    "grid size-8 place-items-center rounded-full",
+                    on ? "bg-[#ff8a1f] text-white" : "bg-surface text-line-2",
+                    isToday && !on && "ring-2 ring-[#ff8a1f]/50 ring-offset-1",
+                  )}
+                >
+                  <Flame size={15} fill={on ? "currentColor" : "none"} />
+                </span>
+                <span className={cn("text-[11px]", isToday ? "font-bold text-ink" : "text-muted")}>{dayLabels[i]}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-2 text-xs text-muted">{message}</p>
+      </div>
+    </Card>
+  );
+}
+
+function StreakChip({ days, lit }: { days: number; lit: boolean }) {
+  const { tt } = useT();
+  if (days <= 0) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+        lit ? "bg-[#fff1e3] text-[#ff6a00]" : "bg-surface text-muted",
+      )}
+      title={tt(`${days}-day learning streak`, `เรียนต่อเนื่อง ${days} วัน`)}
+    >
+      <Flame size={13} fill="currentColor" />
+      {days}
+    </span>
   );
 }
 
