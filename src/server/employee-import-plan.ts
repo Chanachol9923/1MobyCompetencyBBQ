@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { canSupervise } from "@/lib/org-rules";
 import type { ImportMessage, ImportPlan, ImportRowPlan } from "@/components/admin/import-types";
 
 /**
@@ -110,7 +111,7 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
   if (!sheet) return null;
 
   const [jobRoles, employees, departments, divisions, positions] = await Promise.all([
-    db.jobRole.findMany({ select: { id: true, key: true, name: true, level: true, gradeFrom: true, gradeTo: true } }),
+    db.jobRole.findMany({ select: { id: true, key: true, name: true, level: true, levelRank: true, gradeFrom: true, gradeTo: true } }),
     db.employee.findMany({
       select: {
         id: true,
@@ -131,7 +132,7 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     }),
     db.department.findMany({ select: { id: true, name: true } }),
     db.division.findMany({ select: { name: true, department: { select: { name: true } } } }),
-    db.position.findMany({ select: { name: true } }),
+    db.position.findMany({ select: { name: true, jobRoleId: true } }),
   ]);
 
   const roleOf = (v: string) => {
@@ -198,7 +199,7 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     if (!existing) {
       if (!name) problems.push(msg("A new employee needs a Name.", "พนักงานใหม่ต้องมีชื่อ (Name)"));
       if (!email) problems.push(msg("A new employee needs an Email.", "พนักงานใหม่ต้องมีอีเมล (Email)"));
-      if (!r.level && !r.grade) problems.push(msg("A new employee needs a Level (or a Grade that gives one, like SR2 or SP3).", "พนักงานใหม่ต้องมี Level (หรือ Grade ที่บอกระดับได้ เช่น SR2, SP3)"));
+      if (!r.level && !r.grade && !positions.some((p) => p.jobRoleId && r.role && ci(p.name) === ci(r.role))) problems.push(msg("A new employee needs a Level (or a Grade that gives one, like SR2 or SP3).", "พนักงานใหม่ต้องมี Level (หรือ Grade ที่บอกระดับได้ เช่น SR2, SP3)"));
     }
     if (email) {
       if (!EMAIL.test(email)) problems.push(msg(`"${email}" is not a valid email.`, `อีเมล "${email}" ไม่ถูกต้อง`));
@@ -222,7 +223,18 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
       Object.assign(data, { name, firstName: first || null, lastName: rest.join(" ") || null });
     }
     if (email && diff(["Email", "อีเมล"], existing?.email, email)) data.email = email;
-    if (role && diff("Level", existing?.jobRole.name, role.name)) data.jobRoleId = role.id;
+    // the position decides the career role (migration 0019): a row with no
+    // Level takes it from there, and a Level that disagrees is refused
+    const positionTitle = r.role ?? existing?.position?.name;
+    const positionRow = positionTitle ? positions.find((p) => ci(p.name) === ci(positionTitle)) : undefined;
+    const positionRole = positionRow?.jobRoleId ? jobRoles.find((j) => j.id === positionRow.jobRoleId) : undefined;
+    const finalRole = role ?? (positionRole && !existing ? positionRole : undefined);
+    if (finalRole && diff("Level", existing?.jobRole.name, finalRole.name)) data.jobRoleId = finalRole.id;
+    const endRoleId = data.jobRoleId ?? existing?.jobRoleId;
+    if (positionRole && endRoleId && endRoleId !== positionRole.id) {
+      const endName = jobRoles.find((j) => j.id === endRoleId)?.name ?? "?";
+      problems.push(msg(`"${positionRow!.name}" is a ${positionRole.name} position, but the Level is ${endName}.`, `ตำแหน่ง "${positionRow!.name}" เป็นบทบาท ${positionRole.name} แต่ Level เป็น ${endName}`));
+    }
     if (r.role && diff("Role", existing?.position?.name, r.role)) data.position = r.role;
     if (r.businessUnit && diff("Business Unit", existing?.businessUnit, r.businessUnit)) data.businessUnit = r.businessUnit;
     if (r.department && diff("Department", existing?.department?.name, r.department)) data.department = r.department;
@@ -286,6 +298,14 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     return named.length > 1 || holding.length > 1 ? "ambiguous" : null;
   };
 
+  // each person's career role once the import is done, for the level rule
+  const roleRows = new Map(jobRoles.map((r) => [r.id, r]));
+  const roleAfter = (code: string) => {
+    const planRow = planned.find((x) => ci(x.code) === ci(code) && x.action !== "error");
+    const id = planRow?.data.jobRoleId ?? employees.find((e) => ci(e.employeeCode) === ci(code))?.jobRoleId;
+    const r = id ? roleRows.get(id) : undefined;
+    return r ? { key: r.key, levelRank: r.levelRank, name: r.name } : null;
+  };
   const codeToId = new Map(employees.map((e) => [ci(e.employeeCode), e.id]));
   const managerOf = new Map(employees.map((e) => [e.id, e.managerId]));
   const idCode = new Map(employees.map((e) => [e.id, ci(e.employeeCode)]));
@@ -322,6 +342,13 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     }
     if (loops) {
       p.warnings.push(msg(`Report to ${m.code} would loop the reporting line back — not set.`, `Report to ${m.code} ทำให้สายบังคับบัญชาวนกลับมาที่ตัวเอง — ไม่ได้กำหนดหัวหน้า`));
+      continue;
+    }
+    // a supervisor sits on a higher career level (src/lib/org-rules.ts)
+    const mine = roleAfter(p.code);
+    const theirs = roleAfter(m.code);
+    if (mine && theirs && !canSupervise(theirs, mine)) {
+      p.warnings.push(msg(`Report to ${m.code} is a ${theirs.name}, not above a ${mine.name} — supervisor not set.`, `Report to ${m.code} เป็น ${theirs.name} ซึ่งไม่ได้อยู่สูงกว่า ${mine.name} — ไม่ได้กำหนดหัวหน้า`));
       continue;
     }
     p.managerCode = m.code;

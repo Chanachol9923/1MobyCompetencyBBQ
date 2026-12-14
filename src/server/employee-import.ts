@@ -85,11 +85,12 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
     });
     return found?.id ?? (await db.division.create({ data: { departmentId, name: name.trim() }, select: { id: true } })).id;
   };
-  const ensurePosition = async (name: string, dept: string | null) => {
+  const ensurePosition = async (name: string, dept: string | null, jobRoleId: string | null) => {
     const found = await db.position.findFirst({ where: { name: { equals: name.trim(), mode: "insensitive" } }, select: { id: true } });
     if (found) return found.id;
     const departmentId = dept ? await ensureDept(dept) : null;
-    return (await db.position.create({ data: { name: name.trim(), departmentId }, select: { id: true } })).id;
+    // a new position takes the career role of the first person filed in it
+    return (await db.position.create({ data: { name: name.trim(), departmentId, jobRoleId }, select: { id: true } })).id;
   };
 
   let created = 0;
@@ -110,7 +111,7 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
       ...(d.jobRoleId ? { jobRoleId: d.jobRoleId } : {}),
       ...(d.department ? { departmentId: await ensureDept(d.department) } : {}),
       ...(d.division && d.department ? { divisionId: await ensureDivision(d.department, d.division) } : {}),
-      ...(d.position ? { positionId: await ensurePosition(d.position, d.department ?? null) } : {}),
+      ...(d.position ? { positionId: await ensurePosition(d.position, d.department ?? null, d.jobRoleId ?? null) } : {}),
     };
     if (p.employeeId) {
       if (Object.keys(data).length) await db.employee.update({ where: { id: p.employeeId }, data });

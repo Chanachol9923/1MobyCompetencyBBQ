@@ -101,7 +101,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0018_course_prerequisites`.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0019_position_career_role`.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -147,6 +147,13 @@ Signing in from a script on the localhost page:
 - **Employees cannot add, edit or delete their own IDP goals.** The system and their manager do that. Employees attach evidence.
 - **Courses can require earlier courses** (`CoursePrerequisite`). This is enforced on the server. Anyone who already has progress in a course keeps access.
 - **C Suite** (level 6, G11) is not assessed.
+- **Org chart rules** (`src/lib/org-rules.ts`, enforced on the server, in the import, and in the admin form):
+  - A position carries its career role (`Position.jobRoleId`). Picking the position sets the role, and a mismatch is refused.
+  - A grade must come from the role's range (a Senior is SR1 or SR2).
+  - A supervisor sits on a higher career level. The only equal-level exception: a specialist-track person (Specialist, Specialist Lead, Expertise) under a management-track one.
+- **Course assignment also covers:**
+  - A gap with no course at those levels gets the nearest course above the score.
+  - The earlier courses an assigned course requires are assigned too, so nothing in the plan is locked.
 
 ## Map
 

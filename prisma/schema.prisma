@@ -169,8 +169,11 @@ model Position {
   id           String  @id @default(cuid())
   name         String
   departmentId String?
+  /// the career role everyone in this position is on (Senior Software Engineer → Senior)
+  jobRoleId    String?
 
   department   Department?           @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  jobRole      JobRole?              @relation(fields: [jobRoleId], references: [id], onDelete: SetNull)
   employees    Employee[]
   /// this position's own functional set; none = the default set
   competencies PositionCompetency[]
@@ -192,6 +195,7 @@ model JobRole {
   sortOrder Int    @default(0)
 
   employees      Employee[]
+  positions      Position[]
   expectedLevels ExpectedLevel[]
 }
 

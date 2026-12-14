@@ -420,6 +420,8 @@ export type OrgUnitRow = {
   employeeCount: number;
   /** divisions under a department; always 0 for the other two */
   childCount: number;
+  /** a position's career role; null = any role (positions only) */
+  jobRoleId?: string | null;
 };
 
 export type JobRoleRow = {

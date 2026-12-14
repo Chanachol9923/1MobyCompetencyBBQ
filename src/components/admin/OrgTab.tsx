@@ -14,6 +14,7 @@ import {
 import type {
   ActionResult,
   FunctionalSetsData,
+  JobRoleRow,
   OrgEntity,
   OrgUnitRow,
 } from "@/components/admin/content-types";
@@ -36,6 +37,7 @@ export function OrgTab({
   onResult,
   functional,
   canEditFunctional = false,
+  jobRoles = [],
 }: {
   entity: OrgEntity;
   rows: OrgUnitRow[];
@@ -45,6 +47,8 @@ export function OrgTab({
   /** positions only: each position's functional competency set */
   functional?: FunctionalSetsData;
   canEditFunctional?: boolean;
+  /** positions only: the career roles a position can sit on */
+  jobRoles?: JobRoleRow[];
 }) {
   const { t, tt } = useT();
   const [query, setQuery] = useState("");
@@ -53,6 +57,12 @@ export function OrgTab({
   const [editing, setEditing] = useState<OrgUnitRow | null>(null);
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
+  const [jobRoleId, setJobRoleId] = useState("");
+  const sortedRoles = useMemo(
+    () => [...jobRoles].sort((a, b) => a.levelRank - b.levelRank || a.name.localeCompare(b.name)),
+    [jobRoles],
+  );
+  const roleName = (id: string | null | undefined) => jobRoles.find((r) => r.id === id)?.name ?? null;
   const [confirm, setConfirm] = useState<OrgUnitRow | null>(null);
   const [functionalFor, setFunctionalFor] = useState<OrgUnitRow | null>(null);
   const [busy, startTransition] = useTransition();
@@ -103,6 +113,7 @@ export function OrgTab({
     setEditing(null);
     setName("");
     setParentId(hasParent ? (departments[0]?.id ?? "") : "");
+    setJobRoleId("");
     setOpen(true);
   }
 
@@ -110,6 +121,7 @@ export function OrgTab({
     setEditing(row);
     setName(row.name);
     setParentId(row.parentId ?? "");
+    setJobRoleId(row.jobRoleId ?? "");
     setOpen(true);
   }
 
@@ -119,6 +131,7 @@ export function OrgTab({
       id: editing?.id ?? "",
       name,
       parentId: hasParent ? parentId : "",
+      jobRoleId: entity === "position" ? jobRoleId : "",
     };
     runForm(() => saveOrgUnit(payload));
   }
@@ -181,6 +194,7 @@ export function OrgTab({
               <Th>
                 {hasParent ? t("label.department") : tt("Divisions", "จำนวนแผนก")}
               </Th>
+              {entity === "position" ? <Th>{tt("Career role", "บทบาทสายอาชีพ")}</Th> : null}
               <Th>{t("label.headcount")}</Th>
               {showFunctional ? (
                 <Th>{tt("Functional competencies", "สมรรถนะเฉพาะ")}</Th>
@@ -195,6 +209,9 @@ export function OrgTab({
                 <Td className="text-muted">
                   {hasParent ? (r.parentName ?? "—") : r.childCount}
                 </Td>
+                {entity === "position" ? (
+                  <Td className="text-muted">{roleName(r.jobRoleId) ?? tt("Any", "ใดก็ได้")}</Td>
+                ) : null}
                 <Td className="text-muted">{r.employeeCount}</Td>
                 {showFunctional && functional ? (
                   <Td>
@@ -320,6 +337,24 @@ export function OrgTab({
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {entity === "position" ? (
+            <Field
+              label={tt("Career role", "บทบาทสายอาชีพ")}
+              hint={tt(
+                "Everyone in this position is on this role; the employee form fills it in.",
+                "พนักงานในตำแหน่งนี้ใช้บทบาทนี้ทุกคน ฟอร์มพนักงานจะเลือกให้อัตโนมัติ",
+              )}
+            >
+              <Select value={jobRoleId} onChange={(e) => setJobRoleId(e.target.value)}>
+                <option value="">{tt("Not set (any role)", "ยังไม่กำหนด (บทบาทใดก็ได้)")}</option>
+                {sortedRoles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.level}
                   </option>
                 ))}
               </Select>

@@ -112,6 +112,7 @@ export function EmployeeAdminScreen({
               onResult={setResult}
               functional={functional}
               canEditFunctional={can(PERMISSIONS.MANAGE_FRAMEWORK)}
+              jobRoles={jobRoles}
             />
           ) : null}
 

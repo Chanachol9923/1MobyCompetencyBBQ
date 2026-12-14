@@ -12,6 +12,7 @@ import "dotenv/config";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
+import { careerRoleKeyOfTitle } from "../src/lib/org-rules";
 import { FRAMEWORK, EXPECTED_BY_ROLE } from "../src/data/framework";
 import { RAW_PEOPLE } from "../src/data/people.generated";
 import { COMPETENCIES } from "../src/data/competencies";
@@ -255,6 +256,11 @@ async function seedOrg() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
   };
 
+  // each position sits on the career role its title names (migration 0019)
+  const roleIdByKey = new Map(
+    (await db.jobRole.findMany({ select: { id: true, key: true } })).map((r) => [r.key, r.id]),
+  );
+
   for (const p of RAW_PEOPLE) {
     const departmentId = deptByName.get(p.department)!;
     await db.division.upsert({
@@ -266,7 +272,7 @@ async function seedOrg() {
     await db.position.upsert({
       where: { name_departmentId: { name: position, departmentId } },
       update: {},
-      create: { name: position, departmentId },
+      create: { name: position, departmentId, jobRoleId: roleIdByKey.get(careerRoleKeyOfTitle(position)) ?? null },
     });
   }
 

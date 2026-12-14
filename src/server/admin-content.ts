@@ -64,6 +64,7 @@ import { enqueueTranscript, recheckTranscripts } from "@/server/transcribe";
 import { kickTranscription } from "@/server/transcript-kick";
 import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
+import { canSupervise, gradeOptions, supervisorProblem } from "@/lib/org-rules";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
 import {
   assessedSetOf,
@@ -1647,6 +1648,7 @@ export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
           id: true,
           name: true,
           departmentId: true,
+          jobRoleId: true,
           department: { select: { name: true } },
           _count: { select: { employees: true } },
         },
@@ -1744,6 +1746,7 @@ export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
         parentName: p.department?.name ?? null,
         employeeCount: p._count.employees,
         childCount: 0,
+        jobRoleId: p.jobRoleId,
       }),
     ),
     jobRoles: jobRoleRows,
@@ -1797,14 +1800,36 @@ async function validateEmployeeShape(
   d: z.infer<typeof employeeFields>,
   employeeId: string | null,
 ): Promise<{ ok: false; error: Bilingual } | { ok: true }> {
-  const [jobRole, division] = await Promise.all([
-    db.jobRole.findUnique({ where: { id: d.jobRoleId }, select: { id: true } }),
+  const [jobRole, division, position, manager, reports] = await Promise.all([
+    db.jobRole.findUnique({
+      where: { id: d.jobRoleId },
+      select: { id: true, key: true, levelRank: true, name: true, gradeFrom: true, gradeTo: true },
+    }),
     d.divisionId
       ? db.division.findUnique({
           where: { id: d.divisionId },
           select: { departmentId: true, name: true },
         })
       : Promise.resolve(null),
+    d.positionId
+      ? db.position.findUnique({
+          where: { id: d.positionId },
+          select: { departmentId: true, name: true, jobRoleId: true, jobRole: { select: { name: true } } },
+        })
+      : Promise.resolve(null),
+    d.managerId
+      ? db.employee.findUnique({
+          where: { id: d.managerId },
+          select: { name: true, jobRole: { select: { key: true, levelRank: true } } },
+        })
+      : Promise.resolve(null),
+    // the people this person already supervises must stay valid under a new role
+    employeeId
+      ? db.employee.findMany({
+          where: { managerId: employeeId, active: true },
+          select: { name: true, jobRole: { select: { key: true, levelRank: true } } },
+        })
+      : Promise.resolve([]),
   ]);
   if (!jobRole) {
     return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
@@ -1814,6 +1839,40 @@ async function validateEmployeeShape(
       `"${division.name}" is not a division of the department you picked.`,
       `"${division.name}" ไม่ได้อยู่ภายใต้ฝ่ายที่คุณเลือก`,
     );
+  }
+  if (position && d.departmentId && position.departmentId && position.departmentId !== d.departmentId) {
+    return fail(
+      `"${position.name}" is a position of another department.`,
+      `ตำแหน่ง "${position.name}" เป็นของฝ่ายอื่น`,
+    );
+  }
+  if (position?.jobRoleId && position.jobRoleId !== jobRole.id) {
+    return fail(
+      `"${position.name}" is a ${position.jobRole?.name ?? "different"} position, not a ${jobRole.name} one.`,
+      `ตำแหน่ง "${position.name}" เป็นบทบาท ${position.jobRole?.name ?? "อื่น"} ไม่ใช่ ${jobRole.name}`,
+    );
+  }
+  const grades = gradeOptions(jobRole.gradeFrom, jobRole.gradeTo);
+  if (d.grade && grades.length && !grades.includes(d.grade)) {
+    return fail(
+      `A ${jobRole.name} has grade ${grades.join(" or ")}, not ${d.grade}.`,
+      `${jobRole.name} ต้องมี Grade ${grades.join(" หรือ ")} ไม่ใช่ ${d.grade}`,
+    );
+  }
+  if (d.managerId && !manager) {
+    return fail("Pick a supervisor who exists.", "กรุณาเลือกหัวหน้าที่มีอยู่จริง");
+  }
+  if (manager?.jobRole) {
+    const problem = supervisorProblem({ ...manager.jobRole, name: manager.name }, jobRole);
+    if (problem) return { ok: false, error: problem };
+  }
+  for (const r of reports) {
+    if (r.jobRole && !canSupervise(jobRole, r.jobRole)) {
+      return fail(
+        `${r.name} reports to this person and would then be on the same or a higher level. Move ${r.name} to another supervisor first.`,
+        `${r.name} รายงานต่อคนนี้อยู่ และจะกลายเป็นระดับเท่ากันหรือสูงกว่า กรุณาย้าย ${r.name} ไปหัวหน้าคนอื่นก่อน`,
+      );
+    }
   }
 
   if (d.managerId) {
@@ -2088,6 +2147,8 @@ const orgSchema = z.object({
   name: shortText,
   /** the owning department, required for a division */
   parentId: z.string().max(64).optional().default(""),
+  /** a position's career role; empty = any role */
+  jobRoleId: z.string().max(64).optional().default(""),
 });
 
 const ORG_NOUN: Record<OrgEntity, Bilingual> = {
@@ -2108,7 +2169,7 @@ export async function saveOrgUnit(
     if (!parsed.success) {
       return fail("Give it a name.", "กรุณากรอกชื่อ");
     }
-    const { entity, id, name, parentId } = parsed.data;
+    const { entity, id, name, parentId, jobRoleId } = parsed.data;
     const noun = ORG_NOUN[entity];
 
     if (entity === "division" && !parentId) {
@@ -2191,13 +2252,34 @@ export async function saveOrgUnit(
           `มีตำแหน่งชื่อ "${name}" อยู่แล้วในฝ่ายนี้`,
         );
       }
+      const role = jobRoleId
+        ? await db.jobRole.findUnique({ where: { id: jobRoleId }, select: { id: true, name: true } })
+        : null;
+      if (jobRoleId && !role) {
+        return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
+      }
+      if (id && role) {
+        // the people already in it have to be on that role too
+        const off = await db.employee.findMany({
+          where: { positionId: id, active: true, jobRoleId: { not: role.id } },
+          select: { name: true },
+          take: 3,
+        });
+        if (off.length) {
+          const names = off.map((e) => e.name).join(", ");
+          return fail(
+            `${names} hold this position on another career role. Change their career role first, or leave the position's role empty.`,
+            `${names} อยู่ในตำแหน่งนี้แต่มีบทบาทสายอาชีพอื่น กรุณาแก้บทบาทของพนักงานก่อน หรือเว้นบทบาทของตำแหน่งไว้`,
+          );
+        }
+      }
       const row = id
         ? await db.position.update({
             where: { id },
-            data: { name, departmentId: parentId || null },
+            data: { name, departmentId: parentId || null, jobRoleId: role?.id ?? null },
           })
         : await db.position.create({
-            data: { name, departmentId: parentId || null },
+            data: { name, departmentId: parentId || null, jobRoleId: role?.id ?? null },
           });
       await recordActivity({
         viewer,

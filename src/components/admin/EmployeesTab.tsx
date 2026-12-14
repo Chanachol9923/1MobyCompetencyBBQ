@@ -22,6 +22,7 @@ import {
   updateEmployee,
 } from "@/server/admin-content";
 import { useT } from "@/lib/i18n";
+import { canSupervise, gradeOptions } from "@/lib/org-rules";
 import { cn } from "@/lib/utils";
 
 type Draft = {
@@ -127,15 +128,48 @@ export function EmployeesTab({
 
   /** Positions belong to a department; only that department's are offered. */
   const draftPositions = useMemo(
-    () => positions.filter((p) => p.parentId === draft.departmentId).sort(byName),
-    [positions, draft.departmentId],
+    () =>
+      positions
+        .filter((p) => p.parentId === draft.departmentId)
+        // lowest career level first, so the list reads like the career path
+        .sort(
+          (a, b) =>
+            (jobRoles.find((r) => r.id === a.jobRoleId)?.levelRank ?? 99) -
+              (jobRoles.find((r) => r.id === b.jobRoleId)?.levelRank ?? 99) || byName(a, b),
+        ),
+    [positions, draft.departmentId, jobRoles],
   );
 
   /** Reports-to, grouped by department so two people with one title stay distinct. */
+  const roleById = useMemo(() => new Map(jobRoles.map((r) => [r.id, r])), [jobRoles]);
+  const draftRole = roleById.get(draft.jobRoleId);
+  /** only people on a higher career level can be picked as the supervisor */
+  const canLead = (p: { jobRoleId: string }) => {
+    const boss = roleById.get(p.jobRoleId);
+    return Boolean(boss && draftRole && canSupervise(boss, draftRole));
+  };
+  const draftGrades = draftRole ? gradeOptions(draftRole.gradeFrom, draftRole.gradeTo) : [];
+  /** the career role the picked position sits on, if it has one */
+  const positionRoleId = positionsById.get(draft.positionId)?.jobRoleId ?? null;
+
+  /** A new career role, with the grade and supervisor kept only if they still fit it. */
+  function withRole(d: Draft, jobRoleId: string): Draft {
+    const role = roleById.get(jobRoleId);
+    const grades = role ? gradeOptions(role.gradeFrom, role.gradeTo) : [];
+    const boss = employees.find((p) => p.id === d.managerId);
+    const bossRole = boss ? roleById.get(boss.jobRoleId) : undefined;
+    return {
+      ...d,
+      jobRoleId,
+      grade: grades.includes(d.grade) ? d.grade : (grades[0] ?? ""),
+      managerId: bossRole && role && canSupervise(bossRole, role) ? d.managerId : "",
+    };
+  }
+
   const managerGroups = useMemo(() => {
     const groups = new Map<string, typeof employees>();
     for (const p of employees) {
-      if (!p.active || p.id === editing?.id) continue;
+      if (!p.active || p.id === editing?.id || !canLead(p)) continue;
       const key = p.departmentName ?? tt("No department", "ไม่มีฝ่าย");
       groups.set(key, [...(groups.get(key) ?? []), p]);
     }
@@ -144,7 +178,7 @@ export function EmployeesTab({
       .map(([dept, people]) => [dept, people.sort(byName)] as const);
     // tt only changes with the language
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employees, editing]);
+  }, [employees, editing, draft.jobRoleId, roleById]);
 
   const draftDivisions = useMemo(
     () => divisions.filter((d) => d.parentId === draft.departmentId).sort(byName),
@@ -443,9 +477,10 @@ export function EmployeesTab({
           >
             <Input
               maxLength={4}
+              inputMode="numeric"
               value={draft.employeeCode}
-              placeholder={tt("e.g. 1ASD", "เช่น 1ASD")}
-              onChange={(e) => set("employeeCode", e.target.value.toUpperCase())}
+              placeholder={tt("e.g. 8534", "เช่น 8534")}
+              onChange={(e) => set("employeeCode", e.target.value.replace(/\D/g, ""))}
             />
           </Field>
           <Field
@@ -521,37 +556,80 @@ export function EmployeesTab({
             <Select
               value={draft.positionId}
               disabled={!draft.departmentId}
-              onChange={(e) => set("positionId", e.target.value)}
+              onChange={(e) => {
+                const positionId = e.target.value;
+                const roleOfPosition = positionsById.get(positionId)?.jobRoleId;
+                // the position carries its career role: pick it, and the grade and supervisor follow
+                setDraft((d) => (roleOfPosition ? withRole({ ...d, positionId }, roleOfPosition) : { ...d, positionId }));
+              }}
             >
               <option value="">{tt("None", "ไม่ระบุ")}</option>
               {draftPositions.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
+                  {p.jobRoleId && roleById.get(p.jobRoleId) ? ` · ${roleById.get(p.jobRoleId)!.name}` : ""}
                 </option>
               ))}
             </Select>
           </Field>
           <Field
             label={`${tt("Career role", "บทบาทสายอาชีพ")} *`}
-            hint={tt(
-              `${levelOfDraftRole} — decides which competencies are assessed and at what level.`,
-              `${levelOfDraftRole} — เป็นตัวกำหนดสมรรถนะที่ประเมินและระดับที่คาดหวัง`,
-            )}
+            hint={
+              positionRoleId && positionRoleId !== draft.jobRoleId
+                ? tt(
+                    `⚠ This position is a ${roleById.get(positionRoleId)?.name ?? "?"} role — pick that, or another position.`,
+                    `⚠ ตำแหน่งนี้เป็นบทบาท ${roleById.get(positionRoleId)?.name ?? "?"} — เลือกบทบาทนั้น หรือเปลี่ยนตำแหน่ง`,
+                  )
+                : positionRoleId
+                ? tt(
+                    `Set by the position · ${levelOfDraftRole}. To change it, pick another position.`,
+                    `กำหนดโดยตำแหน่ง · ${levelOfDraftRole} หากต้องการเปลี่ยนให้เลือกตำแหน่งอื่น`,
+                  )
+                : tt(
+                    `${levelOfDraftRole} — decides which competencies are assessed and at what level.`,
+                    `${levelOfDraftRole} — เป็นตัวกำหนดสมรรถนะที่ประเมินและระดับที่คาดหวัง`,
+                  )
+            }
           >
-            <Select value={draft.jobRoleId} onChange={(e) => set("jobRoleId", e.target.value)}>
-              {jobRoles.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
+            <Select
+              value={draft.jobRoleId}
+              disabled={Boolean(positionRoleId) && positionRoleId === draft.jobRoleId}
+              onChange={(e) => {
+                const jobRoleId = e.target.value;
+                setDraft((d) => withRole(d, jobRoleId));
+              }}
+            >
+              {[...jobRoles]
+                .sort((a, b) => a.levelRank - b.levelRank || a.name.localeCompare(b.name))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.level}
+                  </option>
+                ))}
             </Select>
           </Field>
-          <Field label={t("label.grade")}>
-            <Input
-              value={draft.grade}
-              placeholder={tt("e.g. EX1", "เช่น EX1")}
-              onChange={(e) => set("grade", e.target.value)}
-            />
+          <Field
+            label={t("label.grade")}
+            hint={draftRole ? tt(`Grades of a ${draftRole.name}`, `Grade ของ ${draftRole.name}`) : undefined}
+          >
+            {draftGrades.length ? (
+              <Select value={draft.grade} onChange={(e) => set("grade", e.target.value)}>
+                {!draftGrades.includes(draft.grade) && (
+                  <option value="">{tt("Select a grade", "เลือก Grade")}</option>
+                )}
+                {draftGrades.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                value={draft.grade}
+                placeholder={tt("e.g. EX1", "เช่น EX1")}
+                onChange={(e) => set("grade", e.target.value)}
+              />
+            )}
           </Field>
           <Field label={t("label.businessUnit")}>
             <Input
@@ -560,9 +638,23 @@ export function EmployeesTab({
               onChange={(e) => set("businessUnit", e.target.value)}
             />
           </Field>
-          <Field label={t("label.reportTo")} className="sm:col-span-2">
+          <Field
+            label={t("label.reportTo")}
+            className="sm:col-span-2"
+            hint={tt(
+              "Only people on a higher career level are listed.",
+              "แสดงเฉพาะคนที่อยู่ระดับสายอาชีพสูงกว่าเท่านั้น",
+            )}
+          >
             <Select value={draft.managerId} onChange={(e) => set("managerId", e.target.value)}>
               <option value="">{tt("Nobody", "ไม่มี")}</option>
+              {/* a reporting line saved before this rule existed stays visible, marked */}
+              {draft.managerId && !managerGroups.some(([, people]) => people.some((p) => p.id === draft.managerId)) && (
+                <option value={draft.managerId}>
+                  {(employees.find((p) => p.id === draft.managerId)?.name ?? "—") +
+                    tt(" — not on a higher level, pick another", " — ไม่ได้อยู่ระดับสูงกว่า กรุณาเลือกใหม่")}
+                </option>
+              )}
               {managerGroups.map(([dept, people]) => (
                 <optgroup key={dept} label={dept}>
                   {people.map((p) => (
