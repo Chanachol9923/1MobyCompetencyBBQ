@@ -353,7 +353,7 @@ export function EmployeesTab({
                 <Td>
                   <span className="block font-medium text-ink">{p.departmentName ?? "—"}</span>
                   {/* one line per division: a name can hold a comma itself */}
-                  {p.divisions.map((d) => (
+                  {[...p.divisions].sort(byName).map((d) => (
                     <span key={d.id} className="block text-[11px] text-muted">
                       {d.name}
                     </span>
