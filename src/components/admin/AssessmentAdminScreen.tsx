@@ -979,62 +979,80 @@ function WeightBar({ weights }: { weights: Weights }) {
 function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
   const { t, tt } = useT();
   const track = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState<0 | 1 | "tie" | null>(null);
-  // while dragging, the split lives here and only this bar re-renders; the
-  // form (and the big screen around it) hears about it once, on release
-  const [live, setLive] = useState<Weights | null>(null);
-  const w = live ?? weights;
-  const b1 = w.core;
-  const b2 = w.core + w.functional;
-
-  const split = (which: 0 | 1, pos: number): Weights => {
-    const v = Math.round(Math.max(0, Math.min(100, pos)));
-    if (which === 0) {
-      const x = Math.min(v, b2);
-      return { core: x, functional: b2 - x, managerial: 100 - b2 };
-    }
-    const x = Math.max(v, b1);
-    return { core: b1, functional: x - b1, managerial: 100 - x };
+  // While dragging, the two divider positions live here as exact fractions so
+  // the divider sits right under the pointer and the bar re-renders alone.
+  // The form hears about it once, on release, rounded to whole percent.
+  type Drag = { which: 0 | 1 | "tie"; x1: number; x2: number } | null;
+  const [drag, setDragState] = useState<Drag>(null);
+  // pointer events can arrive faster than React re-renders; read the latest
+  // drag from a ref so no movement is dropped
+  const dragRef = useRef<Drag>(null);
+  const setDrag = (d: Drag) => {
+    dragRef.current = d;
+    setDragState(d);
   };
-  const place = (which: 0 | 1, pos: number) => onChange(split(which, pos));
+
+  const x1 = drag ? drag.x1 : weights.core;
+  const x2 = drag ? drag.x2 : weights.core + weights.functional;
+  // the numbers shown are always whole and always add up to 100
+  const r1 = Math.round(x1);
+  const r2 = Math.round(x2);
+  const shown: Weights = { core: r1, functional: r2 - r1, managerial: 100 - r2 };
+
+  const pctAt = (clientX: number) => {
+    const r = track.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100));
+  };
+  const moved = (which: 0 | 1, pos: number, from: { x1: number; x2: number }) =>
+    which === 0 ? { x1: Math.min(pos, from.x2), x2: from.x2 } : { x1: from.x1, x2: Math.max(pos, from.x1) };
+  const commit = (b1: number, b2: number) => {
+    const c1 = Math.round(b1);
+    const c2 = Math.round(b2);
+    onChange({ core: c1, functional: c2 - c1, managerial: 100 - c2 });
+  };
 
   // the whole bar is the drag surface: press anywhere and the nearest divider
-  // jumps there and follows the pointer, 1% at a time
+  // jumps there and follows the pointer
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const pos = pctAt(e.clientX);
-    if (b1 === b2) {
-      setDragging("tie");
-      return;
-    }
-    const which = Math.abs(pos - b1) <= Math.abs(pos - b2) ? 0 : 1;
-    setDragging(which);
-    setLive(split(which, pos));
+    const from = { x1, x2 };
+    if (x1 === x2) return setDrag({ which: "tie", ...from });
+    const which = Math.abs(pos - x1) <= Math.abs(pos - x2) ? 0 : 1;
+    setDrag({ which, ...moved(which, pos, from) });
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragging === null) return;
+    const drag = dragRef.current;
+    if (!drag) return;
     const pos = pctAt(e.clientX);
     // two dividers on one spot: the direction of the drag picks which one
-    const which = dragging === "tie" ? (pos < b1 ? 0 : pos > b2 ? 1 : null) : dragging;
+    const which = drag.which === "tie" ? (pos < drag.x1 ? 0 : pos > drag.x2 ? 1 : null) : drag.which;
     if (which === null) return;
-    if (dragging === "tie") setDragging(which);
-    setLive(split(which, pos));
+    setDrag({ which, ...moved(which, pos, drag) });
   };
   const onUp = () => {
-    if (live) onChange(live);
-    setLive(null);
-    setDragging(null);
-  };
-  const pctAt = (clientX: number) => {
-    const r = track.current!.getBoundingClientRect();
-    return ((clientX - r.left) / r.width) * 100;
+    const drag = dragRef.current;
+    if (drag) commit(drag.x1, drag.x2);
+    setDrag(null);
   };
 
+  // segments and dividers share one position source and one transition, so
+  // they always move together — instant under the pointer, eased otherwise
+  const motion = drag ? "" : "transition-[left,width] duration-200 ease-out";
+  const segments: { k: WeightKey; left: number; width: number }[] = [
+    { k: "core", left: 0, width: x1 },
+    { k: "functional", left: x1, width: x2 - x1 },
+    { k: "managerial", left: x2, width: 100 - x2 },
+  ];
+
   const handle = (which: 0 | 1) => {
-    const at = which === 0 ? b1 : b2;
-    const left = which === 0 ? "core" : "functional";
-    const right = which === 0 ? "functional" : "managerial";
+    const at = which === 0 ? x1 : x2;
+    const left: WeightKey = which === 0 ? "core" : "functional";
+    const right: WeightKey = which === 0 ? "functional" : "managerial";
+    const active = drag?.which === which;
+    const nudge = (step: number) =>
+      which === 0 ? commit(Math.max(0, Math.min(r2, r1 + step)), r2) : commit(r1, Math.max(r1, Math.min(100, r2 + step)));
     return (
       <div
         key={which}
@@ -1042,28 +1060,28 @@ function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w:
         tabIndex={0}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={at}
+        aria-valuenow={which === 0 ? r1 : r2}
         aria-label={`${t(`group.${left}`)} | ${t(`group.${right}`)}`}
-        aria-valuetext={`${t(`group.${left}`)} ${w[left]}%, ${t(`group.${right}`)} ${w[right]}%`}
+        aria-valuetext={`${t(`group.${left}`)} ${shown[left]}%, ${t(`group.${right}`)} ${shown[right]}%`}
         className={cn(
-          "absolute top-1/2 grid h-11 w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none place-items-center outline-none",
+          "absolute inset-y-0 z-10 flex w-5 -translate-x-1/2 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/80",
           // when both dividers meet, the one that can still move sits on top
-          b1 === b2 && (b2 === 100 ? which === 0 && "z-20" : which === 1 && "z-20"),
-          "z-10",
+          x1 === x2 && (x2 === 100 ? which === 0 && "z-20" : which === 1 && "z-20"),
+          motion,
         )}
         style={{ left: `${at}%` }}
         onKeyDown={(e) => {
           const step = e.key === "PageUp" || e.key === "PageDown" ? 5 : 1;
-          if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "PageDown") place(which, at - step);
-          else if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "PageUp") place(which, at + step);
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "PageDown") nudge(-step);
+          else if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "PageUp") nudge(step);
           else return;
           e.preventDefault();
         }}
       >
         <span
           className={cn(
-            "h-9 w-2 rounded-full border-2 border-white bg-ink shadow-[0_1px_4px_rgba(0,0,0,.35)] transition-transform duration-100",
-            dragging === which ? "scale-x-150" : "group-hover:scale-x-125",
+            "w-[3px] rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,.08),0_1px_4px_rgba(0,0,0,.18)] transition-[height,width] duration-150 ease-out",
+            active ? "h-8 w-1" : "h-6 group-hover:h-7",
           )}
         />
       </div>
@@ -1074,24 +1092,24 @@ function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w:
     <div>
       <div
         ref={track}
-        className="group relative mx-3 cursor-ew-resize touch-none select-none"
+        className={cn("group relative h-11 touch-none select-none", drag ? "cursor-grabbing" : "cursor-ew-resize")}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
       >
-        <div className="flex h-11 overflow-hidden rounded-xl">
-          {WEIGHT_KEYS.map((k) => (
+        <div className="absolute inset-0 overflow-hidden rounded-xl">
+          {segments.map(({ k, left, width }) => (
             <div
               key={k}
               className={cn(
-                "grid place-items-center overflow-hidden text-sm font-bold text-white tabular-nums",
+                "absolute inset-y-0 grid place-items-center overflow-hidden text-sm font-bold tabular-nums text-white",
                 WEIGHT_TONE[k].bar,
-                !dragging && "transition-[width] duration-150",
+                motion,
               )}
-              style={{ width: `${w[k]}%` }}
+              style={{ left: `${left}%`, width: `${width}%` }}
             >
-              {w[k] >= 8 ? `${w[k]}%` : null}
+              {shown[k] >= 8 ? `${shown[k]}%` : null}
             </div>
           ))}
         </div>
@@ -1105,7 +1123,7 @@ function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w:
               <span className={cn("size-2 shrink-0 rounded-full", WEIGHT_TONE[k].bar)} />
               {t(`group.${k}`)}
             </dt>
-            <dd className="mt-0.5 text-xl font-bold tabular-nums text-ink">{w[k]}%</dd>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums text-ink">{shown[k]}%</dd>
           </div>
         ))}
       </dl>
