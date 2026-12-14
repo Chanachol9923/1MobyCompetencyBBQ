@@ -25,6 +25,9 @@ export type LeaderRow = {
   /** login streak (src/lib/streak.ts): days in the run, and its state */
   streak: number;
   streakPhase: StreakPhase;
+  /** courses finished and certificates held, for the podium's other rankings */
+  courses: number;
+  certs: number;
 };
 
 export type CertificateCard = {

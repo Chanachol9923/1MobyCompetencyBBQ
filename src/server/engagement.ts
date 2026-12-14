@@ -404,7 +404,18 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
     db.learningPath.count({ where: { status: "PUBLISHED" } }),
   ]);
 
-  const streaks = await getStreaks([...new Set([employeeId, ...leaderboard.map((r) => r.employeeId)])]);
+  const boardIds = leaderboard.map((r) => r.employeeId);
+  const [streaks, courseCounts, certCounts] = await Promise.all([
+    getStreaks([...new Set([employeeId, ...boardIds])]),
+    db.enrollment.groupBy({
+      by: ["employeeId"],
+      where: { employeeId: { in: boardIds }, completedAt: { not: null } },
+      _count: { _all: true },
+    }),
+    db.certificate.groupBy({ by: ["employeeId"], where: { employeeId: { in: boardIds } }, _count: { _all: true } }),
+  ]);
+  const coursesOf = new Map(courseCounts.map((c) => [c.employeeId, c._count._all]));
+  const certsOf = new Map(certCounts.map((c) => [c.employeeId, c._count._all]));
   const board: LeaderRow[] = leaderboard.map((row) => {
     const s = streaks.get(row.employeeId) ?? EMPTY_STREAK;
     return {
@@ -416,6 +427,8 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
       isViewer: row.employeeId === employeeId,
       streak: s.days,
       streakPhase: s.phase,
+      courses: coursesOf.get(row.employeeId) ?? 0,
+      certs: certsOf.get(row.employeeId) ?? 0,
     };
   });
   const viewerStreak = streaks.get(employeeId) ?? EMPTY_STREAK;

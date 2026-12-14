@@ -4,7 +4,9 @@ import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   Award,
+  BookOpenCheck,
   Crown,
+  Flame,
   Lock,
   Medal,
   Route,
@@ -73,7 +75,6 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
     counters,
   } = data;
 
-  const podium = board.slice(0, 3);
   const visibleBoard = showFullBoard ? board : board.slice(0, BOARD_SIZE);
   const viewerOutsideBoard =
     viewerRow !== null && !visibleBoard.some((r) => r.isViewer);
@@ -97,25 +98,7 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
       />
 
       {/* ----------------------------------------------------------- podium */}
-      {podium.length ? (
-        <div className="mb-10 flex items-end justify-center gap-3 sm:gap-6">
-          {[podium[1], podium[0], podium[2]].map((entry, slot) => {
-            if (!entry) return null;
-            const rank = slot === 1 ? 1 : slot === 0 ? 2 : 3;
-            return (
-              <PodiumCard
-                key={entry.employeeId}
-                rank={rank as 1 | 2 | 3}
-                name={entry.name}
-                points={entry.points}
-                isYou={entry.isViewer}
-                youLabel={tt("You", "คุณ")}
-                ptsLabel={tt("pts", "คะแนน")}
-              />
-            );
-          })}
-        </div>
-      ) : null}
+      <RotatingPodium board={board} />
 
       {/* ----------------------------------------------------------- streak */}
       <StreakCard streak={viewerStreak} />
@@ -486,7 +469,7 @@ function StreakCard({ streak }: { streak: StreakState }) {
           <span key={bursts} className={cn(bursts > 1 && "animate-streak-whoosh")}>
             <StreakFlame look={look} size={34} />
           </span>
-          {bursts > 0 && phase === "lit" ? <Burst key={bursts} scale={0.45} /> : null}
+          {bursts > 0 && phase === "lit" ? <Burst key={`burst${bursts}`} scale={0.45} /> : null}
         </button>
         <div>
           <p
@@ -566,20 +549,114 @@ function StreakChip({ days, phase }: { days: number; phase: StreakPhase }) {
 
 /* ------------------------------------------------------------------ podium */
 
+/** the rankings the podium takes turns showing */
+type PodiumMetric = "points" | "streak" | "courses" | "certs";
+const PODIUM_METRICS: { key: PodiumMetric; icon: typeof Trophy; en: string; th: string; unitEn: string; unitTh: string }[] = [
+  { key: "points", icon: Trophy, en: "Points", th: "คะแนน", unitEn: "pts", unitTh: "คะแนน" },
+  { key: "streak", icon: Flame, en: "Learning streak", th: "ไฟการเรียน", unitEn: "days", unitTh: "วัน" },
+  { key: "courses", icon: BookOpenCheck, en: "Courses finished", th: "เรียนจบ", unitEn: "courses", unitTh: "หลักสูตร" },
+  { key: "certs", icon: Award, en: "Certificates", th: "ใบรับรอง", unitEn: "certs", unitTh: "ใบ" },
+];
+const PODIUM_MS = 5000;
+
+/**
+ * Top three by points, then by streak, courses and certificates, taking turns
+ * every few seconds. Hovering holds it; a tab picks one. A ranking nobody has
+ * scored in yet is skipped.
+ */
+function RotatingPodium({ board }: { board: LeaderRow[] }) {
+  const { tt } = useT();
+  const tops = PODIUM_METRICS.map((m) => ({
+    ...m,
+    top: board
+      .filter((r) => r[m.key] > 0)
+      .sort((x, y) => y[m.key] - x[m.key] || y.points - x.points)
+      .slice(0, 3),
+  })).filter((m) => m.top.length > 0);
+  const [index, setIndex] = useState(0);
+  const [held, setHeld] = useState(false);
+  const count = tops.length;
+  useEffect(() => {
+    if (count < 2 || held || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setTimeout(() => setIndex((i) => (i + 1) % count), PODIUM_MS);
+    return () => clearTimeout(id);
+  }, [index, held, count]);
+  if (!count) return null;
+  const current = tops[index % count];
+  const top = current.top;
+
+  return (
+    <section className="mb-10" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      {count > 1 ? (
+        <div role="tablist" aria-label={tt("Ranking", "จัดอันดับตาม")} className="mb-5 flex flex-wrap justify-center gap-1.5">
+          {tops.map((m, i) => {
+            const active = i === index % count;
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.key}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => setIndex(i)}
+                className={cn(
+                  "relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  active ? "border-amber/50 bg-[#fff6e5] text-[#b86e00]" : "border-line bg-surface text-muted hover:text-ink",
+                )}
+              >
+                <Icon size={13} />
+                {tt(m.en, m.th)}
+                {active && !held ? (
+                  <span
+                    key={index}
+                    aria-hidden
+                    className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-amber"
+                    style={{ animation: `podium-timer ${PODIUM_MS}ms linear both` }}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div key={current.key} className="flex items-end justify-center gap-3 sm:gap-6">
+        {[top[1], top[0], top[2]].map((entry, slot) => {
+          if (!entry) return null;
+          const rank = (slot === 1 ? 1 : slot === 0 ? 2 : 3) as 1 | 2 | 3;
+          return (
+            <PodiumCard
+              key={entry.employeeId}
+              rank={rank}
+              name={entry.name}
+              value={entry[current.key]}
+              icon={current.icon}
+              isYou={entry.isViewer}
+              youLabel={tt("You", "คุณ")}
+              unit={tt(current.unitEn, current.unitTh)}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function PodiumCard({
   rank,
   name,
-  points,
+  value,
+  icon: Icon,
   isYou,
   youLabel,
-  ptsLabel,
+  unit,
 }: {
   rank: 1 | 2 | 3;
   name: string;
-  points: number;
+  value: number;
+  icon: typeof Trophy;
   isYou: boolean;
   youLabel: string;
-  ptsLabel: string;
+  unit: string;
 }) {
   const styles = {
     1: {
@@ -603,7 +680,10 @@ function PodiumCard({
   }[rank];
 
   return (
-    <div className="flex w-[110px] flex-col items-center sm:w-[150px]">
+    <div
+      className="animate-podium-rise flex w-[110px] flex-col items-center sm:w-[150px]"
+      style={{ animationDelay: `${rank === 1 ? 160 : rank === 2 ? 60 : 0}ms` }}
+    >
       <span
         className={cn(
           "z-10 mb-[-16px] grid size-8 place-items-center rounded-full border-2 text-sm font-bold sm:size-10 sm:text-lg",
@@ -632,7 +712,7 @@ function PodiumCard({
             styles.chip,
           )}
         >
-          <Trophy size={11} /> {formatNumber(points)} {ptsLabel}
+          <Icon size={11} /> {formatNumber(value)} {unit}
         </span>
       </div>
     </div>
