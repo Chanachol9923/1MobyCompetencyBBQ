@@ -117,27 +117,6 @@ export type EmployeePickerData = {
   truncated: boolean;
 };
 
-/* ------------------------------------------------------------------ roles */
-
-export type PermissionRow = {
-  id: string;
-  key: string;
-  nameEn: string;
-  nameTh: string;
-  category: string;
-  descEn: string | null;
-  descTh: string | null;
-  /** the clause of the requirement pack this permission traces back to */
-  source: string | null;
-};
-
-export type RolesScreenData = {
-  roles: RoleSummary[];
-  permissions: PermissionRow[];
-  /** the role the signed-in admin holds, so the UI can warn before it bites */
-  viewerRoleId: string | null;
-};
-
 /* ------------------------------------------------------------------ audit */
 
 export type AuditRow = {

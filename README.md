@@ -134,8 +134,9 @@ Browser ─ server actions ────┘        │
 - **Authorisation is server-side**, in `src/server/session.ts`, next to the data it protects.
   Middleware only answers "is anyone signed in"; it cannot reach the database and is never trusted
   for permissions.
-- **Roles and permissions are rows**, not code. An administrator edits them in `/admin/roles` and
-  the change reaches signed-in users within five minutes, or immediately on their next sign-in.
+- **Roles and permissions are rows**, not code. They are seeded; an administrator gives an account
+  a role on the Accounts page. There is no screen for editing the matrix itself — the owner took it
+  out of scope.
 - **Navigation is derived from permissions**, so the menu cannot drift from what someone may
   actually do.
 - **Points are an append-only ledger** rather than a running total, so a balance is always

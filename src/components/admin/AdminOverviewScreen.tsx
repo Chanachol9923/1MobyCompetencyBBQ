@@ -13,7 +13,6 @@ import {
   Megaphone,
   Radio,
   ScrollText,
-  ShieldCheck,
   Trophy,
   UserCog,
   Users,
@@ -117,13 +116,6 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
       hint: tt("Write, schedule, publish", "เขียน ตั้งเวลา เผยแพร่"),
       icon: Megaphone,
       requires: PERMISSIONS.SEND_ANNOUNCEMENTS,
-    },
-    {
-      href: "/admin/roles",
-      label: t("nav.roles"),
-      hint: tt("Who may do what", "ใครทำอะไรได้บ้าง"),
-      icon: ShieldCheck,
-      requires: PERMISSIONS.MANAGE_ROLES,
     },
     {
       href: "/admin/audit",

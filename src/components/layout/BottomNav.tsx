@@ -14,7 +14,6 @@ import {
   LifeBuoy,
   Megaphone,
   ScrollText,
-  ShieldCheck,
   Target,
   UserCog,
   Users,
@@ -51,7 +50,6 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   "/admin/audit": ScrollText,
   "/admin/problems": LifeBuoy,
   "/admin/users": UserCog,
-  "/admin/roles": ShieldCheck,
   "/announcements": Megaphone,
 };
 
@@ -95,8 +93,6 @@ export function BottomNav() {
         return tt("Reports", "รายงาน");
       case "/admin/users":
         return tt("Accounts", "บัญชี");
-      case "/admin/roles":
-        return tt("Roles", "บทบาท");
       case "/admin/audit":
         return tt("Log", "บันทึก");
       default:

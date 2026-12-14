@@ -27,7 +27,6 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "nav.auditLog": { en: "Activity log", th: "บันทึกกิจกรรม" },
   "nav.problems": { en: "Problem reports", th: "ปัญหาที่ได้รับแจ้ง" },
   "nav.accounts": { en: "Accounts", th: "บัญชีผู้ใช้" },
-  "nav.roles": { en: "Roles & permissions", th: "บทบาทและสิทธิ์" },
 
   // roles & levels
   "role.l1": { en: "Employee", th: "พนักงาน" },

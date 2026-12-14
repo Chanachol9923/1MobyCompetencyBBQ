@@ -95,7 +95,6 @@ const ADMIN_ITEMS: NavItem[] = [
       { href: "/admin/employee/accounts", labelKey: "nav.accounts" },
     ],
   },
-  { href: "/admin/roles", label: "Roles", labelKey: "nav.roles", requires: PERMISSIONS.MANAGE_ROLES },
   { href: "/admin/assessment", label: "Assessment", labelKey: "nav.assessment", requires: PERMISSIONS.MANAGE_CYCLE },
   { href: "/admin/achievements", label: "Achievements", labelKey: "nav.achievements", requires: PERMISSIONS.MANAGE_REWARDS },
   { href: "/admin/reward", label: "Reward", labelKey: "nav.reward", requires: PERMISSIONS.MANAGE_REWARDS },
@@ -143,7 +142,7 @@ export function canAccess(
 ): boolean {
   if (pathname === "/announcements" || pathname.startsWith("/announcements/")) return true;
   const items = [...ALL_ITEMS, ...ADMIN_ITEMS];
-  // longest prefix wins so /admin/roles is not matched by /admin
+  // longest prefix wins so /admin/users is not matched by /admin
   const match = items
     .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0];
