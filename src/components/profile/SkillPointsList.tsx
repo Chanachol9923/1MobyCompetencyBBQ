@@ -62,7 +62,9 @@ export function SkillPointsList({
       <ul
         className={cn(
           "mt-3",
-          fill && rows.length
+          // spread rows to the panel's height only when there are enough of
+          // them; two rows pushed to the top and bottom read as unrelated
+          fill && rows.length >= 4
             ? "flex flex-1 flex-col justify-between gap-3"
             : compact
               ? "space-y-2.5"
