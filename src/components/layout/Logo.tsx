@@ -1,12 +1,13 @@
+/**
+ * The real 1MOBY wordmark (white, for the dark sidebar and the phone sign-in
+ * chip). Its height follows the font size the caller sets — `text-2xl`,
+ * `text-3xl` — so existing call sites keep their proportions.
+ */
 export function Logo({ className = "" }: { className?: string }) {
-  // Wordmark approximation of the 1MOBY logo used across the Figma file.
   return (
-    <span
-      className={`select-none font-extrabold tracking-[0.08em] text-white ${className}`}
-      style={{ fontStretch: "expanded" }}
-    >
-      <span className="relative">1</span>
-      <span className="ml-0.5">MOBY</span>
+    <span className={`inline-flex select-none items-center leading-none ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a 7 KB static PNG */}
+      <img src="/1moby-logo-white.png" alt="1MOBY" width={480} height={69} className="h-[0.8em] w-auto" draggable={false} />
     </span>
   );
 }
