@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -344,6 +344,14 @@ export function AssessmentAdminScreen({
                         <span className="mt-0.5 block text-xs text-muted">
                           {formatDate(c.startsAt)} – {formatDate(c.endsAt)}
                         </span>
+                        {c.phase === "active" ? (
+                          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-line/60">
+                            <span
+                              className="block h-full rounded-full bg-gradient-to-r from-brand to-[#ff8a1f]"
+                              style={{ width: `${cycleTime(c).pct}%` }}
+                            />
+                          </span>
+                        ) : null}
                         {c.phase !== "upcoming" ? (
                           <span className="mt-0.5 block text-xs text-muted">
                             {tt(
@@ -377,9 +385,6 @@ export function AssessmentAdminScreen({
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                       <CalendarDays size={14} />
                       {formatDate(selected.startsAt)} – {formatDate(selected.endsAt)}
-                      {selected.phase === "active"
-                        ? tt(` · ${selected.daysRemaining} days left`, ` · เหลืออีก ${selected.daysRemaining} วัน`)
-                        : null}
                     </p>
                   </div>
                   {phase === "upcoming" ? (
@@ -389,6 +394,8 @@ export function AssessmentAdminScreen({
                     </Button>
                   ) : null}
                 </div>
+
+                <CycleTimeline cycle={selected} />
 
                 {phase === "upcoming" && draft ? (
                   <div className="mt-5 border-t border-line pt-5">
@@ -510,12 +517,12 @@ export function AssessmentAdminScreen({
                             ) : (
                               <>
                                 <Td>
-                                  <Pill tone={p.selfSubmitted ? "success" : "neutral"}>
+                                  <Pill tone={p.selfSubmitted ? "success" : "warn"} className={p.selfSubmitted ? undefined : PENDING_PILL}>
                                     {p.selfSubmitted ? t("status.completed") : tt("Pending", "ยังไม่ส่ง")}
                                   </Pill>
                                 </Td>
                                 <Td>
-                                  <Pill tone={p.supervisorSubmitted ? "success" : "neutral"}>
+                                  <Pill tone={p.supervisorSubmitted ? "success" : "warn"} className={p.supervisorSubmitted ? undefined : PENDING_PILL}>
                                     {p.supervisorSubmitted ? t("status.completed") : tt("Pending", "ยังไม่ส่ง")}
                                   </Pill>
                                 </Td>
@@ -841,14 +848,81 @@ export function AssessmentAdminScreen({
   );
 }
 
+/** "Not sent yet" reads orange: something is still owed. */
+const PENDING_PILL = "border-[#ff8a1f]/40 bg-[#fff1e3] text-[#e86a00]";
+
+const dayIndex = (iso: string) => Math.floor(Date.parse(iso.slice(0, 10)) / DAY_MS);
+
+/** How far through its dates a cycle is, counted in whole days. */
+function cycleTime(c: { startsAt: string; endsAt: string; phase: CyclePhase }) {
+  const start = dayIndex(c.startsAt);
+  const end = dayIndex(c.endsAt);
+  const today = dayIndex(todayIso());
+  const total = Math.max(1, end - start + 1);
+  const elapsed = c.phase === "upcoming" ? 0 : c.phase === "ended" ? total : Math.min(total, today - start + 1);
+  return {
+    total,
+    elapsed,
+    left: Math.max(0, end - today),
+    untilStart: Math.max(0, start - today),
+    pct: Math.round((elapsed / total) * 100),
+  };
+}
+
+/**
+ * The cycle's dates as a track: the filled part is time gone, a pin marks
+ * today, and the words under it say what that means in days.
+ */
+function CycleTimeline({ cycle }: { cycle: { startsAt: string; endsAt: string; phase: CyclePhase } }) {
+  const { tt } = useT();
+  const time = cycleTime(cycle);
+  const { phase } = cycle;
+  return (
+    <div className="mt-5 rounded-xl bg-surface/60 p-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold text-ink">
+          {phase === "upcoming"
+            ? tt(`Starts in ${time.untilStart} days`, `เริ่มในอีก ${time.untilStart} วัน`)
+            : phase === "active"
+              ? tt(`Day ${time.elapsed} of ${time.total}`, `วันที่ ${time.elapsed} จาก ${time.total} วัน`)
+              : tt(`Ran for ${time.total} days`, `ดำเนินการครบ ${time.total} วัน`)}
+        </p>
+        <p className="text-xs text-muted">
+          {phase === "active"
+            ? tt(`${time.pct}% of the time used · ${time.left} days left`, `ผ่านไป ${time.pct}% · เหลือ ${time.left} วัน`)
+            : phase === "upcoming"
+              ? tt(`${time.total} days long`, `ระยะเวลา ${time.total} วัน`)
+              : tt("Finished", "จบแล้ว")}
+        </p>
+      </div>
+      <div className="relative h-3 rounded-full bg-line/60">
+        <div
+          className={cn(
+            "h-full rounded-full",
+            phase === "ended" ? "bg-line-2" : "bg-gradient-to-r from-brand via-brand to-[#ff8a1f]",
+          )}
+          style={{ width: `${time.pct}%` }}
+        />
+        {phase === "active" ? (
+          <span
+            className="absolute top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center"
+            style={{ left: `${time.pct}%` }}
+          >
+            <span className="absolute size-6 animate-ping rounded-full bg-[#ff8a1f]/30" />
+            <span className="relative size-5 rounded-full border-[3px] border-white bg-[#ff8a1f] shadow-[0_1px_4px_rgba(0,0,0,.3)]" />
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-2 flex justify-between text-[11px] text-muted">
+        <span>{tt("Start", "เริ่ม")} {formatDate(cycle.startsAt)}</span>
+        <span>{tt("End", "สิ้นสุด")} {formatDate(cycle.endsAt)}</span>
+      </div>
+    </div>
+  );
+}
+
 const weightTotal = (w: Weights) => w.core + w.functional + w.managerial;
 
-/** The one group that gives or takes when another is changed. */
-const PARTNER: Record<WeightKey, WeightKey> = {
-  core: "functional",
-  functional: "managerial",
-  managerial: "core",
-};
 
 function PhasePill({ phase }: { phase: CyclePhase }) {
   const { tt } = useT();
@@ -897,22 +971,156 @@ function WeightBar({ weights }: { weights: Weights }) {
 }
 
 /**
- * Name, dates and weighting of a cycle that has not started. Each weight moves
- * on its own; the total is shown and has to read 100% before it can be saved.
+ * The three weights as one bar with two dividers — the pattern allocation and
+ * budget-split tools use. Dragging a divider trades percent between the two
+ * groups on either side of it and nothing else, so the total cannot leave 100.
+ * Each divider is a keyboard slider too (arrows ±1, Page Up/Down ±5).
+ */
+function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
+  const { t, tt } = useT();
+  const track = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState<0 | 1 | "tie" | null>(null);
+  // while dragging, the split lives here and only this bar re-renders; the
+  // form (and the big screen around it) hears about it once, on release
+  const [live, setLive] = useState<Weights | null>(null);
+  const w = live ?? weights;
+  const b1 = w.core;
+  const b2 = w.core + w.functional;
+
+  const split = (which: 0 | 1, pos: number): Weights => {
+    const v = Math.round(Math.max(0, Math.min(100, pos)));
+    if (which === 0) {
+      const x = Math.min(v, b2);
+      return { core: x, functional: b2 - x, managerial: 100 - b2 };
+    }
+    const x = Math.max(v, b1);
+    return { core: b1, functional: x - b1, managerial: 100 - x };
+  };
+  const place = (which: 0 | 1, pos: number) => onChange(split(which, pos));
+
+  // the whole bar is the drag surface: press anywhere and the nearest divider
+  // jumps there and follows the pointer, 1% at a time
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const pos = pctAt(e.clientX);
+    if (b1 === b2) {
+      setDragging("tie");
+      return;
+    }
+    const which = Math.abs(pos - b1) <= Math.abs(pos - b2) ? 0 : 1;
+    setDragging(which);
+    setLive(split(which, pos));
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragging === null) return;
+    const pos = pctAt(e.clientX);
+    // two dividers on one spot: the direction of the drag picks which one
+    const which = dragging === "tie" ? (pos < b1 ? 0 : pos > b2 ? 1 : null) : dragging;
+    if (which === null) return;
+    if (dragging === "tie") setDragging(which);
+    setLive(split(which, pos));
+  };
+  const onUp = () => {
+    if (live) onChange(live);
+    setLive(null);
+    setDragging(null);
+  };
+  const pctAt = (clientX: number) => {
+    const r = track.current!.getBoundingClientRect();
+    return ((clientX - r.left) / r.width) * 100;
+  };
+
+  const handle = (which: 0 | 1) => {
+    const at = which === 0 ? b1 : b2;
+    const left = which === 0 ? "core" : "functional";
+    const right = which === 0 ? "functional" : "managerial";
+    return (
+      <div
+        key={which}
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={at}
+        aria-label={`${t(`group.${left}`)} | ${t(`group.${right}`)}`}
+        aria-valuetext={`${t(`group.${left}`)} ${w[left]}%, ${t(`group.${right}`)} ${w[right]}%`}
+        className={cn(
+          "absolute top-1/2 grid h-11 w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none place-items-center outline-none",
+          // when both dividers meet, the one that can still move sits on top
+          b1 === b2 && (b2 === 100 ? which === 0 && "z-20" : which === 1 && "z-20"),
+          "z-10",
+        )}
+        style={{ left: `${at}%` }}
+        onKeyDown={(e) => {
+          const step = e.key === "PageUp" || e.key === "PageDown" ? 5 : 1;
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "PageDown") place(which, at - step);
+          else if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "PageUp") place(which, at + step);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <span
+          className={cn(
+            "h-9 w-2 rounded-full border-2 border-white bg-ink shadow-[0_1px_4px_rgba(0,0,0,.35)] transition-transform duration-100",
+            dragging === which ? "scale-x-150" : "group-hover:scale-x-125",
+          )}
+        />
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <div
+        ref={track}
+        className="group relative mx-3 cursor-ew-resize touch-none select-none"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <div className="flex h-11 overflow-hidden rounded-xl">
+          {WEIGHT_KEYS.map((k) => (
+            <div
+              key={k}
+              className={cn(
+                "grid place-items-center overflow-hidden text-sm font-bold text-white tabular-nums",
+                WEIGHT_TONE[k].bar,
+                !dragging && "transition-[width] duration-150",
+              )}
+              style={{ width: `${w[k]}%` }}
+            >
+              {w[k] >= 8 ? `${w[k]}%` : null}
+            </div>
+          ))}
+        </div>
+        {handle(0)}
+        {handle(1)}
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-2">
+        {WEIGHT_KEYS.map((k) => (
+          <div key={k} className="rounded-xl border border-line/70 px-3 py-2">
+            <dt className="flex items-center gap-1.5 truncate text-xs text-muted">
+              <span className={cn("size-2 shrink-0 rounded-full", WEIGHT_TONE[k].bar)} />
+              {t(`group.${k}`)}
+            </dt>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums text-ink">{w[k]}%</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="sr-only">{tt("Total 100%", "รวม 100%")}</p>
+    </div>
+  );
+}
+
+/**
+ * Name, dates and weighting of a cycle that has not started. The weighting is
+ * one bar split in three, so it cannot add up to anything but 100%.
  */
 function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: CycleDraft) => void }) {
   const { t, tt } = useT();
-  const total = weightTotal(draft.weights);
   const set = (patch: Partial<CycleDraft>) => onChange({ ...draft, ...patch });
-  // the total always stays 100: what one group gains comes out of exactly one
-  // other — the next group in the row — and never more than it has
-  const setWeight = (k: WeightKey, raw: number) => {
-    const partner = PARTNER[k];
-    const w = draft.weights;
-    const wanted = Math.max(0, Math.min(100, Math.round(Number.isFinite(raw) ? raw : w[k])));
-    const delta = Math.max(-w[k], Math.min(w[partner], wanted - w[k]));
-    set({ weights: { ...w, [k]: w[k] + delta, [partner]: w[partner] - delta } });
-  };
 
   return (
     <div className="space-y-5">
@@ -932,50 +1140,12 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
       </div>
 
       <div>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-ink">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
-          <span className="text-sm font-semibold tabular-nums text-success">{tt(`Total ${total}%`, `รวม ${total}%`)}</span>
-        </div>
-        <div className="space-y-3">
-          {WEIGHT_KEYS.map((k) => (
-            <div key={k} className="grid grid-cols-[110px_1fr_76px] items-center gap-3">
-              <span className="inline-flex items-center gap-2 text-sm text-ink">
-                <span className={cn("size-2.5 rounded-full", WEIGHT_TONE[k].bar)} />
-                {t(`group.${k}`)}
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={draft.weights[k]}
-                onChange={(e) => setWeight(k, Number(e.target.value))}
-                aria-label={t(`group.${k}`)}
-                className={cn("w-full", WEIGHT_TONE[k].accent)}
-              />
-              <div className="relative">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100}
-                  value={draft.weights[k]}
-                  onChange={(e) => setWeight(k, e.target.valueAsNumber)}
-                  className="pr-7 text-right tabular-nums"
-                  aria-label={`${t(`group.${k}`)} %`}
-                />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3">
-          <WeightBar weights={draft.weights} />
-        </div>
-        <p className="mt-2 text-xs text-muted">
+        <p className="mb-3 text-sm font-medium text-ink">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
+        <WeightSplitter weights={draft.weights} onChange={(weights) => set({ weights })} />
+        <p className="mt-3 text-xs text-muted">
           {tt(
-            "The total always stays 100%. Changing a group moves only the next one: Core → Functional → Managerial → Core. KPIs are run outside this system.",
-            "ผลรวมเป็น 100% เสมอ เมื่อปรับกลุ่มหนึ่ง จะปรับตามเพียงกลุ่มถัดไปกลุ่มเดียว: หลัก → ตามสายงาน → การบริหาร → หลัก (KPI ประเมินนอกระบบนี้)",
+            "Drag a divider between two colours: only the two groups beside it change, so the total is always 100%. Arrow keys move a divider by 1. KPIs are run outside this system.",
+            "ลากเส้นแบ่งระหว่างสองสี จะเปลี่ยนเฉพาะสองกลุ่มที่อยู่ติดเส้นนั้น ผลรวมจึงเป็น 100% เสมอ (กดลูกศรบนคีย์บอร์ดเพื่อขยับทีละ 1) KPI ประเมินนอกระบบนี้",
           )}
         </p>
       </div>
