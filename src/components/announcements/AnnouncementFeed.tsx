@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Megaphone, Pin, Users } from "lucide-react";
-import { Card, EmptyState, Pill, Tabs } from "@/components/ui";
+import { Card, EmptyState, Modal, Pill, Tabs } from "@/components/ui";
 import { SearchInput } from "@/components/admin/shared";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { markAnnouncementRead } from "@/server/announcements";
 import type { AnnouncementFeed as Feed } from "./types";
 import { audienceLabel, channelLabel, excerpt, formatWhen, pick } from "./format";
 
@@ -16,16 +16,23 @@ import { audienceLabel, channelLabel, excerpt, formatWhen, pick } from "./format
  * The rows arrive already narrowed to this viewer's audience (the server never
  * sends anyone else's); the unread filter and the search then work on them in
  * the browser, instantly.
+ *
+ * A click lifts the announcement up as a card over the dimmed feed, which is
+ * also what records the read receipt. The open one is in the URL (?open=), so a
+ * notification can link straight to it and Back closes it.
  */
 export function AnnouncementFeed({
   feed,
   filter: initialFilter,
   query,
+  openId: initialOpenId = null,
   keepView = false,
 }: {
   feed: Feed;
   filter: "all" | "unread";
   query: string;
+  /** the announcement a link asked for */
+  openId?: string | null;
   /** on the tabbed page: keep ?view=feed when the filters change the URL */
   keepView?: boolean;
 }) {
@@ -39,6 +46,43 @@ export function AnnouncementFeed({
     setDraftQuery(query);
   }, [initialFilter, query]);
 
+  const [openId, setOpenId] = useState(initialOpenId);
+  // a notification followed while already here changes the address; the address,
+  // not the prop, is asked, since a late re-render may still carry a closed one
+  useEffect(() => {
+    setOpenId(new URLSearchParams(window.location.search).get("open"));
+  }, [initialOpenId]);
+  // read in this visit, before the server's copy catches up
+  const [readNow, setReadNow] = useState<ReadonlySet<string>>(new Set());
+  const isRead = (a: Feed["items"][number]) => a.read || readNow.has(a.id);
+  const current = feed.items.find((a) => a.id === openId) ?? null;
+  const currentId = current?.id;
+  const currentUnread = current ? !current.read : false;
+  useEffect(() => {
+    if (!currentId || !currentUnread) return;
+    setReadNow((s) => (s.has(currentId) ? s : new Set(s).add(currentId)));
+    void markAnnouncementRead(currentId);
+  }, [currentId, currentUnread]);
+
+  // Back closes the card instead of leaving the page
+  useEffect(() => {
+    const onPop = () => setOpenId(new URLSearchParams(window.location.search).get("open"));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const open = (id: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("open", id);
+    window.history.pushState(null, "", url);
+    setOpenId(id);
+  };
+  const close = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("open");
+    window.history.replaceState(null, "", url);
+    setOpenId(null);
+  };
+
   const sync = (f: "all" | "unread", q: string) => {
     const params = new URLSearchParams();
     if (keepView) params.set("view", "feed");
@@ -51,11 +95,13 @@ export function AnnouncementFeed({
   const items = useMemo(() => {
     const needle = draftQuery.trim().toLowerCase();
     return feed.items.filter((a) => {
-      if (filter === "unread" && a.read) return false;
+      // the one being read stays put until its card is closed
+      if (filter === "unread" && (a.read || readNow.has(a.id)) && a.id !== openId) return false;
       if (!needle) return true;
       return [a.titleEn, a.titleTh, a.bodyEn, a.bodyTh].some((v) => v?.toLowerCase().includes(needle));
     });
-  }, [feed.items, filter, draftQuery]);
+  }, [feed.items, filter, draftQuery, readNow, openId]);
+  const unread = feed.items.filter((a) => !isRead(a)).length;
 
   const nothingAtAll = feed.totalCount === 0;
 
@@ -74,7 +120,7 @@ export function AnnouncementFeed({
               {
                 value: "unread" as const,
                 label: `${tt("Unread", "ยังไม่ได้อ่าน")}${
-                  feed.unreadCount ? ` (${feed.unreadCount})` : ""
+                  unread ? ` (${unread})` : ""
                 }`,
               },
             ]}
@@ -95,19 +141,26 @@ export function AnnouncementFeed({
         {items.map((a) => {
           const title = pick(lang, a.titleEn, a.titleTh);
           const body = pick(lang, a.bodyEn, a.bodyTh);
+          const read = isRead(a);
           return (
-            <Link key={a.id} href={`/announcements/${a.id}`} className="block">
+            <button
+              key={a.id}
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => open(a.id)}
+              className="block w-full rounded-xl text-left"
+            >
               <Card
                 interactive
                 className={cn(
                   "flex gap-4 p-5",
-                  !a.read && "border-brand/40 bg-brand-tint/20",
+                  !read && "border-brand/40 bg-brand-tint/20",
                 )}
               >
                 <span
                   className={cn(
                     "grid size-10 shrink-0 place-items-center rounded-xl",
-                    a.read ? "bg-surface text-muted" : "bg-brand-tint text-brand",
+                    read ? "bg-surface text-muted" : "bg-brand-tint text-brand",
                   )}
                 >
                   <Megaphone size={18} />
@@ -124,7 +177,7 @@ export function AnnouncementFeed({
                       ) : null}
                       {title}
                     </p>
-                    {!a.read ? (
+                    {!read ? (
                       <span className="mt-1 flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-brand">
                         <span className="size-2 rounded-full bg-brand" aria-hidden />
                         {tt("New", "ใหม่")}
@@ -147,7 +200,7 @@ export function AnnouncementFeed({
                   </div>
                 </div>
               </Card>
-            </Link>
+            </button>
           );
         })}
 
@@ -172,6 +225,53 @@ export function AnnouncementFeed({
           </Card>
         ) : null}
       </div>
+
+      <Modal
+        open={Boolean(current)}
+        onClose={close}
+        width="max-w-2xl"
+        title={
+          current ? (
+            <span className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand">
+                <Megaphone size={18} />
+              </span>
+              <span className="min-w-0 self-center leading-snug">
+                {pick(lang, current.titleEn, current.titleTh)}
+              </span>
+            </span>
+          ) : (
+            ""
+          )
+        }
+        subtitle={
+          current ? (
+            <span className="mt-2.5 flex flex-wrap items-center gap-2">
+              {current.pinned ? (
+                <Pill tone="warn">
+                  <Pin size={11} className="mr-1" />
+                  {tt("Pinned", "ปักหมุด")}
+                </Pill>
+              ) : null}
+              <Pill tone="brand">
+                <Users size={11} className="mr-1" />
+                {audienceLabel(current.audience, current.audienceLabel, lang)}
+              </Pill>
+              <Pill>{channelLabel(current.channel, lang)}</Pill>
+              <span className="flex items-center gap-1 text-[11px]">
+                <CalendarDays size={12} />
+                {formatWhen(current.publishedAt, lang)}
+              </span>
+            </span>
+          ) : undefined
+        }
+      >
+        {current ? (
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
+            {pick(lang, current.bodyEn, current.bodyTh)}
+          </p>
+        ) : null}
+      </Modal>
     </>
   );
 }

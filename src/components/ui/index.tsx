@@ -511,6 +511,21 @@ export function Modal({
   const pressedOnBackdrop = useRef(false);
   const titleId = useId();
   const [mounted, setMounted] = useState(false);
+  // on closing, what was on screen stays just long enough to leave smoothly —
+  // a copy, because callers clear the dialog's data in the same breath
+  const shown = useRef({ title, subtitle, children, footer });
+  if (open) shown.current = { title, subtitle, children, footer };
+  const [leaving, setLeaving] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    setLeaving(!open);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const id = window.setTimeout(() => setLeaving(false), 170);
+    return () => window.clearTimeout(id);
+  }, [leaving]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -575,14 +590,18 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open || !mounted) return null;
+  if ((!open && !leaving) || !mounted) return null;
+  const closing = !open;
+  const view = shown.current;
 
   return createPortal(
     <div
+      inert={closing}
       className={cn(
         // the page behind is dimmed and softened, so the one thing to look
         // at is the dialog
-        "animate-backdrop fixed inset-0 z-50 flex bg-ink/45 backdrop-blur-[2px]",
+        "fixed inset-0 z-50 flex bg-ink/45 backdrop-blur-[2px]",
+        closing ? "animate-backdrop-out pointer-events-none" : "animate-backdrop",
         // desktop and tablet: centred, with breathing room
         "sm:items-center sm:justify-center sm:p-6",
         // phones: a sheet anchored to the bottom edge
@@ -600,15 +619,17 @@ export function Modal({
     >
       <div
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
+        role={closing ? undefined : "dialog"}
+        aria-modal={closing ? undefined : "true"}
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
           "flex w-full flex-col bg-white shadow-2xl outline-none",
-          "sm:animate-fade-up sm:max-h-[min(88dvh,900px)] sm:rounded-2xl",
+          closing ? "sm:animate-dialog-out" : "sm:animate-dialog-in",
+          "sm:max-h-[min(88dvh,900px)] sm:rounded-2xl",
           fixedHeight && "sm:h-[min(88dvh,900px)] max-sm:h-[92dvh]",
-          "max-sm:animate-sheet-up max-sm:max-h-[92dvh] max-sm:rounded-t-2xl",
+          closing ? "max-sm:animate-sheet-down" : "max-sm:animate-sheet-up",
+          "max-sm:max-h-[92dvh] max-sm:rounded-t-2xl",
           width,
           "max-sm:max-w-none",
         )}
@@ -621,9 +642,9 @@ export function Modal({
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div className="min-w-0">
             <h3 id={titleId} className="text-lg font-bold text-ink">
-              {title}
+              {view.title}
             </h3>
-            {subtitle ? <p className="mt-0.5 text-xs text-muted">{subtitle}</p> : null}
+            {view.subtitle ? <div className="mt-0.5 text-xs text-muted">{view.subtitle}</div> : null}
           </div>
           <button
             type="button"
@@ -638,11 +659,11 @@ export function Modal({
           data-modal-body
           className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 [scrollbar-gutter:stable]"
         >
-          {children}
+          {view.children}
         </div>
-        {footer ? (
+        {view.footer ? (
           <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] max-sm:[&>*]:flex-1">
-            {footer}
+            {view.footer}
           </div>
         ) : null}
       </div>

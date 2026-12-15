@@ -511,6 +511,36 @@ video::cue {
   animation: streak-glow 1.3s ease-out both;
 }
 
+/* dialogs: in with a small lift, out a little faster than they came */
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes sheet-down {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+@keyframes backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@utility animate-dialog-in {
+  animation: dialog-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility animate-dialog-out {
+  animation: dialog-out 0.16s ease-in both;
+}
+@utility animate-sheet-down {
+  animation: sheet-down 0.17s ease-in both;
+}
+@utility animate-backdrop-out {
+  animation: backdrop-out 0.17s ease-in both;
+}
+
 /* the podium's cards rise into place when its ranking changes */
 @keyframes podium-rise {
   0% { opacity: 0; transform: translateY(28px) scale(0.96); }
