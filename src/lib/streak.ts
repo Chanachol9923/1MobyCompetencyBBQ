@@ -1,7 +1,7 @@
 /**
  * The learning streak, Duolingo style. Pure functions, safe on client and server.
  *
- * - Opening the LMS on a day "feeds the fire" for that day (a `LoginDay` row).
+ * - Opening Learning or Achievements on a day "feeds the fire" for that day (a `LoginDay` row).
  *   Other pages do not.
  * - Missing 1 to `FREEZE_DAYS` days **freezes** the fire. It is repaired by
  *   feeding it as many days *in a row* as were missed (missed 2 → 2 days in a

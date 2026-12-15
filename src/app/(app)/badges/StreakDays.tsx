@@ -35,9 +35,9 @@ export function rewardOn(day: StreakDay, track: Milestone[]): Reward | null {
 
 /**
  * Seven days with today in the middle: what the last three were, and what the
- * next three hold. A day with a reward is bigger and has its own colour and
- * movement: a gold coin for points, treasure for a big lump, and the badge
- * itself in its own colours.
+ * next three hold. A day with a reward is bigger and has its own colour: a gold
+ * coin for points, treasure for a big lump, and the badge itself in its own
+ * colours. Rewards stand still; the owner did not want them animated.
  */
 export function StreakDays({ around, track, icy }: { around: StreakDay[]; track: Milestone[]; icy: boolean }) {
   const { tt, lang } = useT();
@@ -60,12 +60,12 @@ export function StreakDays({ around, track, icy }: { around: StreakDay[]; track:
             {/* as tall as the biggest circle, so the row is the same height every day */}
             <span className="grid h-[68px] place-items-center">
               <span
-                className="animate-streak-dot grid"
+                className={cn("grid", !reward && "animate-streak-dot")}
                 style={{ "--delay": `${0.15 + i * 0.09}s` } as CSSProperties}
                 title={reward ? [name, reward.points ? `+${reward.points}` : null].filter(Boolean).join(" ") : undefined}
               >
                 {reward ? (
-                  <RewardDay reward={reward} soon={!reward.got && offset <= 1} today={today} />
+                  <RewardDay reward={reward} today={today} />
                 ) : (
                   <PlainDay day={d} today={today} icy={icy} />
                 )}
@@ -121,83 +121,38 @@ function PlainDay({ day, today, icy }: { day: StreakDay; today: boolean; icy: bo
   );
 }
 
-function RewardDay({ reward, soon, today }: { reward: Reward; soon: boolean; today: boolean }) {
+function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
   const { points, badge, got } = reward;
   const kind = badge ? "badge" : points >= TREASURE_FROM ? "treasure" : "coin";
   const Icon = badge ? badgeIcon(badge.key) : null;
 
   const face: ReactNode = Icon ? <Icon className="size-5 sm:size-7" strokeWidth={2.3} /> : `+${points}`;
   return (
-    <span className={cn("grid", !got && (soon ? "animate-reward-wiggle" : "animate-reward-bob"))}>
-      <span className="relative grid size-11 place-items-center sm:size-14">
-        {/* light turning behind the rarer ones */}
-        {kind !== "coin" && !got ? (
-          <span
-            aria-hidden
-            className={cn(
-              "reward-halo absolute -inset-[5px] rounded-full opacity-80 blur-[3px]",
-              kind === "badge"
-                ? "bg-[conic-gradient(#ffd23f,#ff8a1f00_22%,#ff5a00_45%,#ff5a0000_68%,#ffd23f)]"
-                : "bg-[conic-gradient(#e0559b,#7a5af800_22%,#3ea6f5_45%,#7a5af800_68%,#e0559b)]",
-            )}
-          />
-        ) : null}
-        <span
-          className={cn(
-            "relative grid size-full place-items-center overflow-hidden rounded-full border-2 border-white text-sm font-black tabular-nums sm:text-lg",
-            badge
-              ? cn("bg-gradient-to-br text-white", badgeTone(badge))
-              : kind === "treasure"
-                ? "bg-gradient-to-br from-[#8a4fe0] to-[#d63f8c] text-white shadow-[0_4px_14px_rgba(138,79,224,.4)]"
-                : "bg-gradient-to-br from-[#ffe27a] to-[#ffb41f] text-[#7a3d00] shadow-[0_4px_14px_rgba(255,170,30,.45)]",
-          )}
-        >
-          {face}
-          {!got ? (
-            <span
-              aria-hidden
-              className="animate-reward-sheen absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-transparent via-white/60 to-transparent"
-            />
-          ) : null}
-        </span>
-        {!got ? <Twinkles colour={kind === "treasure" ? "#c98bff" : "#ffc21f"} /> : null}
-        {got ? (
-          <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-success text-white ring-2 ring-white">
-            <Check size={11} strokeWidth={4} />
-          </span>
-        ) : badge && points ? (
-          <span className="absolute -bottom-1.5 rounded-full bg-white px-1.5 text-[11px] font-extrabold leading-4 tabular-nums text-[#c43d00] shadow-sm ring-1 ring-line">
-            +{points}
-          </span>
-        ) : null}
-        {today ? (
-          <span aria-hidden className="absolute -inset-1 rounded-full ring-2 ring-[#ff8a1f]" />
-        ) : null}
+    <span className="relative grid size-11 place-items-center sm:size-14">
+      <span
+        className={cn(
+          "relative grid size-full place-items-center overflow-hidden rounded-full border-2 border-white text-sm font-black tabular-nums sm:text-lg",
+          badge
+            ? cn("bg-gradient-to-br text-white", badgeTone(badge))
+            : kind === "treasure"
+              ? "bg-gradient-to-br from-[#8a4fe0] to-[#d63f8c] text-white shadow-[0_4px_14px_rgba(138,79,224,.4)]"
+              : "bg-gradient-to-br from-[#ffe27a] to-[#ffb41f] text-[#7a3d00] shadow-[0_4px_14px_rgba(255,170,30,.45)]",
+        )}
+      >
+        {face}
       </span>
-    </span>
-  );
-}
-
-/** four-pointed stars coming and going around a reward */
-function Twinkles({ colour }: { colour: string }) {
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-0">
-      {[
-        { left: "-12%", top: "8%", size: 10, delay: 0 },
-        { left: "92%", top: "-4%", size: 13, delay: 0.8 },
-        { left: "96%", top: "70%", size: 8, delay: 1.6 },
-      ].map((s) => (
-        <svg
-          key={s.delay}
-          viewBox="0 0 24 24"
-          width={s.size}
-          height={s.size}
-          className="animate-reward-twinkle absolute"
-          style={{ left: s.left, top: s.top, "--delay": `${s.delay}s` } as CSSProperties}
-        >
-          <path d="M12 0c1.2 7.4 4.6 10.8 12 12-7.4 1.200-10.800 4.600-12 12-1.200-7.400-4.600-10.800-12-12C7.400 10.800 10.800 7.400 12 0Z" fill={colour} />
-        </svg>
-      ))}
+      {got ? (
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-success text-white ring-2 ring-white">
+          <Check size={11} strokeWidth={4} />
+        </span>
+      ) : badge && points ? (
+        <span className="absolute -bottom-1.5 rounded-full bg-white px-1.5 text-[11px] font-extrabold leading-4 tabular-nums text-[#c43d00] shadow-sm ring-1 ring-line">
+          +{points}
+        </span>
+      ) : null}
+      {today ? (
+        <span aria-hidden className="absolute -inset-1 rounded-full ring-2 ring-[#ff8a1f]" />
+      ) : null}
     </span>
   );
 }

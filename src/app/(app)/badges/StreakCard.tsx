@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import Link from "next/link";
-import { Button, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { Burst } from "@/components/streak/StreakCheckIn";
 import { StreakFlame, type FlameLook } from "@/components/streak/StreakFlame";
 import {
   AROUND,
-  STREAK_DAY_POINTS,
   type Milestone,
   type StreakPhase,
   type StreakState,
@@ -42,7 +40,6 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
     if (phase === "lit") setBursts((n) => n || 1);
   }, [phase]);
   const look = phase === "none" && lost > 0 ? "stone" : LOOK_OF[phase];
-  const fedToday = phase === "lit" || phase === "thawing";
   const need = thaw?.need ?? 1;
   const left = thaw ? thaw.need - thaw.done : 0;
   // the nearest reward in sight, and how many days off it is
@@ -145,13 +142,6 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
                 />
               ))}
             </span>
-          ) : null}
-          {!fedToday ? (
-            <Link href="/lms" className="mt-3 inline-block">
-              <Button size="sm">
-                {tt(`Feed the fire · +${STREAK_DAY_POINTS} point`, `เติมไฟวันนี้ · +${STREAK_DAY_POINTS} คะแนน`)}
-              </Button>
-            </Link>
           ) : null}
         </div>
 

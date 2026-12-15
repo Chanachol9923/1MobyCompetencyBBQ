@@ -13,7 +13,7 @@ import { StreakFlame } from "@/components/streak/StreakFlame";
 import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-store";
 
 /**
- * The first LMS page of each day feeds the streak fire (rules in
+ * The first Learning or Achievements page of each day feeds the streak fire (rules in
  * src/lib/streak.ts) and plays what happened, Duolingo style:
  *
  * - continue:  the flame gulps the day, sparks fly, the number rolls up
@@ -45,7 +45,8 @@ const SCHEDULE: Record<CheckInKind, [number, number][]> = {
 };
 
 type Saved = { day: number; fed: boolean; days: number; phase: StreakPhase };
-const isLms = (path: string) => path === "/lms" || path.startsWith("/lms/");
+/** Opening Learning or Achievements feeds the fire; every other page only looks. */
+const feeds = (path: string) => path === "/lms" || path.startsWith("/lms/") || path === "/badges";
 
 export function StreakCheckIn() {
   const viewer = useViewer();
@@ -53,7 +54,7 @@ export function StreakCheckIn() {
   const [event, setEvent] = useState<FedFire | null>(null);
 
   const pathname = usePathname();
-  const onLms = isLms(pathname);
+  const feeding = feeds(pathname);
 
   useEffect(() => {
     const id = viewer.employeeId;
@@ -68,14 +69,14 @@ export function StreakCheckIn() {
     const savedToday = saved?.day === today ? saved : null;
     const save = (v: Saved) => localStorage.setItem(STORE_KEY(id), JSON.stringify(v));
 
-    // already fed today, or just looking around outside the LMS with a fresh peek
-    if (savedToday && (savedToday.fed || !onLms)) {
+    // already fed today, or just looking around on another page with a fresh peek
+    if (savedToday && (savedToday.fed || !feeding)) {
       setStreakBadge({ days: savedToday.days, phase: savedToday.phase, landed: true });
       return;
     }
 
     let cancelled = false;
-    if (!onLms) {
+    if (!feeding) {
       peekStreak()
         .then((st) => {
           if (cancelled || !st) return;
@@ -100,7 +101,7 @@ export function StreakCheckIn() {
     return () => {
       cancelled = true;
     };
-  }, [viewer.employeeId, router, onLms]);
+  }, [viewer.employeeId, router, feeding]);
 
   if (!event?.kind) return null;
   return createPortal(<StreakMoment event={event} kind={event.kind} onDone={() => setEvent(null)} />, document.body);
