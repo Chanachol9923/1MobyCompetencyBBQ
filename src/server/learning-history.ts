@@ -41,7 +41,7 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
       where: { employeeId, completedAt: { not: null } },
       select: {
         completedAt: true,
-        short: { select: { id: true, titleEn: true, titleTh: true, posterUrl: true, status: true } },
+        short: { select: { id: true, titleEn: true, titleTh: true, posterUrl: true, status: true, course: { select: { titleEn: true, titleTh: true, status: true } } } },
       },
     }),
     db.pathCompletion.findMany({
@@ -81,6 +81,7 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
       type: "course",
       titleEn: e.course.titleEn,
       titleTh: e.course.titleTh,
+      partOf: null,
       cover: e.course.cover,
       poster: null,
       // one taken off the catalogue stays in the history, without a link
@@ -105,9 +106,10 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
       type: "short",
       titleEn: v.short.titleEn,
       titleTh: v.short.titleTh,
+      partOf: v.short.course ? { titleEn: v.short.course.titleEn, titleTh: v.short.course.titleTh } : null,
       cover: null,
       poster: v.short.posterUrl,
-      href: v.short.status === "PUBLISHED" ? `/lms/shorts?s=${v.short.id}` : null,
+      href: v.short.status === "PUBLISHED" && (v.short.course?.status ?? "PUBLISHED") === "PUBLISHED" ? `/lms/shorts?s=${v.short.id}` : null,
       progress: 100,
       done: 0,
       total: 0,
@@ -127,6 +129,7 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
       type: "path",
       titleEn: p.path.titleEn,
       titleTh: p.path.titleTh,
+      partOf: null,
       cover: p.path.cover,
       poster: null,
       href: p.path.status === "PUBLISHED" ? `/lms/path/${p.path.slug}` : null,

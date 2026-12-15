@@ -11,7 +11,6 @@ import {
   ChevronDown,
   ChevronUp,
   Heart,
-  Link2,
   Pause,
   Play,
   Volume2,
@@ -23,7 +22,6 @@ import { recordShortProgress, setShortLike } from "@/server/learning-media";
 import { IconSwap } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { rubberBand } from "@/lib/motion";
-import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import { useCaptionsPref, useTrackMode } from "./captions-pref";
 
@@ -40,8 +38,17 @@ const KEEP = 1;
  * fifty videos. Videos start muted because browsers refuse to autoplay sound;
  * one tap on the speaker turns sound on for the rest of the feed.
  */
-export function ShortsFeed({ shorts, startId }: { shorts: ShortCard[]; startId?: string }) {
-  const { tt } = useT();
+export function ShortsFeed({
+  shorts,
+  startId,
+  course = null,
+}: {
+  shorts: ShortCard[];
+  startId?: string;
+  /** set when the feed holds the shorts of one course only */
+  course?: ShortCard["course"];
+}) {
+  const { tt, lang } = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const startIndex = Math.max(0, shorts.findIndex((s) => s.id === startId));
   const [active, setActive] = useState(startIndex);
@@ -125,15 +132,18 @@ export function ShortsFeed({ shorts, startId }: { shorts: ShortCard[]; startId?:
             onMute={() => setMuted((m) => !m)}
           />
         ))}
-        <EndSlide index={shorts.length} />
+        <EndSlide index={shorts.length} course={course} />
       </div>
 
       {/* back to the learning hub */}
       <Link
-        href="/lms?view=shorts"
-        className="absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-xs font-medium text-white backdrop-blur transition hover:bg-black/60 lg:left-5 lg:top-5"
+        href={course ? `/lms/${course.slug}` : "/lms?view=shorts"}
+        className="absolute left-3 top-3 z-20 inline-flex max-w-[70%] items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-xs font-medium text-white backdrop-blur transition hover:bg-black/60 lg:left-5 lg:top-5"
       >
-        <ArrowLeft size={15} /> {tt("Learning", "การเรียนรู้")}
+        <ArrowLeft size={15} className="shrink-0" />
+        <span className="truncate">
+          {course ? pick(lang, course.titleEn, course.titleTh) : tt("Learning", "การเรียนรู้")}
+        </span>
       </Link>
 
       {/* up / down on a desktop */}
@@ -202,7 +212,6 @@ function Slide({
   onMute: () => void;
 }) {
   const { tt, lang } = useT();
-  const { notify } = useUi();
   const video = useRef<HTMLVideoElement>(null);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -274,16 +283,6 @@ function Slide({
       setLikes(res.likes);
     } catch {
       setLiked(!next);
-    }
-  };
-
-  const share = async () => {
-    const url = `${window.location.origin}/lms/shorts?s=${short.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      notify(tt("Link copied", "คัดลอกลิงก์แล้ว"));
-    } catch {
-      notify(tt("Could not copy the link", "คัดลอกลิงก์ไม่สำเร็จ"), "error");
     }
   };
 
@@ -420,9 +419,6 @@ function Slide({
               />
             </Action>
           ) : null}
-          <Action label={tt("Copy link", "คัดลอกลิงก์")} caption={tt("Share", "แชร์")} onClick={share}>
-            <Link2 size={24} />
-          </Action>
           {active && !paused ? (
             <Action label={tt("Pause", "หยุดชั่วคราว")} caption="" onClick={toggle}>
               <Pause size={22} />
@@ -461,7 +457,7 @@ function Action({
 
 /* -------------------------------------------------------------- the end */
 
-function EndSlide({ index }: { index: number }) {
+function EndSlide({ index, course }: { index: number; course: ShortCard["course"] }) {
   const { tt } = useT();
   return (
     <section
@@ -472,20 +468,32 @@ function EndSlide({ index }: { index: number }) {
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-success/20 text-success">
           <CheckCircle2 size={32} />
         </span>
-        <h2 className="mt-4 text-xl font-bold">{tt("You're all caught up", "คุณดูครบทุกคลิปแล้ว")}</h2>
+        <h2 className="mt-4 text-xl font-bold">{course
+            ? tt("That is every short in this course", "ครบทุกคลิปของหลักสูตรนี้แล้ว")
+            : tt("You're all caught up", "คุณดูครบทุกคลิปแล้ว")}</h2>
         <p className="mt-2 text-sm text-white/70">
-          {tt(
-            "New shorts appear here as soon as they are published. Keep going with a course.",
-            "คลิปใหม่จะปรากฏที่นี่ทันทีที่เผยแพร่ ระหว่างนี้เรียนต่อจากหลักสูตรได้เลย",
-          )}
+          {course
+            ? tt("Carry on with the chapters, or watch the shorts of other courses.", "เรียนบทเรียนต่อ หรือดูคลิปของหลักสูตรอื่นได้เลย")
+            : tt(
+                "New shorts appear here as soon as they are published. Keep going with a course.",
+                "คลิปใหม่จะปรากฏที่นี่ทันทีที่เผยแพร่ ระหว่างนี้เรียนต่อจากหลักสูตรได้เลย",
+              )}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Link
-            href="/lms"
+            href={course ? `/lms/${course.slug}` : "/lms"}
             className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-ink hover:bg-white/90"
           >
-            <BookOpen size={16} /> {tt("Courses", "หลักสูตร")}
+            <BookOpen size={16} /> {course ? tt("Back to the course", "กลับไปหลักสูตร") : tt("Courses", "หลักสูตร")}
           </Link>
+          {course ? (
+            <Link
+              href="/lms?view=shorts"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"
+            >
+              {tt("All shorts", "Shorts ทั้งหมด")}
+            </Link>
+          ) : null}
         </div>
       </div>
     </section>

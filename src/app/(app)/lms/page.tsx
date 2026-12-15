@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireEmployee } from "@/server/session";
 import { getCatalogue, listPathViews } from "@/server/learning";
+import { getCourseRelevance, orderOf } from "@/server/learning-relevance";
 import { getLearningHistory } from "@/server/learning-history";
 import { getShortsFeed } from "@/server/learning-media";
 import {
@@ -57,18 +58,28 @@ export default async function LmsPage({
 
   // all four tabs at once — the filters and tab switches then happen in the
   // browser without asking the server again
-  const [{ courses, stats }, paths, shorts, history] = await Promise.all([
+  const [{ courses, stats }, paths, shorts, history, relevance] = await Promise.all([
     getCatalogue(viewer.employeeId, { q: "", category: "ALL", kind: "ALL" }),
     listPathViews(viewer.employeeId),
     getShortsFeed().then((r) => r.shorts),
     getLearningHistory(viewer.employeeId),
+    getCourseRelevance(viewer.employeeId),
   ]);
+
+  // what concerns this person comes first; equal ones keep the order they had
+  courses.sort((a, b) => orderOf(relevance, a.id) - orderOf(relevance, b.id));
+  const pathOrder = (p: (typeof paths)[number]) =>
+    p.complete ? Infinity : Math.min(...p.steps.map((s) => orderOf(relevance, s.courseId)));
+  const sortedPaths = paths
+    .map((path) => ({ path, order: pathOrder(path) }))
+    .sort((a, b) => (a.order === b.order ? 0 : a.order - b.order))
+    .map((x) => x.path);
 
   return (
     <CatalogueView
       courses={courses}
       stats={stats}
-      paths={paths}
+      paths={sortedPaths}
       shorts={shorts}
       history={history}
       query={query}

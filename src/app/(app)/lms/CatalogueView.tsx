@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Clapperboard, History, Route, Search, Target } from "lucide-react";
 import { HistoryView } from "./HistoryView";
-import { ShortsGrid } from "./MediaViews";
+import { ShortsButton, ShortsGrid } from "./MediaViews";
 import {
   Button,
   Card,
@@ -16,7 +16,6 @@ import {
   Tabs,
 } from "@/components/ui";
 import { CourseCard } from "@/components/learning/CourseCard";
-import { ShortsWindow } from "@/components/learning/ShortsWindow";
 import {
   CHAPTER_KINDS,
   CHAPTER_KIND_LABEL,
@@ -137,10 +136,6 @@ export function CatalogueView({
 
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      {/* the Shorts window stands beside the heading, the figures and the tabs,
-          so on a desktop it takes no extra height; on a phone it comes first */}
-      <div className={cn("mb-6", shorts.length > 0 && "lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-10")}>
-      <div className="lg:col-start-1">
       <PageHeading
         title={t("nav.lms")}
         subtitle={tt(
@@ -148,11 +143,6 @@ export function CatalogueView({
           "หลักสูตร คลิปสั้น เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ รวมไว้ในที่เดียว",
         )}
       />
-      </div>
-      {shorts.length > 0 ? (
-        <ShortsWindow shorts={shorts} className="mb-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0" />
-      ) : null}
-      <div className="flex min-w-0 flex-col justify-end lg:col-start-1">
       {state.view !== "shorts" ? (
       <div className="mb-6 grid gap-4 max-sm:grid-cols-3 max-sm:gap-2 sm:grid-cols-3">
         <Card className="p-4 max-sm:p-3">
@@ -182,7 +172,7 @@ export function CatalogueView({
       ) : null}
 
       <Tabs
-        className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
+        className="mb-6 gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
         variant="underline"
         value={state.view}
         onChange={(view) => {
@@ -222,8 +212,6 @@ export function CatalogueView({
           },
         ]}
       />
-      </div>
-      </div>
 
       <SmoothPanel swapKey={state.view}>
         {state.view === "shorts" ? (
@@ -278,6 +266,8 @@ export function CatalogueView({
               ))}
             </div>
 
+            {shorts.length ? <ShortsButton shorts={shorts} /> : null}
+
             {assigned.length ? (
               <section className="mb-8">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
@@ -307,7 +297,15 @@ export function CatalogueView({
             {rest.length ? (
               <>
                 {assigned.length ? (
-                  <h2 className="mb-4 text-lg font-bold text-ink">{tt("All courses", "หลักสูตรทั้งหมด")}</h2>
+                  <>
+                    <h2 className="text-lg font-bold text-ink">{tt("All courses", "หลักสูตรทั้งหมด")}</h2>
+                    <p className="mb-4 mt-1 text-xs text-muted">
+                      {tt(
+                        "Courses you have started and those for your position come first.",
+                        "เรียงคอร์สที่กำลังเรียนและคอร์สที่ตรงกับตำแหน่งของคุณขึ้นก่อน",
+                      )}
+                    </p>
+                  </>
                 ) : null}
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {rest.map((c) => (

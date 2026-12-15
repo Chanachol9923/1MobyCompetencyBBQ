@@ -8,6 +8,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  Clapperboard,
   ClipboardCheck,
   ClipboardList,
   Loader2,
@@ -25,6 +26,7 @@ import {
   CourseTestModal,
   TestResultPanel,
 } from "@/components/learning/CourseTest";
+import { formatDuration, type ShortCard } from "@/components/learning/media-types";
 import type { TestVariant } from "@/components/learning/testEngine";
 import {
   FALLBACK_COVER,
@@ -46,10 +48,10 @@ import {
 } from "../actions";
 import { SEEK_EVENT, type SeekRequest } from "@/components/learning/lesson-seek";
 
-export function PlayerView({ view }: { view: PlayerData }) {
+export function PlayerView({ view, shorts }: { view: PlayerData; shorts: ShortCard[] }) {
   return (
     <Suspense fallback={<PlayerFallback />}>
-      <Player view={view} />
+      <Player view={view} shorts={shorts} />
     </Suspense>
   );
 }
@@ -73,7 +75,7 @@ function PlayerFallback() {
  * agree within one round trip rather than diverging the way a `localStorage`
  * copy used to.
  */
-function Player({ view }: { view: PlayerData }) {
+function Player({ view, shorts }: { view: PlayerData; shorts: ShortCard[] }) {
   const { t, tt, lang } = useT();
   const router = useRouter();
   const search = useSearchParams();
@@ -592,6 +594,33 @@ function Player({ view }: { view: PlayerData }) {
               );
             })}
           </ul>
+
+          {/* the shorts of this course, beside its chapters */}
+          {shorts.length ? (
+            <>
+              <p className="mt-4 border-t border-white/20 px-1 pb-2 pt-3 text-[11px] font-bold uppercase tracking-wide text-white/70">
+                Shorts
+              </p>
+              <ul className="space-y-2">
+                {shorts.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      href={`/lms/shorts?course=${view.slug}&s=${s.id}`}
+                      className="flex w-full items-center gap-2 rounded-lg border-2 border-transparent bg-brand-dark/70 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark max-lg:min-h-11"
+                    >
+                      <Clapperboard size={14} className="shrink-0 text-white/80" />
+                      <span className="min-w-0 flex-1">{pick(lang, s.titleEn, s.titleTh)}</span>
+                      {s.completed ? (
+                        <Check size={15} className="shrink-0 text-white" />
+                      ) : (
+                        <span className="shrink-0 text-xs tabular-nums text-white/80">{formatDuration(s.durationSec)}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </aside>
       </div>
 

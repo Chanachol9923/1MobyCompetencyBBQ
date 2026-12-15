@@ -125,6 +125,7 @@ function TagFields({
   courseId,
   onCompetency,
   onCourse,
+  courseRequired = false,
 }: {
   competencies: MediaOption[];
   courses: MediaOption[];
@@ -132,6 +133,8 @@ function TagFields({
   courseId: string;
   onCompetency: (id: string) => void;
   onCourse: (id: string) => void;
+  /** a short always belongs to a course; a document may stand alone */
+  courseRequired?: boolean;
 }) {
   const { tt, lang } = useT();
   const name = (o: MediaOption) => (lang === "th" ? (o.nameTh ?? o.nameEn) : o.nameEn);
@@ -151,11 +154,15 @@ function TagFields({
         </Select>
       </Field>
       <Field
-        label={tt("Related course", "หลักสูตรที่เกี่ยวข้อง")}
-        hint={tt("Learners get a link to go deeper.", "ผู้เรียนจะเห็นลิงก์ไปเรียนต่อในหลักสูตรนี้")}
+        label={courseRequired ? tt("Course", "หลักสูตร") : tt("Related course", "หลักสูตรที่เกี่ยวข้อง")}
+        hint={
+          courseRequired
+            ? tt("The short is listed inside this course.", "คลิปนี้จะแสดงอยู่ในหลักสูตรที่เลือก")
+            : tt("Learners get a link to go deeper.", "ผู้เรียนจะเห็นลิงก์ไปเรียนต่อในหลักสูตรนี้")
+        }
       >
         <Select value={courseId} onChange={(e) => onCourse(e.target.value)}>
-          <option value="">{tt("None", "ไม่ระบุ")}</option>
+          <option value="">{courseRequired ? tt("Choose a course", "เลือกหลักสูตร") : tt("None", "ไม่ระบุ")}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {name(c)}
@@ -276,6 +283,10 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
   function save(publish: boolean) {
     if (!draft.video) {
       ed.setFormError(tt("Upload a video first.", "กรุณาอัปโหลดวิดีโอก่อน"));
+      return;
+    }
+    if (!draft.courseId) {
+      ed.setFormError(tt("Choose the course this short belongs to.", "กรุณาเลือกหลักสูตรที่คลิปนี้สังกัด"));
       return;
     }
     const payload = {
@@ -612,6 +623,7 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
               courseId={draft.courseId}
               onCompetency={(id) => set("competencyId", id)}
               onCourse={(id) => set("courseId", id)}
+              courseRequired
             />
           </div>
         </div>

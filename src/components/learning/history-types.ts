@@ -4,6 +4,8 @@ export type HistoryItem = {
   type: "course" | "short" | "path";
   titleEn: string;
   titleTh: string | null;
+  /** the course a short belongs to */
+  partOf: { titleEn: string; titleTh: string | null } | null;
   /** a gradient, for a course or a path */
   cover: string | null;
   /** a picture, for a short */

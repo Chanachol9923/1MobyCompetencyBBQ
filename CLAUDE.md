@@ -162,7 +162,7 @@ Signing in from a script on the localhost page:
 - **Assessment cycles go by their dates** (`src/lib/cycle-phase.ts`): upcoming before `startsAt`, active through the end of `endsAt`, then ended. The stored `status` is not trusted.
   - "The current cycle" (`findCurrentCycle` in `src/server/competency.ts`) is the one running today, else the last one that started. An upcoming cycle is never current.
   - HR sets a cycle up ahead (name and dates) and can edit or delete it only until it starts. Started and ended cycles are read-only. Cycles may not overlap.
-- **Learning streak** (`src/lib/streak.ts`, table `LoginDay`): the first LMS page of a day (`/lms...`, not other pages) feeds the fire and plays the animation (`src/components/streak/`).
+- **Learning streak** (`src/lib/streak.ts`, table `LoginDay`): the first Learning or Achievements page of a day (`/lms...` and `/badges`, not other pages) feeds the fire by itself and plays the animation (`src/components/streak/`). There is no button for it; the owner removed it on 2026-12-16.
   - Missing 1–3 days freezes it. It melts after as many days in a row as were missed; the number holds while frozen and the repair days are added when it melts. Missing again mid-repair re-freezes it.
   - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
   - The flame flies into the Achievements menu item and stays there, large and with no background.
@@ -170,14 +170,16 @@ Signing in from a script on the localhost page:
 - **The page is called Achievements (ความสำเร็จ); the things on it are badges.** It lives at `/badges` (`/admin/badges`) and the old `/achievements` addresses redirect there for good, so do not swap them back.
 - **The ranking starts over with each assessment cycle**: the podium and the leaderboard count points, courses and certificates since the cycle's `startsAt`, and `CycleTimer` shows how long is left. Balances and the learning streak do not reset.
 - **The podium is calm on purpose.** The owner found a 3.5-second rotation with quick moves rushed; it is 9 seconds with slow, soft curves.
-- **The streak card shows seven days with today in the middle**, so only three days ahead. A day with a reward is bigger, with its own colour and movement (`StreakDays.tsx`).
+- **The streak card shows seven days with today in the middle**, so only three days ahead. A day with a reward is bigger, with its own colour but **no animation**; the owner had it removed on 2026-12-16 (`StreakDays.tsx`).
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
 - **What pays points** (`LMS_POINTS` in `src/components/learning/model.ts`, `STREAK_DAY_POINTS` in `src/lib/streak.ts`, `Badge.points`): a chapter finished 10, pre-test 5, post-test passed 20, document read 10, IDP goal 20, a day on the fire 1, milestones 5 to 150, a badge whatever the administrator sets.
   - **Shorts pay nothing.** A self assessment pays through its badge (Self Aware, 30, every cycle).
   - Each is paid once; the unique index `PointLedger_award_once` enforces it. A new kind of point needs its `refType` added there.
-- **Shorts window** (`src/components/learning/ShortsWindow.tsx`): a small 9:16 player at the top of `/lms` that plays by itself, muted, and scrolls like a feed. It must not push the rest of the page down on a desktop.
+- **Shorts have one big button above "Assigned to you"** (`ShortsButton` in `src/app/(app)/lms/MediaViews.tsx`), with no thumbnail and no clip. The owner replaced the small auto-playing window with it on 2026-12-15. **Shorts cannot be shared:** no copy-link button in the feed.
+  - **Every short belongs to a course** (`ShortVideo.courseId`, required when an administrator saves one). It is listed beside the chapters on the course page, the Shorts tab groups by course, and `/lms/shorts?course=<slug>` plays only that course's. A short of a hidden course is hidden.
+- **What concerns the person comes first** on every Learning tab (`src/server/learning-relevance.ts`): assigned and not finished (soonest due), then started, then their position's competencies, then the rest, finished last. Shorts put the unwatched ones first, then this order.
 - **Learning has four tabs: Courses, Shorts, Training journey, Learning history.** The owner removed the Documents tab (2026-12-15); do not bring it back. `/lms/documents/[id]` stays because the study assistant's sources link to it, and so does the admin upload screen.
   - The history (`src/server/learning-history.ts`) lists a course once a chapter is finished or a test is taken, not when it is merely opened.
 - **Announcements and notifications open as a card over a dimmed page** (`Modal`). A notification with nothing more to read goes straight to its page.

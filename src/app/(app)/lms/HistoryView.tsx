@@ -134,7 +134,10 @@ function HistoryRow({ item }: { item: HistoryItem }) {
           ) : (
             <p className="line-clamp-2 text-sm font-bold text-ink">{title}</p>
           )}
-          <p className="text-xs text-muted">{typeLabel}</p>
+          <p className="line-clamp-1 text-xs text-muted">
+            {typeLabel}
+            {item.partOf ? ` · ${pick(lang, item.partOf.titleEn, item.partOf.titleTh)}` : null}
+          </p>
         </div>
       </div>
 

@@ -8,6 +8,9 @@ export type Bilingual = { en: string; th: string };
 export type MediaRef = { nameEn: string; nameTh: string | null };
 export type CourseRef = { slug: string; titleEn: string; titleTh: string | null };
 
+/** Why something is shown to a person early (src/server/learning-relevance.ts). */
+export type LearningReason = "assigned" | "started" | "position";
+
 export type ShortCard = {
   id: string;
   titleEn: string;
@@ -19,6 +22,8 @@ export type ShortCard = {
   durationSec: number;
   competency: MediaRef | null;
   course: CourseRef | null;
+  /** why its course concerns this person */
+  reason: LearningReason | null;
   likes: number;
   liked: boolean;
   completed: boolean;
@@ -44,7 +49,7 @@ export type DocumentCard = {
 
 export type MediaStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
-export type AdminShortRow = Omit<ShortCard, "liked" | "completed" | "likes" | "captionsId"> & {
+export type AdminShortRow = Omit<ShortCard, "liked" | "completed" | "likes" | "captionsId" | "reason"> & {
   status: MediaStatus;
   videoBytes: number;
   competencyId: string | null;

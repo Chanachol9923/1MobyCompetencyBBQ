@@ -168,8 +168,9 @@ chapters (a chapter can carry an uploaded video or PDF, or fall back to a built-
 learning paths of five courses plus a project, pre- and post-tests that issue a certificate
 automatically at 70%, and a scripted local study assistant (clearly labelled — no model calls).
 *Shorts*: vertical videos of up to three minutes in a Reels-style feed — scroll or swipe, autoplay
-muted with one-tap sound, likes and a link to the full course; a small window at the top of the
-Learning page plays them straight away.
+muted with one-tap sound, likes and a link to the full course; one big button above the
+assigned courses opens the feed on the next one not watched. Every short belongs to a course and is
+listed beside its chapters; what is assigned to the viewer, started, or right for their position comes first.
 *Learning history*: what the viewer has studied, latest first — courses with their progress, test scores,
 dates and certificate, shorts watched to the end and journeys finished.
 *Documents*: there is no library page; a PDF an administrator uploads is material the study assistant

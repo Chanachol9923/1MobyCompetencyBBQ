@@ -13,6 +13,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getCourseRelevance, orderOf } from "@/server/learning-relevance";
 import { BLOB_URL, removeBlobs } from "@/server/blob";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -83,10 +84,20 @@ const refs = {
 
 /* ======================================================= employee: shorts */
 
-export async function getShortsFeed(): Promise<{ shorts: ShortCard[] }> {
+/**
+ * Every short belongs to a course, so one whose course is hidden is hidden with
+ * it. With `courseSlug`, only the shorts of that course.
+ */
+export async function getShortsFeed(courseSlug?: string): Promise<{ shorts: ShortCard[] }> {
   const viewer = await assertEmployee();
   const rows = await db.shortVideo.findMany({
-    where: { status: "PUBLISHED" },
+    where: {
+      status: "PUBLISHED",
+      ...(courseSlug
+        ? { course: { slug: courseSlug, status: "PUBLISHED" } }
+        : // one from before this rule, or whose course was deleted, has no course
+          { OR: [{ courseId: null }, { course: { status: "PUBLISHED" } }] }),
+    },
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
     take: 200,
     select: {
@@ -98,6 +109,7 @@ export async function getShortsFeed(): Promise<{ shorts: ShortCard[] }> {
       videoUrl: true,
       posterUrl: true,
       durationSec: true,
+      courseId: true,
       ...refs,
       views: { where: { employeeId: viewer.employeeId }, select: { completedAt: true, liked: true } },
       _count: { select: { views: { where: { liked: true } } } },
@@ -111,6 +123,14 @@ export async function getShortsFeed(): Promise<{ shorts: ShortCard[] }> {
       })
     ).map((t) => [t.mediaUrl, t.id]),
   );
+  const relevance = await getCourseRelevance(viewer.employeeId);
+  // what they have not watched first; within that, what concerns them most,
+  // newest first where that is equal
+  rows.sort(
+    (a, b) =>
+      Number(Boolean(a.views[0]?.completedAt)) - Number(Boolean(b.views[0]?.completedAt)) ||
+      orderOf(relevance, a.courseId) - orderOf(relevance, b.courseId),
+  );
   const shorts = rows.map((r) => ({
     id: r.id,
     titleEn: r.titleEn,
@@ -122,13 +142,12 @@ export async function getShortsFeed(): Promise<{ shorts: ShortCard[] }> {
     durationSec: r.durationSec,
     competency: r.competency,
     course: r.course,
+    reason: (r.courseId ? relevance.get(r.courseId)?.reason : null) ?? null,
     likes: r._count.views,
     liked: r.views[0]?.liked ?? false,
     completed: Boolean(r.views[0]?.completedAt),
     captionsId: captions.get(r.videoUrl) ?? null,
   }));
-  // what you have not finished first, newest first within each group
-  shorts.sort((a, b) => Number(a.completed) - Number(b.completed));
   return { shorts };
 }
 
@@ -401,7 +420,7 @@ const shortSchema = z.object({
   videoBytes: z.number().int().min(0).max(MEDIA_LIMITS.video.maxMB * 1024 * 1024),
   durationSec: z.number().int().min(1).max(MEDIA_LIMITS.shortMaxSeconds),
   competencyId: z.string().max(64).optional().default(""),
-  courseId: z.string().max(64).optional().default(""),
+  courseId: z.string().min(1).max(64),
   publish: z.boolean(),
 });
 
@@ -410,6 +429,9 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
     const parsed = shortSchema.safeParse(input);
     if (!parsed.success) {
       const tooLong = parsed.error.issues.some((i) => i.path[0] === "durationSec");
+      if (parsed.error.issues.every((i) => i.path[0] === "courseId")) {
+        return fail("Choose the course this short belongs to.", "กรุณาเลือกหลักสูตรที่คลิปนี้สังกัด");
+      }
       return tooLong
         ? fail(
             `A short can be at most ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Put longer videos in a course chapter.`,
@@ -426,6 +448,9 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
       : null;
     if (d.id && !existing) return fail("That short no longer exists.", "ไม่พบวิดีโอสั้นนี้แล้ว");
 
+    const course = await db.course.findUnique({ where: { id: d.courseId }, select: { id: true } });
+    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+
     const data = {
       titleEn: d.titleEn,
       titleTh: d.titleTh,
@@ -436,7 +461,7 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
       videoBytes: d.videoBytes,
       durationSec: d.durationSec,
       competencyId: d.competencyId || null,
-      courseId: d.courseId || null,
+      courseId: course.id,
       status: d.publish ? ("PUBLISHED" as const) : ("DRAFT" as const),
       publishedAt: d.publish ? (existing?.publishedAt ?? new Date()) : null,
     };

@@ -15,7 +15,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 |---|---|
 | Points, badges and the learning fire:<br>• badges permanent or per cycle<br>• daily point and milestones<br>• podium and streak card | `src/server/badges.ts`, `streak-actions.ts`, `src/lib/streak.ts`, `src/app/(app)/badges/`, migration 0023 |
 | Learning history tab (the Documents tab is gone) | `src/app/(app)/lms/HistoryView.tsx`, `src/server/learning-history.ts` |
-| Shorts window at the top of Learning | `src/components/learning/ShortsWindow.tsx` |
+| Big Shorts button above the assigned courses (the small auto-playing window is gone) | `ShortsButton` in `src/app/(app)/lms/MediaViews.tsx` |
 | Announcements and notifications open as cards | `AnnouncementFeed.tsx`, `Topbar.tsx` |
 | Motion/UX pass:<br>• pulse on success<br>• expand in place<br>• icon cross-fade<br>• rubber-band<br>• skeleton/spinner<br>• lesson buttons within reach | `src/lib/motion.ts`, `src/components/ui/index.tsx` (IconSwap, Expand), `globals.css` |
 | IDP:<br>• Core/Functional/Managerial tabs, one row per assessed competency<br>• status text when a row has no goal<br>• the height does not jump when switching tabs<br>• resume card shows the latest course's cover | `src/app/(app)/idp/IdpView.tsx` |
