@@ -165,9 +165,12 @@ Signing in from a script on the localhost page:
 - **Learning streak** (`src/lib/streak.ts`, table `LoginDay`): the first LMS page of a day (`/lms...`, not other pages) feeds the fire and plays the animation (`src/components/streak/`).
   - Missing 1–3 days freezes it. It melts after as many days in a row as were missed; the number holds while frozen and the repair days are added when it melts. Missing again mid-repair re-freezes it.
   - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
-  - The flame flies into the Badges menu item and stays there, large and with no background.
+  - The flame flies into the Achievements menu item and stays there, large and with no background.
   - Each day fed pays 1 point. Milestones on the way pay more: plain points on days 3, 14, 60 and 180 and then every 100 days from 500 (`pointMilestones`), badges on days 7, 30, 100 and 365. A milestone is paid once per run, keyed by the day the run started.
-- **"Achievements" is gone; the word is Badges** (`/badges`, `/admin/badges`; the old addresses redirect).
+- **The page is called Achievements (ความสำเร็จ); the things on it are badges.** It lives at `/badges` (`/admin/badges`) and the old `/achievements` addresses redirect there for good, so do not swap them back.
+- **The ranking starts over with each assessment cycle**: the podium and the leaderboard count points, courses and certificates since the cycle's `startsAt`, and `CycleTimer` shows how long is left. Balances and the learning streak do not reset.
+- **The podium is calm on purpose.** The owner found a 3.5-second rotation with quick moves rushed; it is 9 seconds with slow, soft curves.
+- **The streak card shows seven days with today in the middle**, so only three days ahead. A day with a reward is bigger, with its own colour and movement (`StreakDays.tsx`).
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.

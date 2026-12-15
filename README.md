@@ -198,7 +198,7 @@ is picked up and when it is fixed, and follows their reports on “My problem re
 **Points, badges and the leaderboard** — points come from finishing chapters (10), pre-tests (5),
 passing post-tests (20), reading documents (10), IDP goals (20), feeding the learning fire (1 a day,
 more at its milestones) and badges. An administrator sets each badge's points and whether it is
-earned once or again in every assessment cycle. The leaderboard ranks points *earned*; spending them
+earned once or again in every assessment cycle. The leaderboard ranks points *earned* in the current assessment cycle and starts over with the next; spending them
 on a reward (or getting them back when a redemption is cancelled) changes the balance, never the rank.
 
 **Announcements** — a feed everyone can read, addressed to everyone or narrowed to a department,

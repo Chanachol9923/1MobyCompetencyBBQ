@@ -217,13 +217,19 @@ export const SPENDING_REF_TYPES = ["redemption"];
 /**
  * The leaderboard ranks points *earned*. Spending them on a reward lowers the
  * balance but must not cost anyone their place, so redemptions (and their
- * refunds) are left out of the sum.
+ * refunds) are left out of the sum. `since` is the start of the cycle, because
+ * the ranking begins again with each one; balances never do.
  */
-export async function getPointsLeaderboard(limit = 10) {
+export async function getPointsLeaderboard(limit = 10, since?: Date) {
   const grouped = await db.pointLedger.groupBy({
     by: ["employeeId"],
-    where: { OR: [{ refType: null }, { refType: { notIn: SPENDING_REF_TYPES } }] },
+    where: {
+      createdAt: since ? { gte: since } : undefined,
+      OR: [{ refType: null }, { refType: { notIn: SPENDING_REF_TYPES } }],
+    },
     _sum: { delta: true },
+    // points taken back from an earlier cycle can leave someone below zero
+    having: { delta: { _sum: { gt: 0 } } },
     orderBy: { _sum: { delta: "desc" } },
     take: limit,
   });

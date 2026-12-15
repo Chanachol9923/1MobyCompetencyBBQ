@@ -7,7 +7,8 @@ import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn, formatNumber } from "@/lib/utils";
 import { useCountUp } from "./useCountUp";
-import type { LeaderRow } from "./types";
+import { CycleTimer } from "./CycleTimer";
+import type { LeaderRow, RankingCycle } from "./types";
 
 /** the rankings the podium takes turns showing */
 type PodiumMetric = "points" | "streak" | "courses" | "certs";
@@ -24,7 +25,8 @@ const PODIUM_METRICS: {
   { key: "courses", icon: BookOpenCheck, en: "Courses finished", th: "หลักสูตรที่เรียนจบ", unitEn: "courses", unitTh: "หลักสูตร" },
   { key: "certs", icon: Award, en: "Certificates", th: "ใบรับรอง", unitEn: "certs", unitTh: "ใบ" },
 ];
-const PODIUM_MS = 3500;
+/** long enough to read all three and rest before the next ranking */
+const PODIUM_MS = 9000;
 
 /**
  * Top three by points, then by streak, courses and certificates, taking turns
@@ -32,29 +34,33 @@ const PODIUM_MS = 3500;
  * only who stands on them changes, the old one lifting off as the new one
  * steps up. Someone who keeps their place just sees their number change.
  * Pointing at it pauses the timer where it is; a bar below the title picks one.
- * A ranking nobody has scored in yet is skipped.
+ * A ranking nobody has scored in yet is skipped. Everything but the streak
+ * counts the current assessment cycle only, and the timer says when it ends.
  */
-export function RotatingPodium({ board }: { board: LeaderRow[] }) {
+export function RotatingPodium({ board, cycle }: { board: LeaderRow[]; cycle: RankingCycle | null }) {
   const { tt } = useT();
-  const tops = PODIUM_METRICS.map((m) => ({
+  const ranked = PODIUM_METRICS.map((m) => ({
     ...m,
     top: board
       .filter((r) => r[m.key] > 0)
       .sort((x, y) => y[m.key] - x[m.key] || y.points - x.points)
       .slice(0, 3),
-  })).filter((m) => m.top.length > 0);
+  }));
+  const scored = ranked.filter((m) => m.top.length > 0);
+  // a new cycle starts with three empty places
+  const tops = scored.length ? scored : ranked.slice(0, 1);
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   // decided after mount: without motion there is no timer, only the bars
   const [auto, setAuto] = useState(false);
   useEffect(() => setAuto(!reducedMotion()), []);
   const count = tops.length;
-  if (!count) return null;
   const at = index % count;
   const current = tops[at];
 
   return (
-    <section className="mb-10" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+    <section className="relative mb-10" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      {cycle ? <CycleTimer cycle={cycle} className="mb-2 justify-end xl:absolute xl:right-0 xl:top-0 xl:mb-0" /> : null}
       {/* one line at every width, so the podium below never moves */}
       <h2 className="overflow-hidden text-center text-[clamp(1.75rem,8vw,3.75rem)] font-black leading-[1.45] tracking-tight text-ink">
         <Swap swapKey={current.key} kind="title">
@@ -78,7 +84,7 @@ export function RotatingPodium({ board }: { board: LeaderRow[] }) {
               >
                 <span
                   className={cn(
-                    "relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]",
+                    "relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-1000 ease-[cubic-bezier(.2,.8,.2,1)]",
                     active ? "w-10 bg-amber/30" : "w-4 bg-line-2/60 group-hover:bg-line-2",
                   )}
                 >
@@ -104,7 +110,10 @@ export function RotatingPodium({ board }: { board: LeaderRow[] }) {
             );
           })}
         </div>
-      ) : null}
+      ) : (
+        // the same room the bars take, so the podium stays where it is
+        <div className="mb-5 h-8 max-lg:h-11" />
+      )}
       <div className="flex items-end justify-center gap-3 sm:gap-6">
         {([2, 1, 3] as const).map((rank) => (
           <Pedestal
@@ -147,7 +156,7 @@ function Swap({
     setShown({ key: swapKey, node: children, old: { key: shown.key, node: shown.node }, moved: true });
   }
   useEffect(() => {
-    const id = window.setTimeout(() => setShown((s) => (s.old ? { ...s, old: null } : s)), 480 + delay);
+    const id = window.setTimeout(() => setShown((s) => (s.old ? { ...s, old: null } : s)), 800 + delay);
     return () => window.clearTimeout(id);
   }, [swapKey, delay]);
   const style = { animationDelay: `${delay}ms` };
@@ -170,7 +179,7 @@ function Swap({
         key={swapKey}
         className={cn("block", shown.moved && (kind === "title" ? "animate-podium-title" : "animate-podium-person"))}
         // steps in as the old copy is leaving, so the two are never both readable
-        style={{ animationDelay: `${delay + 130}ms` }}
+        style={{ animationDelay: `${delay + 380}ms` }}
       >
         {children}
       </span>
@@ -213,7 +222,7 @@ function Pedestal({
 }) {
   const styles = STYLES[rank];
   // third, second, then first: the winner is the last to arrive
-  const delay = rank === 1 ? 140 : rank === 2 ? 70 : 0;
+  const delay = rank === 1 ? 320 : rank === 2 ? 160 : 0;
 
   return (
     <div
@@ -248,7 +257,7 @@ function Pedestal({
             </span>
           </span>
         </Swap>
-        <Swap swapKey={`${metric}-${entry ? entry[metric] : "none"}`} kind="person" delay={delay + 50}>
+        <Swap swapKey={`${metric}-${entry ? entry[metric] : "none"}`} kind="person" delay={delay + 90}>
           <span className="flex justify-center">
             <span
               className={cn(
@@ -268,7 +277,7 @@ function Pedestal({
 
 /** A number counting up inside the room its final value takes. */
 function Counting({ to }: { to: number }) {
-  const n = useCountUp(to, 750);
+  const n = useCountUp(to, 2000);
   return (
     <span className="relative tabular-nums">
       <span className="invisible">{formatNumber(to)}</span>

@@ -47,6 +47,7 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
 
   const {
     board,
+    cycle,
     viewerRow,
     viewerStreak,
     track,
@@ -96,10 +97,57 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
       />
 
       {/* ----------------------------------------------------------- podium */}
-      <RotatingPodium board={board} />
+      <RotatingPodium board={board} cycle={cycle} />
 
       {/* ----------------------------------------------------------- streak */}
       <StreakCard streak={viewerStreak} track={track} />
+
+      {/* ------------------------------------------------------ leaderboard */}
+      <Card className="mb-10">
+        <CardHeader
+          title={tt("Leaderboard", "ตารางอันดับ")}
+          subtitle={tt(
+            `Top ${Math.min(BOARD_SIZE, board.length)} of ${board.length} employees, by points earned this cycle — spending points on rewards never lowers your rank`,
+            `อันดับ ${Math.min(BOARD_SIZE, board.length)} จากพนักงาน ${board.length} คน จัดตามคะแนนที่ได้ในรอบนี้ — การแลกของรางวัลไม่ทำให้อันดับลดลง`,
+          )}
+          right={
+            board.length > BOARD_SIZE ? (
+              <button
+                type="button"
+                onClick={() => setShowFullBoard((v) => !v)}
+                className="whitespace-nowrap text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
+              >
+                {showFullBoard ? tt("Show less", "แสดงน้อยลง") : t("action.seeAll")}
+              </button>
+            ) : null
+          }
+        />
+        <ul className="space-y-2 px-5 pb-5">
+          {visibleBoard.map((row) => (
+            <LeaderRowItem
+              key={row.employeeId}
+              row={row}
+              youLabel={tt("You", "คุณ")}
+              pointsLabel={t("label.points")}
+            />
+          ))}
+          {viewerOutsideBoard && viewerRow ? (
+            <>
+              <li className="py-1 text-center text-xs text-line-2">···</li>
+              <LeaderRowItem
+                row={viewerRow}
+                youLabel={tt("You", "คุณ")}
+                pointsLabel={t("label.points")}
+              />
+            </>
+          ) : null}
+          {board.length === 0 ? (
+            <li className="py-8 text-center text-sm text-muted">
+              {tt("Nobody has earned points this cycle yet.", "รอบนี้ยังไม่มีใครได้รับคะแนน")}
+            </li>
+          ) : null}
+        </ul>
+      </Card>
 
       {/* ------------------------------------------------------------ badges */}
       <section id="badges" className="mb-10 scroll-mt-20">
@@ -174,53 +222,6 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
           ) : null}
         </Card>
       </section>
-
-      {/* ------------------------------------------------------ leaderboard */}
-      <Card className="mb-10">
-        <CardHeader
-          title={tt("Leaderboard", "ตารางอันดับ")}
-          subtitle={tt(
-            `Top ${Math.min(BOARD_SIZE, board.length)} of ${board.length} employees, by points earned — spending points on rewards never lowers your rank`,
-            `อันดับ ${Math.min(BOARD_SIZE, board.length)} จากพนักงาน ${board.length} คน จัดตามคะแนนที่สะสมได้ — การแลกของรางวัลไม่ทำให้อันดับลดลง`,
-          )}
-          right={
-            board.length > BOARD_SIZE ? (
-              <button
-                type="button"
-                onClick={() => setShowFullBoard((v) => !v)}
-                className="text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
-              >
-                {showFullBoard ? tt("Show less", "แสดงน้อยลง") : t("action.seeAll")}
-              </button>
-            ) : null
-          }
-        />
-        <ul className="space-y-2 px-5 pb-5">
-          {visibleBoard.map((row) => (
-            <LeaderRowItem
-              key={row.employeeId}
-              row={row}
-              youLabel={tt("You", "คุณ")}
-              pointsLabel={t("label.points")}
-            />
-          ))}
-          {viewerOutsideBoard && viewerRow ? (
-            <>
-              <li className="py-1 text-center text-xs text-line-2">···</li>
-              <LeaderRowItem
-                row={viewerRow}
-                youLabel={tt("You", "คุณ")}
-                pointsLabel={t("label.points")}
-              />
-            </>
-          ) : null}
-          {board.length === 0 ? (
-            <li className="py-8 text-center text-sm text-muted">
-              {tt("Nobody has earned points yet.", "ยังไม่มีใครได้รับคะแนน")}
-            </li>
-          ) : null}
-        </ul>
-      </Card>
 
       {/* ------------------------------------------------------ certificate */}
       <section className="mb-10">
@@ -428,7 +429,7 @@ function LeaderRowItem({
   return (
     <li
       className={cn(
-        "flex items-center gap-3 rounded-xl px-4 py-3",
+        "flex items-center gap-2 rounded-xl px-3 py-3 sm:gap-3 sm:px-4",
         row.isViewer
           ? "border border-amber/50 bg-gradient-to-r from-brand-tint via-white to-amber/20"
           : "bg-surface/60",
@@ -445,7 +446,7 @@ function LeaderRowItem({
       >
         {place === 0 ? <Crown size={14} /> : row.rank}
       </span>
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-line-2/50 text-xs font-bold text-white">
+      <span className="hidden size-8 shrink-0 place-items-center rounded-full bg-line-2/50 sm:grid text-xs font-bold text-white">
         {initials(row.name)}
       </span>
       <span className="min-w-0 flex-1">
@@ -457,7 +458,12 @@ function LeaderRowItem({
           <span className="block truncate text-[10px] text-muted">{row.position}</span>
         ) : null}
       </span>
-      {row.isViewer ? <Pill tone="brand">{youLabel}</Pill> : null}
+      {/* on a phone the highlighted row says it, and the name needs the room */}
+      {row.isViewer ? (
+        <span className="max-sm:hidden">
+          <Pill tone="brand">{youLabel}</Pill>
+        </span>
+      ) : null}
       <StreakChip days={row.streak} phase={row.streakPhase} />
       <span className="shrink-0 text-right">
         <span className="block text-lg font-bold leading-none text-ink">

@@ -82,8 +82,19 @@ export type LiveCounters = {
   pathsAvailable: number;
 };
 
+/** The cycle the ranking counts. Times are in milliseconds; `endsAt` is the moment it is over. */
+export type RankingCycle = {
+  nameEn: string;
+  nameTh: string | null;
+  startsAt: number;
+  endsAt: number;
+  now: number;
+};
+
 export type BadgesScreenData = {
+  /** points, courses and certificates of the current cycle only */
   board: LeaderRow[];
+  cycle: RankingCycle | null;
   /** the viewer's own row, even when it falls outside the visible board */
   viewerRow: LeaderRow | null;
   /** the viewer's own streak, with the last seven days */

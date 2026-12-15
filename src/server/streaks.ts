@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { EMPTY_STREAK, dateToDay, dayNumber, dayToDate, streakFromDays, type StreakState } from "@/lib/streak";
+import { dateToDay, dayNumber, dayToDate, streakFromDays, type StreakState } from "@/lib/streak";
 
 /**
  * Login streaks for a set of people, from their `LoginDay` rows. The rules
@@ -26,7 +26,7 @@ export async function getStreaks(employeeIds: string[]): Promise<Map<string, Str
   }
   for (const id of employeeIds) {
     const days = byPerson.get(id);
-    out.set(id, days ? streakFromDays(days, today) : EMPTY_STREAK);
+    out.set(id, streakFromDays(days ?? [], today));
   }
   return out;
 }

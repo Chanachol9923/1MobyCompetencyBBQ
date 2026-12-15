@@ -34,7 +34,7 @@ import {
 import { getActiveCycle, getPointsBalance, getPointsLeaderboard } from "@/server/competency";
 import { settleBadges } from "@/server/badges";
 import { getStreaks } from "@/server/streaks";
-import { EMPTY_STREAK } from "@/lib/streak";
+import { streakFromDays } from "@/lib/streak";
 import type {
   Bilingual,
   RedeemResult,
@@ -335,12 +335,15 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
     ? { employeeId: { in: [employeeId, ...viewer.reportIds] } }
     : { employeeId };
 
+  const cycle = await getActiveCycle();
+  const since = cycle?.startsAt;
+
   const [
     leaderboard,
     certificates,
     { badges, counters, track },
   ] = await Promise.all([
-    getPointsLeaderboard(BOARD_LIMIT),
+    getPointsLeaderboard(BOARD_LIMIT, since),
     db.certificate.findMany({
       where: certificateScope,
       orderBy: { issuedAt: "desc" },
@@ -365,15 +368,19 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
     getStreaks([...new Set([employeeId, ...boardIds])]),
     db.enrollment.groupBy({
       by: ["employeeId"],
-      where: { employeeId: { in: boardIds }, completedAt: { not: null } },
+      where: { employeeId: { in: boardIds }, completedAt: since ? { gte: since } : { not: null } },
       _count: { _all: true },
     }),
-    db.certificate.groupBy({ by: ["employeeId"], where: { employeeId: { in: boardIds } }, _count: { _all: true } }),
+    db.certificate.groupBy({
+      by: ["employeeId"],
+      where: { employeeId: { in: boardIds }, issuedAt: since ? { gte: since } : undefined },
+      _count: { _all: true },
+    }),
   ]);
   const coursesOf = new Map(courseCounts.map((c) => [c.employeeId, c._count._all]));
   const certsOf = new Map(certCounts.map((c) => [c.employeeId, c._count._all]));
   const board: LeaderRow[] = leaderboard.map((row) => {
-    const s = streaks.get(row.employeeId) ?? EMPTY_STREAK;
+    const s = streaks.get(row.employeeId) ?? streakFromDays([]);
     return {
       rank: row.rank,
       employeeId: row.employeeId,
@@ -388,7 +395,7 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
       certs: certsOf.get(row.employeeId) ?? 0,
     };
   });
-  const viewerStreak = streaks.get(employeeId) ?? EMPTY_STREAK;
+  const viewerStreak = streaks.get(employeeId) ?? streakFromDays([]);
 
   const cards: CertificateCard[] = certificates.map((c) => ({
     id: c.id,
@@ -406,6 +413,16 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
 
   return {
     board,
+    cycle: cycle
+      ? {
+          nameEn: cycle.nameEn,
+          nameTh: cycle.nameTh,
+          startsAt: cycle.startsAt.getTime(),
+          // the end date is inclusive (src/lib/cycle-phase.ts)
+          endsAt: cycle.endsAt.getTime() + 86_400_000,
+          now: Date.now(),
+        }
+      : null,
     viewerRow,
     viewerStreak,
     track,

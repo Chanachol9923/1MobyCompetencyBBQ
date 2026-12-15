@@ -41,6 +41,20 @@ export type StreakPhase = "lit" | "thawing" | "waiting" | "frozen" | "none";
 /** One of the last seven days: fed, missed while the fire was kept, or neither. */
 export type WeekDay = "fire" | "ice" | "empty";
 
+/** One day of the seven around today: the three before it, today, the three ahead. */
+export type StreakDay = {
+  /** the day number */
+  day: number;
+  state: WeekDay | "ahead";
+  /** the streak numbers the day moves it past, `from` not included. A day ahead
+   *  assumes the fire is fed on every day until then. */
+  from: number;
+  to: number;
+};
+
+/** Days shown on each side of today. */
+export const AROUND = 3;
+
 export type StreakState = {
   phase: StreakPhase;
   /** the streak number (held while frozen; 0 when none) */
@@ -53,11 +67,13 @@ export type StreakState = {
   lost: number;
   /** the last seven days, oldest first, today last */
   week: WeekDay[];
+  /** today in the middle of seven days, oldest first */
+  around: StreakDay[];
   /** the day number the current run began on; null when there is none */
   startDay: number | null;
 };
 
-export const EMPTY_STREAK: StreakState = {
+const EMPTY: Omit<StreakState, "around"> = {
   phase: "none",
   days: 0,
   thaw: null,
@@ -67,21 +83,18 @@ export const EMPTY_STREAK: StreakState = {
   startDay: null,
 };
 
-export function streakFromDays(fed: Iterable<number>, today = dayNumber()): StreakState {
-  const days = [...new Set(fed)].filter((d) => d <= today).sort((a, b) => a - b);
-  if (!days.length) return EMPTY_STREAK;
-
-  // walk the fed days in order
+/** Walks the fed days in order, keeping what each one did to the number. */
+function walk(days: number[]) {
+  const steps = new Map<number, { from: number; to: number }>();
   let run = 0; // the streak number
   let need = 0; // ice: days in a row needed to melt it (0 = no ice)
   let done = 0; // ...and fed so far, in a row
-  let lost = 0;
   let start = days[0]; // first day of the current run
   let last = -Infinity;
   for (const d of days) {
+    const before = run;
     const gap = d - last - 1; // days missed before this one
     if (run === 0 || gap > FREEZE_DAYS) {
-      if (run > 0) lost = run;
       run = 1;
       need = done = 0;
       start = d;
@@ -99,17 +112,34 @@ export function streakFromDays(fed: Iterable<number>, today = dayNumber()): Stre
       need = done = 0;
     }
     last = d;
+    // a new run starts counting from nothing
+    steps.set(d, { from: start === d ? 0 : before, to: run });
   }
+  return { run, need, done, start, last, steps };
+}
 
-  const gapNow = today - last - 1; // days missed up to yesterday (-1 = fed today)
+export function streakFromDays(fed: Iterable<number>, today = dayNumber()): StreakState {
+  const days = [...new Set(fed)].filter((d) => d <= today).sort((a, b) => a - b);
   const fedSet = new Set(days);
+
+  // the days ahead, if the fire is fed on each of them
+  const ahead = Array.from({ length: AROUND + 1 }, (_, i) => today + i).filter((d) => !fedSet.has(d));
+  const { steps } = walk([...days, ...ahead]);
+  const around = (state: (day: number) => WeekDay): StreakDay[] =>
+    Array.from({ length: AROUND * 2 + 1 }, (_, i) => {
+      const day = today - AROUND + i;
+      const step = steps.get(day) ?? { from: 0, to: 0 };
+      return { day, state: day > today ? "ahead" : state(day), ...step };
+    });
+  if (!days.length) return { ...EMPTY, around: around(() => "empty") };
+
+  const { run, need, done, start, last } = walk(days);
+  const gapNow = today - last - 1; // days missed up to yesterday (-1 = fed today)
   const alive = gapNow <= FREEZE_DAYS;
-  const week: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
-    const d = today - 6 + i;
-    if (fedSet.has(d)) return "fire";
-    return alive && d >= start && d < today ? "ice" : "empty";
-  });
-  const base = { days: run, lost: 0, week, startDay: start };
+  const stateOf = (d: number): WeekDay =>
+    fedSet.has(d) ? "fire" : alive && d >= start && d < today ? "ice" : "empty";
+  const week = Array.from({ length: 7 }, (_, i) => stateOf(today - 6 + i));
+  const base = { days: run, lost: 0, week, around: around(stateOf), startDay: start };
 
   if (gapNow < 0) {
     return need > 0
@@ -125,7 +155,7 @@ export function streakFromDays(fed: Iterable<number>, today = dayNumber()): Stre
     // what the ice will ask for on return: what is left plus the new gap
     return { ...base, phase: "frozen", thaw: { need: Math.min(FREEZE_DAYS, need - done + gapNow), done: 0 }, missed: gapNow };
   }
-  return { phase: "none", days: 0, thaw: null, missed: 0, lost: run, week, startDay: null };
+  return { phase: "none", days: 0, thaw: null, missed: 0, lost: run, week, around: around(stateOf), startDay: null };
 }
 
 /**
