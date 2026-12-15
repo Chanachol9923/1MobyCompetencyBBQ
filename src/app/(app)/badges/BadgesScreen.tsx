@@ -88,7 +88,7 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
       <PageHeading
-        title={t("nav.badges")}
+        title={t("nav.achievements")}
         subtitle={tt(
           "Ranking, certificates and badges across the team",
           "อันดับคะแนน ใบรับรอง และเหรียญตราของทั้งทีม",

@@ -4,7 +4,7 @@ import { requireEmployee, requirePermission } from "@/server/session";
 import { getBadgesScreenData } from "@/server/engagement";
 import { BadgesScreen } from "./BadgesScreen";
 
-export const metadata: Metadata = { title: "Badges" };
+export const metadata: Metadata = { title: "Achievements" };
 
 export const dynamic = "force-dynamic";
 

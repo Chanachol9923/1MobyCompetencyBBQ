@@ -544,8 +544,8 @@ export async function recordTestAction(
           channel: "BOTH",
           titleEn: `Certificate issued — ${course.titleEn}`,
           titleTh: `ออกใบรับรองแล้ว — ${course.titleTh ?? course.titleEn}`,
-          bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Badges page and can be attached to a development goal as evidence.`,
-          bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าเหรียญตรา และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
+          bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Achievements page and can be attached to a development goal as evidence.`,
+          bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าความสำเร็จ และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
           href: "/badges",
         },
       });

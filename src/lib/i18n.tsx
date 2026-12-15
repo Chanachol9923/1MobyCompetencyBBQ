@@ -16,7 +16,7 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "nav.teamProfile": { en: "Team Profile", th: "โปรไฟล์ทีม" },
   "nav.idp": { en: "IDP", th: "แผนพัฒนารายบุคคล" },
   "nav.lms": { en: "Learning", th: "การเรียนรู้" },
-  "nav.badges": { en: "Badges", th: "เหรียญตรา" },
+  "nav.achievements": { en: "Achievements", th: "ความสำเร็จ" },
   "nav.assessment": { en: "Assessment", th: "การประเมิน" },
   "nav.reward": { en: "Rewards", th: "ของรางวัล" },
   "nav.reports": { en: "Reports", th: "รายงาน" },

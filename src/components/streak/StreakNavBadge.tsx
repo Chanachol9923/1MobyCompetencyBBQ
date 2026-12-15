@@ -5,7 +5,7 @@ import { StreakFlame } from "@/components/streak/StreakFlame";
 import { cn } from "@/lib/utils";
 
 /**
- * The streak beside "Badges" in the menu: a bare flame and the number of days,
+ * The streak beside "Achievements" in the menu: a bare flame and the number of days,
  * with nothing drawn behind them. It is also where the daily flame flies to
  * (`data-streak-target`), so it is always in the layout, even before there is
  * a number to show. The flame is taller than the line on purpose and hangs out

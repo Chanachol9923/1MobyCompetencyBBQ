@@ -89,7 +89,7 @@ export function BottomNav() {
         return tt("News", "ประกาศ");
       case "/badges":
       case "/admin/badges":
-        return tt("Badges", "เหรียญตรา");
+        return tt("Awards", "ความสำเร็จ");
       case "/reports":
         return tt("Reports", "รายงาน");
       case "/admin/users":

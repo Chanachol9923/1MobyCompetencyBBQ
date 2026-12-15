@@ -82,8 +82,8 @@ export async function awardBadge(
         channel: "IN_APP",
         titleEn: `You earned a badge — ${badge.nameEn}`,
         titleTh: `คุณได้รับเหรียญตรา — ${nameTh}`,
-        bodyEn: `${badge.points ? `+${badge.points} points. ` : ""}You can pin it beside your name on the Badges page.`,
-        bodyTh: `${badge.points ? `+${badge.points} คะแนน ` : ""}นำไปแปะข้างชื่อได้ที่หน้าเหรียญตรา`,
+        bodyEn: `${badge.points ? `+${badge.points} points. ` : ""}You can pin it beside your name on the Achievements page.`,
+        bodyTh: `${badge.points ? `+${badge.points} คะแนน ` : ""}นำไปแปะข้างชื่อได้ที่หน้าความสำเร็จ`,
         href: "/badges#badges",
       },
     });
@@ -144,7 +144,7 @@ async function countersFor(employeeId: string, cycle: Cycle) {
  * Hand over every measured badge this person has reached and does not hold,
  * then say how they stand on all of them.
  *
- * Called after anything that moves a counter, and when the Badges page opens,
+ * Called after anything that moves a counter, and when the Achievements page opens,
  * which catches up on a badge an administrator has only just added.
  */
 export async function settleBadges(employeeId: string): Promise<{

@@ -44,9 +44,9 @@ const PLACES: [prefix: string, en: string, th: string][] = [
   ["/idp", "Open my development plan", "เปิดแผนพัฒนา"],
   ["/lms", "Open Learning", "เปิดหน้าการเรียนรู้"],
   ["/assessment", "Open Assessment", "เปิดหน้าการประเมิน"],
-  ["/badges", "Open Badges", "เปิดหน้าเหรียญตรา"],
+  ["/badges", "Open Achievements", "เปิดหน้าความสำเร็จ"],
   // sent before the page was renamed
-  ["/achievements", "Open Badges", "เปิดหน้าเหรียญตรา"],
+  ["/achievements", "Open Achievements", "เปิดหน้าความสำเร็จ"],
   ["/reward", "Open Rewards", "เปิดหน้าของรางวัล"],
   ["/team-profile", "Open team profile", "เปิดโปรไฟล์ทีม"],
 ];

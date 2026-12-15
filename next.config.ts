@@ -17,8 +17,9 @@ const nextConfig: NextConfig = {
       "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
     ],
   },
-  // the page was called Achievements until December 2026; notifications already
-  // sent, and bookmarks, still point there
+  // The Achievements page lives at /badges. Notifications already sent, and
+  // bookmarks, point at the old address. Do not swap the two: browsers remember
+  // a permanent redirect, so anyone who followed this one would go in circles.
   redirects: async () => [
     { source: "/achievements", destination: "/badges", permanent: true },
     { source: "/admin/achievements", destination: "/admin/badges", permanent: true },

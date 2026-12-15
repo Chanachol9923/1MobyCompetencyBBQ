@@ -28,7 +28,7 @@ import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-stor
  * Under it stands what the day paid: the daily point, any milestone or badge
  * reached (which holds the scene longer), and how far the next one is.
  *
- * Then the flame and its number fly into the "Badges" menu item and stay there. A tap or Esc skips ahead. Other pages only peek at the
+ * Then the flame and its number fly into the "Achievements" menu item and stay there. A tap or Esc skips ahead. Other pages only peek at the
  * streak for the badge. The server decides whether this is the day's first
  * feed (any device); localStorage only saves calls later in the same day.
  */

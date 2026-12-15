@@ -265,7 +265,7 @@ export function DashboardView({
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
           {/* badges */}
           <section className="flex min-w-0 flex-col">
-            <h2 className="mb-4 text-lg text-ink">{t("nav.badges")}</h2>
+            <h2 className="mb-4 text-lg text-ink">{t("nav.achievements")}</h2>
             <Card className="flex flex-1 items-center p-5">
               {badges.length ? (
                 <div className="grid w-full grid-cols-2 gap-5">

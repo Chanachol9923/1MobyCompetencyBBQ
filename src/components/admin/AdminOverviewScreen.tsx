@@ -98,7 +98,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
     },
     {
       href: "/admin/badges",
-      label: t("nav.badges"),
+      label: t("nav.achievements"),
       hint: tt("Badges and holders", "เหรียญตราและผู้ถือครอง"),
       icon: Trophy,
       requires: PERMISSIONS.MANAGE_REWARDS,
