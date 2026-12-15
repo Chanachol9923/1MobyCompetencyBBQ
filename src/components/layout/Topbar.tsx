@@ -15,6 +15,7 @@ import {
   Settings2,
   Target,
 } from "lucide-react";
+import { Button, Modal } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { EMAIL_DELIVERY } from "@/lib/delivery";
 import { useT } from "@/lib/i18n";
@@ -25,7 +26,7 @@ import {
   markNotificationRead,
 } from "@/server/announcements";
 import type { NotificationRow } from "@/components/announcements/types";
-import { pick, timeAgo } from "@/components/announcements/format";
+import { formatWhen, pick, timeAgo } from "@/components/announcements/format";
 import { useMobileNav } from "./mobile-nav";
 
 const KIND_ICON = {
@@ -38,6 +39,18 @@ const KIND_ICON = {
   PROBLEM: LifeBuoy,
 } as const;
 
+/** Where a notification leads, by the start of its address. */
+const PLACES: [prefix: string, en: string, th: string][] = [
+  ["/idp", "Open my development plan", "เปิดแผนพัฒนา"],
+  ["/lms", "Open Learning", "เปิดหน้าการเรียนรู้"],
+  ["/assessment", "Open Assessment", "เปิดหน้าการประเมิน"],
+  ["/badges", "Open Badges", "เปิดหน้าเหรียญตรา"],
+  // sent before the page was renamed
+  ["/achievements", "Open Badges", "เปิดหน้าเหรียญตรา"],
+  ["/reward", "Open Rewards", "เปิดหน้าของรางวัล"],
+  ["/team-profile", "Open team profile", "เปิดโปรไฟล์ทีม"],
+];
+
 export function Topbar() {
   const viewer = useViewer();
   const { tt, lang, setLang } = useT();
@@ -45,6 +58,8 @@ export function Topbar() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>([]);
+  /** the one being read as a card */
+  const [reading, setReading] = useState<NotificationRow | null>(null);
   const [unread, setUnread] = useState(0);
   const [loaded, setLoaded] = useState(false);
   // bumps when the unread count goes up, which swings the bell once
@@ -96,7 +111,10 @@ export function Topbar() {
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     if (!n.read) setUnread((u) => Math.max(0, u - 1));
     setOpen(false);
-    if (n.href) router.push(n.href);
+    // an announcement opens as its own card; one that says more than its title
+    // is read here first; the rest go straight to where they lead
+    if (n.kind !== "ANNOUNCEMENT" && n.bodyEn) setReading(n);
+    else if (n.href) router.push(n.href);
     startTransition(async () => {
       await markNotificationRead(n.id);
       await load();
@@ -223,6 +241,41 @@ export function Topbar() {
         ) : null}
       </div>
 
+      <Modal
+        open={Boolean(reading)}
+        onClose={() => setReading(null)}
+        width="max-w-lg"
+        title={reading ? <ReadingTitle n={reading} /> : ""}
+        subtitle={reading ? formatWhen(reading.createdAt, lang) : undefined}
+        footer={
+          reading?.href ? (
+            <>
+              <Button variant="outline" onClick={() => setReading(null)}>
+                {tt("Close", "ปิด")}
+              </Button>
+              <Button
+                onClick={() => {
+                  const href = reading.href!;
+                  setReading(null);
+                  router.push(href);
+                }}
+              >
+                {(() => {
+                  const place = PLACES.find(([p]) => reading.href!.startsWith(p));
+                  return place ? tt(place[1], place[2]) : tt("Show me", "ไปดู");
+                })()}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {reading ? (
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
+            {pick(lang, reading.bodyEn, reading.bodyTh)}
+          </p>
+        ) : null}
+      </Modal>
+
       {/* identity */}
       <div className="hidden items-center gap-2 rounded-lg border border-line px-3 py-1.5 sm:flex">
         <span className="text-xs">
@@ -237,5 +290,18 @@ export function Topbar() {
         </span>
       </div>
     </header>
+  );
+}
+
+function ReadingTitle({ n }: { n: NotificationRow }) {
+  const { lang } = useT();
+  const Icon = KIND_ICON[n.kind] ?? Award;
+  return (
+    <span className="flex items-start gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand">
+        <Icon size={18} />
+      </span>
+      <span className="min-w-0 self-center leading-snug">{pick(lang, n.titleEn, n.titleTh)}</span>
+    </span>
   );
 }
