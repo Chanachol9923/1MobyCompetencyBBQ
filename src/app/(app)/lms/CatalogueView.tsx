@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clapperboard, FileText, Route, Search, Target } from "lucide-react";
-import { DocumentsGrid, ShortsGrid } from "./MediaViews";
+import { ArrowRight, BookOpen, Clapperboard, History, Route, Search, Target } from "lucide-react";
+import { HistoryView } from "./HistoryView";
+import { ShortsGrid } from "./MediaViews";
 import {
   Button,
   Card,
@@ -26,7 +27,8 @@ import {
   type ChapterKind,
   type CourseCategory,
 } from "@/components/learning/model";
-import type { DocumentCard, ShortCard } from "@/components/learning/media-types";
+import type { HistoryItem } from "@/components/learning/history-types";
+import type { ShortCard } from "@/components/learning/media-types";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
@@ -40,11 +42,12 @@ export type CatalogueQuery = {
   q: string;
   category: CourseCategory | "ALL";
   kind: ChapterKind | "ALL";
-  view: "courses" | "shorts" | "documents" | "journey";
+  view: "courses" | "shorts" | "journey" | "history";
 };
 
 /**
- * The course catalogue and the training journeys.
+ * The course catalogue, the shorts, the training journeys and what this person
+ * has studied so far.
  *
  * The search box, the category tabs and the content-type chips are not a
  * browser-side filter over a list that was sent anyway — they are the URL, and
@@ -56,14 +59,14 @@ export function CatalogueView({
   stats,
   paths,
   shorts,
-  documents,
+  history,
   query,
 }: {
   courses: CatalogueCourse[];
   stats: CatalogueStats;
   paths: PathView[];
   shorts: ShortCard[];
-  documents: DocumentCard[];
+  history: HistoryItem[];
   query: CatalogueQuery;
 }) {
   const { t, tt, lang } = useT();
@@ -141,8 +144,8 @@ export function CatalogueView({
       <PageHeading
         title={t("nav.lms")}
         subtitle={tt(
-          "Courses, one-minute shorts, documents and your learning path — all in one place",
-          "หลักสูตร คลิปสั้น เอกสาร และเส้นทางการเรียนรู้ของคุณ รวมไว้ในที่เดียว",
+          "Courses, one-minute shorts, your learning path and your history — all in one place",
+          "หลักสูตร คลิปสั้น เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ รวมไว้ในที่เดียว",
         )}
       />
       </div>
@@ -150,7 +153,7 @@ export function CatalogueView({
         <ShortsWindow shorts={shorts} className="mb-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0" />
       ) : null}
       <div className="flex min-w-0 flex-col justify-end lg:col-start-1">
-      {state.view === "courses" || state.view === "journey" ? (
+      {state.view !== "shorts" ? (
       <div className="mb-6 grid gap-4 max-sm:grid-cols-3 max-sm:gap-2 sm:grid-cols-3">
         <Card className="p-4 max-sm:p-3">
           <p className="text-xs text-muted">
@@ -197,12 +200,6 @@ export function CatalogueView({
             label: <TabLabel icon={Clapperboard}>Shorts</TabLabel>,
           },
           {
-            value: "documents" as const,
-            label: (
-              <TabLabel icon={FileText}>{tt("Documents", "เอกสาร")}</TabLabel>
-            ),
-          },
-          {
             value: "journey" as const,
             label: (
               <TabLabel icon={Route}>
@@ -214,6 +211,15 @@ export function CatalogueView({
               </TabLabel>
             ),
           },
+          {
+            value: "history" as const,
+            label: (
+              <TabLabel icon={History}>
+                <span className="sm:hidden">{tt("History", "ประวัติ")}</span>
+                <span className="max-sm:hidden">{tt("Learning history", "ประวัติการเรียน")}</span>
+              </TabLabel>
+            ),
+          },
         ]}
       />
       </div>
@@ -222,8 +228,8 @@ export function CatalogueView({
       <SmoothPanel swapKey={state.view}>
         {state.view === "shorts" ? (
           <ShortsGrid shorts={shorts} />
-        ) : state.view === "documents" ? (
-          <DocumentsGrid documents={documents} />
+        ) : state.view === "history" ? (
+          <HistoryView items={history} />
         ) : state.view === "courses" ? (
           <>
             <div className="mb-6 flex flex-wrap items-center gap-3">

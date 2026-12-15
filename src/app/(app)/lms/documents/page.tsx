@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** The library itself is a tab of the learning hub. */
+/** There is no library page. A document is opened from the study assistant's sources. */
 export default function DocumentsIndex() {
-  redirect("/lms?view=documents");
+  redirect("/lms");
 }

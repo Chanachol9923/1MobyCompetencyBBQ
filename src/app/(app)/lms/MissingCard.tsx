@@ -38,11 +38,9 @@ export function MissingCard({ kind }: { kind: "course" | "path" | "document" }) 
           }
         />
         <div className="grid place-items-center pb-8">
-          <Link href={kind === "document" ? "/lms?view=documents" : "/lms"}>
+          <Link href="/lms">
             <Button variant="outline">
-              {kind === "document"
-                ? tt("Back to documents", "กลับไปหน้าเอกสาร")
-                : tt("Back to courses", "กลับไปหน้าหลักสูตร")}
+              {tt("Back to courses", "กลับไปหน้าหลักสูตร")}
             </Button>
           </Link>
         </div>

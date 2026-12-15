@@ -178,6 +178,8 @@ Signing in from a script on the localhost page:
   - **Shorts pay nothing.** A self assessment pays through its badge (Self Aware, 30, every cycle).
   - Each is paid once; the unique index `PointLedger_award_once` enforces it. A new kind of point needs its `refType` added there.
 - **Shorts window** (`src/components/learning/ShortsWindow.tsx`): a small 9:16 player at the top of `/lms` that plays by itself, muted, and scrolls like a feed. It must not push the rest of the page down on a desktop.
+- **Learning has four tabs: Courses, Shorts, Training journey, Learning history.** The owner removed the Documents tab (2026-12-15); do not bring it back. `/lms/documents/[id]` stays because the study assistant's sources link to it, and so does the admin upload screen.
+  - The history (`src/server/learning-history.ts`) lists a course once a chapter is finished or a test is taken, not when it is merely opened.
 - **Announcements and notifications open as a card over a dimmed page** (`Modal`). A notification with nothing more to read goes straight to its page.
 - **Pinned badge** (`Employee.featuredBadgeId`, `setFeaturedBadge` in `src/server/engagement.ts`): anyone but an administrator can pin one badge they have earned, in this cycle or an earlier one. It shows beside their name on the dashboard, in the menu, on the leaderboard and on the podium. The server checks that it is earned. Draw it with `BadgeMedal`.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.

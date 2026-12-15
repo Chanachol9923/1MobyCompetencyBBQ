@@ -68,10 +68,11 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
     });
   const pinned = badges.find((b) => b.pinned) ?? null;
 
-  // the profile links straight to the collection; the page streams in, so the
+  // the profile links straight to the collection, the learning history to the certificates; the page streams in, so the
   // browser's own jump to the anchor has already missed it
   useEffect(() => {
-    if (window.location.hash === "#badges") document.getElementById("badges")?.scrollIntoView();
+    const id = window.location.hash.slice(1);
+    if (id === "badges" || id === "certificates") document.getElementById(id)?.scrollIntoView();
   }, []);
 
   const visibleBoard = showFullBoard ? board : board.slice(0, BOARD_SIZE);
@@ -224,7 +225,7 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
       </section>
 
       {/* ------------------------------------------------------ certificate */}
-      <section className="mb-10">
+      <section id="certificates" className="mb-10 scroll-mt-20">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-ink">

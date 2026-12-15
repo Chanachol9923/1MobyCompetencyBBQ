@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  FileText,
   Heart,
   Link2,
   Pause,
@@ -476,8 +475,8 @@ function EndSlide({ index }: { index: number }) {
         <h2 className="mt-4 text-xl font-bold">{tt("You're all caught up", "คุณดูครบทุกคลิปแล้ว")}</h2>
         <p className="mt-2 text-sm text-white/70">
           {tt(
-            "New shorts appear here as soon as they are published. Keep going with a course or a document.",
-            "คลิปใหม่จะปรากฏที่นี่ทันทีที่เผยแพร่ ระหว่างนี้เรียนต่อจากหลักสูตรหรือเอกสารได้เลย",
+            "New shorts appear here as soon as they are published. Keep going with a course.",
+            "คลิปใหม่จะปรากฏที่นี่ทันทีที่เผยแพร่ ระหว่างนี้เรียนต่อจากหลักสูตรได้เลย",
           )}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -486,12 +485,6 @@ function EndSlide({ index }: { index: number }) {
             className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-ink hover:bg-white/90"
           >
             <BookOpen size={16} /> {tt("Courses", "หลักสูตร")}
-          </Link>
-          <Link
-            href="/lms?view=documents"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/20"
-          >
-            <FileText size={16} /> {tt("Documents", "เอกสาร")}
           </Link>
         </div>
       </div>

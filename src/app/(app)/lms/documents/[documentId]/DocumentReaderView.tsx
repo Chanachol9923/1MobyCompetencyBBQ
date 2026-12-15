@@ -66,10 +66,10 @@ export function DocumentReaderView({ doc }: { doc: DocumentCard }) {
   return (
     <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">
       <Link
-        href="/lms?view=documents"
+        href="/lms"
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
       >
-        <ArrowLeft size={15} /> {tt("All documents", "เอกสารทั้งหมด")}
+        <ArrowLeft size={15} /> {tt("Learning", "การเรียนรู้")}
       </Link>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">

@@ -163,15 +163,18 @@ per-member radar, coaching notes, goal authoring and the review action.
 the company with department and division filters. Bar chart against expected level, sortable gap
 table, generated strengths and shortfalls, CSV export.
 
-**Learning** — three formats in one section. *Courses*: 39 courses across Video / PDF / Article
+**Learning** — courses, shorts, training journeys and a learning history in one section. *Courses*: 39 courses across Video / PDF / Article
 chapters (a chapter can carry an uploaded video or PDF, or fall back to a built-in preview),
 learning paths of five courses plus a project, pre- and post-tests that issue a certificate
 automatically at 70%, and a scripted local study assistant (clearly labelled — no model calls).
 *Shorts*: vertical videos of up to three minutes in a Reels-style feed — scroll or swipe, autoplay
 muted with one-tap sound, likes and a link to the full course; a small window at the top of the
 Learning page plays them straight away.
-*Documents*: a PDF library with first-page covers and an in-app reader that remembers your page;
-reaching the last page is worth 10 points. Administrators upload all three from one screen, which
+*Learning history*: what the viewer has studied, latest first — courses with their progress, test scores,
+dates and certificate, shorts watched to the end and journeys finished.
+*Documents*: there is no library page; a PDF an administrator uploads is material the study assistant
+cites, and its source link opens the in-app reader on that page (reaching the last page is worth 10
+points). Administrators upload courses, shorts and documents from one screen, which
 reads a video's length, grabs its cover frame and counts a PDF's pages for them.
 
 **Subtitles and the AI tutor (Typhoon)** — every chapter video and short is transcribed once,

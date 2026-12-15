@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Coffee,
   CupSoda,
-  FileText,
   Flame,
   Gem,
   Gift,
@@ -55,7 +54,6 @@ function pointRules(badge: RewardScreenData["badgePoints"]) {
     { icon: Flame, points: STREAK_DAY_POINTS, en: "Feed the fire each day, and more at every milestone", th: "เติมไฟทุกวัน และรับก้อนใหญ่เมื่อถึงหมุดหมาย" },
     { icon: UserCheck, points: badge.selfAssessment, en: "Submit your self assessment, every cycle", th: "ส่งแบบประเมินตนเอง ได้ทุกรอบ" },
     { icon: Award, points: range, en: "Receive a badge, depending on the badge", th: "ได้รับเหรียญตรา ตามแต่ละเหรียญ" },
-    { icon: FileText, points: LMS_POINTS.document, en: "Read a document to the last page", th: "อ่านเอกสารจนจบ" },
     { icon: Target, points: LMS_POINTS.idpGoal, en: "Complete a development goal (IDP)", th: "ทำเป้าหมายในแผนพัฒนาสำเร็จ" },
   ].filter((r) => r.points && r.points !== "0");
 }

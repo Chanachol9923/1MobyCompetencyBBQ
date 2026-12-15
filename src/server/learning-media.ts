@@ -227,19 +227,6 @@ const DOC_SELECT = {
   ...refs,
 } as const;
 
-export async function listDocuments(): Promise<{ documents: DocumentCard[] }> {
-  const viewer = await assertEmployee();
-  const rows = await db.learningDocument.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-    select: {
-      ...DOC_SELECT,
-      reads: { where: { employeeId: viewer.employeeId }, select: { lastPage: true, completedAt: true } },
-    },
-  });
-  return { documents: rows.map((r) => toDocumentCard(r, r.reads[0])) };
-}
-
 export async function getDocument(id: string): Promise<DocumentCard | null> {
   const viewer = await assertEmployee();
   if (typeof id !== "string" || id.length > 64) return null;
