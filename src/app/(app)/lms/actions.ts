@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertEmployee, recordActivity } from "@/server/session";
 import { courseProgress } from "@/server/learning";
+import { settleBadgesQuietly, type AwardedBadge } from "@/server/badges";
 import { unmetPrerequisites } from "@/server/course-prerequisites";
 import {
   disclose,
@@ -62,7 +63,8 @@ function revalidateLearning(slug?: string) {
   if (slug) revalidatePath(`/lms/${slug}`);
   revalidatePath("/idp");
   revalidatePath("/dashboard");
-  revalidatePath("/achievements");
+  revalidatePath("/badges");
+  revalidatePath("/reward");
   // the notification bell lives in the shell
   revalidatePath("/", "layout");
 }
@@ -137,8 +139,10 @@ const chapterSchema = z.object({
 export type ChapterResult = {
   progress: number;
   courseComplete: boolean;
-  /** 0 when the course was already complete, so nothing was awarded again */
+  /** 0 when the chapter was already done, so nothing was awarded again */
   pointsAwarded: number;
+  /** badges this call earned, each with points of its own */
+  badges: AwardedBadge[];
   /** the viewer's own goals this course finishes */
   goals: GoalNotice[];
 };
@@ -146,8 +150,8 @@ export type ChapterResult = {
 /**
  * "เมื่อผู้เรียนเรียนจบใน LMS ระบบสามารถอัปเดตสถานะใน IDP อัตโนมัติ".
  *
- * Marking the last chapter closes the enrolment, awards the course points once
- * and tells the learner that the development goal built on this course is now
+ * Each chapter earns its points the first time it is finished. Marking the last
+ * one closes the enrolment, hands over any badge it completes and tells the learner that the development goal built on this course is now
  * done — which earns that goal's own points, once per goal. The goal's own percentage is *derived* from these chapter rows, so
  * nothing is written onto it — the notification is the only new fact.
  */
@@ -201,12 +205,11 @@ export async function completeChapterAction(
     select: { id: true, completedAt: true },
   });
 
-  await db.chapterProgress.upsert({
-    where: {
-      enrollmentId_chapterId: { enrollmentId: enrollment.id, chapterId },
-    },
-    update: {},
-    create: { enrollmentId: enrollment.id, chapterId },
+  // only a chapter that was not done before pays; someone revisiting one they
+  // finished under the old rules is not paid for it again
+  const fresh = await db.chapterProgress.createMany({
+    data: [{ enrollmentId: enrollment.id, chapterId }],
+    skipDuplicates: true,
   });
 
   const done = await db.chapterProgress.count({
@@ -215,7 +218,16 @@ export async function completeChapterAction(
   const total = course.chapters.length;
   const finished = total > 0 && done >= total;
 
-  let pointsAwarded = 0;
+  let pointsAwarded = fresh.count
+    ? await awardOnce({
+        employeeId,
+        delta: LMS_POINTS.chapter,
+        reason: POINT_REASON.chapter,
+        refType: POINT_REF.chapter,
+        refId: chapterId,
+      })
+    : 0;
+  let badges: AwardedBadge[] = [];
   let goals: GoalNotice[] = [];
 
   if (finished) {
@@ -226,13 +238,7 @@ export async function completeChapterAction(
     });
 
     if (claimed.count === 1) {
-      pointsAwarded = await awardOnce({
-        employeeId,
-        delta: LMS_POINTS.course,
-        reason: POINT_REASON.course,
-        refType: POINT_REF.course,
-        refId: course.id,
-      });
+      badges = await settleBadgesQuietly(employeeId);
 
       const linked = await db.idpGoal.findMany({
         where: { employeeId, courseId: course.id },
@@ -305,6 +311,7 @@ export async function completeChapterAction(
       progress: courseProgress(done, total, finished ? new Date() : null),
       courseComplete: finished,
       pointsAwarded,
+      badges,
       goals,
     },
   };
@@ -331,6 +338,7 @@ export type TestOutcome = {
   certificateIssued: boolean;
   certificateCode: string | null;
   pointsAwarded: number;
+  badges: AwardedBadge[];
   /**
    * What the learner may see of the key now that the paper is in: nothing for
    * the pre-test, right/wrong only for a failed post-test, the full key and
@@ -485,6 +493,17 @@ export async function recordTestAction(
   let certificateIssued = false;
   let certificateCode: string | null = null;
   let pointsAwarded = 0;
+  let badges: AwardedBadge[] = [];
+
+  if (kind === "PRE") {
+    pointsAwarded = await awardOnce({
+      employeeId,
+      delta: LMS_POINTS.preTest,
+      reason: POINT_REASON.preTest,
+      refType: POINT_REF.preTest,
+      refId: course.id,
+    });
+  }
 
   if (passed) {
     const existing = await db.certificate.findFirst({
@@ -516,6 +535,7 @@ export async function recordTestAction(
         refType: POINT_REF.postTest,
         refId: course.id,
       });
+      badges = await settleBadgesQuietly(employeeId);
 
       await db.notification.create({
         data: {
@@ -524,9 +544,9 @@ export async function recordTestAction(
           channel: "BOTH",
           titleEn: `Certificate issued — ${course.titleEn}`,
           titleTh: `ออกใบรับรองแล้ว — ${course.titleTh ?? course.titleEn}`,
-          bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Achievements page and can be attached to a development goal as evidence.`,
-          bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าความสำเร็จ และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
-          href: "/achievements",
+          bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Badges page and can be attached to a development goal as evidence.`,
+          bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าเหรียญตรา และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
+          href: "/badges",
         },
       });
 
@@ -550,6 +570,7 @@ export async function recordTestAction(
       certificateIssued,
       certificateCode,
       pointsAwarded,
+      badges,
       review: disclose(kind, passed, graded.review),
     },
   };
@@ -565,6 +586,7 @@ const projectSchema = z.object({
 export type PathProjectResult = {
   certificateCode: string | null;
   pointsAwarded: number;
+  badges: AwardedBadge[];
   /** false when the submission was already on file */
   firstSubmission: boolean;
 };
@@ -664,6 +686,7 @@ export async function submitPathProjectAction(
     refType: POINT_REF.path,
     refId: path.id,
   });
+  const badges = await settleBadgesQuietly(employeeId);
 
   if (!existing) {
     await db.notification.create({
@@ -675,7 +698,7 @@ export async function submitPathProjectAction(
         titleTh: `จบเส้นทางการเรียนรู้ — ${path.titleTh ?? path.titleEn}`,
         bodyEn: `Your final project was submitted and certificate ${certificate.code} has been issued.`,
         bodyTh: `ระบบได้รับโปรเจกต์สุดท้ายของคุณแล้ว และออกใบรับรองเลขที่ ${certificate.code} ให้เรียบร้อย`,
-        href: "/achievements",
+        href: "/badges",
       },
     });
   }
@@ -698,6 +721,7 @@ export async function submitPathProjectAction(
     data: {
       certificateCode: certificate.code,
       pointsAwarded,
+      badges,
       firstSubmission: !existing,
     },
   };

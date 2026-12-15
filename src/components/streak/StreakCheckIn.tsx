@@ -6,8 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useViewer } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { dayNumber, type CheckInKind, type CheckInResult, type StreakPhase, type WeekDay } from "@/lib/streak";
-import { checkInStreak, peekStreak } from "@/server/streak-actions";
+import { dayNumber, type CheckInKind, type StreakPhase, type WeekDay } from "@/lib/streak";
+import { checkInStreak, peekStreak, type FedFire } from "@/server/streak-actions";
+import { badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
 import { StreakFlame } from "@/components/streak/StreakFlame";
 import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-store";
 
@@ -24,8 +25,10 @@ import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-stor
  * - stone:     a stone flame (more than 3 missed) cracks and crumbles, the
  *              number drops to 0, then a new spark lights day 1
  *
- * Then the flame and its number fly into the "Achievements" menu item and
- * land as a badge. A tap or Esc skips ahead. Other pages only peek at the
+ * Under it stands what the day paid: the daily point, any milestone or badge
+ * reached (which holds the scene longer), and how far the next one is.
+ *
+ * Then the flame and its number fly into the "Badges" menu item and stay there. A tap or Esc skips ahead. Other pages only peek at the
  * streak for the badge. The server decides whether this is the day's first
  * feed (any device); localStorage only saves calls later in the same day.
  */
@@ -47,7 +50,7 @@ const isLms = (path: string) => path === "/lms" || path.startsWith("/lms/");
 export function StreakCheckIn() {
   const viewer = useViewer();
   const router = useRouter();
-  const [event, setEvent] = useState<CheckInResult | null>(null);
+  const [event, setEvent] = useState<FedFire | null>(null);
 
   const pathname = usePathname();
   const onLms = isLms(pathname);
@@ -88,7 +91,7 @@ export function StreakCheckIn() {
           setStreakBadge({ days: res.after.days, phase: res.after.phase, landed: !res.kind });
           if (res.kind) {
             setEvent(res);
-            // pages that show the streak (achievements) pick up today's state
+            // pages that show the streak (badges) pick up today's state
             router.refresh();
           }
         })
@@ -105,20 +108,24 @@ export function StreakCheckIn() {
 
 /* ------------------------------------------------------------- the moment */
 
-function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: CheckInKind; onDone: () => void }) {
+function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKind; onDone: () => void }) {
   const { tt } = useT();
   const [step, setStep] = useState(0);
   const flyer = useRef<HTMLDivElement>(null);
   const flameRef = useRef<HTMLDivElement>(null);
   const flown = useRef(false);
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
-  const { before, after } = event;
+  const { before, after, prize, badges } = event;
+  // a milestone deserves a longer look than an ordinary day
+  const bonus = (prize?.milestones.length ?? 0) + badges.length;
 
   // play the script
   useEffect(() => {
-    const timers = SCHEDULE[kind].map(([at, s]) => window.setTimeout(() => setStep((cur) => Math.max(cur, s)), at));
+    const timers = SCHEDULE[kind].map(([at, s]) =>
+      window.setTimeout(() => setStep((cur) => Math.max(cur, s)), s === 4 ? at + 600 + Math.min(3, bonus) * 1300 : at),
+    );
     return () => timers.forEach(clearTimeout);
-  }, [kind]);
+  }, [kind, bonus]);
 
   const skip = useCallback(() => setStep(4), []);
   useEffect(() => {
@@ -170,9 +177,11 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
     let frames: Keyframe[];
     if (target) {
       const to = target.getBoundingClientRect();
-      const dx = to.left + to.width / 2 - fx;
-      const dy = to.top + to.height / 2 - fy;
-      const s = Math.max(0.06, 26 / from.height);
+      // on a short screen the scene is drawn smaller, and so is every move in it
+      const k = from.width / el.offsetWidth || 1;
+      const dx = (to.left + to.width / 2 - fx) / k;
+      const dy = (to.top + to.height / 2 - fy) / k;
+      const s = Math.max(0.06, 40 / from.height);
       frames = [
         { transform: "translate(0,0) scale(1) rotate(0deg)", offset: 0 },
         { transform: "translate(0,-26px) scale(1.12) rotate(0deg)", offset: 0.16, easing: "cubic-bezier(.5,0,.6,1)" },
@@ -225,6 +234,7 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
   const broken = step >= 2;
   const lit = step >= 3;
   const flying = step >= 4;
+  const paid = lit || (kind === "thaw-step" && broken);
 
   const number =
     kind === "continue" ? (lit ? after.days : before.days)
@@ -302,7 +312,7 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
       />
       {lit ? <div key="flash" className="animate-streak-flash pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(255,236,170,.95),rgba(255,150,40,.35)_40%,transparent_70%)]" /> : null}
 
-      <div className="relative flex flex-col items-center px-6 text-center">
+      <div className="relative flex flex-col items-center px-6 text-center [@media(max-height:780px)]:scale-[.8]">
         {/* sunburst */}
         <div
           className={cn(
@@ -351,7 +361,8 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
               done={broken ? (before.thaw?.done ?? 0) + 1 : (before.thaw?.done ?? 0)}
             />
           ) : null}
-          <WeekRow week={lit || broken ? after.week : before.week} lightToday={lit || (kind === "thaw-step" && broken)} />
+          <WeekRow week={lit || broken ? after.week : before.week} lightToday={paid} />
+          {prize ? <Prize event={event} shown={paid} /> : null}
           <p className="mt-6 text-xs text-white/50">{tt("Tap anywhere to continue", "แตะที่ใดก็ได้เพื่อไปต่อ")}</p>
         </div>
       </div>
@@ -360,6 +371,63 @@ function StreakMoment({ event, kind, onDone }: { event: CheckInResult; kind: Che
 }
 
 /* ---------------------------------------------------------------- pieces */
+
+/**
+ * What feeding the fire paid. Always in the layout, so the flame above does
+ * not shift when it appears.
+ */
+function Prize({ event, shown }: { event: FedFire; shown: boolean }) {
+  const { tt, lang } = useT();
+  const { prize, badges } = event;
+  if (!prize) return null;
+  const nameOf = (b: { nameEn: string; nameTh: string | null }) => (lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn);
+  const next = prize.next;
+  // each reward pops in after the one before
+  const pop = (i: number) => ({
+    className: shown ? "animate-streak-dot" : "opacity-0",
+    style: { "--delay": `${0.25 + i * 0.3}s` } as CSSProperties,
+  });
+  const chip = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-extrabold tabular-nums";
+  return (
+    <div className="mx-auto mt-5 max-w-lg">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span {...pop(0)}>
+          <span className={cn(chip, "bg-white/15 text-white")}>
+            +{prize.dayPoints} {tt("point today", "คะแนนวันนี้")}
+          </span>
+        </span>
+        {prize.milestones.map((m, i) => (
+          <span key={m.day} {...pop(1 + i)}>
+            <span className={cn(chip, "bg-[#fff3a6] text-[#8a2f00]")}>
+              +{m.points} {tt(`points · ${m.day} days`, `คะแนน · ครบ ${m.day} วัน`)}
+            </span>
+          </span>
+        ))}
+        {badges.map((b, i) => {
+          const Icon = badgeIcon(b.key);
+          return (
+            <span key={b.key} {...pop(1 + prize.milestones.length + i)}>
+              <span className={cn(chip, "bg-white pl-1.5 text-ink")}>
+                <span className={cn("grid size-9 place-items-center rounded-full bg-gradient-to-br text-white", badgeTone(b))}>
+                  <Icon size={20} strokeWidth={2.4} />
+                </span>
+                {nameOf(b)}
+                {b.points ? <span className="text-[#e84a00]">+{b.points}</span> : null}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      {next ? (
+        <p className={cn("mt-3 text-sm text-white/75 transition-opacity duration-500", shown ? "opacity-100 delay-500" : "opacity-0")}>
+          {next.badge
+            ? tt(`${next.left} more ${next.left === 1 ? "day" : "days"} to the ${nameOf(next.badge)} badge`, `อีก ${next.left} วัน ได้เหรียญ${nameOf(next.badge)}`)
+            : tt(`${next.left} more ${next.left === 1 ? "day" : "days"} to +${next.points} points`, `อีก ${next.left} วัน ได้ +${next.points} คะแนน`)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function Flame({
   kind,

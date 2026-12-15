@@ -49,9 +49,9 @@ const ALL_ITEMS: NavItem[] = [
     requiresEmployee: true,
   },
   {
-    href: "/achievements",
-    label: "Achievements",
-    labelKey: "nav.achievements",
+    href: "/badges",
+    label: "Badges",
+    labelKey: "nav.badges",
     requires: PERMISSIONS.REDEEM_REWARDS,
     requiresEmployee: true,
   },
@@ -96,7 +96,7 @@ const ADMIN_ITEMS: NavItem[] = [
     ],
   },
   { href: "/admin/assessment", label: "Assessment", labelKey: "nav.assessment", requires: PERMISSIONS.MANAGE_CYCLE },
-  { href: "/admin/achievements", label: "Achievements", labelKey: "nav.achievements", requires: PERMISSIONS.MANAGE_REWARDS },
+  { href: "/admin/badges", label: "Badges", labelKey: "nav.badges", requires: PERMISSIONS.MANAGE_REWARDS },
   { href: "/admin/reward", label: "Reward", labelKey: "nav.reward", requires: PERMISSIONS.MANAGE_REWARDS },
   // reading and managing are one page; senders see it among their admin tools
   { href: "/announcements", label: "Announcements", labelKey: "nav.announcements", requires: PERMISSIONS.SEND_ANNOUNCEMENTS },

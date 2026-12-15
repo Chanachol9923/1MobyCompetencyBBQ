@@ -48,6 +48,8 @@ export type RewardScreenData = {
   redeemedCount: number;
   rewards: RewardCard[];
   history: RedemptionRow[];
+  /** what badges pay today, for the "how to earn points" list */
+  badgePoints: { min: number; max: number; selfAssessment: number };
 };
 
 /** What a successful redemption tells the screen, so it can show the new balance. */

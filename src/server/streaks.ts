@@ -7,8 +7,8 @@ import { EMPTY_STREAK, dateToDay, dayNumber, dayToDate, streakFromDays, type Str
  * (fire / frozen / stone) live in src/lib/streak.ts.
  */
 
-// far enough back for any run the system could have produced
-const LOOKBACK_DAYS = 400;
+// far enough back for a run of eight years: the milestones never run out
+const LOOKBACK_DAYS = 3000;
 
 export async function getStreaks(employeeIds: string[]): Promise<Map<string, StreakState>> {
   const out = new Map<string, StreakState>();

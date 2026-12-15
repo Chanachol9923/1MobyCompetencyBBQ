@@ -65,7 +65,7 @@ export type RewardAdminData = {
   };
 };
 
-/* ====================================================  /admin/achievements */
+/* ====================================================  /admin/badges */
 
 export type BadgeHolder = {
   employeeId: string;
@@ -73,6 +73,8 @@ export type BadgeHolder = {
   employeeCode: string;
   /** ISO timestamp */
   earnedAt: string;
+  /** the cycle it was earned for; "" for a badge kept for good */
+  cycleKey: string;
 };
 
 export type AdminBadgeRow = {
@@ -84,10 +86,13 @@ export type AdminBadgeRow = {
   requirementTh: string | null;
   points: number;
   tone: string | null;
-  /** courses | certificates | assessments | paths | manual */
+  /** courses | certificates | assessments | paths | streak | manual */
   source: string;
   target: number | null;
   active: boolean;
+  /** earned again every assessment cycle; otherwise once, for good */
+  perCycle: boolean;
+  /** people, not copies */
   holderCount: number;
   holders: BadgeHolder[];
 };
@@ -103,6 +108,8 @@ export type BadgeAdminData = {
   badges: AdminBadgeRow[];
   /** everyone a badge can be granted to */
   employees: EmployeeOptionRow[];
+  /** the cycle a recurring badge is given for today */
+  cycleKey: string | null;
   counts: { total: number; active: number; awarded: number };
 };
 

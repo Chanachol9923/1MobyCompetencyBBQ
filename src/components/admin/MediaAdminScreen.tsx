@@ -463,8 +463,8 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
         onClose={close}
         title={draft.id ? tt("Edit short", "แก้ไขคลิปสั้น") : tt("Upload short", "อัปโหลดคลิปสั้น")}
         subtitle={tt(
-          `A vertical (9:16) video of up to ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Learners earn ${LMS_POINTS.short} points for watching one to the end.`,
-          `วิดีโอแนวตั้ง (9:16) ยาวไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที ผู้เรียนได้ ${LMS_POINTS.short} คะแนนเมื่อดูจนจบ`,
+          `A vertical (9:16) video of up to ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Shorts earn no points.`,
+          `วิดีโอแนวตั้ง (9:16) ยาวไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที คลิปสั้นไม่ได้คะแนน`,
         )}
         width="max-w-3xl"
         footer={

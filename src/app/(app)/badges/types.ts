@@ -1,8 +1,8 @@
 import type { PinnedBadge } from "@/components/profile/BadgeMedal";
-import type { StreakPhase, StreakState } from "@/lib/streak";
+import type { Milestone, StreakPhase, StreakState } from "@/lib/streak";
 
 /**
- * View models for `/achievements` — leaderboard, certificates and badges.
+ * View models for `/badges` — leaderboard, certificates and badges.
  *
  * Kept out of `src/server/engagement.ts` for the same reason as the reward
  * types: a `"use server"` module may only export async functions.
@@ -14,6 +14,7 @@ export type BadgeSourceValue =
   | "certificates"
   | "assessments"
   | "paths"
+  | "streak"
   | "manual";
 
 export type LeaderRow = {
@@ -58,8 +59,13 @@ export type BadgeCard = {
   source: BadgeSourceValue;
   /** null for a manual badge — there is no counter to measure it against */
   target: number | null;
+  /** earned again every assessment cycle; otherwise once, for good */
+  perCycle: boolean;
+  /** held now — for a per-cycle badge, held for the current cycle */
   earned: boolean;
-  /** set only when the badge was awarded as an `EmployeeBadge` row */
+  /** how many times it was earned; a badge earned even once can be pinned */
+  times: number;
+
   earnedAt: string | null;
   /** the live counter behind this badge, null when the badge is manual */
   current: number | null;
@@ -76,12 +82,14 @@ export type LiveCounters = {
   pathsAvailable: number;
 };
 
-export type AchievementsScreenData = {
+export type BadgesScreenData = {
   board: LeaderRow[];
   /** the viewer's own row, even when it falls outside the visible board */
   viewerRow: LeaderRow | null;
   /** the viewer's own streak, with the last seven days */
   viewerStreak: StreakState;
+  /** every reward along the streak, up to the next one after today */
+  track: Milestone[];
   certificates: CertificateCard[];
   myCertificateCount: number;
   /** own + direct reports', and only when the viewer may see the team at all */

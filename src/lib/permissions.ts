@@ -165,8 +165,8 @@ export const PERMISSION_CATALOGUE: PermissionMeta[] = [
   },
   {
     key: PERMISSIONS.MANAGE_REWARDS,
-    nameEn: "Manage rewards and achievements",
-    nameTh: "จัดการของรางวัลและความสำเร็จ",
+    nameEn: "Manage rewards and badges",
+    nameTh: "จัดการของรางวัลและเหรียญตรา",
     category: "administration",
     descEn: "Catalogue, stock, badges and redemptions.",
     descTh: "รายการของรางวัล สต๊อก เหรียญตรา และการแลกรับ",

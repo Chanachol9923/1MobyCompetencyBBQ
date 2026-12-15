@@ -45,8 +45,8 @@ export function ShortsGrid({ shorts }: { shorts: ShortCard[] }) {
           <p className="text-lg font-bold">{tt("Learn in a minute", "เรียนรู้ใน 1 นาที")}</p>
           <p className="mt-1 text-sm text-white/75">
             {tt(
-              `Short vertical videos — scroll for the next one. Each one you finish earns ${LMS_POINTS.short} points.`,
-              `วิดีโอแนวตั้งสั้น ๆ เลื่อนขึ้นเพื่อดูคลิปถัดไป ดูจบแต่ละคลิปรับ ${LMS_POINTS.short} คะแนน`,
+              `Short vertical videos — scroll for the next one.`,
+              `วิดีโอแนวตั้งสั้น ๆ เลื่อนขึ้นเพื่อดูคลิปถัดไป`,
             )}
           </p>
           <div className="mt-3 flex max-w-xs items-center gap-2 text-xs text-white/75">

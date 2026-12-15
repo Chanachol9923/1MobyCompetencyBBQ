@@ -1,0 +1,284 @@
+import "server-only";
+import { db } from "@/lib/db";
+import type { PinnedBadge } from "@/components/profile/BadgeMedal";
+import type { BadgeCard, BadgeSourceValue, LiveCounters } from "@/app/(app)/badges/types";
+import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone } from "@/lib/streak";
+import { getActiveCycle } from "@/server/competency";
+import { getFedDays } from "@/server/streaks";
+
+/**
+ * Badges: what each one asks for, how far a person is, and handing one over.
+ *
+ * A badge is either granted by an administrator (`manual`) or measured: its
+ * `source` names a counter and it is earned when the counter reaches `target`.
+ * A `perCycle` badge counts only what happened in the current assessment cycle
+ * and can be earned again in the next one; any other is earned once, for good.
+ *
+ * Getting a badge always goes through `awardBadge`, which writes the badge and
+ * its points together, so a badge can never be shown without having been paid.
+ */
+
+export type AwardedBadge = PinnedBadge & { points: number };
+
+const BADGE_SOURCES: BadgeSourceValue[] = [
+  "courses",
+  "certificates",
+  "assessments",
+  "paths",
+  "streak",
+  "manual",
+];
+
+const asSource = (value: string): BadgeSourceValue =>
+  (BADGE_SOURCES as string[]).includes(value) ? (value as BadgeSourceValue) : "manual";
+
+type Cycle = { id: string; key: string; startsAt: Date } | null;
+
+/** Which of a person's copies of a badge counts as holding it now. */
+export function holdsNow(
+  badge: { perCycle: boolean },
+  rows: { cycleKey: string; earnedAt: Date }[],
+  cycle: Cycle,
+) {
+  if (!badge.perCycle) return rows[0] ?? null;
+  if (!cycle) return null;
+  return (
+    rows.find((r) => r.cycleKey === cycle.key) ??
+    // earned this cycle, before an administrator made the badge a recurring one
+    rows.find((r) => r.cycleKey === "" && r.earnedAt >= cycle.startsAt) ??
+    null
+  );
+}
+
+/** Give a badge and its points, once. Null when the person already has it. */
+export async function awardBadge(
+  employeeId: string,
+  badge: AwardedBadge & { id: string },
+  cycleKey: string,
+): Promise<AwardedBadge | null> {
+  return db.$transaction(async (tx) => {
+    // the primary key decides a race; only the request that wrote the row pays
+    const made = await tx.employeeBadge.createMany({
+      data: [{ employeeId, badgeId: badge.id, cycleKey }],
+      skipDuplicates: true,
+    });
+    if (made.count === 0) return null;
+    if (badge.points > 0) {
+      await tx.pointLedger.create({
+        data: {
+          employeeId,
+          delta: badge.points,
+          reason: `Badge — ${badge.nameEn}`,
+          refType: "badge",
+          refId: badge.id,
+        },
+      });
+    }
+    const nameTh = badge.nameTh ?? badge.nameEn;
+    await tx.notification.create({
+      data: {
+        employeeId,
+        kind: "REWARD",
+        channel: "IN_APP",
+        titleEn: `You earned a badge — ${badge.nameEn}`,
+        titleTh: `คุณได้รับเหรียญตรา — ${nameTh}`,
+        bodyEn: `${badge.points ? `+${badge.points} points. ` : ""}You can pin it beside your name on the Badges page.`,
+        bodyTh: `${badge.points ? `+${badge.points} คะแนน ` : ""}นำไปแปะข้างชื่อได้ที่หน้าเหรียญตรา`,
+        href: "/badges#badges",
+      },
+    });
+    return {
+      key: badge.key,
+      nameEn: badge.nameEn,
+      nameTh: badge.nameTh,
+      tone: badge.tone,
+      points: badge.points,
+    };
+  });
+}
+
+/** Everything the measured badges count, over all time or since a moment. */
+async function countersFor(employeeId: string, cycle: Cycle) {
+  const since = cycle?.startsAt;
+  const selfDone = { subjectId: employeeId, mode: "SELF" as const, submittedAt: { not: null } };
+  const [
+    courses,
+    coursesNow,
+    certificates,
+    certificatesNow,
+    assessments,
+    assessmentsNow,
+    paths,
+    pathsNow,
+    fed,
+  ] = await Promise.all([
+    db.enrollment.count({ where: { employeeId, completedAt: { not: null } } }),
+    since ? db.enrollment.count({ where: { employeeId, completedAt: { gte: since } } }) : 0,
+    db.certificate.count({ where: { employeeId } }),
+    since ? db.certificate.count({ where: { employeeId, issuedAt: { gte: since } } }) : 0,
+    // the person's own self assessments — a review they wrote about someone
+    // else is not one
+    db.assessment.count({ where: selfDone }),
+    cycle ? db.assessment.count({ where: { ...selfDone, cycleId: cycle.id } }) : 0,
+    db.pathCompletion.count({ where: { employeeId } }),
+    since ? db.pathCompletion.count({ where: { employeeId, completedAt: { gte: since } } }) : 0,
+    getFedDays(employeeId),
+  ]);
+  const streak = streakFromDays(fed, dayNumber());
+  // days of the run that fall inside this cycle
+  const daysNow = since ? Math.max(0, Math.min(streak.days, dayNumber() - dateToDay(since) + 1)) : 0;
+  return {
+    streak,
+    ever: { courses, certificates, assessments, paths, streak: streak.days },
+    now: {
+      courses: coursesNow,
+      certificates: certificatesNow,
+      assessments: assessmentsNow,
+      paths: pathsNow,
+      streak: daysNow,
+    },
+  };
+}
+
+/**
+ * Hand over every measured badge this person has reached and does not hold,
+ * then say how they stand on all of them.
+ *
+ * Called after anything that moves a counter, and when the Badges page opens,
+ * which catches up on a badge an administrator has only just added.
+ */
+export async function settleBadges(employeeId: string): Promise<{
+  badges: BadgeCard[];
+  counters: LiveCounters;
+  track: Milestone[];
+  awarded: AwardedBadge[];
+}> {
+  const cycle = await getActiveCycle();
+  const [badges, held, person, counts, pathsAvailable] = await Promise.all([
+    db.badge.findMany({
+      where: { active: true },
+      orderBy: [{ points: "desc" }, { nameEn: "asc" }],
+      select: {
+        id: true,
+        key: true,
+        nameEn: true,
+        nameTh: true,
+        requirementEn: true,
+        requirementTh: true,
+        tone: true,
+        points: true,
+        source: true,
+        target: true,
+        perCycle: true,
+      },
+    }),
+    db.employeeBadge.findMany({
+      where: { employeeId },
+      orderBy: { earnedAt: "desc" },
+      select: { badgeId: true, earnedAt: true, cycleKey: true },
+    }),
+    db.employee.findUnique({ where: { id: employeeId }, select: { featuredBadgeId: true } }),
+    countersFor(employeeId, cycle),
+    db.learningPath.count({ where: { status: "PUBLISHED" } }),
+  ]);
+
+  const awarded: AwardedBadge[] = [];
+  const cards: BadgeCard[] = [];
+  for (const b of badges) {
+    const source = asSource(b.source);
+    const rows = held.filter((h) => h.badgeId === b.id);
+    const current =
+      source === "manual" ? null : b.perCycle ? counts.now[source] : counts.ever[source];
+    let mine = holdsNow(b, rows, cycle);
+    let times = rows.length;
+    if (!mine && current !== null && b.target !== null && current >= b.target && (cycle || !b.perCycle)) {
+      const given = await awardBadge(employeeId, b, b.perCycle ? cycle!.key : "");
+      if (given) awarded.push(given);
+      mine = { cycleKey: b.perCycle ? cycle!.key : "", earnedAt: new Date() };
+      times += 1;
+    }
+    cards.push({
+      id: b.id,
+      key: b.key,
+      nameEn: b.nameEn,
+      nameTh: b.nameTh,
+      requirementEn: b.requirementEn,
+      requirementTh: b.requirementTh,
+      tone: b.tone,
+      points: b.points,
+      source,
+      target: b.target,
+      perCycle: b.perCycle,
+      earned: mine !== null,
+      earnedAt: mine?.earnedAt.toISOString() ?? null,
+      times,
+      pinned: b.id === person?.featuredBadgeId,
+      current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
+    });
+  }
+
+  // what can be pinned leads, then what is closest to being earned
+  const share = (b: BadgeCard) => (b.current !== null && b.target ? b.current / b.target : -1);
+  cards.sort(
+    (a, b) =>
+      Number(b.earned) - Number(a.earned) ||
+      Number(b.times > 0) - Number(a.times > 0) ||
+      share(b) - share(a) ||
+      (a.target ?? 0) - (b.target ?? 0),
+  );
+
+  return {
+    badges: cards,
+    counters: {
+      coursesCompleted: counts.ever.courses,
+      certificatesEarned: counts.ever.certificates,
+      assessmentsSubmitted: counts.ever.assessments,
+      pathsFinished: counts.ever.paths,
+      pathsAvailable,
+    },
+    track: streakTrack(counts.streak.days, cards),
+    awarded,
+  };
+}
+
+/** Whether the person meets a measured badge's condition right now. */
+export async function hasReached(
+  employeeId: string,
+  badge: { source: string; target: number | null; perCycle: boolean },
+) {
+  const source = asSource(badge.source);
+  if (source === "manual" || badge.target === null) return false;
+  const counts = await countersFor(employeeId, await getActiveCycle());
+  return (badge.perCycle ? counts.now : counts.ever)[source] >= badge.target;
+}
+
+/** `settleBadges` for the end of another action, which it must never fail. */
+export async function settleBadgesQuietly(employeeId: string): Promise<AwardedBadge[]> {
+  try {
+    return (await settleBadges(employeeId)).awarded;
+  } catch (err) {
+    console.error("badge award failed", err);
+    return [];
+  }
+}
+
+/** The point milestones and the streak badges as one line of stops. */
+function streakTrack(days: number, cards: BadgeCard[]): Milestone[] {
+  const stops: Milestone[] = pointMilestones(days).map((m) => ({
+    ...m,
+    badge: null,
+    done: days >= m.day,
+  }));
+  for (const b of cards) {
+    if (b.source !== "streak" || b.target === null) continue;
+    stops.push({
+      // a badge counted per cycle is reached that many days into the cycle,
+      // which for a run that began before it is later than day `target`
+      day: b.earned ? b.target : days + (b.target - (b.current ?? 0)),
+      points: b.earned && days < b.target ? 0 : b.points,
+      badge: { key: b.key, nameEn: b.nameEn, nameTh: b.nameTh, tone: b.tone },
+      done: b.earned,
+    });
+  }
+  return stops.sort((a, b) => a.day - b.day);
+}

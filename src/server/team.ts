@@ -528,7 +528,7 @@ export async function getTeamLearning(
 
 /* ----------------------------------------------------------------- points */
 
-/** Points balance and badge count for the dashboard's achievements card. */
+/** Points balance and badge count for the dashboard's badges card. */
 export async function getEngagement(employeeId: string) {
   const [points, badges] = await Promise.all([
     db.pointLedger.aggregate({

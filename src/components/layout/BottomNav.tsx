@@ -38,7 +38,7 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   "/team-profile": Users,
   "/idp": Target,
   "/lms": BookOpen,
-  "/achievements": Award,
+  "/badges": Award,
   "/assessment": ClipboardCheck,
   "/reward": Gift,
   "/reports": BarChart3,
@@ -46,7 +46,7 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   "/admin/lms": BookOpen,
   "/admin/employee": Users,
   "/admin/assessment": ClipboardCheck,
-  "/admin/achievements": Award,
+  "/admin/badges": Award,
   "/admin/reward": Gift,
   "/admin/audit": ScrollText,
   "/admin/problems": LifeBuoy,
@@ -87,9 +87,9 @@ export function BottomNav() {
         return tt("Reward", "รางวัล");
       case "/announcements":
         return tt("News", "ประกาศ");
-      case "/achievements":
-      case "/admin/achievements":
-        return tt("Awards", "ความสำเร็จ");
+      case "/badges":
+      case "/admin/badges":
+        return tt("Badges", "เหรียญตรา");
       case "/reports":
         return tt("Reports", "รายงาน");
       case "/admin/users":
@@ -150,7 +150,7 @@ export function BottomNav() {
                     strokeWidth={active ? 2.4 : 2}
                     className={cn("relative transition-transform duration-300", active && "-translate-y-px")}
                   />
-                  {tab.href === "/achievements" || tab.href === "/admin/achievements" ? (
+                  {tab.href === "/badges" || tab.href === "/admin/badges" ? (
                     <StreakNavBadge onDark={false} className="absolute -right-1.5 -top-1.5" />
                   ) : null}
                 </span>

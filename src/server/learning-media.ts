@@ -134,41 +134,31 @@ export async function getShortsFeed(): Promise<{ shorts: ShortCard[] }> {
 
 const progressSchema = z.object({ shortId: z.string().min(1).max(64), completed: z.boolean() });
 
-/** Seen, and — once — watched to the end, which pays a few points. */
+/** Seen, and watched to the end. Shorts earn no points. */
 export async function recordShortProgress(
   input: z.input<typeof progressSchema>,
-): Promise<{ points: number }> {
+): Promise<void> {
   const viewer = await assertEmployee();
   const parsed = progressSchema.safeParse(input);
-  if (!parsed.success) return { points: 0 };
+  if (!parsed.success) return;
   const { shortId, completed } = parsed.data;
   const short = await db.shortVideo.findFirst({
     where: { id: shortId, status: "PUBLISHED" },
     select: { id: true },
   });
-  if (!short) return { points: 0 };
+  if (!short) return;
 
   await db.shortView.upsert({
     where: { shortId_employeeId: { shortId, employeeId: viewer.employeeId } },
     create: { shortId, employeeId: viewer.employeeId },
     update: {},
   });
-  if (!completed) return { points: 0 };
+  if (!completed) return;
 
-  const claimed = await db.shortView.updateMany({
+  await db.shortView.updateMany({
     where: { shortId, employeeId: viewer.employeeId, completedAt: null },
     data: { completedAt: new Date() },
   });
-  if (claimed.count === 0) return { points: 0 };
-  const points = await awardOnce(
-    viewer.employeeId,
-    POINT_REF.short,
-    shortId,
-    LMS_POINTS.short,
-    POINT_REASON.short,
-  );
-  revalidatePath("/reward");
-  return { points };
 }
 
 const likeSchema = z.object({ shortId: z.string().min(1).max(64), liked: z.boolean() });

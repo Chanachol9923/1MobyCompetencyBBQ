@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
       "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
     ],
   },
+  // the page was called Achievements until December 2026; notifications already
+  // sent, and bookmarks, still point there
+  redirects: async () => [
+    { source: "/achievements", destination: "/badges", permanent: true },
+    { source: "/admin/achievements", destination: "/admin/badges", permanent: true },
+  ],
   experimental: {
     // Keep pages the browser has just shown for a short while, so going back
     // to one is instant instead of another round trip. Every server action

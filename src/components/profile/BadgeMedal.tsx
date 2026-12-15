@@ -3,6 +3,9 @@
 import {
   Award,
   Crown,
+  Flame,
+  FlameKindling,
+  Gem,
   GraduationCap,
   HeartHandshake,
   Lightbulb,
@@ -10,6 +13,7 @@ import {
   Puzzle,
   Route,
   Star,
+  Sun,
   Trophy,
   Users,
   Zap,
@@ -37,32 +41,17 @@ const ICONS: Record<string, typeof Trophy> = {
   certified: Award,
   "path-finisher": Route,
   "self-aware": Star,
+  "streak-7": Flame,
+  "streak-30": FlameKindling,
+  "streak-100": Gem,
+  "streak-365": Sun,
 };
 
 /** One picture per badge, the same on every screen. */
 export const badgeIcon = (key: string) => ICONS[key] ?? Medal;
 
-/**
- * The seeded badges carry pale tones, and six of them plain grey, on which a
- * white icon disappears at medal size. Those get their own deep colours here; a
- * badge an administrator made keeps the tone it was given.
- */
-const TONES: Record<string, string> = {
-  "code-master": "from-[#2f6bff] to-[#e0772a]",
-  "speed-demon": "from-[#f59300] to-[#e8410f]",
-  "team-player": "from-[#1f8fff] to-[#0052cc]",
-  "learning-champion": "from-[#00a35a] to-[#006bff]",
-  mentor: "from-[#e8487f] to-[#a82a6b]",
-  "innovation-leader": "from-[#e09400] to-[#b86a00]",
-  "problem-solver": "from-[#0a9aa8] to-[#0b5f8a]",
-  architect: "from-[#7a5af8] to-[#4a2fc0]",
-  certified: "from-[#0b1b3f] to-[#006bff]",
-  "path-finisher": "from-[#00a814] to-[#057a3c]",
-  "self-aware": "from-[#8a4fe0] to-[#e0559b]",
-};
-
-export const badgeTone = (badge: { key: string; tone: string | null }) =>
-  TONES[badge.key] ?? badge.tone ?? "from-brand to-brand-dark";
+export const badgeTone = (badge: { tone: string | null }) =>
+  badge.tone ?? "from-brand to-brand-dark";
 
 /** A pinned badge as a small round medal. Its name shows on hover. */
 export function BadgeMedal({

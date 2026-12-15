@@ -5,34 +5,43 @@ import { StreakFlame } from "@/components/streak/StreakFlame";
 import { cn } from "@/lib/utils";
 
 /**
- * The streak beside "Achievements" in the menu. It is also where the daily
- * flame flies to (`data-streak-target`), so it is always in the layout, even
- * before there is a number to show.
+ * The streak beside "Badges" in the menu: a bare flame and the number of days,
+ * with nothing drawn behind them. It is also where the daily flame flies to
+ * (`data-streak-target`), so it is always in the layout, even before there is
+ * a number to show. The flame is taller than the line on purpose and hangs out
+ * of it, so the menu row keeps its height.
  */
 export function StreakNavBadge({ className, onDark = true }: { className?: string; onDark?: boolean }) {
   const { days, phase, landed, bump } = useStreakBadge();
   const show = landed && days > 0;
   const icy = phase === "frozen" || phase === "thawing";
+  const lit = phase === "lit";
   return (
     <span
       data-streak-target
-      className={cn("inline-flex h-5 min-w-5 items-center justify-center", className)}
+      className={cn("inline-flex min-w-5 items-center justify-center", onDark ? "h-0 align-middle" : "h-5", className)}
       aria-label={show ? `streak ${days}` : undefined}
     >
       {show ? (
-        <span
-          key={bump}
-          className={cn(
-            "animate-streak-land inline-flex items-center gap-0.5 rounded-full px-1.5 text-[11px] font-bold leading-5 tabular-nums",
-            icy
-              ? onDark ? "bg-white/95 text-[#2b8fd9]" : "bg-[#e6f6ff] text-[#2b8fd9]"
-              : phase === "lit"
-                ? onDark ? "bg-white/95 text-[#ff5a00]" : "bg-[#fff1e3] text-[#ff5a00]"
-                : onDark ? "bg-white/70 text-muted" : "bg-surface text-muted",
-          )}
-        >
-          <StreakFlame size={9} look={phase === "lit" ? "fire" : icy ? "ice" : "ember"} alive={false} />
-          {days}
+        <span key={bump} className="animate-streak-land inline-flex items-center gap-1">
+          <StreakFlame
+            size={onDark ? 30 : 22}
+            look={lit ? "fire" : icy ? "ice" : "ember"}
+            alive={lit}
+            bare
+            className={cn("shrink-0", onDark ? "-my-3" : "-my-2")}
+          />
+          <span
+            className={cn(
+              "font-extrabold leading-none tabular-nums",
+              onDark ? "text-lg" : "text-xs",
+              onDark
+                ? lit ? "text-[#ffc24d]" : icy ? "text-[#c9f0ff]" : "text-white/70"
+                : lit ? "text-[#e84a00]" : icy ? "text-[#2b8fd9]" : "text-muted",
+            )}
+          >
+            {days}
+          </span>
         </span>
       ) : null}
     </span>

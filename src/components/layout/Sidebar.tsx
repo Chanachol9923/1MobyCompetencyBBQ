@@ -241,8 +241,8 @@ function NavList({
             >
               {drawer && Icon ? <Icon size={18} className="shrink-0 text-white/85" /> : null}
               {t(item.labelKey)}
-              {item.href === "/achievements" || item.href === "/admin/achievements" ? (
-                <StreakNavBadge className="ml-2 align-[-3px]" />
+              {item.href === "/badges" || item.href === "/admin/badges" ? (
+                <StreakNavBadge className="ml-4" />
               ) : null}
               {item.href === "/admin/problems" && openProblems > 0 ? (
                 <span

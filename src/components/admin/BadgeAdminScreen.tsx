@@ -4,9 +4,12 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   Award,
   Crown,
+  Flame,
+  Infinity as InfinityIcon,
   Medal,
   Pencil,
   Plus,
+  Repeat,
   Route,
   Star,
   Trash2,
@@ -56,6 +59,7 @@ const BADGE_ICON: Record<string, typeof Trophy> = {
   certificates: Award,
   assessments: Medal,
   paths: Route,
+  streak: Flame,
   manual: Crown,
 };
 
@@ -65,16 +69,22 @@ const SOURCES = [
   { value: "certificates", en: "Certificates earned", th: "จำนวนใบรับรองที่ได้รับ" },
   { value: "assessments", en: "Self assessments submitted", th: "จำนวนการประเมินตนเองที่ส่ง" },
   { value: "paths", en: "Learning paths finished", th: "จำนวนเส้นทางการเรียนรู้ที่จบ" },
+  { value: "streak", en: "Days in a row on the learning streak", th: "จำนวนวันที่เติมไฟต่อเนื่อง" },
 ] as const;
 
 type SourceKey = (typeof SOURCES)[number]["value"];
 
 const TONES = [
-  { value: "from-[#8fc0ff] to-[#ffd9a8]", en: "Sunrise", th: "อรุณ" },
-  { value: "from-[#7aa7ff] to-[#f0b27a]", en: "Amber", th: "อำพัน" },
-  { value: "from-[#5b9bff] to-[#9ad0ff]", en: "Sky", th: "ฟ้า" },
-  { value: "from-[#6fb1ff] to-[#c9e2ff]", en: "Ice", th: "น้ำแข็ง" },
-  { value: "from-[#e6e6e6] to-[#f2f2f2]", en: "Slate", th: "เทา" },
+  { value: "from-[#2f6bff] to-[#0052cc]", en: "Blue", th: "น้ำเงิน" },
+  { value: "from-[#00a35a] to-[#006bff]", en: "Sea", th: "ทะเล" },
+  { value: "from-[#00a814] to-[#057a3c]", en: "Green", th: "เขียว" },
+  { value: "from-[#e09400] to-[#b86a00]", en: "Gold", th: "ทอง" },
+  { value: "from-[#f59300] to-[#e8410f]", en: "Orange", th: "ส้ม" },
+  { value: "from-[#ff7a1a] to-[#d81f4a]", en: "Flame", th: "เปลวไฟ" },
+  { value: "from-[#e8487f] to-[#a82a6b]", en: "Pink", th: "ชมพู" },
+  { value: "from-[#7a5af8] to-[#4a2fc0]", en: "Violet", th: "ม่วง" },
+  { value: "from-[#0a9aa8] to-[#0b5f8a]", en: "Teal", th: "เขียวน้ำทะเล" },
+  { value: "from-[#0b1b3f] to-[#006bff]", en: "Night", th: "ราตรี" },
 ] as const;
 
 type Draft = {
@@ -86,6 +96,7 @@ type Draft = {
   source: SourceKey;
   target: string;
   tone: string;
+  perCycle: boolean;
 };
 
 const emptyDraft = (): Draft => ({
@@ -93,10 +104,11 @@ const emptyDraft = (): Draft => ({
   nameTh: "",
   requirementEn: "",
   requirementTh: "",
-  points: "100",
+  points: "50",
   source: "manual",
   target: "1",
   tone: TONES[0].value,
+  perCycle: false,
 });
 
 /**
@@ -120,7 +132,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   const [confirmDelete, setConfirmDelete] = useState<AdminBadgeRow | null>(null);
   const [busy, startTransition] = useTransition();
 
-  const { badges, employees, counts } = data;
+  const { badges, employees, counts, cycleKey } = data;
 
   const name = (b: { nameEn: string; nameTh: string | null }) =>
     lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn;
@@ -146,9 +158,13 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   const grantable = useMemo(() => {
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
     if (!holdersRow) return [...employees].sort(byName);
-    const taken = new Set(holdersRow.holders.map((h) => h.employeeId));
+    const taken = new Set(
+      holdersRow.holders
+        .filter((h) => !holdersRow.perCycle || h.cycleKey === cycleKey)
+        .map((h) => h.employeeId),
+    );
     return employees.filter((e) => !taken.has(e.id)).sort(byName);
-  }, [employees, holdersRow]);
+  }, [employees, holdersRow, cycleKey]);
 
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => setResult(await fn()));
@@ -194,6 +210,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
         "manual") as SourceKey,
       target: String(b.target ?? 1),
       tone: b.tone ?? TONES[0].value,
+      perCycle: b.perCycle,
     });
     setEditing(b);
     setOpen(true);
@@ -209,6 +226,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
       tone: draft.tone,
       source: draft.source,
       target: draft.source === "manual" ? undefined : draft.target,
+      perCycle: draft.perCycle,
     };
     const target = editing;
     runForm(() =>
@@ -224,7 +242,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
       <PageHeading
-        title={tt("Manage achievements", "จัดการความสำเร็จ")}
+        title={tt("Manage badges", "จัดการเหรียญตรา")}
         subtitle={tt(
           "Badges, what earns them, and who holds each one.",
           "เหรียญตรา เงื่อนไขการได้รับ และรายชื่อผู้ถือครอง",
@@ -257,7 +275,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h3 className="text-2xl font-bold text-ink">
-              {tt("All achievements", "ความสำเร็จทั้งหมด")}
+              {tt("All badges", "เหรียญตราทั้งหมด")}
             </h3>
             <p className="mt-0.5 text-xs text-muted">
               {tt(
@@ -270,12 +288,12 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder={tt("Search achievements...", "ค้นหาความสำเร็จ...")}
+              placeholder={tt("Search badges...", "ค้นหาเหรียญตรา...")}
               className="w-full sm:w-56"
             />
             <Button size="sm" onClick={openAdd}>
               <Plus size={15} />
-              {tt("Add achievement", "เพิ่มความสำเร็จ")}
+              {tt("Add badge", "เพิ่มเหรียญตรา")}
             </Button>
           </div>
         </div>
@@ -311,7 +329,17 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
                   </Pill>
                 </div>
 
-                <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[11px] leading-relaxed text-muted">
+                <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                  {b.perCycle ? (
+                    <Repeat size={13} className="text-brand" />
+                  ) : (
+                    <InfinityIcon size={14} className="text-muted" />
+                  )}
+                  {b.perCycle
+                    ? tt("Earned again every cycle", "รับใหม่ได้ทุกรอบ")
+                    : tt("Earned once, kept for good", "ได้ครั้งเดียว เก็บถาวร")}
+                </p>
+                <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-[11px] leading-relaxed text-muted">
                   {b.source === "manual"
                     ? tt(
                         "Granted by an administrator.",
@@ -387,8 +415,8 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
         onClose={() => setOpen(false)}
         title={
           editing
-            ? tt("Edit achievement", "แก้ไขความสำเร็จ")
-            : tt("Add achievement", "เพิ่มความสำเร็จ")
+            ? tt("Edit badge", "แก้ไขเหรียญตรา")
+            : tt("Add badge", "เพิ่มเหรียญตรา")
         }
         width="max-w-2xl"
         footer={
@@ -410,11 +438,61 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
             {formError}
           </p>
         ) : null}
+        <fieldset className="mb-5">
+          <legend className="mb-1.5 text-xs font-medium text-ink">
+            {tt("How long it lasts", "ได้แล้วอยู่นานแค่ไหน")}
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                {
+                  on: false,
+                  icon: InfinityIcon,
+                  title: tt("Permanent", "ถาวร"),
+                  hint: tt("Earned once and kept for good.", "ได้ครั้งเดียว เก็บไว้ตลอด"),
+                },
+                {
+                  on: true,
+                  icon: Repeat,
+                  title: tt("Every cycle", "ทุกรอบการประเมิน"),
+                  hint: tt(
+                    "Starts over each assessment cycle and pays its points again.",
+                    "เริ่มนับใหม่ทุกรอบการประเมิน และได้คะแนนอีกครั้ง",
+                  ),
+                },
+              ] as const
+            ).map((o) => {
+              const picked = draft.perCycle === o.on;
+              return (
+                <label
+                  key={String(o.on)}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
+                    picked ? "border-brand bg-brand-tint/40" : "border-line hover:border-brand/40",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="badge-recurrence"
+                    className="sr-only"
+                    checked={picked}
+                    onChange={() => set("perCycle", o.on)}
+                  />
+                  <o.icon size={18} className={cn("mt-0.5 shrink-0", picked ? "text-brand" : "text-muted")} />
+                  <span>
+                    <span className="block text-sm font-bold text-ink">{o.title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">{o.hint}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
             <Input
               value={draft.nameEn}
-              placeholder={tt("Achievement name", "ชื่อความสำเร็จ")}
+              placeholder={tt("Badge name", "ชื่อเหรียญตรา")}
               onChange={(e) => set("nameEn", e.target.value)}
             />
           </Field>
@@ -482,6 +560,10 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
           </Field>
           <Field label={tt("Colour", "สี")}>
             <Select value={draft.tone} onChange={(e) => set("tone", e.target.value)}>
+              {/* a colour from before this list, kept until another is picked */}
+              {TONES.some((x) => x.value === draft.tone) ? null : (
+                <option value={draft.tone}>{tt("Current colour", "สีปัจจุบัน")}</option>
+              )}
               {TONES.map((tone) => (
                 <option key={tone.value} value={tone.value}>
                   {tt(tone.en, tone.th)}
@@ -557,7 +639,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
               <ul className="divide-y divide-line/60">
                 {holdersRow.holders.map((h) => (
                   <li
-                    key={h.employeeId}
+                    key={`${h.employeeId}:${h.cycleKey}`}
                     className="flex items-center gap-3 py-2.5 text-sm"
                   >
                     <span className="min-w-0 flex-1">
@@ -566,6 +648,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
                       </span>
                       <span className="block text-[11px] text-muted">
                         {h.employeeCode} · {formatDateTime(h.earnedAt)}
+                        {h.cycleKey ? ` · ${tt("cycle", "รอบ")} ${h.cycleKey}` : ""}
                       </span>
                     </span>
                     <IconAction
@@ -602,7 +685,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
       <Modal
         open={Boolean(confirmDelete)}
         onClose={() => setConfirmDelete(null)}
-        title={tt("Delete achievement", "ลบความสำเร็จ")}
+        title={tt("Delete badge", "ลบเหรียญตรา")}
         width="max-w-md"
         footer={
           <>

@@ -263,9 +263,9 @@ export function DashboardView({
 
         {/* ------------------------------------------------------- bottom grid */}
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
-          {/* achievements */}
+          {/* badges */}
           <section className="flex min-w-0 flex-col">
-            <h2 className="mb-4 text-lg text-ink">{t("nav.achievements")}</h2>
+            <h2 className="mb-4 text-lg text-ink">{t("nav.badges")}</h2>
             <Card className="flex flex-1 items-center p-5">
               {badges.length ? (
                 <div className="grid w-full grid-cols-2 gap-5">
@@ -290,7 +290,7 @@ export function DashboardView({
             </Card>
             <Button
               className="mt-4 min-h-12 w-full py-3 text-base font-bold"
-              onClick={() => router.push("/achievements")}
+              onClick={() => router.push("/badges")}
             >
               {t("action.viewMore")}
             </Button>
@@ -378,7 +378,7 @@ function PinnedBadgeChip() {
   const badge = viewer.featuredBadge;
   return (
     <Link
-      href="/achievements#badges"
+      href="/badges#badges"
       className={cn(
         "mt-2 inline-flex max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-xs font-semibold text-white transition-colors focus-visible:outline-white",
         badge

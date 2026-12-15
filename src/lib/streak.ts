@@ -53,6 +53,8 @@ export type StreakState = {
   lost: number;
   /** the last seven days, oldest first, today last */
   week: WeekDay[];
+  /** the day number the current run began on; null when there is none */
+  startDay: number | null;
 };
 
 export const EMPTY_STREAK: StreakState = {
@@ -62,6 +64,7 @@ export const EMPTY_STREAK: StreakState = {
   missed: 0,
   lost: 0,
   week: ["empty", "empty", "empty", "empty", "empty", "empty", "empty"],
+  startDay: null,
 };
 
 export function streakFromDays(fed: Iterable<number>, today = dayNumber()): StreakState {
@@ -106,7 +109,7 @@ export function streakFromDays(fed: Iterable<number>, today = dayNumber()): Stre
     if (fedSet.has(d)) return "fire";
     return alive && d >= start && d < today ? "ice" : "empty";
   });
-  const base = { days: run, lost: 0, week };
+  const base = { days: run, lost: 0, week, startDay: start };
 
   if (gapNow < 0) {
     return need > 0
@@ -122,7 +125,7 @@ export function streakFromDays(fed: Iterable<number>, today = dayNumber()): Stre
     // what the ice will ask for on return: what is left plus the new gap
     return { ...base, phase: "frozen", thaw: { need: Math.min(FREEZE_DAYS, need - done + gapNow), done: 0 }, missed: gapNow };
   }
-  return { phase: "none", days: 0, thaw: null, missed: 0, lost: run, week };
+  return { phase: "none", days: 0, thaw: null, missed: 0, lost: run, week, startDay: null };
 }
 
 /**
@@ -146,4 +149,54 @@ export function checkInKind(before: StreakState, after: StreakState): CheckInKin
   if (before.phase === "frozen") return after.phase === "thawing" ? "thaw-step" : "thaw";
   if (before.phase === "none") return before.lost > 0 ? "stone" : "first";
   return "continue";
+}
+
+/* --------------------------------------------------------------- rewards */
+
+/** Every day the fire is fed. */
+export const STREAK_DAY_POINTS = 1;
+
+/**
+ * The point rewards along a run. Badges sit between them (7, 30, 100 and 365
+ * days): those are rows an administrator owns, `Badge.source = "streak"`. They
+ * come close together at first and then further apart, each worth more.
+ */
+const POINT_MILESTONES: [day: number, points: number][] = [
+  [3, 5],
+  [14, 30],
+  [60, 80],
+  [180, 150],
+];
+/** Past the first year there is one every hundred days, for as long as it burns. */
+const LONG_RUN = { from: 500, every: 100, points: 100 };
+
+/** The point milestones up to a day, always including the next one after it. */
+export function pointMilestones(days: number): { day: number; points: number }[] {
+  const out = POINT_MILESTONES.map(([day, points]) => ({ day, points }));
+  for (let day = LONG_RUN.from; ; day += LONG_RUN.every) {
+    out.push({ day, points: LONG_RUN.points });
+    if (day > days) return out;
+  }
+}
+
+/** One stop on the streak track. */
+export type Milestone = {
+  day: number;
+  /** what it pays; 0 for a badge already held, which pays only once */
+  points: number;
+  badge: { key: string; nameEn: string; nameTh: string | null; tone: string | null } | null;
+  /** passed in this run, or a badge already in the collection */
+  done: boolean;
+};
+
+/** What feeding the fire today paid. */
+export type StreakPrize = {
+  dayPoints: number;
+  milestones: { day: number; points: number }[];
+  next: { left: number; points: number; badge: Milestone["badge"] } | null;
+};
+
+export function nextMilestone(track: Milestone[], days: number): StreakPrize["next"] {
+  const m = track.find((x) => !x.done && x.day > days);
+  return m ? { left: m.day - days, points: m.points, badge: m.badge } : null;
 }

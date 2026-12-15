@@ -59,26 +59,30 @@ export const categoryDictKey = (c: CourseCategory) =>
 /** Pass mark for the post-test, in percent. */
 export const PASS_MARK = 70;
 
-/** Points the LMS flows award, written to the ledger once each. */
+/**
+ * Points the LMS flows award, written to the ledger once each. A course of
+ * three chapters is worth 55: the chapters, the pre-test and the post-test.
+ * Shorts earn nothing — they are for browsing, not for scrolling after points.
+ */
 export const LMS_POINTS = {
-  /** finishing every chapter of a course */
-  course: 50,
+  /** finishing one chapter of a course */
+  chapter: 10,
+  /** taking the pre-test, whatever the score */
+  preTest: 5,
   /** passing the post-test, awarded with the certificate */
-  postTest: 40,
-  /** watching a short to the end */
-  short: 5,
+  postTest: 20,
   /** reading a document to the last page */
-  document: 20,
+  document: 10,
   /** a development goal in the IDP reaching 100%, once per goal */
-  idpGoal: 40,
+  idpGoal: 20,
 } as const;
 
 /** Reasons written on the point ledger, so an award can be recognised again. */
 export const POINT_REASON = {
-  course: "Completed a course",
+  chapter: "Completed a course chapter",
+  preTest: "Took a course pre-test",
   postTest: "Passed a course post-test",
   path: "Completed a learning path",
-  short: "Watched a short",
   document: "Read a document",
   idpGoal: "Completed a development goal",
 } as const;
@@ -87,15 +91,15 @@ export const POINT_REASON = {
  * `refType` values on the ledger, which is how a double award is prevented.
  *
  * The convention is the model the award came from — `/assessment` writes
- * `refType: "Assessment"` against the assessment id, so finishing a course
- * writes `"Course"` against the course id. The post-test rides on the same
- * course id, so it gets a type of its own rather than colliding with it.
+ * `refType: "Assessment"` against the assessment id (until its badge took over
+ * paying), so finishing a chapter writes `"Chapter"` against the chapter id. The
+ * two tests share a course id, so each has a type of its own.
  */
 export const POINT_REF = {
-  course: "Course",
+  chapter: "Chapter",
+  preTest: "PreTest",
   postTest: "CourseCertificate",
   path: "LearningPath",
-  short: "Short",
   document: "Document",
   idpGoal: "IdpGoal",
 } as const;

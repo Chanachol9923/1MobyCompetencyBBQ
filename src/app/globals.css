@@ -552,11 +552,61 @@ video::cue {
 }
 /* the podium's big title rolls up into place each time the ranking changes */
 @keyframes podium-title {
-  from { opacity: 0; transform: translateY(70%); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(70%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes podium-title-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-70%); opacity: 0; }
 }
 .animate-podium-title {
-  animation: podium-title 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: podium-title 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-podium-title-out {
+  animation: podium-title-out 0.24s ease-in both;
+}
+/* whoever stood there lifts off as the next one steps up; the pedestal stays */
+@keyframes podium-person {
+  from { transform: translateY(18px) scale(0.94); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes podium-person-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-14px) scale(0.96); opacity: 0; }
+}
+.animate-podium-person {
+  animation: podium-person 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-podium-person-out {
+  animation: podium-person-out 0.22s ease-in both;
+}
+/* one pass of light over first place each time the ranking changes */
+@keyframes podium-sheen {
+  from { transform: translateX(-160%) skewX(-18deg); }
+  to { transform: translateX(420%) skewX(-18deg); }
+}
+.animate-podium-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.38), transparent);
+  animation: podium-sheen 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.35s both;
+}
+
+/* the streak's road of milestones: each stretch fills after the one before */
+@keyframes track-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(var(--fill)); }
+}
+.animate-track-fill {
+  animation: track-fill 0.45s cubic-bezier(0.3, 0, 0.3, 1) var(--delay, 0s) both;
+}
+@keyframes track-next {
+  0%, 100% { box-shadow: 0 0 0 4px #fbfbfc, 0 0 0 4px rgb(255 138 31 / 0.5); }
+  55% { box-shadow: 0 0 0 4px #fbfbfc, 0 0 0 12px rgb(255 138 31 / 0); }
+}
+.animate-track-next {
+  animation: track-next 2.2s ease-out infinite;
 }
 @keyframes podium-timer {
   from { transform: scaleX(0); }

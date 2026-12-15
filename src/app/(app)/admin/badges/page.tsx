@@ -4,11 +4,11 @@ import { requirePermission } from "@/server/session";
 import { getBadgeAdminData } from "@/server/admin-content";
 import { BadgeAdminScreen } from "@/components/admin/BadgeAdminScreen";
 
-export const metadata: Metadata = { title: "Achievements Management" };
+export const metadata: Metadata = { title: "Manage badges" };
 
 export const dynamic = "force-dynamic";
 
-export default async function ManageAchievementsPage() {
+export default async function ManageBadgesPage() {
   await requirePermission(PERMISSIONS.MANAGE_REWARDS);
   const data = await getBadgeAdminData();
   return <BadgeAdminScreen data={data} />;

@@ -18,7 +18,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { LMS_POINTS, pick } from "@/components/learning/model";
+import { pick } from "@/components/learning/model";
 import type { ShortCard } from "@/components/learning/media-types";
 import { recordShortProgress, setShortLike } from "@/server/learning-media";
 import { IconSwap } from "@/components/ui";
@@ -210,7 +210,6 @@ function Slide({
   const [liked, setLiked] = useState(short.liked);
   const [likes, setLikes] = useState(short.likes);
   const [completed, setCompleted] = useState(short.completed);
-  const [earned, setEarned] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const seen = useRef(false);
   const reported = useRef(short.completed);
@@ -261,12 +260,6 @@ function Slide({
       reported.current = true;
       setCompleted(true);
       recordShortProgress({ shortId: short.id, completed: true })
-        .then((r) => {
-          if (r.points) {
-            setEarned(r.points);
-            window.setTimeout(() => setEarned(0), 2600);
-          }
-        })
         .catch(() => {
           reported.current = false;
         });
@@ -346,13 +339,6 @@ function Slide({
           </button>
         ) : null}
 
-        {/* points for finishing */}
-        {earned ? (
-          <div className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 animate-[toast-in_.25s_ease-out] rounded-full bg-amber px-4 py-2 text-sm font-bold text-white shadow-lg">
-            +{earned} {tt("points", "คะแนน")}
-          </div>
-        ) : null}
-
         {/* shade so the text stays legible on a bright frame */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
@@ -368,11 +354,7 @@ function Slide({
               <span className="inline-flex items-center gap-1 rounded-full bg-success/80 px-2.5 py-1 text-[11px] font-medium">
                 <CheckCircle2 size={12} /> {tt("Watched", "ดูแล้ว")}
               </span>
-            ) : (
-              <span className="rounded-full bg-amber/85 px-2.5 py-1 text-[11px] font-medium">
-                +{LMS_POINTS.short} {tt("points", "คะแนน")}
-              </span>
-            )}
+            ) : null}
           </div>
           <h2 className="text-base font-bold leading-snug drop-shadow">{title}</h2>
           {caption ? (

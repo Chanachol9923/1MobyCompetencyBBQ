@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { settleBadgesQuietly, type AwardedBadge } from "@/server/badges";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getActiveCycle } from "@/server/competency";
 import { syncCourseAssignments } from "@/server/course-assignment";
@@ -198,13 +199,9 @@ const submitSchema = z.object({
   targetId: z.string().min(1),
 });
 
-/** +30 points for finishing a self assessment, once per assessment. */
-const SELF_ASSESSMENT_POINTS = 30;
-const SELF_ASSESSMENT_REASON = "Completed self assessment";
-
 export async function submitAssessmentAction(
   input: z.infer<typeof submitSchema>,
-): Promise<ActionResult<{ pointsAwarded: number }>> {
+): Promise<ActionResult<{ badges: AwardedBadge[] }>> {
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const { mode, targetId } = parsed.data;
@@ -259,31 +256,12 @@ export async function submitAssessmentAction(
     select: { name: true },
   });
 
-  let pointsAwarded = 0;
+  // a self assessment pays through its badge, once per cycle: reopening and
+  // submitting again finds the badge already there
+  let badges: AwardedBadge[] = [];
 
   if (mode === "self") {
-    // reopening and resubmitting must not pay twice — the ledger is append-only
-    // and carries the assessment it came from, so the check is exact
-    const already = await db.pointLedger.findFirst({
-      where: {
-        employeeId: who.subjectId,
-        refType: "Assessment",
-        refId: assessment.id,
-      },
-      select: { id: true },
-    });
-    if (!already) {
-      await db.pointLedger.create({
-        data: {
-          employeeId: who.subjectId,
-          delta: SELF_ASSESSMENT_POINTS,
-          reason: SELF_ASSESSMENT_REASON,
-          refType: "Assessment",
-          refId: assessment.id,
-        },
-      });
-      pointsAwarded = SELF_ASSESSMENT_POINTS;
-    }
+    badges = await settleBadgesQuietly(who.subjectId);
   } else {
     await db.notification.create({
       data: {
@@ -312,7 +290,7 @@ export async function submitAssessmentAction(
   });
 
   revalidateResultViews(mode, targetId);
-  return { ok: true, pointsAwarded };
+  return { ok: true, badges };
 }
 
 /* ----------------------------------------------------------------- reopen */

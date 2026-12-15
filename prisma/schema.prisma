@@ -777,10 +777,12 @@ model Badge {
   requirementTh String?
   points        Int     @default(0)
   tone          String?
-  /// courses | certificates | assessments | paths | manual
+  /// courses | certificates | assessments | paths | streak | manual
   source        String  @default("manual")
   target        Int?
   active        Boolean @default(true)
+  /// true: earned again every assessment cycle; false: earned once and kept
+  perCycle      Boolean @default(false)
 
   holders    EmployeeBadge[]
   featuredBy Employee[]      @relation("FeaturedBadge")
@@ -789,12 +791,14 @@ model Badge {
 model EmployeeBadge {
   employeeId String
   badgeId    String
+  /// `AssessmentCycle.key` for a badge earned per cycle, "" for one kept for good
+  cycleKey   String   @default("")
   earnedAt   DateTime @default(now())
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   badge    Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
 
-  @@id([employeeId, badgeId])
+  @@id([employeeId, badgeId, cycleKey])
   @@index([badgeId])
 }
 

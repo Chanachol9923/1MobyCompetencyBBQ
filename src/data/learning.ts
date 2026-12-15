@@ -2,7 +2,7 @@
  * LMS content model.
  *
  * Everything here is additive over the phase-1 shape: `COURSES`, `BADGES`,
- * `REWARDS`, `POINT_RULES`, `ANNOUNCEMENTS` and `ACHIEVEMENTS` keep their names
+ * `REWARDS`, `ANNOUNCEMENTS` and `ACHIEVEMENTS` keep their names
  * and their existing fields so the admin screens and the store keep compiling.
  * New in phase 2:
  *   - Thai copy on every course and chapter (`titleTh`, `descriptionTh`, ...)
@@ -2759,7 +2759,7 @@ export const PASS_MARK = 70;
 /* ------------------------------------------------------------------ badges */
 
 /** Where a badge's progress is measured from, when real state exists for it. */
-export type BadgeSource = "courses" | "certificates" | "assessments" | "paths";
+export type BadgeSource = "courses" | "certificates" | "assessments" | "paths" | "streak";
 
 export type Badge = {
   id: string;
@@ -2769,24 +2769,33 @@ export type Badge = {
   requirementTh?: string;
   earned: boolean;
   progress?: { current: number; target: number };
+  /** added to the person's points when they get it */
+  points: number;
+  /** earned again every assessment cycle; otherwise once, for good */
+  perCycle?: boolean;
   tone: string;
-  /** when set, the achievements page computes progress from live state */
+  /** when set, the badges page computes progress from live state */
   source?: BadgeSource;
   target?: number;
 };
 
 export const BADGES: Badge[] = [
-  { id: "code-master", name: "Code Master", nameTh: "ยอดนักเขียนโค้ด", requirement: "Complete 50 code reviews", requirementTh: "รีวิวโค้ดครบ 50 ครั้ง", earned: true, tone: "from-[#7aa7ff] to-[#f0b27a]" },
-  { id: "speed-demon", name: "Speed Demon", nameTh: "ความเร็วเหนือชั้น", requirement: "Complete 10 tasks in one day", requirementTh: "ปิดงานครบ 10 งานภายในวันเดียว", earned: true, tone: "from-[#5b9bff] to-[#9ad0ff]" },
-  { id: "team-player", name: "Team Player", nameTh: "เพื่อนร่วมทีมตัวจริง", requirement: "Collaborate on 20 projects", requirementTh: "ร่วมงานในโครงการครบ 20 โครงการ", earned: true, tone: "from-[#6fb1ff] to-[#c9e2ff]" },
-  { id: "learning-champion", name: "Learning Champion", nameTh: "แชมป์การเรียนรู้", requirement: "Complete 5 courses", requirementTh: "เรียนจบครบ 5 หลักสูตร", earned: true, tone: "from-[#8fc0ff] to-[#ffd9a8]", source: "courses", target: 5 },
-  { id: "mentor", name: "Mentor", nameTh: "พี่เลี้ยง", requirement: "Train 5 junior developers", requirementTh: "สอนงานนักพัฒนารุ่นน้องครบ 5 คน", earned: true, tone: "from-[#7aa7ff] to-[#bcd8ff]" },
-  { id: "innovation-leader", name: "Innovation Leader", nameTh: "ผู้นำนวัตกรรม", requirement: "Propose 3 adopted improvements", requirementTh: "เสนอการปรับปรุงที่ถูกนำไปใช้จริง 3 เรื่อง", earned: false, progress: { current: 2, target: 3 }, tone: "from-[#e6e6e6] to-[#f2f2f2]" },
-  { id: "problem-solver", name: "Problem Solver", nameTh: "นักแก้ปัญหา", requirement: "Resolve 100 bugs", requirementTh: "แก้ข้อบกพร่องครบ 100 รายการ", earned: false, progress: { current: 73, target: 100 }, tone: "from-[#e6e6e6] to-[#f2f2f2]" },
-  { id: "architect", name: "Architect", nameTh: "สถาปนิกระบบ", requirement: "Design 3 system architectures", requirementTh: "ออกแบบสถาปัตยกรรมระบบ 3 ระบบ", earned: false, progress: { current: 1, target: 5 }, tone: "from-[#e6e6e6] to-[#f2f2f2]" },
-  { id: "certified", name: "Certified", nameTh: "ผู้ได้รับใบรับรอง", requirement: "Earn 3 course certificates", requirementTh: "ได้รับใบรับรองหลักสูตรครบ 3 ใบ", earned: false, tone: "from-[#e6e6e6] to-[#f2f2f2]", source: "certificates", target: 3 },
-  { id: "path-finisher", name: "Path Finisher", nameTh: "ผู้พิชิตเส้นทางการเรียนรู้", requirement: "Complete a full learning path", requirementTh: "เรียนจบเส้นทางการเรียนรู้ครบหนึ่งเส้นทาง", earned: false, tone: "from-[#e6e6e6] to-[#f2f2f2]", source: "paths", target: 1 },
-  { id: "self-aware", name: "Self Aware", nameTh: "รู้จักตนเอง", requirement: "Submit your self assessment", requirementTh: "ส่งแบบประเมินตนเอง", earned: false, tone: "from-[#e6e6e6] to-[#f2f2f2]", source: "assessments", target: 1 },
+  { id: "code-master", name: "Code Master", nameTh: "ยอดนักเขียนโค้ด", requirement: "Complete 50 code reviews", requirementTh: "รีวิวโค้ดครบ 50 ครั้ง", earned: true, points: 50, tone: "from-[#2f6bff] to-[#e0772a]" },
+  { id: "speed-demon", name: "Speed Demon", nameTh: "ความเร็วเหนือชั้น", requirement: "Complete 10 tasks in one day", requirementTh: "ปิดงานครบ 10 งานภายในวันเดียว", earned: true, points: 50, tone: "from-[#f59300] to-[#e8410f]" },
+  { id: "team-player", name: "Team Player", nameTh: "เพื่อนร่วมทีมตัวจริง", requirement: "Collaborate on 20 projects", requirementTh: "ร่วมงานในโครงการครบ 20 โครงการ", earned: true, points: 50, tone: "from-[#1f8fff] to-[#0052cc]" },
+  { id: "learning-champion", name: "Learning Champion", nameTh: "แชมป์การเรียนรู้", requirement: "Complete 5 courses", requirementTh: "เรียนจบครบ 5 หลักสูตร", earned: true, points: 50, tone: "from-[#00a35a] to-[#006bff]", source: "courses", target: 5 },
+  { id: "mentor", name: "Mentor", nameTh: "พี่เลี้ยง", requirement: "Train 5 junior developers", requirementTh: "สอนงานนักพัฒนารุ่นน้องครบ 5 คน", earned: true, points: 50, tone: "from-[#e8487f] to-[#a82a6b]" },
+  { id: "innovation-leader", name: "Innovation Leader", nameTh: "ผู้นำนวัตกรรม", requirement: "Propose 3 adopted improvements", requirementTh: "เสนอการปรับปรุงที่ถูกนำไปใช้จริง 3 เรื่อง", earned: false, progress: { current: 2, target: 3 }, points: 50, tone: "from-[#e09400] to-[#b86a00]" },
+  { id: "problem-solver", name: "Problem Solver", nameTh: "นักแก้ปัญหา", requirement: "Resolve 100 bugs", requirementTh: "แก้ข้อบกพร่องครบ 100 รายการ", earned: false, progress: { current: 73, target: 100 }, points: 50, tone: "from-[#0a9aa8] to-[#0b5f8a]" },
+  { id: "architect", name: "Architect", nameTh: "สถาปนิกระบบ", requirement: "Design 3 system architectures", requirementTh: "ออกแบบสถาปัตยกรรมระบบ 3 ระบบ", earned: false, progress: { current: 1, target: 5 }, points: 50, tone: "from-[#7a5af8] to-[#4a2fc0]" },
+  { id: "certified", name: "Certified", nameTh: "ผู้ได้รับใบรับรอง", requirement: "Earn 3 course certificates", requirementTh: "ได้รับใบรับรองหลักสูตรครบ 3 ใบ", earned: false, points: 50, tone: "from-[#0b1b3f] to-[#006bff]", source: "certificates", target: 3 },
+  { id: "path-finisher", name: "Path Finisher", nameTh: "ผู้พิชิตเส้นทางการเรียนรู้", requirement: "Complete a full learning path", requirementTh: "เรียนจบเส้นทางการเรียนรู้ครบหนึ่งเส้นทาง", earned: false, points: 50, tone: "from-[#00a814] to-[#057a3c]", source: "paths", target: 1 },
+  { id: "self-aware", name: "Self Aware", nameTh: "รู้จักตนเอง", requirement: "Submit your self assessment", requirementTh: "ส่งแบบประเมินตนเอง", earned: false, points: 30, tone: "from-[#8a4fe0] to-[#e0559b]", source: "assessments", target: 1, perCycle: true },
+  // the badges on the streak track; the point milestones between them are in src/lib/streak.ts
+  { id: "streak-7", name: "One-Week Fire", nameTh: "ไฟหนึ่งสัปดาห์", requirement: "Feed the fire 7 days in a row", requirementTh: "เติมไฟต่อเนื่อง 7 วัน", earned: false, points: 20, tone: "from-[#ffb02e] to-[#ff5a00]", source: "streak", target: 7 },
+  { id: "streak-30", name: "One-Month Fire", nameTh: "ไฟหนึ่งเดือน", requirement: "Feed the fire 30 days in a row", requirementTh: "เติมไฟต่อเนื่อง 30 วัน", earned: false, points: 50, tone: "from-[#ff7a1a] to-[#d81f4a]", source: "streak", target: 30 },
+  { id: "streak-100", name: "Hundred-Day Fire", nameTh: "ไฟร้อยวัน", requirement: "Feed the fire 100 days in a row", requirementTh: "เติมไฟต่อเนื่อง 100 วัน", earned: false, points: 100, tone: "from-[#e0337a] to-[#6a2fd0]", source: "streak", target: 100 },
+  { id: "streak-365", name: "Eternal Fire", nameTh: "ไฟนิรันดร์", requirement: "Feed the fire 365 days in a row", requirementTh: "เติมไฟต่อเนื่อง 365 วัน", earned: false, points: 300, tone: "from-[#1c1e29] to-[#f59300]", source: "streak", target: 365 },
 ];
 
 /* ----------------------------------------------------------------- rewards */
@@ -2803,27 +2812,13 @@ export type Reward = {
   active?: boolean;
 };
 
-/** Priced against what activities earn: a course is 50 points. */
+/** Priced against what activities earn: a course of three chapters is 55 points. */
 export const REWARDS: Reward[] = [
   { id: "starbucks", name: "Starbucks 100 THB Gift Voucher", nameTh: "บัตรกำนัลสตาร์บัคส์ 100 บาท", points: 150, stock: 50, image: "voucher", tone: "from-[#0b6b3a] to-[#00b916]" },
   { id: "gold", name: "1 Baht Gold Necklaces", nameTh: "สร้อยคอทองคำ 1 บาท", points: 100000, stock: 2, active: false, image: "gold", tone: "from-[#faa21b] to-[#f7d488]" },
   { id: "tshirt", name: "1 Moby T-shirt", nameTh: "เสื้อยืด 1 Moby", points: 300, stock: 100, image: "tshirt", tone: "from-[#006bff] to-[#0061c8]" },
   { id: "tumbler", name: "Tumbler", nameTh: "แก้วเก็บความเย็น", points: 500, stock: 15, image: "tumbler", tone: "from-[#9fd8dd] to-[#dff2f4]" },
 ];
-
-export const POINT_RULES = [
-  { id: "course", label: "Complete 1 course", labelTh: "เรียนจบ 1 หลักสูตร", points: 50, icon: "book" },
-  { id: "assessment", label: "Complete an assessment", labelTh: "ทำแบบประเมินเสร็จ", points: 30, icon: "clipboard" },
-  { id: "idp", label: "Complete a development goal (IDP)", labelTh: "ทำเป้าหมายในแผนพัฒนารายบุคคลสำเร็จ", points: 40, icon: "target" },
-  { id: "streak", label: "Log in streak for 7 days", labelTh: "เข้าใช้งานต่อเนื่อง 7 วัน", points: 20, icon: "flame" },
-];
-
-/** Points awarded by the LMS flows. */
-export const LMS_POINTS = {
-  course: 50,
-  postTest: 40,
-  path: 150,
-};
 
 /* ----------------------------------------------------------- announcements */
 

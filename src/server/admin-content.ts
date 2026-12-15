@@ -28,6 +28,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { BLOB_URL, removeBlobs } from "@/server/blob";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getActiveCycle } from "@/server/competency";
+import { awardBadge, hasReached, holdsNow } from "@/server/badges";
 import {
   NotAuthorised,
   assertPermission,
@@ -83,13 +85,13 @@ import {
 const CONTENT_PATHS = [
   "/admin",
   "/admin/reward",
-  "/admin/achievements",
+  "/admin/badges",
   "/admin/employee",
   "/admin/employee/accounts",
   "/admin/lms",
   "/admin/assessment",
   "/reward",
-  "/achievements",
+  "/badges",
 ];
 
 function revalidateContent(...extra: string[]) {
@@ -595,13 +597,14 @@ export async function setRedemptionStatus(
 }
 
 /* ==========================================================================
-   /admin/achievements — badges and who holds them
+   /admin/badges — badges and who holds them
    ========================================================================== */
 
 export async function getBadgeAdminData(): Promise<BadgeAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_REWARDS);
 
-  const [badges, held, employees] = await Promise.all([
+  const [cycle, badges, held, employees] = await Promise.all([
+    getActiveCycle(),
     db.badge.findMany({
       orderBy: [{ active: "desc" }, { nameEn: "asc" }],
       select: {
@@ -616,6 +619,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
         source: true,
         target: true,
         active: true,
+        perCycle: true,
       },
     }),
     // every holder of every badge in one query, grouped in memory afterwards
@@ -624,6 +628,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
       select: {
         badgeId: true,
         earnedAt: true,
+        cycleKey: true,
         employee: { select: { id: true, name: true, employeeCode: true } },
       },
     }),
@@ -647,16 +652,18 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
       name: h.employee.name,
       employeeCode: h.employee.employeeCode,
       earnedAt: h.earnedAt.toISOString(),
+      cycleKey: h.cycleKey,
     });
     holdersByBadge.set(h.badgeId, list);
   }
 
   const rows: AdminBadgeRow[] = badges.map((b) => {
     const holders = holdersByBadge.get(b.id) ?? [];
-    return { ...b, holders, holderCount: holders.length };
+    return { ...b, holders, holderCount: new Set(holders.map((h) => h.employeeId)).size };
   });
 
   return {
+    cycleKey: cycle?.key ?? null,
     badges: rows,
     employees: employees.map((e) => ({
       id: e.id,
@@ -672,7 +679,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
   };
 }
 
-const BADGE_SOURCES = ["manual", "courses", "certificates", "assessments", "paths"] as const;
+const BADGE_SOURCES = ["manual", "courses", "certificates", "assessments", "paths", "streak"] as const;
 
 const badgeFields = z.object({
   nameEn: shortText,
@@ -683,7 +690,9 @@ const badgeFields = z.object({
   tone: z.string().trim().max(120).optional().default(""),
   source: z.enum(BADGE_SOURCES),
   /** ignored for a manual badge — there is no counter to compare it against */
-  target: z.coerce.number().int().min(1).max(1000).optional(),
+  target: z.coerce.number().int().min(1).max(3000).optional(),
+  /** true: earned again every assessment cycle; false: once, for good */
+  perCycle: z.boolean(),
 });
 
 const createBadgeSchema = badgeFields;
@@ -722,6 +731,7 @@ export async function createBadge(
         tone: d.tone || null,
         source: d.source,
         target: targetFor(d.source, d.target),
+        perCycle: d.perCycle,
         active: true,
       },
       select: { id: true, nameEn: true },
@@ -733,7 +743,7 @@ export async function createBadge(
       targetType: "badge",
       targetId: badge.id,
       targetLabel: badge.nameEn,
-      detail: `source: ${d.source}${d.source === "manual" ? "" : ` × ${targetFor(d.source, d.target)}`}`,
+      detail: `source: ${d.source}${d.source === "manual" ? "" : ` × ${targetFor(d.source, d.target)}`}, ${d.perCycle ? "every cycle" : "permanent"}`,
     });
     revalidateContent();
     return done(
@@ -772,6 +782,7 @@ export async function updateBadge(
         tone: d.tone || null,
         source: d.source,
         target: targetFor(d.source, d.target),
+        perCycle: d.perCycle,
       },
     });
 
@@ -781,7 +792,7 @@ export async function updateBadge(
       targetType: "badge",
       targetId: badge.id,
       targetLabel: d.nameEn,
-      detail: `${badge.source}/${badge.target ?? "—"} → ${d.source}/${targetFor(d.source, d.target) ?? "—"}`,
+      detail: `${badge.source}/${badge.target ?? "—"} → ${d.source}/${targetFor(d.source, d.target) ?? "—"}, ${d.perCycle ? "every cycle" : "permanent"}`,
     });
     revalidateContent();
     return done(
@@ -872,9 +883,8 @@ export async function deleteBadge(
 const grantSchema = z.object({ badgeId: idSchema, employeeId: idSchema });
 
 /**
- * Award a badge by hand. If it carries points, the award and the ledger entry
- * are written together — a badge that says "+150" and does not move the balance
- * would be a lie on two screens at once.
+ * Award a badge by hand, with its points and a notification (`awardBadge`). One
+ * that recurs is given for the current cycle and can be given again in the next.
  */
 export async function grantBadge(
   input: z.input<typeof grantSchema>,
@@ -886,46 +896,43 @@ export async function grantBadge(
     }
     const { badgeId, employeeId } = parsed.data;
 
-    const [badge, employee] = await Promise.all([
+    const [badge, employee, rows, cycle] = await Promise.all([
       db.badge.findUnique({
         where: { id: badgeId },
-        select: { id: true, nameEn: true, nameTh: true, points: true },
+        select: { id: true, key: true, nameEn: true, nameTh: true, tone: true, points: true, perCycle: true },
       }),
       db.employee.findUnique({
         where: { id: employeeId },
         select: { id: true, name: true },
       }),
+      db.employeeBadge.findMany({
+        where: { employeeId, badgeId },
+        select: { cycleKey: true, earnedAt: true },
+      }),
+      getActiveCycle(),
     ]);
     if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
     if (!employee) return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
-
-    const already = await db.employeeBadge.findUnique({
-      where: { employeeId_badgeId: { employeeId: employee.id, badgeId: badge.id } },
-      select: { earnedAt: true },
-    });
-    if (already) {
+    if (badge.perCycle && !cycle) {
       return fail(
-        `${employee.name} already holds "${badge.nameEn}".`,
-        `${employee.name} ถือครอง "${badge.nameTh ?? badge.nameEn}" อยู่แล้ว`,
+        "This badge is given per assessment cycle, and no cycle has started yet.",
+        "เหรียญนี้มอบเป็นรายรอบการประเมิน แต่ยังไม่มีรอบใดเริ่ม",
       );
     }
 
-    await db.$transaction(async (tx) => {
-      await tx.employeeBadge.create({
-        data: { employeeId: employee.id, badgeId: badge.id },
-      });
-      if (badge.points > 0) {
-        await tx.pointLedger.create({
-          data: {
-            employeeId: employee.id,
-            delta: badge.points,
-            reason: `Badge — ${badge.nameEn}`,
-            refType: "badge",
-            refId: badge.id,
-          },
-        });
-      }
-    });
+    const given = holdsNow(badge, rows, cycle)
+      ? null
+      : await awardBadge(employee.id, badge, badge.perCycle ? cycle!.key : "");
+    if (!given) {
+      return fail(
+        badge.perCycle
+          ? `${employee.name} already has "${badge.nameEn}" this cycle.`
+          : `${employee.name} already holds "${badge.nameEn}".`,
+        badge.perCycle
+          ? `${employee.name} ได้รับ "${badge.nameTh ?? badge.nameEn}" ของรอบนี้แล้ว`
+          : `${employee.name} ถือครอง "${badge.nameTh ?? badge.nameEn}" อยู่แล้ว`,
+      );
+    }
 
     await recordActivity({
       viewer,
@@ -957,44 +964,71 @@ export async function revokeBadge(
     }
     const { badgeId, employeeId } = parsed.data;
 
-    const [badge, employee, held] = await Promise.all([
+    const [badge, employee, rows, cycle, paid] = await Promise.all([
       db.badge.findUnique({
         where: { id: badgeId },
-        select: { id: true, nameEn: true, nameTh: true, points: true },
+        select: { id: true, nameEn: true, nameTh: true, source: true, target: true, perCycle: true },
       }),
       db.employee.findUnique({
         where: { id: employeeId },
         select: { id: true, name: true },
       }),
-      db.employeeBadge.findUnique({
-        where: { employeeId_badgeId: { employeeId, badgeId } },
-        select: { earnedAt: true },
+      db.employeeBadge.findMany({
+        where: { employeeId, badgeId },
+        orderBy: { earnedAt: "desc" },
+        select: { cycleKey: true, earnedAt: true },
+      }),
+      getActiveCycle(),
+      // what this badge has paid them so far, withdrawals included
+      db.pointLedger.findMany({
+        where: { employeeId, refType: "badge", refId: badgeId },
+        orderBy: { createdAt: "desc" },
+        select: { delta: true },
       }),
     ]);
     if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
     if (!employee) return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
+    const held = holdsNow(badge, rows, cycle) ?? rows[0];
     if (!held) {
       return fail(
         `${employee.name} does not hold "${badge.nameEn}".`,
         `${employee.name} ไม่ได้ถือครอง "${badge.nameTh ?? badge.nameEn}"`,
       );
     }
+    if (await hasReached(employee.id, badge)) {
+      return fail(
+        `${employee.name} has met what "${badge.nameEn}" asks for, so it would come straight back. Change its condition or turn it off instead.`,
+        `${employee.name} ทำครบเงื่อนไขของ "${badge.nameTh ?? badge.nameEn}" แล้ว เหรียญจะกลับมาเองทันที กรุณาแก้เงื่อนไขหรือปิดใช้งานเหรียญแทน`,
+      );
+    }
 
+    // take back what was paid, not today's amount, and never more than is left
+    const net = paid.reduce((n, p) => n + p.delta, 0);
+    const points = Math.max(0, Math.min(net, paid.find((p) => p.delta > 0)?.delta ?? 0));
+    const lastOne = rows.length === 1;
     await db.$transaction(async (tx) => {
       await tx.employeeBadge.delete({
-        where: { employeeId_badgeId: { employeeId: employee.id, badgeId: badge.id } },
+        where: {
+          employeeId_badgeId_cycleKey: {
+            employeeId: employee.id,
+            badgeId: badge.id,
+            cycleKey: held.cycleKey,
+          },
+        },
       });
       // a badge they no longer hold cannot stay pinned beside their name
-      await tx.employee.updateMany({
-        where: { id: employee.id, featuredBadgeId: badge.id },
-        data: { featuredBadgeId: null },
-      });
-      if (badge.points > 0) {
+      if (lastOne) {
+        await tx.employee.updateMany({
+          where: { id: employee.id, featuredBadgeId: badge.id },
+          data: { featuredBadgeId: null },
+        });
+      }
+      if (points > 0) {
         // a compensating entry, because the ledger is never rewritten
         await tx.pointLedger.create({
           data: {
             employeeId: employee.id,
-            delta: -badge.points,
+            delta: -points,
             reason: `Badge withdrawn — ${badge.nameEn}`,
             refType: "badge",
             refId: badge.id,
@@ -1009,15 +1043,15 @@ export async function revokeBadge(
       targetType: "badge",
       targetId: badge.id,
       targetLabel: badge.nameEn,
-      detail: `${employee.name}${badge.points > 0 ? ` (-${badge.points} points)` : ""}`,
+      detail: `${employee.name}${points > 0 ? ` (-${points} points)` : ""}`,
     });
     revalidateContent();
     return done(
-      badge.points > 0
-        ? `"${badge.nameEn}" withdrawn from ${employee.name}, and ${badge.points} points with it.`
+      points > 0
+        ? `"${badge.nameEn}" withdrawn from ${employee.name}, and ${points} points with it.`
         : `"${badge.nameEn}" withdrawn from ${employee.name}.`,
-      badge.points > 0
-        ? `ถอน "${badge.nameTh ?? badge.nameEn}" จาก ${employee.name} พร้อมหัก ${badge.points} คะแนนแล้ว`
+      points > 0
+        ? `ถอน "${badge.nameTh ?? badge.nameEn}" จาก ${employee.name} พร้อมหัก ${points} คะแนนแล้ว`
         : `ถอน "${badge.nameTh ?? badge.nameEn}" จาก ${employee.name} แล้ว`,
     );
   });

@@ -27,11 +27,14 @@ export function StreakFlame({
   look = "fire",
   size = 64,
   alive = true,
+  bare = false,
   className,
 }: {
   look?: FlameLook;
   size?: number;
   alive?: boolean;
+  /** just the flame: no block of ice around a frozen one */
+  bare?: boolean;
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
@@ -39,7 +42,7 @@ export function StreakFlame({
   const flicker = alive && look === "fire";
   return (
     <span className={cn("relative inline-block", className)} style={{ width: size, height: size * 1.25 }}>
-      {look === "ice" ? (
+      {look === "ice" && !bare ? (
         <span
           aria-hidden
           className="absolute -inset-[14%] overflow-hidden rounded-[28%] border-2 border-white/80 bg-gradient-to-br from-[#e6f7ff]/80 via-[#bfe6ff]/50 to-[#8fcff7]/60 shadow-[inset_0_0_18px_rgba(255,255,255,.7),0_6px_18px_rgba(62,166,245,.35)]"

@@ -32,6 +32,7 @@ import {
   type Viewer,
 } from "@/server/session";
 import { getActiveCycle, getPointsBalance, getPointsLeaderboard } from "@/server/competency";
+import { settleBadges } from "@/server/badges";
 import { getStreaks } from "@/server/streaks";
 import { EMPTY_STREAK } from "@/lib/streak";
 import type {
@@ -40,13 +41,10 @@ import type {
   RewardScreenData,
 } from "@/app/(app)/reward/types";
 import type {
-  AchievementsScreenData,
-  BadgeCard,
-  BadgeSourceValue,
+  BadgesScreenData,
   CertificateCard,
   LeaderRow,
-  LiveCounters,
-} from "@/app/(app)/achievements/types";
+} from "@/app/(app)/badges/types";
 
 /* ------------------------------------------------------------------ plumbing */
 
@@ -84,7 +82,7 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
   const viewer = await assertParticipant();
   const employeeId = viewer.employeeId;
 
-  const [balance, spentAgg, rewards, history] = await Promise.all([
+  const [balance, spentAgg, rewards, history, paying] = await Promise.all([
     getPointsBalance(employeeId),
     db.redemption.aggregate({
       where: { employeeId, status: { not: "CANCELLED" } },
@@ -117,6 +115,10 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
         reward: { select: { nameEn: true, nameTh: true } },
       },
     }),
+    db.badge.findMany({
+      where: { active: true, points: { gt: 0 } },
+      select: { points: true, source: true },
+    }),
   ]);
 
   const spent = spentAgg._sum.points ?? 0;
@@ -128,6 +130,11 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
     // ever earned is what they still hold plus what they have spent
     totalEarned: balance + spent,
     redeemedCount: spentAgg._count,
+    badgePoints: {
+      min: Math.min(...paying.map((b) => b.points), Infinity) || 0,
+      max: Math.max(...paying.map((b) => b.points), 0),
+      selfAssessment: Math.max(...paying.filter((b) => b.source === "assessments").map((b) => b.points), 0),
+    },
     rewards,
     history: history.map((r) => ({
       id: r.id,
@@ -295,7 +302,7 @@ export async function redeemReward(
     detail: `-${verdict.price} points, balance ${verdict.balanceAfter}`,
   });
   revalidatePath("/reward");
-  revalidatePath("/achievements");
+  revalidatePath("/badges");
   revalidatePath("/admin/reward");
 
   return {
@@ -314,138 +321,10 @@ export async function redeemReward(
 }
 
 /* ==========================================================================
-   /achievements
+   /badges
    ========================================================================== */
 
-const BADGE_SOURCES: BadgeSourceValue[] = [
-  "courses",
-  "certificates",
-  "assessments",
-  "paths",
-  "manual",
-];
-
-const asSource = (value: string): BadgeSourceValue =>
-  (BADGE_SOURCES as string[]).includes(value) ? (value as BadgeSourceValue) : "manual";
-
-/**
- * Every badge and how this person stands on it. One place decides what counts
- * as earned, for the collection on screen and for the check before pinning.
- */
-async function getBadgeStanding(
-  employeeId: string,
-): Promise<{ badges: BadgeCard[]; counters: LiveCounters }> {
-  const cycle = await getActiveCycle();
-  const [
-    badges,
-    held,
-    person,
-    coursesCompleted,
-    certificatesEarned,
-    assessmentsSubmitted,
-    pathsFinished,
-    pathsAvailable,
-  ] = await Promise.all([
-    db.badge.findMany({
-      where: { active: true },
-      orderBy: [{ points: "desc" }, { nameEn: "asc" }],
-      select: {
-        id: true,
-        key: true,
-        nameEn: true,
-        nameTh: true,
-        requirementEn: true,
-        requirementTh: true,
-        tone: true,
-        points: true,
-        source: true,
-        target: true,
-      },
-    }),
-    db.employeeBadge.findMany({
-      where: { employeeId },
-      select: { badgeId: true, earnedAt: true },
-    }),
-    db.employee.findUnique({ where: { id: employeeId }, select: { featuredBadgeId: true } }),
-    db.enrollment.count({ where: { employeeId, completedAt: { not: null } } }),
-    db.certificate.count({ where: { employeeId } }),
-    // "submitted an assessment" means the person's own self assessment in the
-    // open cycle — a supervisor review they wrote about someone else is not it
-    cycle
-      ? db.assessment.count({
-          where: {
-            cycleId: cycle.id,
-            subjectId: employeeId,
-            mode: "SELF",
-            submittedAt: { not: null },
-          },
-        })
-      : Promise.resolve(0),
-    db.pathCompletion.count({ where: { employeeId } }),
-    db.learningPath.count({ where: { status: "PUBLISHED" } }),
-  ]);
-
-  const counters = {
-    coursesCompleted,
-    certificatesEarned,
-    assessmentsSubmitted,
-    pathsFinished,
-    pathsAvailable,
-  };
-
-  const counterFor = (source: BadgeSourceValue): number | null => {
-    switch (source) {
-      case "courses":
-        return coursesCompleted;
-      case "certificates":
-        return certificatesEarned;
-      case "assessments":
-        return assessmentsSubmitted;
-      case "paths":
-        return pathsFinished;
-      default:
-        return null;
-    }
-  };
-
-  const heldById = new Map(held.map((h) => [h.badgeId, h.earnedAt]));
-
-  const badgeCards: BadgeCard[] = badges
-    .map((b): BadgeCard => {
-      const source = asSource(b.source);
-      const current = counterFor(source);
-      const awarded = heldById.get(b.id) ?? null;
-      // a badge is earned when it was granted outright, or when the counter its
-      // source names has reached the target — no cached "earned" flag anywhere
-      const reached = current !== null && b.target !== null && current >= b.target;
-      return {
-        id: b.id,
-        key: b.key,
-        nameEn: b.nameEn,
-        nameTh: b.nameTh,
-        requirementEn: b.requirementEn,
-        requirementTh: b.requirementTh,
-        tone: b.tone,
-        points: b.points,
-        source,
-        target: b.target,
-        earned: Boolean(awarded) || reached,
-        earnedAt: awarded ? awarded.toISOString() : null,
-        pinned: b.id === person?.featuredBadgeId,
-        current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
-      };
-    })
-    // earned ones first, since those can be pinned; then the ones with a live counter
-    .sort(
-      (a, b) =>
-        Number(b.earned) - Number(a.earned) ||
-        Number(b.source !== "manual") - Number(a.source !== "manual"),
-    );
-
-  return { badges: badgeCards, counters };
-}
-
-export async function getAchievementsScreenData(): Promise<AchievementsScreenData> {
+export async function getBadgesScreenData(): Promise<BadgesScreenData> {
   const viewer = await assertParticipant();
   const employeeId = viewer.employeeId;
   const canSeeTeam = can(viewer.permissions, PERMISSIONS.SEE_TEAM_RESULT);
@@ -459,7 +338,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
   const [
     leaderboard,
     certificates,
-    { badges, counters },
+    { badges, counters, track },
   ] = await Promise.all([
     getPointsLeaderboard(BOARD_LIMIT),
     db.certificate.findMany({
@@ -478,7 +357,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
         employee: { select: { name: true } },
       },
     }),
-    getBadgeStanding(employeeId),
+    settleBadges(employeeId),
   ]);
 
   const boardIds = leaderboard.map((r) => r.employeeId);
@@ -529,6 +408,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
     board,
     viewerRow,
     viewerStreak,
+    track,
     certificates: cards,
     myCertificateCount: cards.filter((c) => c.isMine).length,
     visibleCertificateCount: cards.length,
@@ -570,10 +450,11 @@ export async function setFeaturedBadge(
 
   let message = msg("Badge taken off your profile.", "เอาเหรียญตราออกจากโปรไฟล์แล้ว");
   if (badgeId) {
-    const { badges } = await getBadgeStanding(viewer.employeeId);
+    const { badges } = await settleBadges(viewer.employeeId);
     const badge = badges.find((b) => b.id === badgeId);
     if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
-    if (!badge.earned) {
+    // earned once is enough: last cycle's badge is still theirs to wear
+    if (badge.times === 0) {
       return fail("You have not earned that badge yet.", "คุณยังไม่ได้รับเหรียญตรานี้");
     }
     message = msg(

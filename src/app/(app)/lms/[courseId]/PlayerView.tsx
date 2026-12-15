@@ -33,6 +33,7 @@ import {
   categoryDictKey,
   pick,
 } from "@/components/learning/model";
+import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
 import { useJustBecame } from "@/lib/motion";
 import { useUi } from "@/lib/ui-state";
@@ -179,7 +180,7 @@ function Player({ view }: { view: PlayerData }) {
         if (data.courseComplete) {
           const goal = data.goals[0];
           setMessage(
-            goal
+            (goal
               ? tt(
                   `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — your development goal “${goal.nameEn}” is now done`,
                   `เรียนจบหลักสูตร${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} เป้าหมายพัฒนา “${goal.nameTh ?? goal.nameEn}” เสร็จสิ้นแล้ว`,
@@ -187,13 +188,13 @@ function Player({ view }: { view: PlayerData }) {
               : tt(
                   `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — take the post-test to earn your certificate`,
                   `เรียนจบหลักสูตร${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} ทำแบบทดสอบหลังเรียนเพื่อรับใบรับรอง`,
-                ),
+                )) + badgeNotice(data.badges, tt),
           );
         } else {
           setMessage(
             tt(
-              `Chapter complete — ${data.progress}% of ${courseTitle}`,
-              `เรียนจบบทเรียน — ${data.progress}% ของ ${courseTitle}`,
+              `Chapter complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — ${data.progress}% of ${courseTitle}`,
+              `เรียนจบบทเรียน${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} — ${data.progress}% ของ ${courseTitle}`,
             ),
           );
         }
@@ -213,8 +214,8 @@ function Player({ view }: { view: PlayerData }) {
     if (variant === "pre") {
       setMessage(
         tt(
-          `Pre-test recorded — ${score}%`,
-          `บันทึกคะแนนก่อนเรียนแล้ว — ${score}%`,
+          `Pre-test recorded — ${score}%${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""}`,
+          `บันทึกคะแนนก่อนเรียนแล้ว — ${score}%${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""}`,
         ),
       );
     } else if (!data.passed) {
@@ -229,7 +230,7 @@ function Player({ view }: { view: PlayerData }) {
         tt(
           `Passed ${score}% — certificate ${data.certificateCode} issued${data.pointsAwarded ? `, +${data.pointsAwarded} points` : ""}`,
           `ผ่าน ${score}% ระบบออกใบรับรองเลขที่ ${data.certificateCode} ให้แล้ว${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""}`,
-        ),
+        ) + badgeNotice(data.badges, tt),
       );
     } else {
       setMessage(
@@ -673,7 +674,7 @@ function Player({ view }: { view: PlayerData }) {
                   : tt("Take post-test", "ทำแบบทดสอบหลังเรียน")}
               </Button>
               {view.certificate ? (
-                <Link href="/achievements">
+                <Link href="/badges">
                   <Button variant="outline">
                     <Award size={16} /> {tt("View certificate", "ดูใบรับรอง")}
                   </Button>

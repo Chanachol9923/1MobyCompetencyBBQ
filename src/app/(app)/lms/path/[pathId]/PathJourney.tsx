@@ -29,6 +29,7 @@ import {
   pick,
   type Lang,
 } from "@/components/learning/model";
+import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
@@ -117,7 +118,7 @@ export function PathJourney({ path }: { path: PathView }) {
         tt(
           `Learning path complete — certificate ${result.data.certificateCode} issued${result.data.pointsAwarded ? `, +${result.data.pointsAwarded} points` : ""}`,
           `จบเส้นทางการเรียนรู้แล้ว ระบบออกใบรับรองเลขที่ ${result.data.certificateCode}${result.data.pointsAwarded ? ` +${result.data.pointsAwarded} คะแนน` : ""}`,
-        ),
+        ) + badgeNotice(result.data.badges, tt),
       );
       router.refresh();
     });
@@ -278,7 +279,7 @@ export function PathJourney({ path }: { path: PathView }) {
                       {path.deliverable}
                     </p>
                   ) : null}
-                  <Link href="/achievements" className="mt-3 inline-block">
+                  <Link href="/badges" className="mt-3 inline-block">
                     <Button variant="outline" size="sm">
                       <Award size={14} />{" "}
                       {tt("View certificate", "ดูใบรับรอง")}

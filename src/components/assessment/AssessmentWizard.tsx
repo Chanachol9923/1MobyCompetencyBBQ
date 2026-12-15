@@ -27,6 +27,8 @@ import {
   type StepKey,
 } from "./lib";
 import type { WizardData } from "@/server/assessment";
+import type { AwardedBadge } from "@/server/badges";
+import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import {
   reopenAssessmentAction,
   saveScoreAction,
@@ -135,6 +137,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
     });
   };
 
+  const [newBadges, setNewBadges] = useState<AwardedBadge[]>([]);
   const submit = () => {
     setError(null);
     startTransition(async () => {
@@ -142,7 +145,10 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
         mode,
         targetId: subject.id,
       });
-      if (result.ok) setJustSubmitted(true);
+      if (result.ok) {
+        setNewBadges(result.badges);
+        setJustSubmitted(true);
+      }
       else setError(result.error);
     });
   };
@@ -218,14 +224,33 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
           <p className="max-w-xl break-words text-sm leading-relaxed text-muted">
             {mode === "self"
               ? tt(
-                  "Your self assessment has been recorded and you earned 30 points. Your supervisor will complete their review before the cycle closes.",
-                  "บันทึกผลการประเมินตนเองเรียบร้อยแล้ว และคุณได้รับ 30 คะแนน หัวหน้าของคุณจะประเมินให้เสร็จก่อนปิดรอบ",
+                  "Your self assessment has been recorded. Your supervisor will complete their review before the cycle closes.",
+                  "บันทึกผลการประเมินตนเองเรียบร้อยแล้ว หัวหน้าของคุณจะประเมินให้เสร็จก่อนปิดรอบ",
                 )
               : tt(
                   `${subject.name} has been notified that the review is in.`,
                   `ระบบได้แจ้ง ${subject.name} ว่าผลการประเมินถูกส่งแล้ว`,
                 )}
           </p>
+          {newBadges.map((b) => (
+            <div
+              key={b.key}
+              className="animate-streak-pop mt-2 flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-left [animation-delay:.5s]"
+            >
+              <BadgeMedal badge={b} size={44} />
+              <span>
+                <span className="block text-xs text-muted">{tt("New badge", "ได้รับเหรียญใหม่")}</span>
+                <span className="block text-base font-bold text-ink">
+                  {lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
+                  {b.points ? (
+                    <span className="ml-2 text-brand">
+                      +{b.points} {tt("points", "คะแนน")}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            </div>
+          ))}
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             {mode === "self" ? (
               <Link href="/idp">
