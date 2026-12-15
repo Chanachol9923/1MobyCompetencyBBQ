@@ -29,7 +29,8 @@ export const VERDICT_LABEL: Record<GapVerdict, { en: string; th: string }> = {
 export function verdictFor(gap: number): GapVerdict {
   if (gap > 0) return "strength";
   if (gap === 0) return "standard";
-  if (gap > -1) return "development";
+  // scores are whole numbers, so one level short is the first step below the standard
+  if (gap >= -1) return "development";
   return "critical";
 }
 

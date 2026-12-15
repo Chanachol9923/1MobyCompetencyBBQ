@@ -120,7 +120,7 @@ assessed on any Managerial competency at all.
 | Core ×4, Functional ×5 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
 
 **What a gap means.** `gap = supervisor score − expected level`, with the client's wording:
-Strength (`> 0`) · Competency Fit (`= 0`) · Development (`−1 < gap < 0`) · Critical (`≤ −1`).
+Strength (`> 0`) · Competency Fit (`= 0`) · Development (`= −1`) · Critical (`≤ −2`).
 
 ## Architecture
 

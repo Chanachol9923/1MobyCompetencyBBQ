@@ -137,6 +137,7 @@ Signing in from a script on the localhost page:
 - **No KPI and no weights.** The owner removed the Core / Functional / Managerial weighting from the whole system on 2026-12-15; do not bring it back.
 - **Assessment scores are never averaged or added up, and never shown with a decimal.** Each competency is its own subject and keeps its own whole score 1–4; Core, Functional and Managerial are unrelated. There is no overall score.
   - To sum up, count: "3 of 4 on target", always per group (`tallyByGroup` in `src/components/profile/gap.ts`). Over several people, count people (`PeopleBars` in `/reports`).
+  - One level below the expected score is ควรพัฒนา (Development); two or more below is ต้องพัฒนาเร่งด่วน (Critical). `verdictFor` exists in three files; change them together.
   - Progress percentages (IDP, courses, how much of a review is done) are not scores and stay.
 - **No peer assessment. No SSO yet. No email yet.** Email channels are hidden in `src/lib/delivery.ts`.
 - **No move to shadcn/antd/class-validator.** This is listed in README under "Deliberate differences from the brief".
