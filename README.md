@@ -168,9 +168,10 @@ chapters (a chapter can carry an uploaded video or PDF, or fall back to a built-
 learning paths of five courses plus a project, pre- and post-tests that issue a certificate
 automatically at 70%, and a scripted local study assistant (clearly labelled — no model calls).
 *Shorts*: vertical videos of up to three minutes in a Reels-style feed — scroll or swipe, autoplay
-muted with one-tap sound, likes, a link to the full course, and 5 points for watching one through.
+muted with one-tap sound, likes and a link to the full course; a small window at the top of the
+Learning page plays them straight away.
 *Documents*: a PDF library with first-page covers and an in-app reader that remembers your page;
-reaching the last page is worth 20 points. Administrators upload all three from one screen, which
+reaching the last page is worth 10 points. Administrators upload all three from one screen, which
 reads a video's length, grabs its cover frame and counts a PDF's pages for them.
 
 **Subtitles and the AI tutor (Typhoon)** — every chapter video and short is transcribed once,
@@ -194,15 +195,18 @@ by Unclaimed / In progress / Fixed, claim a report (several admins can; avatars 
 hover bubble), and mark it fixed with a note and evidence images. The reporter is notified when it
 is picked up and when it is fixed, and follows their reports on “My problem reports”.
 
-**Points and the leaderboard** — the leaderboard ranks points *earned*; spending points on a reward
-(or getting them back when a redemption is cancelled) changes the balance, never the rank.
+**Points, badges and the leaderboard** — points come from finishing chapters (10), pre-tests (5),
+passing post-tests (20), reading documents (10), IDP goals (20), feeding the learning fire (1 a day,
+more at its milestones) and badges. An administrator sets each badge's points and whether it is
+earned once or again in every assessment cycle. The leaderboard ranks points *earned*; spending them
+on a reward (or getting them back when a redemption is cancelled) changes the balance, never the rank.
 
 **Announcements** — a feed everyone can read, addressed to everyone or narrowed to a department,
 division, career role or one person, with read receipts. Publishing fans out notifications.
 
 **Administration** — account provisioning and activation links, roles and permissions, the competency framework and
 expected-level matrix, assessment cycles, courses, shorts and documents, rewards and
-achievements, announcements, and the activity log.
+badges, announcements, and the activity log.
 
 **Bilingual** Thai/English throughout, switchable before and after sign-in. Responsive to phones,
 with a bottom tab bar, card lists instead of wide tables, and motion that honours

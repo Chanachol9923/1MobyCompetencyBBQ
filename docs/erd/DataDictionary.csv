@@ -262,11 +262,13 @@ Badge,requirementEn,Requirement en,TEXT,,N,
 Badge,requirementTh,Requirement th,TEXT,,N,
 Badge,points,Points (default 0),INTEGER,,Y,
 Badge,tone,Tone,TEXT,,N,
-Badge,source,"courses | certificates | assessments | paths | manual (default ""manual"")",TEXT,,Y,
+Badge,source,"courses | certificates | assessments | paths | streak | manual (default ""manual"")",TEXT,,Y,
 Badge,target,Target,INTEGER,,N,
+Badge,perCycle,Earned again in every assessment cycle (default false: kept for good),BOOLEAN,,Y,
 Badge,active,Whether the record is active (default true),BOOLEAN,,Y,
 EmployeeBadge,employeeId,Reference to Employee,TEXT,,Y,PK FK -> Employee
 EmployeeBadge,badgeId,Reference to Badge,TEXT,,Y,PK FK -> Badge
+EmployeeBadge,cycleKey,"Key of the cycle it was earned in; empty for a permanent badge (default """")",TEXT,,Y,PK
 EmployeeBadge,earnedAt,Earned at (default now()),TIMESTAMP,,Y,
 PointLedger,id,Primary key (cuid),TEXT,,Y,PK
 PointLedger,employeeId,Reference to Employee,TEXT,,Y,FK -> Employee

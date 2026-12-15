@@ -34,7 +34,7 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
 | 5 | Admin sets the Framework, Expected Level, assessment cycles and permissions | ✅ `/admin/*` |
 | 5 | Notify by **email** | ⛔ Not done yet (owner's decision). Notifications are in-app only (`src/lib/delivery.ts`) |
 | 5 | Export employees to Excel / link a Google Sheet to import | ✅ Admin → Employees (Import/Export `.xlsx` + Google Sheet) |
-| 6 | Points + rewards; points for activities; personal statistics | ✅ `/reward`, `/achievements` |
+| 6 | Points + rewards; points for activities; personal statistics | ✅ `/reward`, `/badges` |
 | 7 | Thai / English | ✅ Every message uses `tt(en, th)` |
 | 7 | Works in Google Chrome | ✅ |
 | 7 | RBAC / company email only | ✅ RBAC (`src/lib/permissions.ts`) + login IDs restricted to the company domain |

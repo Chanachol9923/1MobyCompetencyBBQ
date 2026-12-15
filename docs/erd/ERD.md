@@ -411,11 +411,13 @@ erDiagram
         String tone
         String source
         Int target
+        Boolean perCycle
         Boolean active
     }
     EmployeeBadge {
         String employeeId PK,FK
         String badgeId PK,FK
+        String cycleKey PK
         DateTime earnedAt
     }
     PointLedger {

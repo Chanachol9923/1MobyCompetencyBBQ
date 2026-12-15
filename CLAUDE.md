@@ -103,7 +103,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0022_featured_badge`. `0023_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0023_badge_cycles_and_points`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -164,8 +164,18 @@ Signing in from a script on the localhost page:
 - **Learning streak** (`src/lib/streak.ts`, table `LoginDay`): the first LMS page of a day (`/lms...`, not other pages) feeds the fire and plays the animation (`src/components/streak/`).
   - Missing 1–3 days freezes it. It melts after as many days in a row as were missed; the number holds while frozen and the repair days are added when it melts. Missing again mid-repair re-freezes it.
   - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
-  - The flame flies into the Achievements menu item and stays there as a badge.
-- **Pinned badge** (`Employee.featuredBadgeId`, `setFeaturedBadge` in `src/server/engagement.ts`): anyone but an administrator can pin one badge they have earned. It shows beside their name on the dashboard, in the menu, on the leaderboard and on the podium. The server checks that it is earned. Draw it with `BadgeMedal`.
+  - The flame flies into the Badges menu item and stays there, large and with no background.
+  - Each day fed pays 1 point. Milestones on the way pay more: plain points on days 3, 14, 60 and 180 and then every 100 days from 500 (`pointMilestones`), badges on days 7, 30, 100 and 365. A milestone is paid once per run, keyed by the day the run started.
+- **"Achievements" is gone; the word is Badges** (`/badges`, `/admin/badges`; the old addresses redirect).
+- **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
+  - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
+  - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
+- **What pays points** (`LMS_POINTS` in `src/components/learning/model.ts`, `STREAK_DAY_POINTS` in `src/lib/streak.ts`, `Badge.points`): a chapter finished 10, pre-test 5, post-test passed 20, document read 10, IDP goal 20, a day on the fire 1, milestones 5 to 150, a badge whatever the administrator sets.
+  - **Shorts pay nothing.** A self assessment pays through its badge (Self Aware, 30, every cycle).
+  - Each is paid once; the unique index `PointLedger_award_once` enforces it. A new kind of point needs its `refType` added there.
+- **Shorts window** (`src/components/learning/ShortsWindow.tsx`): a small 9:16 player at the top of `/lms` that plays by itself, muted, and scrolls like a feed. It must not push the rest of the page down on a desktop.
+- **Announcements and notifications open as a card over a dimmed page** (`Modal`). A notification with nothing more to read goes straight to its page.
+- **Pinned badge** (`Employee.featuredBadgeId`, `setFeaturedBadge` in `src/server/engagement.ts`): anyone but an administrator can pin one badge they have earned, in this cycle or an earlier one. It shows beside their name on the dashboard, in the menu, on the leaderboard and on the podium. The server checks that it is earned. Draw it with `BadgeMedal`.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.
@@ -175,7 +185,7 @@ Signing in from a script on the localhost page:
 
 ```
 prisma/schema.prisma, prisma/migrations/, prisma/seed.ts
-src/app/(app)/            signed-in pages: dashboard, assessment, idp, lms, reward, achievements,
+src/app/(app)/            signed-in pages: dashboard, assessment, idp, lms, reward, badges,
                           team-profile, reports, announcements, problems, account, admin/*
 src/server/               queries + server actions (assessment, course-assignment, course-test,
                           course-prerequisites, study-ai, pdf-text, typhoon, employee-import, ...)
