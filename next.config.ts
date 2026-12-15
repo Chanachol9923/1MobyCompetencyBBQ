@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // a second server on this machine needs a build folder of its own, or the two
+  // overwrite each other's and pages start answering 404
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   images: { remotePatterns: [{ protocol: "https", hostname: "**" }] },
   // the transcription runner shells out to ffmpeg: keep the package unbundled
   // (it finds its binary next to itself) and ship that binary with the route
