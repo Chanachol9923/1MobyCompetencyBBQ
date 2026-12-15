@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, User } from "lucide-react";
+import { BarChart3, Medal, User } from "lucide-react";
 import { Button, Card, Pill, Progress, Stat, Tabs } from "@/components/ui";
+import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import { BadgeTile, type EarnedBadge } from "@/components/profile/BadgeTile";
 import {
   HeatMapTable,
@@ -25,6 +27,8 @@ import {
   type GapRow,
 } from "@/components/profile/gap";
 import { useT } from "@/lib/i18n";
+import { useViewer } from "@/lib/viewer";
+import { PERMISSIONS, can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
@@ -145,6 +149,7 @@ export function DashboardView({
               {position}
               {level ? ` (${lv(level)})` : ""}
             </p>
+            <PinnedBadgeChip />
           </div>
         </div>
       </section>
@@ -360,5 +365,35 @@ export function DashboardView({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The badge pinned to this profile, or the way to pin one. Opens the collection. */
+function PinnedBadgeChip() {
+  const viewer = useViewer();
+  const { tt, lang } = useT();
+  if (viewer.roleKey === "admin" || !can(viewer.permissions, PERMISSIONS.REDEEM_REWARDS)) {
+    return null;
+  }
+  const badge = viewer.featuredBadge;
+  return (
+    <Link
+      href="/achievements#badges"
+      className={cn(
+        "mt-2 inline-flex max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-xs font-semibold text-white transition-colors focus-visible:outline-white",
+        badge
+          ? "bg-white/15 hover:bg-white/25"
+          : "border border-dashed border-white/50 hover:bg-white/15",
+      )}
+    >
+      {badge ? (
+        <BadgeMedal badge={badge} size={22} className="ring-1" />
+      ) : (
+        <Medal size={16} className="ml-1" />
+      )}
+      <span className="truncate">
+        {badge ? pick(lang, badge.nameEn, badge.nameTh) : tt("Pin a badge", "แปะเหรียญตรา")}
+      </span>
+    </Link>
   );
 }

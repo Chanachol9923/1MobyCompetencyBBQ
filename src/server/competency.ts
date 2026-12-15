@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { cyclePhase, STATUS_OF_PHASE } from "@/lib/cycle-phase";
 import { getAssessedSet } from "@/server/assessed-competencies";
+import { pinnedBadge } from "@/server/session";
 
 /**
  * The gap engine, reading from Postgres.
@@ -227,7 +228,14 @@ export async function getPointsLeaderboard(limit = 10) {
   });
   const employees = await db.employee.findMany({
     where: { id: { in: grouped.map((g) => g.employeeId) } },
-    select: { id: true, name: true, nickname: true, position: { select: { name: true } } },
+    select: {
+      id: true,
+      name: true,
+      position: { select: { name: true } },
+      featuredBadge: {
+        select: { key: true, nameEn: true, nameTh: true, tone: true, active: true },
+      },
+    },
   });
   const byId = new Map(employees.map((e) => [e.id, e]));
   return grouped.map((g, i) => ({
@@ -235,6 +243,7 @@ export async function getPointsLeaderboard(limit = 10) {
     employeeId: g.employeeId,
     name: byId.get(g.employeeId)?.name ?? "—",
     position: byId.get(g.employeeId)?.position?.name ?? null,
+    badge: pinnedBadge(byId.get(g.employeeId)?.featuredBadge),
     points: g._sum.delta ?? 0,
   }));
 }

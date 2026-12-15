@@ -984,6 +984,11 @@ export async function revokeBadge(
       await tx.employeeBadge.delete({
         where: { employeeId_badgeId: { employeeId: employee.id, badgeId: badge.id } },
       });
+      // a badge they no longer hold cannot stay pinned beside their name
+      await tx.employee.updateMany({
+        where: { id: employee.id, featuredBadgeId: badge.id },
+        data: { featuredBadgeId: null },
+      });
       if (badge.points > 0) {
         // a compensating entry, because the ledger is never rewritten
         await tx.pointLedger.create({

@@ -103,7 +103,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0022_drop_score_weights`.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0022_featured_badge`. `0023_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -165,6 +165,7 @@ Signing in from a script on the localhost page:
   - Missing 1–3 days freezes it. It melts after as many days in a row as were missed; the number holds while frozen and the repair days are added when it melts. Missing again mid-repair re-freezes it.
   - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
   - The flame flies into the Achievements menu item and stays there as a badge.
+- **Pinned badge** (`Employee.featuredBadgeId`, `setFeaturedBadge` in `src/server/engagement.ts`): anyone but an administrator can pin one badge they have earned. It shows beside their name on the dashboard, in the menu, on the leaderboard and on the podium. The server checks that it is earned. Draw it with `BadgeMedal`.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

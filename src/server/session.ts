@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import type { PinnedBadge } from "@/components/profile/BadgeMedal";
 import { db } from "@/lib/db";
 import { can, type PermissionKey } from "@/lib/permissions";
 
@@ -27,11 +28,21 @@ export type Viewer = {
   jobRoleName: string | null;
   /** career level of the job role, e.g. "Level 3: Supervise" */
   level: string | null;
+  /** the badge they pinned beside their name */
+  featuredBadge: PinnedBadge | null;
   /** ids this viewer directly manages */
   reportIds: string[];
   /** set while an administrator's request to set a new password is open */
   resetPendingUntil: string | null;
 };
+
+/** A badge an administrator has since switched off is not shown anywhere. */
+export function pinnedBadge(
+  badge: (PinnedBadge & { active: boolean }) | null | undefined,
+): PinnedBadge | null {
+  if (!badge?.active) return null;
+  return { key: badge.key, nameEn: badge.nameEn, nameTh: badge.nameTh, tone: badge.tone };
+}
 
 /** Cached per request, so ten components asking costs one query. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
@@ -66,6 +77,9 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
           id: true,
           name: true,
           jobRole: { select: { name: true, level: true } },
+          featuredBadge: {
+            select: { key: true, nameEn: true, nameTh: true, tone: true, active: true },
+          },
           reports: { select: { id: true } },
         },
       },
@@ -97,6 +111,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     employeeName: user.employee?.name ?? null,
     jobRoleName: user.employee?.jobRole.name ?? null,
     level: user.employee?.jobRole.level ?? null,
+    featuredBadge: pinnedBadge(user.employee?.featuredBadge),
     reportIds: user.employee?.reports.map((r) => r.id) ?? [],
     resetPendingUntil: user.accessTokens[0]?.expiresAt.toISOString() ?? null,
   };

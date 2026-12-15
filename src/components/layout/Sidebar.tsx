@@ -9,6 +9,7 @@ import { StreakNavBadge } from "@/components/streak/StreakNavBadge";
 import { signOut } from "next-auth/react";
 import { useViewer } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
+import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import { navFor, type NavItem } from "./nav";
 import { ReportProblemButton } from "@/components/problems/ReportProblem";
 import { useMobileNav } from "./mobile-nav";
@@ -60,8 +61,11 @@ export function Sidebar() {
           <User size={18} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold leading-tight">
-            {viewer.name}
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-semibold leading-tight">{viewer.name}</span>
+            {viewer.featuredBadge ? (
+              <BadgeMedal badge={viewer.featuredBadge} size={18} className="ring-1" />
+            ) : null}
           </span>
           <span className="block truncate text-[10px] leading-tight text-white/85">
             {viewer.jobRoleName ?? (lang === "th" ? (viewer.roleNameTh ?? viewer.roleName) : viewer.roleName) ?? viewer.email}

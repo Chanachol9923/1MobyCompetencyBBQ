@@ -15,6 +15,7 @@ erDiagram
     JobRole ||--o{ Employee : "jobRoleId"
     Department |o--o{ Employee : "departmentId"
     Division |o--o{ Employee : "divisionId"
+    Badge |o--o{ Employee : "featuredBadgeId"
     Position |o--o{ Employee : "positionId"
     Employee |o--o{ Employee : "managerId"
     Position ||--o{ PositionCompetency : "positionId"
@@ -173,6 +174,7 @@ erDiagram
         String jobRoleId FK
         String departmentId FK
         String divisionId FK
+        String featuredBadgeId FK
         String positionId FK
         String managerId FK
         DateTime createdAt

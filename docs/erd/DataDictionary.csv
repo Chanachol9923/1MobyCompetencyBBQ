@@ -73,6 +73,7 @@ Employee,userId,Reference to User,TEXT,,N,FK -> User UNIQUE
 Employee,jobRoleId,Reference to JobRole,TEXT,,Y,FK -> JobRole
 Employee,departmentId,Reference to Department,TEXT,,N,FK -> Department
 Employee,divisionId,Reference to Division,TEXT,,N,FK -> Division
+Employee,featuredBadgeId,The badge this person pinned beside their name,TEXT,,N,FK -> Badge
 Employee,positionId,Reference to Position,TEXT,,N,FK -> Position
 Employee,managerId,Reference to Employee,TEXT,,N,FK -> Employee
 Employee,createdAt,When the row was created (default now()),TIMESTAMP,,Y,

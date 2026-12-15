@@ -45,6 +45,7 @@ import type {
   BadgeSourceValue,
   CertificateCard,
   LeaderRow,
+  LiveCounters,
 } from "@/app/(app)/achievements/types";
 
 /* ------------------------------------------------------------------ plumbing */
@@ -62,6 +63,8 @@ const fail = (en: string, th: string): { ok: false; error: Bilingual } => ({
 
 /** How many rows the leaderboard ranks. Wide enough to hold the whole company. */
 const BOARD_LIMIT = 200;
+
+const ADMIN_ROLE = "admin";
 
 /**
  * Anyone on these screens needs both a staff record and the reward permission.
@@ -325,47 +328,24 @@ const BADGE_SOURCES: BadgeSourceValue[] = [
 const asSource = (value: string): BadgeSourceValue =>
   (BADGE_SOURCES as string[]).includes(value) ? (value as BadgeSourceValue) : "manual";
 
-export async function getAchievementsScreenData(): Promise<AchievementsScreenData> {
-  const viewer = await assertParticipant();
-  const employeeId = viewer.employeeId;
-  const canSeeTeam = can(viewer.permissions, PERMISSIONS.SEE_TEAM_RESULT);
-
+/**
+ * Every badge and how this person stands on it. One place decides what counts
+ * as earned, for the collection on screen and for the check before pinning.
+ */
+async function getBadgeStanding(
+  employeeId: string,
+): Promise<{ badges: BadgeCard[]; counters: LiveCounters }> {
   const cycle = await getActiveCycle();
-
-  // certificates the viewer is allowed to look at: their own, plus their direct
-  // reports' when their role says they may see the team at all
-  const certificateScope = canSeeTeam
-    ? { employeeId: { in: [employeeId, ...viewer.reportIds] } }
-    : { employeeId };
-
   const [
-    leaderboard,
-    certificates,
     badges,
     held,
+    person,
     coursesCompleted,
     certificatesEarned,
     assessmentsSubmitted,
     pathsFinished,
     pathsAvailable,
   ] = await Promise.all([
-    getPointsLeaderboard(BOARD_LIMIT),
-    db.certificate.findMany({
-      where: certificateScope,
-      orderBy: { issuedAt: "desc" },
-      select: {
-        id: true,
-        code: true,
-        titleEn: true,
-        titleTh: true,
-        score: true,
-        issuedAt: true,
-        courseId: true,
-        pathId: true,
-        employeeId: true,
-        employee: { select: { name: true } },
-      },
-    }),
     db.badge.findMany({
       where: { active: true },
       orderBy: [{ points: "desc" }, { nameEn: "asc" }],
@@ -386,6 +366,7 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
       where: { employeeId },
       select: { badgeId: true, earnedAt: true },
     }),
+    db.employee.findUnique({ where: { id: employeeId }, select: { featuredBadgeId: true } }),
     db.enrollment.count({ where: { employeeId, completedAt: { not: null } } }),
     db.certificate.count({ where: { employeeId } }),
     // "submitted an assessment" means the person's own self assessment in the
@@ -403,35 +384,6 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
     db.pathCompletion.count({ where: { employeeId } }),
     db.learningPath.count({ where: { status: "PUBLISHED" } }),
   ]);
-
-  const boardIds = leaderboard.map((r) => r.employeeId);
-  const [streaks, courseCounts, certCounts] = await Promise.all([
-    getStreaks([...new Set([employeeId, ...boardIds])]),
-    db.enrollment.groupBy({
-      by: ["employeeId"],
-      where: { employeeId: { in: boardIds }, completedAt: { not: null } },
-      _count: { _all: true },
-    }),
-    db.certificate.groupBy({ by: ["employeeId"], where: { employeeId: { in: boardIds } }, _count: { _all: true } }),
-  ]);
-  const coursesOf = new Map(courseCounts.map((c) => [c.employeeId, c._count._all]));
-  const certsOf = new Map(certCounts.map((c) => [c.employeeId, c._count._all]));
-  const board: LeaderRow[] = leaderboard.map((row) => {
-    const s = streaks.get(row.employeeId) ?? EMPTY_STREAK;
-    return {
-      rank: row.rank,
-      employeeId: row.employeeId,
-      name: row.name,
-      position: row.position,
-      points: row.points,
-      isViewer: row.employeeId === employeeId,
-      streak: s.days,
-      streakPhase: s.phase,
-      courses: coursesOf.get(row.employeeId) ?? 0,
-      certs: certsOf.get(row.employeeId) ?? 0,
-    };
-  });
-  const viewerStreak = streaks.get(employeeId) ?? EMPTY_STREAK;
 
   const counters = {
     coursesCompleted,
@@ -479,11 +431,85 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
         target: b.target,
         earned: Boolean(awarded) || reached,
         earnedAt: awarded ? awarded.toISOString() : null,
+        pinned: b.id === person?.featuredBadgeId,
         current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
       };
     })
-    // the ones with a live counter lead the collection, as they always did
-    .sort((a, b) => Number(b.source !== "manual") - Number(a.source !== "manual"));
+    // earned ones first, since those can be pinned; then the ones with a live counter
+    .sort(
+      (a, b) =>
+        Number(b.earned) - Number(a.earned) ||
+        Number(b.source !== "manual") - Number(a.source !== "manual"),
+    );
+
+  return { badges: badgeCards, counters };
+}
+
+export async function getAchievementsScreenData(): Promise<AchievementsScreenData> {
+  const viewer = await assertParticipant();
+  const employeeId = viewer.employeeId;
+  const canSeeTeam = can(viewer.permissions, PERMISSIONS.SEE_TEAM_RESULT);
+
+  // certificates the viewer is allowed to look at: their own, plus their direct
+  // reports' when their role says they may see the team at all
+  const certificateScope = canSeeTeam
+    ? { employeeId: { in: [employeeId, ...viewer.reportIds] } }
+    : { employeeId };
+
+  const [
+    leaderboard,
+    certificates,
+    { badges, counters },
+  ] = await Promise.all([
+    getPointsLeaderboard(BOARD_LIMIT),
+    db.certificate.findMany({
+      where: certificateScope,
+      orderBy: { issuedAt: "desc" },
+      select: {
+        id: true,
+        code: true,
+        titleEn: true,
+        titleTh: true,
+        score: true,
+        issuedAt: true,
+        courseId: true,
+        pathId: true,
+        employeeId: true,
+        employee: { select: { name: true } },
+      },
+    }),
+    getBadgeStanding(employeeId),
+  ]);
+
+  const boardIds = leaderboard.map((r) => r.employeeId);
+  const [streaks, courseCounts, certCounts] = await Promise.all([
+    getStreaks([...new Set([employeeId, ...boardIds])]),
+    db.enrollment.groupBy({
+      by: ["employeeId"],
+      where: { employeeId: { in: boardIds }, completedAt: { not: null } },
+      _count: { _all: true },
+    }),
+    db.certificate.groupBy({ by: ["employeeId"], where: { employeeId: { in: boardIds } }, _count: { _all: true } }),
+  ]);
+  const coursesOf = new Map(courseCounts.map((c) => [c.employeeId, c._count._all]));
+  const certsOf = new Map(certCounts.map((c) => [c.employeeId, c._count._all]));
+  const board: LeaderRow[] = leaderboard.map((row) => {
+    const s = streaks.get(row.employeeId) ?? EMPTY_STREAK;
+    return {
+      rank: row.rank,
+      employeeId: row.employeeId,
+      name: row.name,
+      position: row.position,
+      badge: row.badge,
+      points: row.points,
+      isViewer: row.employeeId === employeeId,
+      streak: s.days,
+      streakPhase: s.phase,
+      courses: coursesOf.get(row.employeeId) ?? 0,
+      certs: certsOf.get(row.employeeId) ?? 0,
+    };
+  });
+  const viewerStreak = streaks.get(employeeId) ?? EMPTY_STREAK;
 
   const cards: CertificateCard[] = certificates.map((c) => ({
     id: c.id,
@@ -507,7 +533,60 @@ export async function getAchievementsScreenData(): Promise<AchievementsScreenDat
     myCertificateCount: cards.filter((c) => c.isMine).length,
     visibleCertificateCount: cards.length,
     canSeeTeamCertificates: canSeeTeam && cards.some((c) => !c.isMine),
-    badges: badgeCards,
+    badges,
+    canPin: viewer.roleKey !== ADMIN_ROLE,
     counters,
   };
+}
+
+const pinSchema = z.object({ badgeId: z.string().min(1).max(64).nullable() });
+
+/**
+ * Pin one earned badge beside the viewer's own name, or take it off with null.
+ * The browser only names the badge: whether it is earned is worked out here.
+ */
+export async function setFeaturedBadge(
+  input: z.input<typeof pinSchema>,
+): Promise<{ ok: true; message: Bilingual } | { ok: false; error: Bilingual }> {
+  let viewer: Viewer & { employeeId: string };
+  try {
+    viewer = await assertParticipant();
+  } catch (err) {
+    if (err instanceof NotAuthorised) {
+      return fail(err.message, "คุณไม่มีสิทธิ์แปะเหรียญตรา");
+    }
+    throw err;
+  }
+  if (viewer.roleKey === ADMIN_ROLE) {
+    return fail(
+      "Administrators do not pin badges.",
+      "ผู้ดูแลระบบไม่ใช้การแปะเหรียญตรา",
+    );
+  }
+
+  const parsed = pinSchema.safeParse(input);
+  if (!parsed.success) return fail("Pick a badge to pin.", "กรุณาเลือกเหรียญตรา");
+  const { badgeId } = parsed.data;
+
+  let message = msg("Badge taken off your profile.", "เอาเหรียญตราออกจากโปรไฟล์แล้ว");
+  if (badgeId) {
+    const { badges } = await getBadgeStanding(viewer.employeeId);
+    const badge = badges.find((b) => b.id === badgeId);
+    if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
+    if (!badge.earned) {
+      return fail("You have not earned that badge yet.", "คุณยังไม่ได้รับเหรียญตรานี้");
+    }
+    message = msg(
+      `"${badge.nameEn}" now shows beside your name.`,
+      `แปะ "${badge.nameTh ?? badge.nameEn}" ข้างชื่อของคุณแล้ว`,
+    );
+  }
+
+  await db.employee.update({
+    where: { id: viewer.employeeId },
+    data: { featuredBadgeId: badgeId },
+  });
+  // the menu shows it on every page
+  revalidatePath("/", "layout");
+  return { ok: true, message };
 }

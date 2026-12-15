@@ -236,6 +236,10 @@ model Employee {
   manager   Employee?  @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
   reports   Employee[] @relation("Reports")
 
+  /// the badge this person pinned beside their name, one at most
+  featuredBadgeId String?
+  featuredBadge   Badge?  @relation("FeaturedBadge", fields: [featuredBadgeId], references: [id], onDelete: SetNull)
+
   assessmentsAbout    Assessment[] @relation("Subject")
   assessmentsBy       Assessment[] @relation("Reviewer")
   idpGoals            IdpGoal[]        @relation("GoalOwner")
@@ -260,6 +264,7 @@ model Employee {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([featuredBadgeId])
   @@index([managerId])
   @@index([departmentId])
   @@index([divisionId])
@@ -777,7 +782,8 @@ model Badge {
   target        Int?
   active        Boolean @default(true)
 
-  holders EmployeeBadge[]
+  holders    EmployeeBadge[]
+  featuredBy Employee[]      @relation("FeaturedBadge")
 }
 
 model EmployeeBadge {

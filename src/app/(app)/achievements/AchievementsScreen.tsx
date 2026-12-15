@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -8,12 +8,9 @@ import {
   Crown,
   Flame,
   Lock,
-  Medal,
-  Route,
-  Star,
+  Pin,
   Trophy,
   User,
-  Zap,
 } from "lucide-react";
 import {
   Button,
@@ -24,27 +21,15 @@ import {
   Pill,
   Progress,
 } from "@/components/ui";
+import { BadgeMedal, badgeIcon, badgeTone, type PinnedBadge } from "@/components/profile/BadgeMedal";
 import { Certificate } from "@/components/learning/Certificate";
 import { useT } from "@/lib/i18n";
 import { cn, formatNumber, initials } from "@/lib/utils";
+import { setFeaturedBadge } from "@/server/engagement";
 import type { AchievementsScreenData, BadgeCard, LeaderRow } from "./types";
 import type { StreakPhase, StreakState } from "@/lib/streak";
 import { StreakFlame, type FlameLook } from "@/components/streak/StreakFlame";
 import { Burst } from "@/components/streak/StreakCheckIn";
-
-const BADGE_ICON: Record<string, typeof Trophy> = {
-  "code-master": Trophy,
-  "speed-demon": Zap,
-  "team-player": Award,
-  "learning-champion": Star,
-  mentor: Medal,
-  "innovation-leader": Crown,
-  "problem-solver": User,
-  architect: Award,
-  certified: Award,
-  "path-finisher": Route,
-  "self-aware": Star,
-};
 
 /** how many rows the leaderboard shows before it needs "see all" */
 const BOARD_SIZE = 10;
@@ -72,8 +57,23 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
     visibleCertificateCount,
     canSeeTeamCertificates,
     badges,
+    canPin,
     counters,
   } = data;
+  const [pinning, startPin] = useTransition();
+  const [pinError, setPinError] = useState<{ en: string; th: string } | null>(null);
+  const pin = (badgeId: string | null) =>
+    startPin(async () => {
+      const result = await setFeaturedBadge({ badgeId });
+      setPinError(result.ok ? null : result.error);
+    });
+  const pinned = badges.find((b) => b.pinned) ?? null;
+
+  // the profile links straight to the collection; the page streams in, so the
+  // browser's own jump to the anchor has already missed it
+  useEffect(() => {
+    if (window.location.hash === "#badges") document.getElementById("badges")?.scrollIntoView();
+  }, []);
 
   const visibleBoard = showFullBoard ? board : board.slice(0, BOARD_SIZE);
   const viewerOutsideBoard =
@@ -221,7 +221,7 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
       </section>
 
       {/* ------------------------------------------------------------ badges */}
-      <section>
+      <section id="badges" className="scroll-mt-20">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-ink">
@@ -241,6 +241,34 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
         </div>
 
         <Card className="p-5">
+          {canPin ? (
+            <div className="mb-4 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface px-4 py-3">
+              {pinned ? (
+                <BadgeMedal badge={pinned} size={32} />
+              ) : (
+                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-line-2 text-muted">
+                  <Pin size={14} />
+                </span>
+              )}
+              <p className="min-w-0 flex-1 text-sm text-ink">
+                {pinned ? (
+                  <>
+                    <b>{lang === "th" ? (pinned.nameTh ?? pinned.nameEn) : pinned.nameEn}</b>{" "}
+                    {tt("shows beside your name", "แสดงข้างชื่อของคุณอยู่")}
+                  </>
+                ) : earned ? (
+                  tt("Pin a badge you earned and it shows beside your name on your profile and the leaderboard.", "เลือกเหรียญที่ได้รับแล้วมาแปะ 1 เหรียญ เหรียญจะแสดงข้างชื่อคุณในโปรไฟล์และตารางอันดับ")
+                ) : (
+                  tt("Earn your first badge to pin it beside your name.", "เมื่อได้รับเหรียญแรก คุณจะนำมาแปะข้างชื่อได้")
+                )}
+              </p>
+              {pinError ? (
+                <p role="alert" className="w-full text-xs font-medium text-accent">
+                  {tt(pinError.en, pinError.th)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <p className="mb-4 text-xs text-muted">
             {tt(`Your progress: ${counters.coursesCompleted} courses completed · ${counters.certificatesEarned} certificates · ${counters.assessmentsSubmitted} self-assessments submitted · ${counters.pathsFinished} of ${counters.pathsAvailable} learning paths finished.`,
               `ความคืบหน้าของคุณ: เรียนจบ ${counters.coursesCompleted} หลักสูตร · ใบรับรอง ${counters.certificatesEarned} ใบ · ส่งแบบประเมินตนเอง ${counters.assessmentsSubmitted} ครั้ง · จบเส้นทางการเรียนรู้ ${counters.pathsFinished} จาก ${counters.pathsAvailable} เส้นทาง`,
@@ -248,7 +276,7 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
           </p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {visibleBadges.map((b) => (
-              <BadgeTile key={b.id} badge={b} />
+              <BadgeTile key={b.id} badge={b} onPin={canPin ? pin : undefined} busy={pinning} />
             ))}
           </div>
 
@@ -271,9 +299,18 @@ export function AchievementsScreen({ data }: { data: AchievementsScreenData }) {
 
 /* ---------------------------------------------------------------- badges */
 
-function BadgeTile({ badge: b }: { badge: BadgeCard }) {
+function BadgeTile({
+  badge: b,
+  onPin,
+  busy,
+}: {
+  badge: BadgeCard;
+  /** absent for someone who cannot pin; null takes the badge off */
+  onPin?: (badgeId: string | null) => void;
+  busy: boolean;
+}) {
   const { t, tt, lang } = useT();
-  const Icon = BADGE_ICON[b.key] ?? Award;
+  const Icon = badgeIcon(b.key);
   const showProgress = !b.earned && b.current !== null && b.target !== null;
   const pct = showProgress ? Math.round((b.current! / b.target!) * 100) : 0;
 
@@ -282,8 +319,7 @@ function BadgeTile({ badge: b }: { badge: BadgeCard }) {
       <div
         className={cn(
           "relative grid h-24 place-items-center rounded-xl bg-gradient-to-br",
-          b.tone ?? "from-[#e6e6e6] to-[#f2f2f2]",
-          !b.earned && "grayscale",
+          b.earned ? badgeTone(b) : "from-[#e6e6e6] to-[#f2f2f2]",
         )}
       >
         <span
@@ -335,6 +371,28 @@ function BadgeTile({ badge: b }: { badge: BadgeCard }) {
           {tt("Not earned yet", "ยังไม่ได้รับ")}
         </p>
       )}
+      {onPin ? (
+        <div className="mt-auto flex justify-center pt-3">
+        <button
+          type="button"
+          aria-pressed={b.pinned}
+          // one that is pinned can always come off, even if it stopped counting as earned
+          disabled={busy || (!b.earned && !b.pinned)}
+          onClick={() => onPin(b.pinned ? null : b.id)}
+          className={cn(
+            "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors max-lg:min-h-11",
+            b.pinned
+              ? "border-brand bg-brand text-white hover:bg-brand-dark"
+              : b.earned
+                ? "border-brand text-brand hover:bg-brand-tint"
+                : "cursor-not-allowed border-line bg-surface text-muted",
+          )}
+        >
+          {b.earned || b.pinned ? <Pin size={13} /> : <Lock size={12} />}
+          {b.pinned ? tt("Pinned · take off", "แปะอยู่ · เอาออก") : tt("Pin to profile", "แปะที่โปรไฟล์")}
+        </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -375,7 +433,10 @@ function LeaderRowItem({
         {initials(row.name)}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold text-ink">{row.name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-bold text-ink">{row.name}</span>
+          {row.badge ? <BadgeMedal badge={row.badge} size={20} className="ring-1" /> : null}
+        </span>
         {row.position ? (
           <span className="block truncate text-[10px] text-muted">{row.position}</span>
         ) : null}
@@ -552,16 +613,17 @@ function StreakChip({ days, phase }: { days: number; phase: StreakPhase }) {
 /** the rankings the podium takes turns showing */
 type PodiumMetric = "points" | "streak" | "courses" | "certs";
 const PODIUM_METRICS: { key: PodiumMetric; icon: typeof Trophy; en: string; th: string; unitEn: string; unitTh: string }[] = [
-  { key: "points", icon: Trophy, en: "Points", th: "คะแนน", unitEn: "pts", unitTh: "คะแนน" },
-  { key: "streak", icon: Flame, en: "Learning streak", th: "ไฟการเรียน", unitEn: "days", unitTh: "วัน" },
-  { key: "courses", icon: BookOpenCheck, en: "Courses finished", th: "เรียนจบ", unitEn: "courses", unitTh: "หลักสูตร" },
+  { key: "points", icon: Trophy, en: "Points", th: "คะแนนสะสม", unitEn: "pts", unitTh: "คะแนน" },
+  { key: "streak", icon: Flame, en: "Learning streak", th: "ไฟการเรียนต่อเนื่อง", unitEn: "days", unitTh: "วัน" },
+  { key: "courses", icon: BookOpenCheck, en: "Courses finished", th: "หลักสูตรที่เรียนจบ", unitEn: "courses", unitTh: "หลักสูตร" },
   { key: "certs", icon: Award, en: "Certificates", th: "ใบรับรอง", unitEn: "certs", unitTh: "ใบ" },
 ];
-const PODIUM_MS = 5000;
+const PODIUM_MS = 3500;
 
 /**
  * Top three by points, then by streak, courses and certificates, taking turns
- * every few seconds. Hovering holds it; a tab picks one. A ranking nobody has
+ * every few seconds under one big title that names the ranking. Hovering holds
+ * it; a dot picks one. A ranking nobody has
  * scored in yet is skipped.
  */
 function RotatingPodium({ board }: { board: LeaderRow[] }) {
@@ -587,33 +649,42 @@ function RotatingPodium({ board }: { board: LeaderRow[] }) {
 
   return (
     <section className="mb-10" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      {/* one line at every width, so the podium below never moves */}
+      <h2 className="overflow-hidden text-center text-[clamp(1.75rem,8vw,3.75rem)] font-black leading-[1.45] tracking-tight text-ink">
+        <span key={current.key} className="animate-podium-title inline-block whitespace-nowrap">
+          {tt(current.en, current.th)}
+        </span>
+      </h2>
       {count > 1 ? (
-        <div role="tablist" aria-label={tt("Ranking", "จัดอันดับตาม")} className="mb-5 flex flex-wrap justify-center gap-1.5">
+        <div role="tablist" aria-label={tt("Ranking", "จัดอันดับตาม")} className="mb-5 flex justify-center">
           {tops.map((m, i) => {
             const active = i === index % count;
-            const Icon = m.icon;
             return (
               <button
                 key={m.key}
                 role="tab"
                 type="button"
                 aria-selected={active}
+                aria-label={tt(m.en, m.th)}
+                title={tt(m.en, m.th)}
                 onClick={() => setIndex(i)}
-                className={cn(
-                  "relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  active ? "border-amber/50 bg-[#fff6e5] text-[#b86e00]" : "border-line bg-surface text-muted hover:text-ink",
-                )}
+                className="group grid h-8 place-items-center px-1 max-lg:h-11"
               >
-                <Icon size={13} />
-                {tt(m.en, m.th)}
-                {active && !held ? (
-                  <span
-                    key={index}
-                    aria-hidden
-                    className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-amber"
-                    style={{ animation: `podium-timer ${PODIUM_MS}ms linear both` }}
-                  />
-                ) : null}
+                <span
+                  className={cn(
+                    "relative block h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-300",
+                    active ? "w-10 bg-amber/30" : "w-4 bg-line-2/60 group-hover:bg-line-2",
+                  )}
+                >
+                  {active ? (
+                    <span
+                      key={`${index}-${held}`}
+                      aria-hidden
+                      className="absolute inset-0 origin-left bg-amber"
+                      style={held ? undefined : { animation: `podium-timer ${PODIUM_MS}ms linear both` }}
+                    />
+                  ) : null}
+                </span>
               </button>
             );
           })}
@@ -628,6 +699,7 @@ function RotatingPodium({ board }: { board: LeaderRow[] }) {
               key={entry.employeeId}
               rank={rank}
               name={entry.name}
+              badge={entry.badge}
               value={entry[current.key]}
               icon={current.icon}
               isYou={entry.isViewer}
@@ -644,6 +716,7 @@ function RotatingPodium({ board }: { board: LeaderRow[] }) {
 function PodiumCard({
   rank,
   name,
+  badge,
   value,
   icon: Icon,
   isYou,
@@ -652,6 +725,7 @@ function PodiumCard({
 }: {
   rank: 1 | 2 | 3;
   name: string;
+  badge: PinnedBadge | null;
   value: number;
   icon: typeof Trophy;
   isYou: boolean;
@@ -699,8 +773,11 @@ function PodiumCard({
           styles.glow,
         )}
       >
-        <span className="grid size-12 place-items-center rounded-full bg-white/25 sm:size-16">
+        <span className="relative grid size-12 place-items-center rounded-full bg-white/25 sm:size-16">
           <User size={30} className="text-white" fill="currentColor" />
+          {badge ? (
+            <BadgeMedal badge={badge} size={26} className="absolute -bottom-1 -right-1.5" />
+          ) : null}
         </span>
         <span className="w-full truncate text-center text-[11px] font-bold text-white sm:text-sm">
           {name}
@@ -708,7 +785,7 @@ function PodiumCard({
         </span>
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium sm:text-xs",
+            "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-medium sm:px-2 sm:text-xs",
             styles.chip,
           )}
         >

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import type { PinnedBadge } from "@/components/profile/BadgeMedal";
 import { can, canAny, type PermissionKey } from "@/lib/permissions";
 
 /**
@@ -24,6 +25,7 @@ export type ClientViewer = {
   employeeName: string | null;
   jobRoleName: string | null;
   level: string | null;
+  featuredBadge: PinnedBadge | null;
   reportCount: number;
   /** unclaimed problem reports, for the menu badge; 0 for anyone who can't handle them */
   openProblems: number;
