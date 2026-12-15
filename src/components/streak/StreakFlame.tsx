@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 
 export type FlameLook = "fire" | "ice" | "stone" | "ember";
 
-/** outer flame and inner core, a little asymmetric so it reads as alive */
+/** a round, chubby flame with a short tip, and a core wide enough to hold a number */
 const OUTER =
-  "M32 3C35 17 47 23 52 36C57 49 54 64 46 72C41 77 36 79 32 79C21 79 11 70 11 56C11 44 17 37 21 29C22 36 25 40 29 41C26 30 28 15 32 3Z";
+  "M35 4C37 15 48 21 55 33C62 45 62 58 55 68C49 76 41 80 32 80C16 80 3 69 3 53C3 42 9 35 14 27C15 33 18 37 22 38C20 26 25 12 35 4Z";
 const INNER =
-  "M33 38C36 46 43 51 43 61C43 70 38 76 32 76C26 76 21 71 21 63C21 56 25 52 27 46C28 50 30 52 32 52C31 47 31 43 33 38Z";
+  "M34 33C38 41 50 46 50 59C50 71 42 77 32 77C22 77 13 71 13 59C13 51 18 46 22 39C24 43 26 45 29 45C28 41 30 36 34 33Z";
 
 const PALETTE: Record<FlameLook, { outer: [string, string]; inner: [string, string] }> = {
   fire: { outer: ["#ffb02e", "#ff4d00"], inner: ["#fff3a6", "#ffb21f"] },

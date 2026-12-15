@@ -10,7 +10,8 @@ import { dayNumber, type CheckInKind, type StreakPhase, type WeekDay } from "@/l
 import { checkInStreak, peekStreak, type FedFire } from "@/server/streak-actions";
 import { badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
 import { StreakFlame } from "@/components/streak/StreakFlame";
-import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-store";
+import { ICE_COLORS, SPARK_COLORS, landingBurst, spawnFixed } from "@/components/streak/streak-fx";
+import { arriveHome, landStreakBadge, loadSeen, setStreakBadge } from "@/components/streak/streak-store";
 
 /**
  * The first Learning or Achievements page of each day feeds the streak fire (rules in
@@ -28,7 +29,9 @@ import { landStreakBadge, setStreakBadge } from "@/components/streak/streak-stor
  * Under it stands what the day paid: the daily point, any milestone or badge
  * reached (which holds the scene longer), and how far the next one is.
  *
- * Then the flame and its number fly into the "Achievements" menu item and stay there. A tap or Esc skips ahead. Other pages only peek at the
+ * Then the flame flies into the "Achievements" menu item and stays there until
+ * that page is opened (`seen`), when it goes over to the streak card. On
+ * Achievements itself it flies straight to the card. A tap or Esc skips ahead. Other pages only peek at the
  * streak for the badge. The server decides whether this is the day's first
  * feed (any device); localStorage only saves calls later in the same day.
  */
@@ -59,6 +62,12 @@ export function StreakCheckIn() {
   useEffect(() => {
     const id = viewer.employeeId;
     if (!id) return;
+    loadSeen(id);
+  }, [viewer.employeeId, pathname]);
+
+  useEffect(() => {
+    const id = viewer.employeeId;
+    if (!id) return;
     const today = dayNumber();
     let saved: Saved | null = null;
     try {
@@ -85,9 +94,13 @@ export function StreakCheckIn() {
         })
         .catch(() => {});
     } else {
+      // yesterday's grey flame steps aside: the scene brings today's
+      setStreakBadge({ landed: false });
       checkInStreak()
         .then((res) => {
-          if (cancelled || !res) return;
+          if (cancelled) return;
+          // no streak to show, so no flame to wait for on the card either
+          if (!res) return arriveHome();
           save({ day: today, fed: true, days: res.after.days, phase: res.after.phase });
           setStreakBadge({ days: res.after.days, phase: res.after.phase, landed: !res.kind });
           if (res.kind) {
@@ -96,7 +109,7 @@ export function StreakCheckIn() {
             router.refresh();
           }
         })
-        .catch(() => {});
+        .catch(() => setStreakBadge({ seen: true }));
     }
     return () => {
       cancelled = true;
@@ -152,12 +165,20 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
     flown.current = true;
     const el = flyer.current;
     const flame = flameRef.current;
-    const target = [...document.querySelectorAll<HTMLElement>("[data-streak-target]")].find(
+    // on Achievements it goes to the streak card, elsewhere into the menu
+    const home = document.querySelector<HTMLElement>("[data-streak-home]");
+    home?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
+    const target = home ?? [...document.querySelectorAll<HTMLElement>("[data-streak-target]")].find(
       (t) => t.getClientRects().length > 0 && t.getBoundingClientRect().width > 0,
     );
     const land = () => {
+      // home first, so the menu flame never shows in between
+      if (home) arriveHome();
       landStreakBadge();
-      if (target && !reduced) {
+      if (home && !reduced) {
+        const r = home.getBoundingClientRect();
+        landingBurst(r.left + r.width / 2, r.top + r.height * 0.58, material === "ice" ? ICE_COLORS : SPARK_COLORS, 1.9);
+      } else if (target && !reduced) {
         const r = target.getBoundingClientRect();
         landingBurst(r.left + r.width / 2, r.top + r.height / 2, material === "ice" ? ICE_COLORS : SPARK_COLORS);
         const item = target.closest("a") ?? target;
@@ -182,7 +203,7 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
       const k = from.width / el.offsetWidth || 1;
       const dx = (to.left + to.width / 2 - fx) / k;
       const dy = (to.top + to.height / 2 - fy) / k;
-      const s = Math.max(0.06, 40 / from.height);
+      const s = Math.max(0.06, (home ? to.height * 1.5 : 40) / from.height);
       frames = [
         { transform: "translate(0,0) scale(1) rotate(0deg)", offset: 0 },
         { transform: "translate(0,-26px) scale(1.12) rotate(0deg)", offset: 0.16, easing: "cubic-bezier(.5,0,.6,1)" },
@@ -537,46 +558,6 @@ function Cracks({ color, count = 4 }: { color: string; count?: number }) {
       ))}
     </svg>
   );
-}
-
-const SPARK_COLORS = ["#ffd23f", "#ff8a1f", "#ff5a00", "#fff3a6"];
-const ICE_COLORS = ["#ffffff", "#bfe6ff", "#7cc8ff", "#e6f7ff"];
-
-/** a short-lived element on top of everything, outside React (the tail, the landing) */
-function spawnFixed(className: string, style: Record<string, string>, ms: number) {
-  const el = document.createElement("span");
-  el.className = `pointer-events-none fixed z-[110] ${className}`;
-  Object.assign(el.style, style);
-  for (const [k, v] of Object.entries(style)) if (k.startsWith("--")) el.style.setProperty(k, v);
-  document.body.appendChild(el);
-  window.setTimeout(() => el.remove(), ms);
-}
-
-/** sparks and a ring where the flame lands in the menu */
-function landingBurst(x: number, y: number, colors: string[]) {
-  spawnFixed(
-    "animate-streak-ring rounded-full border-[3px]",
-    { left: `${x - 28}px`, top: `${y - 28}px`, width: "56px", height: "56px", borderColor: colors[0] },
-    900,
-  );
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const d = 34 + (i % 3) * 12;
-    spawnFixed(
-      "animate-streak-spark rounded-full",
-      {
-        left: `${x}px`,
-        top: `${y}px`,
-        width: "6px",
-        height: "6px",
-        background: colors[i % colors.length],
-        boxShadow: `0 0 8px ${colors[i % colors.length]}`,
-        "--dx": `${Math.cos(a) * d}px`,
-        "--dy": `${Math.sin(a) * d}px`,
-      },
-      900,
-    );
-  }
 }
 
 /** embers drifting up off a burning flame */

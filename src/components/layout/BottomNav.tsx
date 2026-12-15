@@ -151,7 +151,7 @@ export function BottomNav() {
                     className={cn("relative transition-transform duration-300", active && "-translate-y-px")}
                   />
                   {tab.href === "/badges" || tab.href === "/admin/badges" ? (
-                    <StreakNavBadge onDark={false} className="absolute -right-1.5 -top-1.5" />
+                    <StreakNavBadge onDark={false} className="absolute -right-2 -top-3.5" />
                   ) : null}
                 </span>
                 <span

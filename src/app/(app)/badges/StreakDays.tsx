@@ -35,9 +35,10 @@ export function rewardOn(day: StreakDay, track: Milestone[]): Reward | null {
 
 /**
  * Seven days with today in the middle: what the last three were, and what the
- * next three hold. A day with a reward is bigger and has its own colour: a gold
- * coin for points, treasure for a big lump, and the badge itself in its own
- * colours. Rewards stand still; the owner did not want them animated.
+ * next three hold. A day with a reward is bigger. It is a grey dashed circle
+ * until it is collected, then takes its colour: a gold coin for points, treasure for a big
+ * lump, the badge in its own colours. Rewards stand still; the owner did not
+ * want them animated.
  */
 export function StreakDays({ around, track, icy }: { around: StreakDay[]; track: Milestone[]; icy: boolean }) {
   const { tt, lang } = useT();
@@ -131,12 +132,14 @@ function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
     <span className="relative grid size-11 place-items-center sm:size-14">
       <span
         className={cn(
-          "relative grid size-full place-items-center overflow-hidden rounded-full border-2 border-white text-sm font-black tabular-nums sm:text-lg",
-          badge
-            ? cn("bg-gradient-to-br text-white", badgeTone(badge))
-            : kind === "treasure"
-              ? "bg-gradient-to-br from-[#8a4fe0] to-[#d63f8c] text-white shadow-[0_4px_14px_rgba(138,79,224,.4)]"
-              : "bg-gradient-to-br from-[#ffe27a] to-[#ffb41f] text-[#7a3d00] shadow-[0_4px_14px_rgba(255,170,30,.45)]",
+          "relative grid size-full place-items-center overflow-hidden rounded-full border-2 text-sm font-black tabular-nums sm:text-lg",
+          !got
+            ? "border-dashed border-line-2 bg-white text-muted"
+            : badge
+              ? cn("border-white bg-gradient-to-br text-white", badgeTone(badge))
+              : kind === "treasure"
+                ? "border-white bg-gradient-to-br from-[#8a4fe0] to-[#d63f8c] text-white shadow-[0_4px_14px_rgba(138,79,224,.4)]"
+                : "border-white bg-gradient-to-br from-[#ffe27a] to-[#ffb41f] text-[#7a3d00] shadow-[0_4px_14px_rgba(255,170,30,.45)]",
         )}
       >
         {face}
@@ -146,7 +149,7 @@ function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
           <Check size={11} strokeWidth={4} />
         </span>
       ) : badge && points ? (
-        <span className="absolute -bottom-1.5 rounded-full bg-white px-1.5 text-[11px] font-extrabold leading-4 tabular-nums text-[#c43d00] shadow-sm ring-1 ring-line">
+        <span className="absolute -bottom-1.5 rounded-full bg-white px-1.5 text-[11px] font-extrabold leading-4 tabular-nums text-muted shadow-sm ring-1 ring-line">
           +{points}
         </span>
       ) : null}

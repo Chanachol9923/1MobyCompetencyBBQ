@@ -27,6 +27,7 @@ import type { BadgeCard, BadgesScreenData, LeaderRow } from "./types";
 import type { StreakPhase } from "@/lib/streak";
 import { StreakFlame } from "@/components/streak/StreakFlame";
 import { RotatingPodium } from "./Podium";
+import { CycleTimer } from "./CycleTimer";
 import { LOOK_OF, StreakCard } from "./StreakCard";
 
 /** how many rows the leaderboard shows before it needs "see all" */
@@ -89,16 +90,20 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
 
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      <PageHeading
-        title={t("nav.achievements")}
-        subtitle={tt(
-          "Ranking, certificates and badges across the team",
-          "อันดับคะแนน ใบรับรอง และเหรียญตราของทั้งทีม",
-        )}
-      />
+      {/* the timer stands on the line of the page's name */}
+      <div className="relative">
+        <PageHeading
+          title={t("nav.achievements")}
+          subtitle={tt(
+            "Ranking, certificates and badges across the team",
+            "อันดับคะแนน ใบรับรอง และเหรียญตราของทั้งทีม",
+          )}
+        />
+        {cycle ? <CycleTimer cycle={cycle} className="absolute right-0 top-0" /> : null}
+      </div>
 
       {/* ----------------------------------------------------------- podium */}
-      <RotatingPodium board={board} cycle={cycle} />
+      <RotatingPodium board={board} />
 
       {/* ----------------------------------------------------------- streak */}
       <StreakCard streak={viewerStreak} track={track} />

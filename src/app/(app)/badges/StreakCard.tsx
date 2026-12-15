@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Card } from "@/components/ui";
 import { Burst } from "@/components/streak/StreakCheckIn";
 import { StreakFlame, type FlameLook } from "@/components/streak/StreakFlame";
+import { useHomecoming } from "@/components/streak/StreakHomecoming";
 import {
   AROUND,
   type Milestone,
@@ -33,12 +34,16 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
   const { tt, lang } = useT();
   const { days, phase, missed, lost, around, thaw } = streak;
   const icy = phase === "frozen" || phase === "thawing";
+  // the first time each day the flame comes over from the menu; until it is
+  // here its place and its number wait in grey
+  const home = useRef<HTMLSpanElement>(null);
+  const { away, flight } = useHomecoming(home);
   const shown = useCountUp(days);
   const [bursts, setBursts] = useState(0);
   // after mount: the server rounds the sparks' positions differently, so they are drawn here only
   useEffect(() => {
-    if (phase === "lit") setBursts((n) => n || 1);
-  }, [phase]);
+    if (phase === "lit" && !away) setBursts((n) => n || 1);
+  }, [phase, away]);
   const look = phase === "none" && lost > 0 ? "stone" : LOOK_OF[phase];
   const need = thaw?.need ?? 1;
   const left = thaw ? thaw.need - thaw.done : 0;
@@ -82,6 +87,7 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
 
   return (
     <Card className="mb-10 overflow-hidden">
+      {flight}
       <div className="grid gap-x-8 gap-y-6 p-5 sm:p-6 md:grid-cols-[auto_1fr] md:items-center xl:grid-cols-[auto_1fr_auto]">
         {/* the fire */}
         <div className="flex items-center gap-4">
@@ -94,16 +100,22 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
             )}
             aria-label={tt(`${days}-day streak`, `ไฟต่อเนื่อง ${days} วัน`)}
           >
-            <span key={bursts} className={cn("grid", bursts > 1 && "animate-streak-whoosh")}>
-              <StreakFlame look={look} size={68} bare />
+            <span ref={home} data-streak-home className="grid">
+              <span key={bursts} className={cn("grid", bursts > 1 && "animate-streak-whoosh")}>
+                {away ? (
+                  <StreakFlame look="ember" size={68} alive={false} bare className="opacity-25" />
+                ) : (
+                  <StreakFlame look={look} size={68} bare />
+                )}
+              </span>
             </span>
             {bursts > 0 && phase === "lit" ? <Burst key={`burst${bursts}`} scale={0.6} /> : null}
           </button>
           <div>
             <p
               className={cn(
-                "text-6xl font-black leading-none tabular-nums",
-                phase === "lit" ? "text-[#ff5a00]" : icy ? "text-[#2b8fd9]" : "text-ink",
+                "text-6xl font-black leading-none tabular-nums transition-colors duration-500",
+                away ? "text-line-2" : phase === "lit" ? "text-[#ff5a00]" : icy ? "text-[#2b8fd9]" : "text-ink",
               )}
             >
               {shown}

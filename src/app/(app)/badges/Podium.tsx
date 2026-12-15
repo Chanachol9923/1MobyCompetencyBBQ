@@ -7,8 +7,7 @@ import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn, formatNumber } from "@/lib/utils";
 import { useCountUp } from "./useCountUp";
-import { CycleTimer } from "./CycleTimer";
-import type { LeaderRow, RankingCycle } from "./types";
+import type { LeaderRow } from "./types";
 
 /** the rankings the podium takes turns showing */
 type PodiumMetric = "points" | "streak" | "courses" | "certs";
@@ -35,9 +34,9 @@ const PODIUM_MS = 9000;
  * steps up. Someone who keeps their place just sees their number change.
  * Pointing at it pauses the timer where it is; a bar below the title picks one.
  * A ranking nobody has scored in yet is skipped. Everything but the streak
- * counts the current assessment cycle only, and the timer says when it ends.
+ * counts the current assessment cycle only (CycleTimer, by the page name).
  */
-export function RotatingPodium({ board, cycle }: { board: LeaderRow[]; cycle: RankingCycle | null }) {
+export function RotatingPodium({ board }: { board: LeaderRow[] }) {
   const { tt } = useT();
   const ranked = PODIUM_METRICS.map((m) => ({
     ...m,
@@ -60,7 +59,6 @@ export function RotatingPodium({ board, cycle }: { board: LeaderRow[]; cycle: Ra
 
   return (
     <section className="relative mb-10" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
-      {cycle ? <CycleTimer cycle={cycle} className="mb-2 justify-end xl:absolute xl:right-0 xl:top-0 xl:mb-0" /> : null}
       {/* one line at every width, so the podium below never moves */}
       <h2 className="overflow-hidden text-center text-[clamp(1.75rem,8vw,3.75rem)] font-black leading-[1.45] tracking-tight text-ink">
         <Swap swapKey={current.key} kind="title">

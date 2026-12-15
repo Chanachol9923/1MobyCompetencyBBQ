@@ -46,9 +46,9 @@ export function CycleTimer({ cycle, className }: { cycle: RankingCycle; classNam
       role="timer"
       aria-live="off"
       title={tt(`The ranking starts over when ${name} ends`, `อันดับเริ่มนับใหม่เมื่อจบ ${name}`)}
-      className={cn("flex items-center gap-2.5", className)}
+      className={cn("flex items-center gap-2.5 max-sm:text-right", className)}
     >
-      <svg viewBox="0 0 36 36" className="size-9 shrink-0 -rotate-90" aria-hidden>
+      <svg viewBox="0 0 36 36" className="size-9 shrink-0 -rotate-90 max-sm:hidden" aria-hidden>
         <circle cx="18" cy="18" r="15" fill="none" strokeWidth="4" className="stroke-line" />
         <circle
           cx="18"
