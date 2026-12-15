@@ -39,6 +39,8 @@
   --animate-drawer-in: drawer-in 0.2s cubic-bezier(0.22, 0.8, 0.36, 1) both;
   --animate-toast-in: toast-in 0.2s cubic-bezier(0.22, 0.8, 0.36, 1) both;
   --animate-toast-out: toast-out 0.18s ease-in both;
+  /* backwards, so the card can still slide away by transition */
+  --animate-pop-in-side: pop-in-side 0.45s cubic-bezier(0.22, 0.8, 0.36, 1) backwards;
   /* rare, meaningful moments only (see "Moments" below) */
   --animate-reveal: reveal 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   --animate-celebrate: celebrate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -183,6 +185,12 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes pop-in-side {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
   }
 }
 @keyframes toast-out {

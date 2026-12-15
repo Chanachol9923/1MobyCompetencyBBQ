@@ -170,7 +170,7 @@ Signing in from a script on the localhost page:
 - **The page is called Achievements (ความสำเร็จ); the things on it are badges.** It lives at `/badges` (`/admin/badges`) and the old `/achievements` addresses redirect there for good, so do not swap them back.
 - **The ranking starts over with each assessment cycle**: the podium and the leaderboard count points, courses and certificates since the cycle's `startsAt`, and `CycleTimer`, on the line of the page's name, shows how long is left. Balances and the learning streak do not reset.
 - **The podium is calm on purpose.** The owner found a 3.5-second rotation with quick moves rushed; it is 9 seconds with slow, soft curves.
-- **The streak card shows seven days with today in the middle**, so only three days ahead. A day with a reward is bigger, a grey dashed circle until it is collected and coloured after, with **no animation**; the owner had it removed on 2026-12-16 (`StreakDays.tsx`).
+- **The streak card shows seven days with today in the middle**, so only three days ahead. Today is the biggest circle; a day with a reward stands between it and an ordinary day, a grey dashed circle until it is collected and coloured after, with **no animation**; the owner had it removed on 2026-12-16 (`StreakDays.tsx`).
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
@@ -183,6 +183,8 @@ Signing in from a script on the localhost page:
 - **Learning has four tabs: Courses, Shorts, Training journey, Learning history.** The owner removed the Documents tab (2026-12-15); do not bring it back. `/lms/documents/[id]` stays because the study assistant's sources link to it, and so does the admin upload screen.
   - The history (`src/server/learning-history.ts`) lists a course once a chapter is finished or a test is taken, not when it is merely opened.
 - **Announcements and notifications open as a card over a dimmed page** (`Modal`). A notification with nothing more to read goes straight to its page.
+  - **A new notification also shows in the bottom right corner for a few seconds** (`NotificationPops`), once per browser. The bell reads `/api/notifications` when the page changes, after a finished action, when the tab comes back to the front, and once a minute while it is in front.
+  - One about a badge shows that badge's medal, and one about a certificate the certificate's icon (`NotificationIcon`). The server recognises them by the address (`?badge=<key>`) or, for older ones, by the English title.
 - **Pinned badge** (`Employee.featuredBadgeId`, `setFeaturedBadge` in `src/server/engagement.ts`): anyone but an administrator can pin one badge they have earned, in this cycle or an earlier one. It shows beside their name on the dashboard, in the menu, on the leaderboard and on the podium. The server checks that it is earned. Draw it with `BadgeMedal`.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**

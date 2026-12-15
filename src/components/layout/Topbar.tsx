@@ -1,43 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import {
-  Award,
-  Bell,
-  BookOpen,
-  ClipboardCheck,
-  Gift,
-  Languages,
-  LifeBuoy,
-  Megaphone,
-  Menu,
-  Settings2,
-  Target,
-} from "lucide-react";
+import { Bell, Languages, Menu } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { EMAIL_DELIVERY } from "@/lib/delivery";
 import { useT } from "@/lib/i18n";
 import { useViewer } from "@/lib/viewer";
-import {
-  listMyNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-} from "@/server/announcements";
-import type { NotificationRow } from "@/components/announcements/types";
+import { useUi } from "@/lib/ui-state";
+import { useStreakBadge } from "@/components/streak/streak-store";
+import { markAllNotificationsRead, markNotificationRead } from "@/server/announcements";
+import type { NotificationFeed, NotificationRow } from "@/components/announcements/types";
 import { formatWhen, pick, timeAgo } from "@/components/announcements/format";
 import { useMobileNav } from "./mobile-nav";
+import { NotificationIcon } from "./NotificationIcon";
+import { NotificationPops } from "./NotificationPops";
 
-const KIND_ICON = {
-  ASSESSMENT: ClipboardCheck,
-  IDP: Target,
-  LMS: BookOpen,
-  REWARD: Gift,
-  ANNOUNCEMENT: Megaphone,
-  SYSTEM: Settings2,
-  PROBLEM: LifeBuoy,
-} as const;
+/** how often a page in front of someone looks for news */
+const LOOK_EVERY_MS = 60_000;
+/** the newest notification this browser has already shown, per account */
+const SHOWN_KEY = (userId: string) => `1moby-notifications-shown:${userId}`;
+/** more than this at once is a list, and the bell has the list */
+const MOST_POPS = 3;
 
 /** Where a notification leads, by the start of its address. */
 const PLACES: [prefix: string, en: string, th: string][] = [
@@ -72,24 +57,81 @@ export function Topbar() {
   const [, startTransition] = useTransition();
   const ref = useRef<HTMLDivElement>(null);
 
-  /**
-   * The bell reads the `Notification` table for this viewer. It loads once when
-   * the shell mounts and again when the panel is opened — no interval timer, so
-   * an idle tab costs nothing.
-   */
+  /** arrived since the last look; shown in the corner, then gone */
+  const [pops, setPops] = useState<NotificationRow[]>([]);
+  const gone = useCallback((id: string) => setPops((list) => list.filter((n) => n.id !== id)), []);
+  const openNow = useRef(open);
+  openNow.current = open;
+  const shown = useRef<string | null>(null);
+
   const load = useCallback(async () => {
-    const feed = await listMyNotifications();
+    let feed: NotificationFeed;
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      if (!res.ok || res.redirected) return;
+      feed = await res.json();
+    } catch {
+      return; // offline for a moment; the next look catches up
+    }
     setItems(feed.items);
     setUnread(feed.unreadCount);
     setLoaded(true);
-  }, []);
 
+    const key = SHOWN_KEY(viewer.userId);
+    let last = shown.current;
+    try {
+      last = localStorage.getItem(key) ?? last;
+    } catch {
+      /* private mode: this page still remembers */
+    }
+    const newest = feed.items[0]?.createdAt ?? "0";
+    if (last === null || newest > last) {
+      shown.current = newest;
+      try {
+        localStorage.setItem(key, newest);
+      } catch {
+        /* as above */
+      }
+    }
+    // a browser seen for the first time has no "new": the bell shows it all
+    if (last === null || openNow.current) return;
+    const fresh = feed.items.filter((n) => !n.read && n.createdAt > last).slice(0, MOST_POPS).reverse();
+    if (fresh.length) {
+      setPops((list) => [...list.filter((n) => !fresh.some((f) => f.id === n.id)), ...fresh].slice(-MOST_POPS));
+    }
+  }, [viewer.userId]);
+
+  /**
+   * The bell looks again when the page changes, when something was just done
+   * (every finished action says so in a toast), when the streak scene is over,
+   * when the tab comes back to the front, and once a minute while it is there.
+   * A tab in the background asks for nothing.
+   */
+  const pathname = usePathname();
+  const { toast } = useUi();
+  const toastId = toast?.id;
+  const { playing } = useStreakBadge();
   useEffect(() => {
-    void load();
+    if (!playing) void load();
+  }, [load, pathname, playing]);
+  useEffect(() => {
+    if (toastId) void load();
+  }, [load, toastId]);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const every = window.setInterval(look, LOOK_EVERY_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(every);
+      document.removeEventListener("visibilitychange", look);
+    };
   }, [load]);
 
   useEffect(() => {
     if (!open) return;
+    setPops([]); // the list says it all
     void load();
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
@@ -198,7 +240,6 @@ export function Topbar() {
                 </li>
               ) : (
                 items.map((n) => {
-                  const Icon = KIND_ICON[n.kind] ?? Award;
                   return (
                     <li key={n.id}>
                       <button
@@ -209,12 +250,12 @@ export function Topbar() {
                           !n.read && "bg-brand-tint/60",
                         )}
                       >
-                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand">
-                          <Icon size={15} />
+                        <span className="mt-0.5 shrink-0">
+                          <NotificationIcon n={n} />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-sm font-semibold text-ink">
+                            <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
                               {pick(lang, n.titleEn, n.titleTh)}
                             </span>
                             <span className="shrink-0 text-[10px] text-muted">
@@ -240,6 +281,9 @@ export function Topbar() {
           </div>
         ) : null}
       </div>
+
+      {/* the streak scene covers the page; news waits for it to end */}
+      <NotificationPops items={playing ? [] : pops} onOpen={openNotification} onGone={gone} />
 
       <Modal
         open={Boolean(reading)}
@@ -295,12 +339,9 @@ export function Topbar() {
 
 function ReadingTitle({ n }: { n: NotificationRow }) {
   const { lang } = useT();
-  const Icon = KIND_ICON[n.kind] ?? Award;
   return (
     <span className="flex items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand">
-        <Icon size={18} />
-      </span>
+      <NotificationIcon n={n} size={40} />
       <span className="min-w-0 self-center leading-snug">{pick(lang, n.titleEn, n.titleTh)}</span>
     </span>
   );

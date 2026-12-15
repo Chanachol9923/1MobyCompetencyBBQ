@@ -9,11 +9,12 @@ import { dayNumber, type StreakPhase } from "@/lib/streak";
  * the day), and `bump` counts landings so the badge can replay its pop. `seen`
  * is true once Achievements has been opened today: the badge is there to call
  * people to that page, so it goes until tomorrow. `flying` is the way there,
- * when the flame has left the menu and not reached the card yet.
+ * when the flame has left the menu and not reached the card yet. `playing` is
+ * the day's feeding scene, which other messages wait for.
  */
-export type StreakBadge = { days: number; phase: StreakPhase; landed: boolean; bump: number; seen: boolean; flying: boolean };
+export type StreakBadge = { days: number; phase: StreakPhase; landed: boolean; bump: number; seen: boolean; flying: boolean; playing: boolean };
 
-let state: StreakBadge = { days: 0, phase: "none", landed: false, bump: 0, seen: true, flying: false };
+let state: StreakBadge = { days: 0, phase: "none", landed: false, bump: 0, seen: true, flying: false, playing: false };
 const listeners = new Set<() => void>();
 
 export function setStreakBadge(patch: Partial<StreakBadge>) {
@@ -53,7 +54,7 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const SERVER: StreakBadge = { days: 0, phase: "none", landed: false, bump: 0, seen: true, flying: false };
+const SERVER: StreakBadge = { days: 0, phase: "none", landed: false, bump: 0, seen: true, flying: false, playing: false };
 
 export function useStreakBadge(): StreakBadge {
   return useSyncExternalStore(subscribe, () => state, () => SERVER);

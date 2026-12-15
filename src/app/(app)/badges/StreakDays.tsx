@@ -35,9 +35,10 @@ export function rewardOn(day: StreakDay, track: Milestone[]): Reward | null {
 
 /**
  * Seven days with today in the middle: what the last three were, and what the
- * next three hold. A day with a reward is bigger. It is a grey dashed circle
- * until it is collected, then takes its colour: a gold coin for points, treasure for a big
- * lump, the badge in its own colours. Rewards stand still; the owner did not
+ * next three hold. Today is the biggest; a day with a reward stands between it
+ * and an ordinary day. It is a grey dashed circle until it is collected, then
+ * takes its colour: a gold coin for points, treasure for a big lump, the badge
+ * in its own colours. Rewards stand still; the owner did not
  * want them animated.
  */
 export function StreakDays({ around, track, icy }: { around: StreakDay[]; track: Milestone[]; icy: boolean }) {
@@ -59,7 +60,7 @@ export function StreakDays({ around, track, icy }: { around: StreakDay[]; track:
         return (
           <li key={d.day} className="flex flex-col items-center gap-1.5" aria-current={today ? "date" : undefined}>
             {/* as tall as the biggest circle, so the row is the same height every day */}
-            <span className="grid h-[68px] place-items-center">
+            <span className="grid h-[60px] place-items-center">
               <span
                 className={cn("grid", !reward && "animate-streak-dot")}
                 style={{ "--delay": `${0.15 + i * 0.09}s` } as CSSProperties}
@@ -127,12 +128,12 @@ function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
   const kind = badge ? "badge" : points >= TREASURE_FROM ? "treasure" : "coin";
   const Icon = badge ? badgeIcon(badge.key) : null;
 
-  const face: ReactNode = Icon ? <Icon className="size-5 sm:size-7" strokeWidth={2.3} /> : `+${points}`;
+  const face: ReactNode = Icon ? <Icon className="size-4 sm:size-[21px]" strokeWidth={2.3} /> : `+${points}`;
   return (
-    <span className="relative grid size-11 place-items-center sm:size-14">
+    <span className={cn("relative grid place-items-center", today ? "size-9 sm:size-12" : "size-[34px] sm:size-[42px]")}>
       <span
         className={cn(
-          "relative grid size-full place-items-center overflow-hidden rounded-full border-2 text-sm font-black tabular-nums sm:text-lg",
+          "relative grid size-full place-items-center overflow-hidden rounded-full border-2 text-[11px] font-black tabular-nums sm:text-sm",
           !got
             ? "border-dashed border-line-2 bg-white text-muted"
             : badge
@@ -145,11 +146,11 @@ function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
         {face}
       </span>
       {got ? (
-        <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-success text-white ring-2 ring-white">
-          <Check size={11} strokeWidth={4} />
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-white">
+          <Check size={10} strokeWidth={4} />
         </span>
       ) : badge && points ? (
-        <span className="absolute -bottom-1.5 rounded-full bg-white px-1.5 text-[11px] font-extrabold leading-4 tabular-nums text-muted shadow-sm ring-1 ring-line">
+        <span className="absolute -bottom-2.5 rounded-full bg-white px-1.5 text-[10px] font-extrabold leading-[14px] tabular-nums text-muted shadow-sm ring-1 ring-line">
           +{points}
         </span>
       ) : null}

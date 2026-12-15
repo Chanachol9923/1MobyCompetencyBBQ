@@ -1,3 +1,5 @@
+import type { PinnedBadge } from "@/components/profile/BadgeMedal";
+
 /**
  * View models shared by the server queries in `src/server/announcements.ts` and
  * the client components that render them.
@@ -78,6 +80,10 @@ export type NotificationRow = {
   bodyEn: string | null;
   bodyTh: string | null;
   href: string | null;
+  /** the badge it is about, drawn as its own medal */
+  badge: PinnedBadge | null;
+  /** it hands over a certificate */
+  certificate: boolean;
   read: boolean;
   createdAt: string;
 };

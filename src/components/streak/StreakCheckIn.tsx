@@ -102,7 +102,7 @@ export function StreakCheckIn() {
           // no streak to show, so no flame to wait for on the card either
           if (!res) return arriveHome();
           save({ day: today, fed: true, days: res.after.days, phase: res.after.phase });
-          setStreakBadge({ days: res.after.days, phase: res.after.phase, landed: !res.kind });
+          setStreakBadge({ days: res.after.days, phase: res.after.phase, landed: !res.kind, playing: Boolean(res.kind) });
           if (res.kind) {
             setEvent(res);
             // pages that show the streak (badges) pick up today's state
@@ -116,8 +116,13 @@ export function StreakCheckIn() {
     };
   }, [viewer.employeeId, router, feeding]);
 
+  const done = useCallback(() => {
+    setEvent(null);
+    setStreakBadge({ playing: false });
+  }, []);
+
   if (!event?.kind) return null;
-  return createPortal(<StreakMoment event={event} kind={event.kind} onDone={() => setEvent(null)} />, document.body);
+  return createPortal(<StreakMoment event={event} kind={event.kind} onDone={done} />, document.body);
 }
 
 /* ------------------------------------------------------------- the moment */

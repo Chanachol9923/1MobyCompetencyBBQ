@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import type { PinnedBadge } from "@/components/profile/BadgeMedal";
 import { effectiveChannel } from "@/lib/delivery";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -329,6 +330,37 @@ function myInbox(viewer: { userId: string; employeeId: string | null }) {
     : { userId: viewer.userId };
 }
 
+/** Both were titled this way before their address said what they are. */
+const BADGE_TITLE = "You earned a badge — ";
+const CERTIFICATE_TITLES = ["Certificate issued — ", "Learning path complete — "];
+
+const badgeKeyIn = (href: string | null) =>
+  href?.startsWith("/badges?") ? new URL(href, "http://x").searchParams.get("badge") : null;
+
+/** The badge each notification is about, by the notification's id. */
+async function badgesIn(rows: { id: string; kind: string; titleEn: string; href: string | null }[]) {
+  const asked = rows.flatMap((n) => {
+    if (n.kind !== "REWARD" || !n.titleEn.startsWith(BADGE_TITLE)) return [];
+    return [{ id: n.id, key: badgeKeyIn(n.href), name: n.titleEn.slice(BADGE_TITLE.length) }];
+  });
+  const found = new Map<string, PinnedBadge>();
+  if (!asked.length) return found;
+  const badges = await db.badge.findMany({
+    where: {
+      OR: [
+        { key: { in: asked.flatMap((a) => a.key ?? []) } },
+        { nameEn: { in: asked.map((a) => a.name) } },
+      ],
+    },
+    select: { key: true, nameEn: true, nameTh: true, tone: true },
+  });
+  for (const a of asked) {
+    const badge = badges.find((b) => b.key === a.key) ?? badges.find((b) => b.nameEn === a.name);
+    if (badge) found.set(a.id, badge);
+  }
+  return found;
+}
+
 export async function listMyNotifications(): Promise<NotificationFeed> {
   const viewer = await assertViewer();
   await releaseDueAnnouncements();
@@ -354,6 +386,7 @@ export async function listMyNotifications(): Promise<NotificationFeed> {
     }),
     db.notification.count({ where: { ...mine, readAt: null } }),
   ]);
+  const badges = await badgesIn(rows);
 
   return {
     items: rows.map((n) => ({
@@ -365,6 +398,8 @@ export async function listMyNotifications(): Promise<NotificationFeed> {
       bodyEn: n.bodyEn,
       bodyTh: n.bodyTh,
       href: n.href,
+      badge: badges.get(n.id) ?? null,
+      certificate: CERTIFICATE_TITLES.some((t) => n.titleEn.startsWith(t)),
       read: n.readAt !== null,
       createdAt: n.createdAt.toISOString(),
     })),

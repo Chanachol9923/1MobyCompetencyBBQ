@@ -84,7 +84,8 @@ export async function awardBadge(
         titleTh: `คุณได้รับเหรียญตรา — ${nameTh}`,
         bodyEn: `${badge.points ? `+${badge.points} points. ` : ""}You can pin it beside your name on the Achievements page.`,
         bodyTh: `${badge.points ? `+${badge.points} คะแนน ` : ""}นำไปแปะข้างชื่อได้ที่หน้าความสำเร็จ`,
-        href: "/badges#badges",
+        // the key is how the bell knows which medal to draw
+        href: `/badges?badge=${encodeURIComponent(badge.key)}#badges`,
       },
     });
     return {

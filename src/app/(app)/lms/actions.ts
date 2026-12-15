@@ -546,7 +546,7 @@ export async function recordTestAction(
           titleTh: `ออกใบรับรองแล้ว — ${course.titleTh ?? course.titleEn}`,
           bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Achievements page and can be attached to a development goal as evidence.`,
           bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าความสำเร็จ และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
-          href: "/badges",
+          href: "/badges#certificates",
         },
       });
 
@@ -698,7 +698,7 @@ export async function submitPathProjectAction(
         titleTh: `จบเส้นทางการเรียนรู้ — ${path.titleTh ?? path.titleEn}`,
         bodyEn: `Your final project was submitted and certificate ${certificate.code} has been issued.`,
         bodyTh: `ระบบได้รับโปรเจกต์สุดท้ายของคุณแล้ว และออกใบรับรองเลขที่ ${certificate.code} ให้เรียบร้อย`,
-        href: "/badges",
+        href: "/badges#certificates",
       },
     });
   }
