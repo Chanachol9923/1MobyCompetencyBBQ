@@ -6,15 +6,17 @@ import { usePathname, useRouter } from "next/navigation";
 import { useViewer } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { dayNumber, type CheckInKind, type StreakPhase, type WeekDay } from "@/lib/streak";
-import { checkInStreak, peekStreak, type FedFire } from "@/server/streak-actions";
+import { dayNumber, type CheckInKind, type WeekDay } from "@/lib/streak";
+import { checkInStreak, type FedFire } from "@/server/streak-actions";
 import { badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
 import { StreakFlame } from "@/components/streak/StreakFlame";
-import { ICE_COLORS, SPARK_COLORS, landingBurst, spawnFixed } from "@/components/streak/streak-fx";
-import { arriveHome, landStreakBadge, loadSeen, setStreakBadge } from "@/components/streak/streak-store";
+import { flyHome } from "@/components/streak/streak-flight";
+import { ICE_COLORS, SPARK_COLORS } from "@/components/streak/streak-fx";
+import { setStreakPlaying } from "@/components/streak/streak-store";
+import { PERMISSIONS, can } from "@/lib/permissions";
 
 /**
- * The first Learning or Achievements page of each day feeds the streak fire (rules in
+ * The first page of each day feeds the streak fire (rules in
  * src/lib/streak.ts) and plays what happened, Duolingo style:
  *
  * - continue:  the flame gulps the day, sparks fly, the number rolls up
@@ -29,16 +31,18 @@ import { arriveHome, landStreakBadge, loadSeen, setStreakBadge } from "@/compone
  * Under it stands what the day paid: the daily point, any milestone or badge
  * reached (which holds the scene longer), and how far the next one is.
  *
- * Then the flame flies into the "Achievements" menu item and stays there until
- * that page is opened (`seen`), when it goes over to the streak card. On
- * Achievements itself it flies straight to the card. A tap or Esc skips ahead. Other pages only peek at the
- * streak for the badge. The server decides whether this is the day's first
- * feed (any device); localStorage only saves calls later in the same day.
+ * On the two pages with the streak card, the dashboard and Achievements, the
+ * flame then flies into it; on any other page the scene simply closes. A tap
+ * or Esc skips ahead. The server decides whether this is the day's first feed
+ * (any device); localStorage only saves calls later in the same day.
  */
 
 const STORE_KEY = (id: string) => `1moby-streak:${id}`;
 
-/** step 0 intro · 1 cracks · 2 breaks (or melts) · 3 lit · 4 flying away */
+/** how wide the flame is in the scene */
+const FLAME = 168;
+
+/** step 0 intro · 1 cracks · 2 breaks (or melts) · 3 lit · 4 leaving */
 const SCHEDULE: Record<CheckInKind, [number, number][]> = {
   continue: [[750, 3], [2900, 4]],
   first: [[650, 3], [2700, 4]],
@@ -47,78 +51,53 @@ const SCHEDULE: Record<CheckInKind, [number, number][]> = {
   stone: [[1400, 1], [2050, 2], [3000, 3], [4900, 4]],
 };
 
-type Saved = { day: number; fed: boolean; days: number; phase: StreakPhase };
-/** Opening Learning or Achievements feeds the fire; every other page only looks. */
-const feeds = (path: string) => path === "/lms" || path.startsWith("/lms/") || path === "/badges";
+type Saved = { day: number; fed: boolean };
 
 export function StreakCheckIn() {
   const viewer = useViewer();
   const router = useRouter();
-  const [event, setEvent] = useState<FedFire | null>(null);
-
   const pathname = usePathname();
-  const feeding = feeds(pathname);
+  const [event, setEvent] = useState<FedFire | null>(null);
+  const asking = useRef(false);
 
-  useEffect(() => {
-    const id = viewer.employeeId;
-    if (!id) return;
-    loadSeen(id);
-  }, [viewer.employeeId, pathname]);
+  // an administrator's account has no streak card, so no fire to feed either
+  const id = can(viewer.permissions, PERMISSIONS.REDEEM_REWARDS) ? viewer.employeeId : null;
 
+  // looked at on every page change, so a tab left open overnight feeds the new day
   useEffect(() => {
-    const id = viewer.employeeId;
-    if (!id) return;
+    if (!id || asking.current) return;
     const today = dayNumber();
-    let saved: Saved | null = null;
     try {
-      saved = JSON.parse(localStorage.getItem(STORE_KEY(id)) ?? "null");
+      const saved: Saved | null = JSON.parse(localStorage.getItem(STORE_KEY(id)) ?? "null");
+      if (saved?.day === today && saved.fed) return;
     } catch {
       /* a bad entry just means we ask the server */
     }
-    const savedToday = saved?.day === today ? saved : null;
-    const save = (v: Saved) => localStorage.setItem(STORE_KEY(id), JSON.stringify(v));
-
-    // already fed today, or just looking around on another page with a fresh peek
-    if (savedToday && (savedToday.fed || !feeding)) {
-      setStreakBadge({ days: savedToday.days, phase: savedToday.phase, landed: true });
-      return;
-    }
-
-    let cancelled = false;
-    if (!feeding) {
-      peekStreak()
-        .then((st) => {
-          if (cancelled || !st) return;
-          save({ day: today, fed: st.phase === "lit" || st.phase === "thawing", days: st.days, phase: st.phase });
-          setStreakBadge({ days: st.days, phase: st.phase, landed: true });
-        })
-        .catch(() => {});
-    } else {
-      // yesterday's grey flame steps aside: the scene brings today's
-      setStreakBadge({ landed: false });
-      checkInStreak()
-        .then((res) => {
-          if (cancelled) return;
-          // no streak to show, so no flame to wait for on the card either
-          if (!res) return arriveHome();
-          save({ day: today, fed: true, days: res.after.days, phase: res.after.phase });
-          setStreakBadge({ days: res.after.days, phase: res.after.phase, landed: !res.kind, playing: Boolean(res.kind) });
-          if (res.kind) {
-            setEvent(res);
-            // pages that show the streak (badges) pick up today's state
-            router.refresh();
-          }
-        })
-        .catch(() => setStreakBadge({ seen: true }));
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [viewer.employeeId, router, feeding]);
+    asking.current = true;
+    checkInStreak()
+      .then((res) => {
+        if (!res) return;
+        try {
+          localStorage.setItem(STORE_KEY(id), JSON.stringify({ day: today, fed: true } satisfies Saved));
+        } catch {
+          /* without storage the next page asks again */
+        }
+        if (res.kind) {
+          setStreakPlaying(true);
+          setEvent(res);
+          // the pages that show the streak pick up today's state
+          router.refresh();
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        asking.current = false;
+      });
+  }, [id, router, pathname]);
 
   const done = useCallback(() => {
     setEvent(null);
-    setStreakBadge({ playing: false });
+    setStreakPlaying(false);
   }, []);
 
   if (!event?.kind) return null;
@@ -132,6 +111,7 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
   const [step, setStep] = useState(0);
   const flyer = useRef<HTMLDivElement>(null);
   const flameRef = useRef<HTMLDivElement>(null);
+  const numberRef = useRef<HTMLDivElement>(null);
   const flown = useRef(false);
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const { before, after, prize, badges } = event;
@@ -163,98 +143,41 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
     : kind === "first" ? (step >= 3 ? "fire" : "spark")
     : "fire";
 
-  // fly into the menu: a short wind-up, an arc with a comet tail, then the
-  // menu item lights up and sparks where the flame lands
+  // into the streak card when the page has one, otherwise it just closes
   useEffect(() => {
     if (step < 4 || flown.current) return;
     flown.current = true;
     const el = flyer.current;
     const flame = flameRef.current;
-    // on Achievements it goes to the streak card, elsewhere into the menu
     const home = document.querySelector<HTMLElement>("[data-streak-home]");
-    home?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
-    const target = home ?? [...document.querySelectorAll<HTMLElement>("[data-streak-target]")].find(
-      (t) => t.getClientRects().length > 0 && t.getBoundingClientRect().width > 0,
-    );
-    const land = () => {
-      // home first, so the menu flame never shows in between
-      if (home) arriveHome();
-      landStreakBadge();
-      if (home && !reduced) {
-        const r = home.getBoundingClientRect();
-        landingBurst(r.left + r.width / 2, r.top + r.height * 0.58, material === "ice" ? ICE_COLORS : SPARK_COLORS, 1.9);
-      } else if (target && !reduced) {
-        const r = target.getBoundingClientRect();
-        landingBurst(r.left + r.width / 2, r.top + r.height / 2, material === "ice" ? ICE_COLORS : SPARK_COLORS);
-        const item = target.closest("a") ?? target;
-        item.classList.remove("streak-glow");
-        void item.offsetWidth; // restart the animation
-        item.classList.add("streak-glow");
-        window.setTimeout(() => item.classList.remove("streak-glow"), 1400);
-      }
-      window.setTimeout(onDone, 250);
-    };
-    if (!el || reduced) {
-      window.setTimeout(land, reduced ? 400 : 0);
+    if (!el || !flame || reduced) {
+      window.setTimeout(onDone, 400);
       return;
     }
-    const from = el.getBoundingClientRect();
-    const fx = from.left + from.width / 2;
-    const fy = from.top + from.height / 2;
-    let frames: Keyframe[];
-    if (target) {
-      const to = target.getBoundingClientRect();
-      // on a short screen the scene is drawn smaller, and so is every move in it
-      const k = from.width / el.offsetWidth || 1;
-      const dx = (to.left + to.width / 2 - fx) / k;
-      const dy = (to.top + to.height / 2 - fy) / k;
-      const s = Math.max(0.06, (home ? to.height * 1.5 : 40) / from.height);
-      frames = [
-        { transform: "translate(0,0) scale(1) rotate(0deg)", offset: 0 },
-        { transform: "translate(0,-26px) scale(1.12) rotate(0deg)", offset: 0.16, easing: "cubic-bezier(.5,0,.6,1)" },
-        { transform: `translate(${dx * 0.35}px, ${Math.min(dy, 0) * 0.4 - 150}px) scale(0.62) rotate(-10deg)`, offset: 0.52, easing: "cubic-bezier(.4,0,.6,1)" },
-        { transform: `translate(${dx * 0.85}px, ${dy - 30}px) scale(${s * 1.6}) rotate(-4deg)`, offset: 0.88 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(0deg)`, offset: 1 },
-      ];
-    } else {
-      frames = [
-        { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: "translate(0,-220px) scale(0.2)", opacity: 0 },
-      ];
+    if (!home) {
+      el.animate(
+        [
+          { transform: "scale(1)", opacity: 1 },
+          { transform: "scale(1.05)", opacity: 1, offset: 0.3 },
+          { transform: "scale(0.86)", opacity: 0 },
+        ],
+        { duration: 650, easing: "ease-in-out", fill: "forwards" },
+      ).onfinish = onDone;
+      return;
     }
-    const anim = el.animate(frames, { duration: 1450, fill: "forwards" });
-
-    // the tail: embers dropped where the flame passes
-    const colors = material === "ice" ? ICE_COLORS : SPARK_COLORS;
-    let raf = 0;
-    let lastDrop = 0;
-    let i = 0;
-    const tick = (t: number) => {
-      if (flame && t - lastDrop > 22) {
-        lastDrop = t;
-        const r = flame.getBoundingClientRect();
-        const jitter = r.width * 0.18;
-        spawnFixed(
-          "animate-streak-trail rounded-full",
-          {
-            left: `${r.left + r.width / 2 + (Math.random() - 0.5) * jitter}px`,
-            top: `${r.top + r.height * 0.6 + (Math.random() - 0.5) * jitter}px`,
-            width: `${Math.max(6, r.width * 0.16)}px`,
-            height: `${Math.max(6, r.width * 0.16)}px`,
-            background: colors[i++ % colors.length],
-            boxShadow: `0 0 12px ${colors[0]}`,
-          },
-          750,
-        );
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    anim.onfinish = () => {
-      cancelAnimationFrame(raf);
-      el.style.opacity = "0";
-      land();
-    };
+    // on a phone the card can be below the fold
+    const box = home.getBoundingClientRect();
+    if (box.top < 70 || box.bottom > window.innerHeight - 90) home.scrollIntoView({ block: "center", behavior: "smooth" });
+    flyHome({
+      flyer: el,
+      box: flame,
+      flame: FLAME,
+      fading: numberRef.current,
+      home,
+      colors: material === "ice" ? ICE_COLORS : SPARK_COLORS,
+      // the card shows its own flame the moment this one is gone
+      onLand: onDone,
+    });
   }, [step, onDone, reduced, material]);
 
   const cracked = step >= 1;
@@ -286,7 +209,7 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
       const left = t.need - t.done;
       return [tt("Keep melting the ice", "ละลายน้ำแข็งต่อ"), tt(`${t.done} of ${t.need} days done. Today makes ${t.done + 1}${left === 1 ? " — the last one!" : "."}`, `ซ่อมไปแล้ว ${t.done} จาก ${t.need} วัน วันนี้เป็นวันที่ ${t.done + 1}${left === 1 ? " วันสุดท้าย!" : ""}`)];
     }
-    return [tt("Your fire froze", "ไฟของคุณแข็งตัว"), tt(`You missed ${before.missed} ${before.missed === 1 ? "day" : "days"}. Learn ${t.need} ${t.need === 1 ? "day" : "days"} in a row to melt it.`, `ขาดไป ${before.missed} วัน เข้าเรียนติดกัน ${t.need} วันเพื่อละลายน้ำแข็ง`)];
+    return [tt("Your fire froze", "ไฟของคุณแข็งตัว"), tt(`You missed ${before.missed} ${before.missed === 1 ? "day" : "days"}. Come back ${t.need} ${t.need === 1 ? "day" : "days"} in a row to melt it.`, `ขาดไป ${before.missed} วัน เข้ามาติดกัน ${t.need} วันเพื่อละลายน้ำแข็ง`)];
   };
 
   const text: [string, string] = (() => {
@@ -303,7 +226,7 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
         const t = after.thaw ?? { need: 1, done: 1 };
         const left = t.need - t.done;
         return broken
-          ? [tt(`Melting: ${t.done} of ${t.need}`, `ละลายไป ${t.done} จาก ${t.need} วัน`), tt(`Learn ${left} more ${left === 1 ? "day" : "days"} in a row to relight it. Miss a day and it refreezes.`, `เข้าเรียนติดกันอีก ${left} วัน ไฟจะกลับมาลุก ถ้าขาดอีกจะแข็งตัวใหม่`)]
+          ? [tt(`Melting: ${t.done} of ${t.need}`, `ละลายไป ${t.done} จาก ${t.need} วัน`), tt(`Come back ${left} more ${left === 1 ? "day" : "days"} in a row to relight it. Miss a day and it refreezes.`, `เข้ามาติดกันอีก ${left} วัน ไฟจะกลับมาลุก ถ้าขาดอีกจะแข็งตัวใหม่`)]
           : frozenIntro();
       }
       case "thaw":
@@ -371,12 +294,14 @@ function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKi
             {kind === "thaw-step" && broken ? <Drips /> : null}
             {kind === "stone" && broken ? <Chunks /> : null}
           </div>
-          <RollingNumber
-            value={number}
-            className="-my-6 text-[112px] font-black tabular-nums"
-            ink={cn("bg-clip-text px-[0.06em] text-transparent", numberColor)}
-          />
-          <span className="mt-1 text-base font-black uppercase tracking-[0.3em] text-white/85">{tt("day streak", "วันต่อเนื่อง")}</span>
+          <div ref={numberRef} className="flex flex-col items-center">
+            <RollingNumber
+              value={number}
+              className="-my-6 text-[112px] font-black tabular-nums"
+              ink={cn("bg-clip-text px-[0.06em] text-transparent", numberColor)}
+            />
+            <span className="mt-1 text-base font-black uppercase tracking-[0.3em] text-white/85">{tt("day streak", "วันต่อเนื่อง")}</span>
+          </div>
         </div>
 
         <div className={cn("mt-6 transition-opacity duration-200", flying && "opacity-0")}>
@@ -469,7 +394,7 @@ function Flame({
   broken: boolean;
   lit: boolean;
 }) {
-  const size = 168;
+  const size = FLAME;
   return (
     <div className="relative grid place-items-center" style={{ width: size * 1.3, height: size * 1.4 }}>
       {/* ice, part-melted: cracks, then thins and drips — the fire stays inside */}

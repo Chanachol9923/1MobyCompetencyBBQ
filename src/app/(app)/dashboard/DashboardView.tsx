@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Medal, User } from "lucide-react";
-import { Button, Card, Pill, Progress, Stat, Tabs } from "@/components/ui";
+import { Button, Card, Pill, Progress, Tabs } from "@/components/ui";
 import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import { BadgeTile, type EarnedBadge } from "@/components/profile/BadgeTile";
 import {
@@ -31,6 +31,8 @@ import { useViewer } from "@/lib/viewer";
 import { PERMISSIONS, can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
+import { StreakCard } from "@/components/streak/StreakCard";
+import type { Milestone, StreakState } from "@/lib/streak";
 
 /** A heat-map row: the member plus their cells, keyed by competency id. */
 export type TeamHeatRow = {
@@ -64,7 +66,8 @@ export function DashboardView({
   position,
   level,
   rows,
-  cycleProgress,
+  streak,
+  track,
   goals,
   points,
   badges,
@@ -76,7 +79,8 @@ export function DashboardView({
   position: string;
   level: string;
   rows: GapRow[];
-  cycleProgress: number;
+  streak: StreakState;
+  track: Milestone[];
   goals: DashboardGoal[];
   points: number;
   badges: EarnedBadge[];
@@ -128,8 +132,6 @@ export function DashboardView({
   const activeTally = tallies.find((g) => g.group === activeGroup);
   const bothRated = groupRows.filter((r) => r.self !== null && r.manager !== null);
   const agreed = bothRated.filter((r) => r.self === r.manager).length;
-  const gaps = rows.filter((r) => r.score !== null && r.score < r.expected).length;
-  const goalsDone = goals.filter((g) => g.complete).length;
 
   const groupLabel = (g: CompetencyGroup) => t(groupDictKey(g));
 
@@ -156,37 +158,8 @@ export function DashboardView({
 
       {/* ------------------------------------------------------- page content */}
       <div className="mx-auto -mt-10 max-w-[1200px] space-y-6 px-6 lg:px-10">
-        {/* stat cards overlapping the hero */}
-        <div
-          className={cn(
-            "grid items-stretch gap-4 sm:grid-cols-2 lg:gap-6",
-            tallies.length >= 3 ? "lg:grid-cols-4" : "lg:grid-cols-3",
-          )}
-        >
-          {tallies.map((g) => (
-            <Stat
-              key={g.group}
-              label={groupLabel(g.group)}
-              value={
-                g.scored
-                  ? tt(`${g.met} of ${g.total} on target`, `ถึงเป้า ${g.met} จาก ${g.total} ข้อ`)
-                  : tt("Not rated yet", "ยังไม่มีคะแนน")
-              }
-              tone={g.scored === 0 ? "ink" : g.met === g.scored ? "success" : "amber"}
-            />
-          ))}
-          <Stat
-            label={
-              goals.length
-                ? tt("Goals met", "เป้าหมายที่สำเร็จ")
-                : tt("Cycle completed", "ความคืบหน้ารอบประเมิน")
-            }
-            value={
-              goals.length ? `${goalsDone}/${goals.length}` : `${cycleProgress}%`
-            }
-            delta={tt(`${gaps} ${gaps === 1 ? "gap" : "gaps"}`, `${gaps} ช่องว่าง`)}
-          />
-        </div>
+        {/* the streak, overlapping the hero */}
+        <StreakCard streak={streak} track={track} />
 
         {/* --------------------------------------------- competency main card */}
         <Card className="p-5 lg:p-6">

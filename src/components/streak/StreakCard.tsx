@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Card } from "@/components/ui";
 import { Burst } from "@/components/streak/StreakCheckIn";
 import { StreakFlame, type FlameLook } from "@/components/streak/StreakFlame";
-import { useHomecoming } from "@/components/streak/StreakHomecoming";
+import { useStreakPlaying } from "@/components/streak/streak-store";
 import {
   AROUND,
   type Milestone,
@@ -14,7 +14,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { StreakDays, rewardOn } from "./StreakDays";
-import { useCountUp } from "./useCountUp";
+import { useCountUp } from "@/lib/useCountUp";
 
 export const LOOK_OF: Record<StreakPhase, FlameLook> = {
   lit: "fire",
@@ -29,15 +29,16 @@ export const LOOK_OF: Record<StreakPhase, FlameLook> = {
  * doing, and the seven days around today with the rewards among them. Only
  * the next three days are shown, so a reward comes into sight when it is near.
  * 1–3 missed days freeze the fire, more turn it to stone.
+ *
+ * It stands on the dashboard and on Achievements.
  */
-export function StreakCard({ streak, track }: { streak: StreakState; track: Milestone[] }) {
+export function StreakCard({ streak, track, className }: { streak: StreakState; track: Milestone[]; className?: string }) {
   const { tt, lang } = useT();
   const { days, phase, missed, lost, around, thaw } = streak;
   const icy = phase === "frozen" || phase === "thawing";
-  // the first time each day the flame comes over from the menu; until it is
-  // here its place and its number wait in grey
-  const home = useRef<HTMLSpanElement>(null);
-  const { away, flight } = useHomecoming(home);
+  // the first time each day the flame flies in from the scene over the page;
+  // until it lands its place and its number wait in grey
+  const away = useStreakPlaying();
   const shown = useCountUp(days);
   const [bursts, setBursts] = useState(0);
   // after mount: the server rounds the sparks' positions differently, so they are drawn here only
@@ -57,22 +58,22 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
         ? tt("Not fed yet today.", "วันนี้ยังไม่ได้เติมไฟ")
         : phase === "thawing"
           ? tt(
-              `Melting: ${thaw!.done} of ${need}. Learn ${left} more ${left === 1 ? "day" : "days"} in a row.`,
-              `กำลังละลาย ${thaw!.done}/${need} เข้าเรียนติดกันอีก ${left} วันไฟจะกลับมาลุก`,
+              `Melting: ${thaw!.done} of ${need}. Come back ${left} more ${left === 1 ? "day" : "days"} in a row.`,
+              `กำลังละลาย ${thaw!.done}/${need} เข้ามาติดกันอีก ${left} วันไฟจะกลับมาลุก`,
             )
           : phase === "frozen"
             ? thaw && thaw.done > 0
               ? tt(
-                  `Melted ${thaw.done} of ${need}. Learn today to keep it melting.`,
-                  `ละลายไป ${thaw.done}/${need} แล้ว เข้าเรียนวันนี้เพื่อละลายต่อ`,
+                  `Melted ${thaw.done} of ${need}. Come back today to keep it melting.`,
+                  `ละลายไป ${thaw.done}/${need} แล้ว เข้ามาวันนี้เพื่อละลายต่อ`,
                 )
               : tt(
-                  `Frozen after ${missed} missed ${missed === 1 ? "day" : "days"}. Learn ${need} ${need === 1 ? "day" : "days"} in a row to melt it.`,
-                  `ไฟแข็งตัว (ขาด ${missed} วัน) เข้าเรียนติดกัน ${need} วันเพื่อละลาย`,
+                  `Frozen after ${missed} missed ${missed === 1 ? "day" : "days"}. Come back ${need} ${need === 1 ? "day" : "days"} in a row to melt it.`,
+                  `ไฟแข็งตัว (ขาด ${missed} วัน) เข้ามาติดกัน ${need} วันเพื่อละลาย`,
                 )
             : lost > 0
               ? tt(`The ${lost}-day fire went out. Light a new one today.`, `ไฟ ${lost} วันดับไปแล้ว จุดไฟใหม่ได้วันนี้`)
-              : tt("Open Learning to light your fire.", "เข้าหน้าการเรียนรู้เพื่อจุดไฟ");
+              : tt("Come back every day to light your fire.", "เข้ามาทุกวันเพื่อจุดไฟ");
 
   const badge = next?.reward?.badge;
   const nextName = badge ? (lang === "th" ? (badge.nameTh ?? badge.nameEn) : badge.nameEn) : null;
@@ -86,8 +87,7 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
         : tt(`In ${next.left} days: `, `อีก ${next.left} วัน รับ `);
 
   return (
-    <Card className="mb-10 overflow-hidden">
-      {flight}
+    <Card data-streak-card className={cn("overflow-hidden", className)}>
       <div className="grid gap-x-8 gap-y-6 p-5 sm:p-6 md:grid-cols-[auto_1fr] md:items-center xl:grid-cols-[auto_1fr_auto]">
         {/* the fire */}
         <div className="flex items-center gap-4">
@@ -100,7 +100,7 @@ export function StreakCard({ streak, track }: { streak: StreakState; track: Mile
             )}
             aria-label={tt(`${days}-day streak`, `ไฟต่อเนื่อง ${days} วัน`)}
           >
-            <span ref={home} data-streak-home className="grid">
+            <span data-streak-home className="grid">
               <span key={bursts} className={cn("grid", bursts > 1 && "animate-streak-whoosh")}>
                 {away ? (
                   <StreakFlame look="ember" size={68} alive={false} bare className="opacity-25" />

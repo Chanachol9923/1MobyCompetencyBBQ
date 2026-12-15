@@ -10,6 +10,7 @@ import {
   getNamedGapRows,
   getTeamMatrix,
 } from "@/server/team";
+import { settleBadges } from "@/server/badges";
 import { DashboardView, type TeamHeatRow } from "./DashboardView";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -20,8 +21,8 @@ export const metadata: Metadata = { title: "Dashboard" };
  * client view, which owns the tabs, the charts and the navigation.
  *
  * Nothing on this screen is invented. Every tile traces back to a table —
- * scores to `AssessmentScore`, the expectation to `ExpectedLevel`, the goal
- * counter to `IdpGoal`, points and badges to `PointLedger` / `EmployeeBadge` —
+ * scores to `AssessmentScore`, the expectation to `ExpectedLevel`, the streak
+ * to `LoginDay`, points and badges to `PointLedger` / `EmployeeBadge` —
  * and where a table is still empty the card says so rather than showing a
  * placeholder number.
  */
@@ -33,12 +34,13 @@ export default async function DashboardPage() {
     viewer.reportIds.length > 0;
 
   // one parallel batch: the viewer's own numbers and, for a manager, the team
-  const [rows, summary, goals, engagement, courseByCompetency, members, matrix] =
+  const [rows, summary, goals, engagement, { streak, track }, courseByCompetency, members, matrix] =
     await Promise.all([
       getNamedGapRows(viewer.employeeId),
       getPersonSummary(viewer.employeeId),
       getGoalRows(viewer.employeeId),
       getEngagement(viewer.employeeId),
+      settleBadges(viewer.employeeId),
       getCourseByCompetency(),
       showTeam ? getDirectReports(viewer.employeeId) : Promise.resolve([]),
       showTeam ? getTeamMatrix(viewer.reportIds) : Promise.resolve(null),
@@ -58,7 +60,8 @@ export default async function DashboardPage() {
       position={summary?.position ?? summary?.jobRole ?? ""}
       level={summary?.level ?? ""}
       rows={rows}
-      cycleProgress={summary?.cycleProgress ?? 0}
+      streak={streak}
+      track={track}
       goals={goals}
       points={engagement.points}
       badges={engagement.badges.map((b) => ({

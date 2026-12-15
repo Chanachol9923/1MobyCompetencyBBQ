@@ -15,15 +15,13 @@ import {
   streakFromDays,
   type CheckInResult,
   type StreakPrize,
-  type StreakState,
 } from "@/lib/streak";
 
 export type FedFire = CheckInResult & { prize: StreakPrize | null; badges: AwardedBadge[] };
 
 /**
- * Feed today's fire. Called when the person opens Learning or
- * Achievements (other pages only peek). The first call of the day on any device records the day, pays the
- * day's point and any milestone it reached, and gets back what happened —
+ * Feed today's fire. Called from whichever page the person opens first. The
+ * first call of the day on any device records the day, pays the day's point and any milestone it reached, and gets back what happened —
  * continued, part of the ice melted, thawed, turned to stone and restarted, or
  * first ever — so the screen can play it. A repeat call is harmless and
  * returns kind null.
@@ -90,11 +88,4 @@ export async function checkInStreak(): Promise<FedFire | null> {
   }
   revalidatePath("/reward");
   return { kind: checkInKind(before, after), before, after, prize, badges };
-}
-
-/** Today's streak without feeding it, for the menu badge on other pages. */
-export async function peekStreak(): Promise<StreakState | null> {
-  const viewer = await getViewer();
-  if (!viewer?.employeeId || viewer.status !== "ACTIVE") return null;
-  return streakFromDays(await getFedDays(viewer.employeeId), dayNumber());
 }

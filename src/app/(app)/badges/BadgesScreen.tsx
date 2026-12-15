@@ -28,7 +28,7 @@ import type { StreakPhase } from "@/lib/streak";
 import { StreakFlame } from "@/components/streak/StreakFlame";
 import { RotatingPodium } from "./Podium";
 import { CycleTimer } from "./CycleTimer";
-import { LOOK_OF, StreakCard } from "./StreakCard";
+import { LOOK_OF, StreakCard } from "@/components/streak/StreakCard";
 
 /** how many rows the leaderboard shows before it needs "see all" */
 const BOARD_SIZE = 10;
@@ -106,7 +106,7 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
       <RotatingPodium board={board} />
 
       {/* ----------------------------------------------------------- streak */}
-      <StreakCard streak={viewerStreak} track={track} />
+      <StreakCard streak={viewerStreak} track={track} className="mb-10" />
 
       {/* ------------------------------------------------------ leaderboard */}
       <Card className="mb-10">

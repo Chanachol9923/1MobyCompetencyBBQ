@@ -6,7 +6,7 @@ import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn, formatNumber } from "@/lib/utils";
-import { useCountUp } from "./useCountUp";
+import { useCountUp } from "@/lib/useCountUp";
 import type { LeaderRow } from "./types";
 
 /** the rankings the podium takes turns showing */

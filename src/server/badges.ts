@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { PinnedBadge } from "@/components/profile/BadgeMedal";
 import type { BadgeCard, BadgeSourceValue, LiveCounters } from "@/app/(app)/badges/types";
-import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone } from "@/lib/streak";
+import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone, type StreakState } from "@/lib/streak";
 import { getActiveCycle } from "@/server/competency";
 import { getFedDays } from "@/server/streaks";
 
@@ -145,12 +145,13 @@ async function countersFor(employeeId: string, cycle: Cycle) {
  * Hand over every measured badge this person has reached and does not hold,
  * then say how they stand on all of them.
  *
- * Called after anything that moves a counter, and when the Achievements page opens,
+ * Called after anything that moves a counter, and when the Achievements page or the dashboard opens,
  * which catches up on a badge an administrator has only just added.
  */
 export async function settleBadges(employeeId: string): Promise<{
   badges: BadgeCard[];
   counters: LiveCounters;
+  streak: StreakState;
   track: Milestone[];
   awarded: AwardedBadge[];
 }> {
@@ -237,6 +238,7 @@ export async function settleBadges(employeeId: string): Promise<{
       pathsFinished: counts.ever.paths,
       pathsAvailable,
     },
+    streak: counts.streak,
     track: streakTrack(counts.streak.days, cards),
     awarded,
   };

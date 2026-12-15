@@ -9,7 +9,7 @@ import { EMAIL_DELIVERY } from "@/lib/delivery";
 import { useT } from "@/lib/i18n";
 import { useViewer } from "@/lib/viewer";
 import { useUi } from "@/lib/ui-state";
-import { useStreakBadge } from "@/components/streak/streak-store";
+import { useStreakPlaying } from "@/components/streak/streak-store";
 import { markAllNotificationsRead, markNotificationRead } from "@/server/announcements";
 import type { NotificationFeed, NotificationRow } from "@/components/announcements/types";
 import { formatWhen, pick, timeAgo } from "@/components/announcements/format";
@@ -110,7 +110,7 @@ export function Topbar() {
   const pathname = usePathname();
   const { toast } = useUi();
   const toastId = toast?.id;
-  const { playing } = useStreakBadge();
+  const playing = useStreakPlaying();
   useEffect(() => {
     if (!playing) void load();
   }, [load, pathname, playing]);
