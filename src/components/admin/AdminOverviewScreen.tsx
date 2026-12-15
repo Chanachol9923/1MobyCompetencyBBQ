@@ -35,6 +35,7 @@ import type {
   OverviewEmployeeRow,
 } from "@/components/admin/content-types";
 import { exportOrgSkillsCsv, remindEmployee } from "@/server/admin-content";
+import { groupDictKey, type GroupTally } from "@/components/profile/gap";
 import { PERMISSIONS } from "@/lib/permissions";
 import { usePermission } from "@/lib/viewer";
 import { useT } from "@/lib/i18n";
@@ -48,7 +49,7 @@ const DONUT_COLORS = ["#faa21b", "#006bff", "#f05123", "#00b916", "#7a5af8", "#0
  *
  * Every figure here is derived on the server in a handful of queries: the
  * submission counts are `Assessment` rows in the open cycle, the donut is a real
- * headcount per department, and each person's skill index and phase come from
+ * headcount per department, and each person's results and phase come from
  * their career role's expected levels crossed with this cycle's scores — which
  * is why somebody whose role is assessed on nine competencies and has six scored
  * reads 67%, not "6".
@@ -375,11 +376,11 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     />
                   </Th>
                   <Th>
-                    {tt("Skill index", "ดัชนีสมรรถนะ")}
+                    {tt("On target", "ถึงเป้า")}
                     <InfoTip
                       text={tt(
-                        "The average of the supervisor's scores so far, on the brief's 1–4 rating scale (4 Exceeds, 3 Meets, 2 Needs Improvement, 1 Unacceptable). Self-assessment scores are not counted; it shows — until the supervisor has scored.",
-                        "คะแนนเฉลี่ยที่หัวหน้าให้ ตามเกณฑ์ 1–4 ของโจทย์ (4 เกินความคาดหวัง, 3 ตามมาตรฐาน, 2 ต้องพัฒนา, 1 ต่ำกว่ามาตรฐาน) ไม่นับคะแนนประเมินตนเอง ถ้าหัวหน้ายังไม่ประเมินจะแสดง —",
+                        "How many competencies the supervisor scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a group shows — until the supervisor has scored it.",
+                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกตามกลุ่มหลัก ตามสายงาน และการบริหาร ไม่นับคะแนนประเมินตนเอง กลุ่มที่หัวหน้ายังไม่ประเมินจะแสดง —",
                       )}
                     />
                   </Th>
@@ -409,8 +410,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                         tone={p.phase >= 100 ? "success" : "brand"}
                       />
                     </Td>
-                    <Td className="font-bold">
-                      {p.skillIndex ? p.skillIndex.toFixed(2) : "—"}
+                    <Td>
+                      <GroupCounts groups={p.groups} />
                     </Td>
                     <Td className="text-muted">{p.departmentName ?? "—"}</Td>
                     <Td>
@@ -609,10 +610,12 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 [t("label.department"), detail.departmentName ?? "—"],
                 [t("label.division"), detail.divisionName ?? "—"],
                 [t("label.reportTo"), detail.managerName ?? "—"],
-                [
-                  tt("Skill index", "ดัชนีสมรรถนะ"),
-                  detail.skillIndex ? detail.skillIndex.toFixed(2) : "—",
-                ],
+                ...detail.groups.map((g) => [
+                  tt(`${t(groupDictKey(g.group))} on target`, `${t(groupDictKey(g.group))}ที่ถึงเป้า`),
+                  g.scored
+                    ? tt(`${g.met} of ${g.total}`, `${g.met} จาก ${g.total} ข้อ`)
+                    : "—",
+                ]),
                 [
                   tt("Assessment phase", "ความคืบหน้าการประเมิน"),
                   tt(
@@ -676,4 +679,33 @@ function timeAgo(iso: string, lang: string) {
     return th ? `${h} ชั่วโมงที่แล้ว` : `${h} h ago`;
   }
   return new Date(iso).toLocaleTimeString(th ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: BANGKOK });
+}
+
+const GROUP_SHORT: Record<GroupTally["group"], { en: string; th: string }> = {
+  CORE: { en: "Core", th: "หลัก" },
+  FUNCTIONAL: { en: "Functional", th: "สายงาน" },
+  MANAGERIAL: { en: "Managerial", th: "บริหาร" },
+};
+
+/** On-target counts, one line per competency group. */
+function GroupCounts({ groups }: { groups: GroupTally[] }) {
+  const { tt } = useT();
+  if (!groups.length) return <span className="text-muted">—</span>;
+  return (
+    <ul className="space-y-0.5 text-xs">
+      {groups.map((g) => (
+        <li key={g.group} className="flex items-baseline justify-between gap-3 whitespace-nowrap">
+          <span className="text-muted">{tt(GROUP_SHORT[g.group].en, GROUP_SHORT[g.group].th)}</span>
+          <b
+            className={cn(
+              "tabular-nums",
+              !g.scored ? "text-muted" : g.met === g.scored ? "text-success" : "text-ink",
+            )}
+          >
+            {g.scored ? `${g.met}/${g.total}` : "—"}
+          </b>
+        </li>
+      ))}
+    </ul>
+  );
 }

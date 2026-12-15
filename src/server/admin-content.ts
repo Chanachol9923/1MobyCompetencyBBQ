@@ -67,6 +67,7 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
+import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
 import {
@@ -1025,7 +1026,7 @@ export async function revokeBadge(
  * Everything those screens need about the workforce, in a fixed number of
  * queries.
  *
- * The naive version asks "what is this person's skill index?" once per
+ * The naive version asks "how is this person doing?" once per
  * employee, which is twenty-two round trips on a twenty-two person company and
  * a thousand on a thousand-person one. Instead: one query for the people, one
  * for the whole expected-level matrix, one for the cycle's assessments and one
@@ -1093,16 +1094,16 @@ async function loadWorkforce(cycleId: string | null, rulesIn?: AssessmentRules) 
     // what this person is assessed on: career role, and position for functional
     const assessed = assessedSetOf(rules, e);
     const scores = scoresBySubject.get(e.id);
-    const values: number[] = [];
-    for (const competencyId of assessed.keys()) {
-      // the admin's staff table shows the supervisor's scores only: a self
-      // score is the employee's own view and is not shown here
-      const score = scores?.manager.get(competencyId) ?? null;
-      if (score !== null) values.push(score);
-    }
-    const skillIndex = values.length
-      ? Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2))
-      : 0;
+    // the admin's staff table shows the supervisor's scores only: a self score
+    // is the employee's own view and is not shown here
+    const results = rules.competencies
+      .filter((c) => assessed.has(c.id))
+      .map((c) => ({
+        group: c.group,
+        expected: assessed.get(c.id)!,
+        score: scores?.manager.get(c.id) ?? null,
+      }));
+    const scoredCount = results.filter((r) => r.score !== null).length;
 
     return {
       id: e.id,
@@ -1121,8 +1122,8 @@ async function loadWorkforce(cycleId: string | null, rulesIn?: AssessmentRules) 
       remark: e.remark,
       managerId: e.managerId,
       managerName: e.managerId ? (nameById.get(e.managerId) ?? null) : null,
-      skillIndex,
-      phase: assessed.size ? Math.round((values.length / assessed.size) * 100) : 0,
+      groups: tallyByGroup(results),
+      phase: assessed.size ? Math.round((scoredCount / assessed.size) * 100) : 0,
       assessedCount: assessed.size,
       points: pointsById.get(e.id) ?? 0,
       selfSubmitted: selfSubmitted.has(e.id),
@@ -1292,7 +1293,10 @@ export async function exportOrgSkillsCsv(): Promise<
     "department",
     "division",
     "report_to",
-    "skill_index",
+    ...COMPETENCY_GROUPS.flatMap((g) => [
+      `${g.toLowerCase()}_on_target`,
+      `${g.toLowerCase()}_scored`,
+    ]),
     "assessment_phase_pct",
     "competencies_assessed",
     "points",
@@ -1313,7 +1317,11 @@ export async function exportOrgSkillsCsv(): Promise<
       r.departmentName,
       r.divisionName,
       r.managerName,
-      r.skillIndex,
+      // two plain counts: "3/4" in one cell would open as a date in Excel
+      ...COMPETENCY_GROUPS.flatMap((g) => {
+        const own = r.groups.find((x) => x.group === g);
+        return [own?.met ?? "", own?.scored ?? ""];
+      }),
       r.phase,
       r.assessedCount,
       r.points,

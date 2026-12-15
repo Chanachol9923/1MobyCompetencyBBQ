@@ -61,9 +61,7 @@ async function main() {
       select: { mode: true, scores: { select: { score: true } } },
     });
     for (const r of rows) {
-      const avg =
-        r.scores.reduce((a, s) => a + s.score, 0) / (r.scores.length || 1);
-      console.log(`  ${r.mode}: ${r.scores.length} scores, avg ${avg.toFixed(2)}`);
+      console.log(`  ${r.mode}: ${r.scores.length} scores`);
     }
   }
 

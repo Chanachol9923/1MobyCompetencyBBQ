@@ -374,7 +374,6 @@ export type HubResultRow = {
 export type HubResult = {
   submittedAt: string;
   rows: HubResultRow[];
-  counts: Record<GapVerdict, number>;
 };
 
 export type HubData = {
@@ -514,19 +513,12 @@ export async function getHubData(input: {
   let result: HubResult | null = null;
   if (review?.submittedAt) {
     const scores = new Map(review.scores.map((s) => [s.competencyId, s.score]));
-    const counts: Record<GapVerdict, number> = {
-      strength: 0,
-      standard: 0,
-      development: 0,
-      critical: 0,
-    };
     const rows: HubResultRow[] = [];
     for (const c of myCompetencies) {
       const score = scores.get(c.id);
       if (score === undefined) continue;
       const gap = score - c.expected;
       const verdict = verdictFor(gap);
-      counts[verdict] += 1;
       rows.push({
         competencyId: c.id,
         nameEn: c.nameEn,
@@ -542,7 +534,6 @@ export async function getHubData(input: {
     result = {
       submittedAt: review.submittedAt.toISOString(),
       rows,
-      counts,
     };
   }
 

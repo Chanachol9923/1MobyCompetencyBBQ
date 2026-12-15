@@ -147,8 +147,8 @@ Browser ─ server actions ────┘        │
 
 **Assessment** — 180°: self and supervisor. The steps are derived from the target's career role,
 so an Executive never sees a Managerial step. Each 1–4 option shows that level's own description
-and a worked example from the framework, with the expected level marked on the scale. The overall score is the plain average of every competency assessed; KPIs are run outside this system.
-The result page shows it against the expected level, group by group, with the full gap table and a side-by-side of self against supervisor.
+and a worked example from the framework, with the expected level marked on the scale. KPIs are run outside this system.
+The result page shows every competency's own score against its expected level, group by group, with the full gap table and a side-by-side of self against supervisor.
 
 **IDP** — a plan seeded from that person's own worst gaps. Goals read "raise Take Ownership from
 level 2 to 3", carry dates and a development activity, derive their status from the dates and
@@ -222,7 +222,7 @@ component-for-component without redoing the layouts.
 Each of these was decided by the product owner; they are not omissions.
 
 - **No KPI.** The final score is built from the three competency groups only; KPIs are run outside this system.
-- **No weighting.** Every competency counts the same, so the overall score is a plain average and reads the same on every screen. The brief asks for weights per competency group.
+- **No weighting and no overall score.** Each competency keeps its own whole score from 1 to 4. They measure different things, so scores are never averaged or added up; results are summed up by counting how many competencies are on target in each group. The brief asks for weights, a total score and averages on the dashboard.
 - **No peer assessment.** The assessment is 180° (self and supervisor); there is no peer review.
 - **SSO not connected yet.** Sign-in is by company account and password; single sign-on can be added later.
 - **UI stack.** Own Tailwind components (`src/components/ui`) and zod instead of shadcn/ui + antd and class-validator; moving would add no capability.

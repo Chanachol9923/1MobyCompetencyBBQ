@@ -3,12 +3,12 @@
  *
  * The data lives in Postgres and `src/server/assessment.ts` reads it; this
  * module carries only what a browser bundle needs — the shapes it receives, how
- * the steps are derived from them, and the overall score the wizard has
- * to recompute on every click without a round trip.
+ * the steps are derived from them, and the labels and formats the hub and
+ * the wizard share.
  *
  * Everything here is pure. Nothing reads a database, a store or a session, so
  * the hub (a server component) and the wizard (a client one) can share it and
- * cannot disagree about what a step, a total or a status is.
+ * cannot disagree about what a step or a status is.
  */
 
 import type {
@@ -112,67 +112,6 @@ export const LEVEL_DESC_EN: Record<number, string> = {
   2: "Falls below the standard in some areas and needs development.",
   1: "Performs far below the standard and needs urgent improvement.",
 };
-
-/* ------------------------------------------------------------------ scores */
-
-const mean = (xs: number[]) =>
-  xs.length ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)) : null;
-
-export type GroupSummary = {
-  group: CompetencyGroup;
-  /** competencies of this group the career role is assessed on */
-  count: number;
-  /** means over the ones rated so far; null until one is */
-  score: number | null;
-  expected: number | null;
-};
-
-export type ScoreSummary = {
-  groups: GroupSummary[];
-  count: number;
-  rated: number;
-  sum: number;
-  /** 1–4 */
-  total: number | null;
-  expected: number | null;
-  gap: number | null;
-};
-
-/**
- * Overall score = the plain average of every competency rated, out of 4. Each
- * one counts the same — the same figure the dashboard, the team profile and the
- * admin staff table show.
- *
- * The expected level is averaged over the same competencies, so a half-finished
- * assessment is compared like with like.
- */
-export function summarizeScores(
-  competencies: { id: string; group: CompetencyGroup; expected: number }[],
-  scores: Record<string, number | undefined>,
-): ScoreSummary {
-  const ratedIn = (list: typeof competencies) => list.filter((c) => Boolean(scores[c.id]));
-  const scoreOf = (list: typeof competencies) => mean(list.map((c) => scores[c.id]!));
-  const expectedOf = (list: typeof competencies) => mean(list.map((c) => c.expected));
-
-  const rated = ratedIn(competencies);
-  const total = scoreOf(rated);
-  const expected = expectedOf(rated);
-
-  return {
-    groups: GROUP_ORDER.flatMap((group) => {
-      const all = competencies.filter((c) => c.group === group);
-      if (!all.length) return [];
-      const done = ratedIn(all);
-      return [{ group, count: all.length, score: scoreOf(done), expected: expectedOf(done) }];
-    }),
-    count: competencies.length,
-    rated: rated.length,
-    sum: rated.reduce((a, c) => a + scores[c.id]!, 0),
-    total,
-    expected,
-    gap: total === null || expected === null ? null : Number((total - expected).toFixed(2)),
-  };
-}
 
 /* ---------------------------------------------------------------- progress */
 

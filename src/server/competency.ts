@@ -141,10 +141,6 @@ export type PersonSummary = {
   division: string | null;
   position: string | null;
   managerId: string | null;
-  /** average supervisor score across assessed competencies */
-  skillIndex: number;
-  averageExpected: number;
-  gapCounts: Record<GapVerdict, number>;
   /** 0-100, how much of this cycle's assessment is done */
   cycleProgress: number;
 };
@@ -171,17 +167,6 @@ export async function getPersonSummary(employeeId: string): Promise<PersonSummar
   if (!employee) return null;
 
   const scored = rows.filter((r) => r.score !== null);
-  const counts: Record<GapVerdict, number> = {
-    strength: 0,
-    standard: 0,
-    development: 0,
-    critical: 0,
-  };
-  for (const r of scored) counts[r.verdict]++;
-
-  const avg = (xs: number[]) =>
-    xs.length ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)) : 0;
-
   return {
     id: employee.id,
     name: employee.name,
@@ -194,9 +179,6 @@ export async function getPersonSummary(employeeId: string): Promise<PersonSummar
     division: employee.division?.name ?? null,
     position: employee.position?.name ?? null,
     managerId: employee.managerId,
-    skillIndex: avg(scored.map((r) => r.score!)),
-    averageExpected: avg(rows.map((r) => r.expected)),
-    gapCounts: counts,
     cycleProgress: rows.length
       ? Math.round((scored.length / rows.length) * 100)
       : 0,

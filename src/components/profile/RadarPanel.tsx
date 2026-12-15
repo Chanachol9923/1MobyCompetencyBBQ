@@ -3,6 +3,7 @@
 import { CompetencyRadar, type RadarDatum } from "@/components/charts";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { LevelBar, LevelKey, RATING_LEVELS, TargetPill } from "./LevelBar";
 
 /**
  * Radar chart with the "Over-all" caption and the
@@ -78,91 +79,46 @@ export function RadarPanel({
           ) : null}
         </ul>
       </div>
-      {ladder ? <FewSkillLadder data={data} height={height} /> : <CompetencyRadar data={data} height={height} />}
+      {ladder ? <FewSkillLadder data={data} /> : <CompetencyRadar data={data} height={height} />}
     </div>
   );
 }
 
-/** the rating scale (brief-06, 1.2 Rating Scale 1-4) */
-const LEVELS = [
-  { en: "Unacceptable", th: "ต่ำกว่ามาตรฐาน" },
-  { en: "Needs improvement", th: "ต้องพัฒนา" },
-  { en: "Meets", th: "ตามมาตรฐาน" },
-  { en: "Exceeds", th: "เกินความคาดหวัง" },
-] as const;
-
 /**
  * A radar needs three spokes to draw a shape; with one or two competencies it
  * collapses into a line. Instead each competency is a ladder of the four
- * rating levels: the levels reached are filled, the ones still missing up to
- * the expected level are dashed red, and a marker sits over the expected one.
+ * rating levels.
  */
-function FewSkillLadder({ data, height }: { data: RadarDatum[]; height: number }) {
+function FewSkillLadder({ data }: { data: RadarDatum[] }) {
   const { tt } = useT();
   return (
     <div className="flex flex-col gap-7">
       {data.map((d) => {
-        const score = Math.round(d.actual) || 0;
-        const expected = Math.round(d.expectation) || 0;
-        const gap = expected - score;
+        // the radar data carries 0 for a competency nobody has scored yet
+        const score = d.actual || null;
+        const expected = d.expectation;
         return (
           <div
             key={d.skill}
             role="img"
             aria-label={tt(
-              `${d.skill}: ${score || "not rated"} of expected ${expected}`,
-              `${d.skill}: ${score || "ยังไม่มีคะแนน"} จากที่คาดหวัง ${expected}`,
+              `${d.skill}: ${score ?? "not rated"} of expected ${expected}`,
+              `${d.skill}: ${score ?? "ยังไม่มีคะแนน"} จากที่คาดหวัง ${expected}`,
             )}
           >
-            <div className="mb-2 flex items-baseline justify-between gap-2">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
               <span className="truncate text-sm font-bold text-ink">{d.skill}</span>
-              <span className="shrink-0 text-xs text-muted">
-                <span className="text-base font-bold text-ink tabular-nums">{score || "—"}</span>
-                {" / "}
-                {expected}
-                {score && gap > 0 ? (
-                  <span className="ml-2 rounded-full bg-heat-bad px-2 py-px text-[11px] font-semibold text-[#a3172b]">
-                    {tt(`${gap} below`, `ขาด ${gap} ระดับ`)}
-                  </span>
-                ) : score && gap <= 0 ? (
-                  <span className="ml-2 rounded-full bg-heat-good px-2 py-px text-[11px] font-semibold text-[#00720e]">
-                    {tt("On target", "ถึงเป้า")}
-                  </span>
-                ) : null}
+              <span className="flex shrink-0 items-baseline gap-2 text-xs text-muted">
+                <TargetPill score={score} expected={expected} />
+                <b className="text-base leading-none tabular-nums text-ink">{score ?? "—"}</b>
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {LEVELS.map((_, i) => {
-                const n = i + 1;
-                const reached = n <= score;
-                const missing = !reached && n <= expected && score > 0;
-                return (
-                  <div key={n} className="relative">
-                    {n === expected ? (
-                      <span
-                        className="absolute -top-2.5 left-1/2 size-0 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-ink"
-                        aria-hidden
-                      />
-                    ) : null}
-                    <div
-                      className={cn(
-                        "h-4 rounded transition-colors duration-300",
-                        reached
-                          ? "bg-amber"
-                          : missing
-                            ? "border-[1.5px] border-dashed border-[#e24b4a] bg-heat-bad/60"
-                            : "bg-surface",
-                      )}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            <LevelBar score={score} expected={expected} />
           </div>
         );
       })}
       <div className="-mt-3 grid grid-cols-4 gap-1.5 text-center text-[11px] leading-tight text-muted">
-        {LEVELS.map((l, i) => (
+        {RATING_LEVELS.map((l, i) => (
           <span key={l.en} className="flex flex-col">
             <b className="font-bold text-ink-2">{i + 1}</b>
             {tt(l.en, l.th)}

@@ -234,8 +234,8 @@ export function PositionFunctionalModal({
           <div className="min-w-0 space-y-1.5 leading-relaxed text-ink">
             <p>
               {tt(
-                `${impact.people} active ${impact.people === 1 ? "person holds" : "people hold"} this position; ${impact.peopleChanged} of them will be assessed on something different. Their gap report, skill index, assessment progress and assigned courses are recalculated.`,
-                `มีพนักงาน ${impact.people} คนในตำแหน่งนี้ ${impact.peopleChanged} คนจะถูกประเมินต่างจากเดิม รายงานส่วนต่าง ดัชนีสมรรถนะ ความคืบหน้าการประเมิน และคอร์สที่ได้รับมอบหมายจะถูกคำนวณใหม่`,
+                `${impact.people} active ${impact.people === 1 ? "person holds" : "people hold"} this position; ${impact.peopleChanged} of them will be assessed on something different. Their gap report, assessment progress and assigned courses are recalculated.`,
+                `มีพนักงาน ${impact.people} คนในตำแหน่งนี้ ${impact.peopleChanged} คนจะถูกประเมินต่างจากเดิม รายงานส่วนต่าง ความคืบหน้าการประเมิน และคอร์สที่ได้รับมอบหมายจะถูกคำนวณใหม่`,
               )}
             </p>
             {impact.added.length ? (

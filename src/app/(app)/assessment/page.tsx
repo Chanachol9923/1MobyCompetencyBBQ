@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Assessment" };
  * It reads three things out of Postgres and hands them to the client view:
  * where the viewer's own self assessment has got to, where each of their direct
  * reports' reviews have got to, and — once a supervisor has actually submitted
- * one — the viewer's own overall result.
+ * one — the viewer's own result.
  *
  * The supervisor section is gated on `review_direct_reports` rather than on
  * having reports: a manager whose role lost the permission keeps the team but

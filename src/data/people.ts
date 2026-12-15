@@ -24,7 +24,6 @@ export type Person = {
   scores: Record<string, number>;
   selfScores: Record<string, number>;
   managerScores: Record<string, number>;
-  skillIndex: number;
   /** how far this person is through the current assessment cycle, 0-100 */
   phase: number;
   points: number;
@@ -85,17 +84,6 @@ function build(): Person[] {
   return RAW_PEOPLE.map((raw) => {
     const managerScores = { ...raw.managerScores } as Record<string, number>;
     const selfScores = { ...raw.selfScores } as Record<string, number>;
-    const assessed = Object.keys(managerScores).filter((k) =>
-      isAssessed(raw.jobRole, k),
-    );
-    const skillIndex = assessed.length
-      ? Number(
-          (
-            assessed.reduce((a, k) => a + (managerScores[k] ?? 0), 0) /
-            assessed.length
-          ).toFixed(2),
-        )
-      : 0;
     return {
       id: raw.id,
       employeeId: raw.employeeId,
@@ -115,7 +103,6 @@ function build(): Person[] {
       scores: managerScores,
       selfScores,
       managerScores,
-      skillIndex,
       phase: FIXED_PHASE[raw.id] ?? seeded(raw.employeeId + "p", 0, 100),
       points: FIXED_POINTS[raw.id] ?? seeded(raw.employeeId, 1800, 7200),
       activity: ACTIVITY[seeded(raw.employeeId + "a", 0, ACTIVITY.length - 1)]!,
@@ -145,7 +132,6 @@ export const ADMIN: Person = {
   scores: {},
   selfScores: {},
   managerScores: {},
-  skillIndex: 0,
   phase: 100,
   points: 0,
   activity: "Now",

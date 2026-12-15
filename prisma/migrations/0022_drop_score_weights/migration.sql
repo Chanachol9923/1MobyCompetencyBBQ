@@ -1,6 +1,6 @@
 -- DESTRUCTIVE: removes the weighting of the competency groups for good.
--- The overall score is now the plain average of every competency a person is
--- assessed on, so nothing reads these columns any more.
+-- Each competency keeps its own whole score and nothing is combined into a
+-- total, so nothing reads these columns any more.
 --
 -- Deploy the code that stopped reading them FIRST, then run this: the version
 -- before it selects these columns and would fail without them.

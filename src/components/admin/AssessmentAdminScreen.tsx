@@ -769,11 +769,11 @@ export function AssessmentAdminScreen({
               <div className="min-w-0 space-y-1.5 leading-relaxed text-ink">
                 <p>
                   {pending.competency.group === "FUNCTIONAL"
-                    ? tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person in this career role has" : "people in this career role have"} a position whose functional set includes this competency. Their gap report, skill index and assessment progress are all recalculated from this cell.`,
-                        `มีพนักงาน ${pending.employeeCount} คนในบทบาทนี้ที่ตำแหน่งของเขามีสมรรถนะนี้อยู่ในชุดสมรรถนะเฉพาะ รายงานส่วนต่าง ดัชนีสมรรถนะ และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
+                    ? tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person in this career role has" : "people in this career role have"} a position whose functional set includes this competency. Their gap report and assessment progress are all recalculated from this cell.`,
+                        `มีพนักงาน ${pending.employeeCount} คนในบทบาทนี้ที่ตำแหน่งของเขามีสมรรถนะนี้อยู่ในชุดสมรรถนะเฉพาะ รายงานส่วนต่าง และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
                       )
-                    : tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person holds" : "people hold"} this career role. Their gap report, skill index and assessment progress are all recalculated from this cell.`,
-                        `มีพนักงาน ${pending.employeeCount} คนอยู่ในบทบาทนี้ รายงานส่วนต่าง ดัชนีสมรรถนะ และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
+                    : tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person holds" : "people hold"} this career role. Their gap report and assessment progress are all recalculated from this cell.`,
+                        `มีพนักงาน ${pending.employeeCount} คนอยู่ในบทบาทนี้ รายงานส่วนต่าง และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
                       )}
                 </p>
                 {pending.to === null ? (

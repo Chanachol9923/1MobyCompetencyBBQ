@@ -7,9 +7,7 @@ import { isAssessmentGoal } from "@/server/course-assignment";
 import {
   getActiveCycle,
   getGapRows,
-  verdictFor,
   type GapRow,
-  type GapVerdict,
 } from "@/server/competency";
 
 /**
@@ -583,15 +581,20 @@ export type ReportAggRow = {
   nameEn: string;
   nameTh: string | null;
   group: "CORE" | "FUNCTIONAL" | "MANAGERIAL";
-  avgScore: number;
-  avgSelf: number;
-  avgExpected: number;
-  gap: number;
-  verdict: GapVerdict;
+  /** how many people scored 1, 2, 3 and 4 */
+  levels: [number, number, number, number];
+  expectedMin: number;
+  expectedMax: number;
   assessedCount: number;
+  scoredCount: number;
   belowCount: number;
+  metCount: number;
+  aboveCount: number;
+  /** only when the scope is one person */
+  score: number | null;
+  self: number | null;
   topName: string | null;
-  topScore: number;
+  topScore: number | null;
 };
 
 export type ReportPerson = {
@@ -601,8 +604,7 @@ export type ReportPerson = {
   position: string | null;
   jobRole: string;
   department: string | null;
-  avgGap: number;
-  criticalCount: number;
+  belowCount: number;
   worstNameEn: string | null;
   worstNameTh: string | null;
   worstGap: number | null;
@@ -611,7 +613,7 @@ export type ReportPerson = {
 export type ScopeReport = {
   headcount: number;
   rows: ReportAggRow[];
-  /** worst average gap first — bounded, never the whole company */
+  /** most competencies below target first — bounded, never the whole company */
   people: ReportPerson[];
   /** true when `people` is a top slice rather than everybody in scope */
   peopleTruncated: boolean;
@@ -627,16 +629,20 @@ const EMPTY_REPORT: ScopeReport = {
 /** How many individuals a report will ever ship to the browser. */
 export const PEOPLE_LIMIT = 50;
 
-const round2 = (n: number) => Number(n.toFixed(2));
-
 type CompetencyAggregate = {
   competencyId: string;
   assessedCount: number;
   scoredCount: number;
-  avgScore: number | null;
-  avgSelf: number | null;
-  avgExpected: number;
+  level1: number;
+  level2: number;
+  level3: number;
+  level4: number;
+  topSelf: number | null;
+  expectedMin: number;
+  expectedMax: number;
   belowCount: number;
+  metCount: number;
+  aboveCount: number;
   topEmployeeId: string | null;
   topScore: number | null;
 };
@@ -648,8 +654,7 @@ type PersonAggregate = {
   position: string | null;
   jobRole: string;
   department: string | null;
-  avgGap: number | null;
-  criticalCount: number;
+  belowCount: number;
   worstCompetencyId: string | null;
   worstGap: number | null;
 };
@@ -662,8 +667,10 @@ type PersonAggregate = {
  * where it exists, otherwise self) and the expected level beside it. Which
  * pairs those are is decided in `assessed-competencies.ts` — the same rule as
  * every other screen — and handed to Postgres as three parallel arrays; a
- * competency outside someone's set never enters the CTE, so it can never be
- * averaged in as a zero.
+ * competency outside someone's set never enters the CTE.
+ *
+ * Scores are whole levels on separate subjects, so they are only ever counted
+ * — how many people got a 3, how many are below target — and never averaged.
  *
  * The browser gets at most one row per competency plus a bounded slice of
  * people; the arithmetic stays in the database whatever the scope.
@@ -737,16 +744,22 @@ export async function getScopeReport(
         competency_id                                                  AS "competencyId",
         COUNT(*)::int                                                  AS "assessedCount",
         COUNT(score)::int                                              AS "scoredCount",
-        AVG(score)::float8                                             AS "avgScore",
-        AVG(slf)::float8                                               AS "avgSelf",
-        AVG(expected)::float8                                          AS "avgExpected",
+        COUNT(*) FILTER (WHERE score = 1)::int                         AS "level1",
+        COUNT(*) FILTER (WHERE score = 2)::int                         AS "level2",
+        COUNT(*) FILTER (WHERE score = 3)::int                         AS "level3",
+        COUNT(*) FILTER (WHERE score = 4)::int                         AS "level4",
+        MAX(slf)::int                                                  AS "topSelf",
+        MIN(expected)::int                                             AS "expectedMin",
+        MAX(expected)::int                                             AS "expectedMax",
+        COUNT(*) FILTER (WHERE score = expected)::int                  AS "metCount",
+        COUNT(*) FILTER (WHERE score > expected)::int                  AS "aboveCount",
         COUNT(*) FILTER (WHERE score IS NOT NULL AND score < expected)::int
                                                                        AS "belowCount",
         -- employee_id breaks the tie so the same scope always names the same
         -- top scorer rather than whichever row the planner happened to emit
         (array_agg(employee_id ORDER BY score DESC NULLS LAST, employee_id))[1]
                                                                        AS "topEmployeeId",
-        MAX(score)::float8                                             AS "topScore"
+        MAX(score)::int                                                AS "topScore"
       FROM scored
       GROUP BY competency_id`,
 
@@ -759,18 +772,15 @@ export async function getScopeReport(
         pos.name                                                       AS "position",
         jr.name                                                        AS "jobRole",
         dep.name                                                       AS "department",
-        p."avgGap", p."criticalCount", p."worstCompetencyId", p."worstGap"
+        p."belowCount", p."worstCompetencyId", p."worstGap"
       FROM (
         SELECT
           employee_id,
-          AVG(score - expected)::float8 AS "avgGap",
-          COUNT(*) FILTER (
-            WHERE score IS NOT NULL AND (score - expected) <= -1
-          )::int AS "criticalCount",
+          COUNT(*) FILTER (WHERE score < expected)::int AS "belowCount",
           (array_agg(
              competency_id ORDER BY (score - expected) ASC NULLS LAST, competency_id
            ))[1] AS "worstCompetencyId",
-          MIN(score - expected)::float8 AS "worstGap"
+          MIN(score - expected)::int AS "worstGap"
         FROM scored
         GROUP BY employee_id
       ) p
@@ -778,7 +788,7 @@ export async function getScopeReport(
       JOIN "JobRole"  jr  ON jr.id  = emp."jobRoleId"
       LEFT JOIN "Position"   pos ON pos.id = emp."positionId"
       LEFT JOIN "Department" dep ON dep.id = emp."departmentId"
-      ORDER BY p."avgGap" ASC NULLS LAST, emp.name ASC
+      ORDER BY p."belowCount" DESC, p."worstGap" ASC NULLS LAST, emp.name ASC
       LIMIT ${PEOPLE_LIMIT + 1}`,
   ]);
 
@@ -803,9 +813,6 @@ export async function getScopeReport(
   const rows: ReportAggRow[] = byCompetency
     .map((r) => {
       const meta = dict.get(r.competencyId);
-      const avgScore = round2(r.avgScore ?? 0);
-      const avgExpected = round2(r.avgExpected);
-      const gap = round2(avgScore - avgExpected);
       // array_agg still returns somebody when every score is null — only call
       // it a top scorer when there is actually a score behind it
       const top =
@@ -817,15 +824,19 @@ export async function getScopeReport(
         nameEn: meta?.nameEn ?? r.competencyId,
         nameTh: meta?.nameTh ?? null,
         group: meta?.group ?? "CORE",
-        avgScore,
-        avgSelf: round2(r.avgSelf ?? 0),
-        avgExpected,
-        gap,
-        verdict: verdictFor(gap),
+        levels: [r.level1, r.level2, r.level3, r.level4] as ReportAggRow["levels"],
+        expectedMin: r.expectedMin,
+        expectedMax: r.expectedMax,
         assessedCount: r.assessedCount,
+        scoredCount: r.scoredCount,
         belowCount: r.belowCount,
+        metCount: r.metCount,
+        aboveCount: r.aboveCount,
+        // with one person in scope the highest score is simply their score
+        score: headcount === 1 ? r.topScore : null,
+        self: headcount === 1 ? r.topSelf : null,
         topName: top ? (top.nickname ?? top.name) : null,
-        topScore: r.topScore ?? 0,
+        topScore: r.topScore,
         sortOrder: meta?.sortOrder ?? 0,
       };
     })
@@ -842,11 +853,10 @@ export async function getScopeReport(
       position: p.position,
       jobRole: p.jobRole,
       department: p.department,
-      avgGap: round2(p.avgGap ?? 0),
-      criticalCount: p.criticalCount,
+      belowCount: p.belowCount,
       worstNameEn: worst?.nameEn ?? null,
       worstNameTh: worst?.nameTh ?? null,
-      worstGap: p.worstGap === null ? null : round2(p.worstGap),
+      worstGap: p.worstGap,
     };
   });
 

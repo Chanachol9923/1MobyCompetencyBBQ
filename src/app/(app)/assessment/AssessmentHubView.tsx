@@ -18,7 +18,6 @@ import {
   Pill,
   Progress,
 } from "@/components/ui";
-import { ScoreSummary } from "@/components/assessment/ScoreSummary";
 import { StatusPill, VerdictPill } from "@/components/assessment/StatusPill";
 import {
   formatDate,
@@ -27,24 +26,15 @@ import {
   pick,
   runHref,
   signed,
-  summarizeScores,
   type AssessmentStatus,
 } from "@/components/assessment/lib";
-import { VERDICT_LABEL, VERDICT_ORDER } from "@/components/profile/gap";
+import { GroupResults } from "@/components/profile/GroupResults";
 import type {
   CycleSummary,
   HubData,
   HubReport,
 } from "@/server/assessment";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-
-const VERDICT_COLOR = {
-  strength: "text-success",
-  standard: "text-brand",
-  development: "text-[#b57408]",
-  critical: "text-accent",
-} as const;
 
 /**
  * The hub: what the viewer still owes this cycle, what their team still owes
@@ -72,13 +62,6 @@ export function AssessmentHubView({
   const groupsLabel = groups.map((g) => t(groupDictKey(g))).join(" · ");
   const closes = formatDate(cycle.endsAt, lang);
   const cycleName = pick(lang, cycle.nameEn, cycle.nameTh);
-
-  const summary = result
-    ? summarizeScores(
-        result.rows.map((r) => ({ id: r.competencyId, group: r.group, expected: r.expected })),
-        Object.fromEntries(result.rows.map((r) => [r.competencyId, r.score])),
-      )
-    : null;
 
   const focus = (result?.rows ?? [])
     .filter((r) => r.verdict === "critical" || r.verdict === "development")
@@ -211,8 +194,8 @@ export function AssessmentHubView({
             </span>
           }
           subtitle={tt(
-            "Overall score and gap verdicts from the supervisor review — the official record.",
-            "คะแนนรวมและผลวิเคราะห์ส่วนต่างจากการประเมินโดยหัวหน้า ซึ่งเป็นผลอย่างเป็นทางการ",
+            "Your score in each competency from the supervisor review — the official record.",
+            "คะแนนของแต่ละสมรรถนะจากการประเมินโดยหัวหน้า ซึ่งเป็นผลอย่างเป็นทางการ",
           )}
           right={
             result ? (
@@ -223,25 +206,17 @@ export function AssessmentHubView({
           }
         />
         <div className="px-5 pb-5">
-          {result && summary ? (
+          {result ? (
             <>
-              <ScoreSummary summary={summary} />
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {VERDICT_ORDER.map((v) => (
-                  <div
-                    key={v}
-                    className="rounded-lg border border-line/70 bg-surface/50 p-3"
-                  >
-                    <p className="break-words text-xs text-muted">
-                      {VERDICT_LABEL[v][lang]}
-                    </p>
-                    <p className={cn("mt-1 text-2xl font-bold", VERDICT_COLOR[v])}>
-                      {result.counts[v]}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              <GroupResults
+                rows={result.rows.map((r) => ({
+                  id: r.competencyId,
+                  name: pick(lang, r.nameEn, r.nameTh),
+                  group: r.group,
+                  expected: r.expected,
+                  score: r.score,
+                }))}
+              />
 
               {focus.length ? (
                 <div className="mt-5">
@@ -301,8 +276,8 @@ export function AssessmentHubView({
                 "ยังไม่มีผลการประเมินจากหัวหน้า",
               )}
               hint={tt(
-                "Your overall score and gap analysis appear here once your supervisor submits their review.",
-                "คะแนนรวมและการวิเคราะห์ส่วนต่างจะแสดงที่นี่เมื่อหัวหน้าส่งผลการประเมินแล้ว",
+                "Your score in each competency appears here once your supervisor submits their review.",
+                "คะแนนของแต่ละสมรรถนะจะแสดงที่นี่เมื่อหัวหน้าส่งผลการประเมินแล้ว",
               )}
             />
           )}

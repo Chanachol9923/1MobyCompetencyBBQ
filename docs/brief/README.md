@@ -18,9 +18,9 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
 | # | Brief requirement | Status / where in the system |
 |---|---|---|
 | 1 | 180° assessment (Self, Peer, Supervisor) | ✅ Self + Supervisor. ⛔ **No Peer** (owner's decision) |
-| 1 | Set competency groups Core / Managerial / Functional and their weights | ✅ Groups. ⛔ **No weights** — every competency counts the same (owner's decision, 2026-12-15). ⛔ **No KPI** |
+| 1 | Set competency groups Core / Managerial / Functional and their weights | ✅ Groups. ⛔ **No weights** (owner's decision, 2026-12-15). ⛔ **No KPI** |
 | 1 | Score 1–4, no .5, with Behavioral Indicators | ✅ |
-| 1 | Total score calculated automatically and compared with the Expected Level | ✅ |
+| 1 | Total score calculated automatically and compared with the Expected Level | ✅ Each competency's score against its Expected Level, and how many are on target per group. ⛔ **No total or average** (owner's decision, 2026-12-15) |
 | 2 | Score and GAP per competency; Radar / Bar / Heatmap | ✅ Dashboard, Team profile, Reports |
 | 2 | Automatic strengths and development points | ✅ |
 | 3 | Pull the GAP to recommend courses / activities | ✅ Courses are assigned automatically from the score (`src/server/course-assignment.ts`) and become IDP goals automatically |
@@ -30,7 +30,7 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
 | 4 | Pre-test / Post-test, automatic certificate | ✅ Pre-test is mandatory and can be taken only once. Graded on the server (`src/server/course-test.ts`) |
 | 4 | Mission / Training Journey | ✅ Learning Path |
 | 4 | Finishing a course updates the IDP automatically | ✅ |
-| 5 | Dashboard: averages, GAP, assessment completion rate, learning statistics | ✅ `/dashboard`, `/reports` |
+| 5 | Dashboard: averages (shown as counts on target), GAP, assessment completion rate, learning statistics | ✅ `/dashboard`, `/reports` |
 | 5 | Admin sets the Framework, Expected Level, assessment cycles and permissions | ✅ `/admin/*` |
 | 5 | Notify by **email** | ⛔ Not done yet (owner's decision). Notifications are in-app only (`src/lib/delivery.ts`) |
 | 5 | Export employees to Excel / link a Google Sheet to import | ✅ Admin → Employees (Import/Export `.xlsx` + Google Sheet) |
@@ -92,7 +92,7 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
   - Expertise EP1–EP4
   - ✅ in migrations 0011 and 0013. C Suite is not assessed.
 - Weighting. ⛔ Removed by the owner on 2026-12-15 (KPI removed earlier)
-- Total score compared with the Expected Level, giving the GAP. ✅
+- Score compared with the Expected Level, giving the GAP. ✅ Per competency; no total
 - Only competencies with a GAP go into the IDP. ✅
 - Managers are notified in the system to finish their assessments. ✅ "Remind supervisors" button in Admin → Assessment.
 

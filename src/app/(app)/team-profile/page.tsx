@@ -80,8 +80,6 @@ export default async function TeamProfilePage() {
       position: m.position,
       jobRole: m.jobRole,
       level: m.level,
-      skillIndex: summary?.skillIndex ?? 0,
-      averageExpected: summary?.averageExpected ?? 0,
       cycleProgress: summary?.cycleProgress ?? 0,
       reviewedAt: reviews.get(m.id)?.toISOString() ?? null,
       note: notes.get(m.id) ?? "",

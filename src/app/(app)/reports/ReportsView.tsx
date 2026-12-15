@@ -14,47 +14,44 @@ import {
   Select,
   Tabs,
 } from "@/components/ui";
+import { VerdictPill, useVerdictLabel } from "@/components/profile/VerdictPill";
+import { GroupResults } from "@/components/profile/GroupResults";
 import {
-  VerdictPill,
-  VERDICT_DOT,
-  useVerdictLabel,
-} from "@/components/profile/VerdictPill";
-import {
-  VERDICT_ORDER,
+  COMPETENCY_GROUPS,
   formatGap,
   groupDictKey,
   nameOf,
   pick,
-  verdictCounts,
+  verdictFor,
   type AggRow,
-  type GapVerdict,
   type ScopePerson,
 } from "@/components/profile/gap";
 import { useT } from "@/lib/i18n";
-import { initials } from "@/lib/utils";
-import dynamic from "next/dynamic";
-import { barChartHeight, toBarData } from "./bar-data";
-
-// the chart library loads after the report is on screen
-const GapBarChart = dynamic(() => import("./GapBarChart").then((m) => m.GapBarChart), {
-  ssr: false,
-  loading: () => <div aria-hidden className="h-[240px] w-full animate-pulse rounded-xl bg-surface" />,
-});
+import { cn, initials } from "@/lib/utils";
+import { PeopleBars } from "./PeopleBars";
 import { downloadCsv } from "./csv";
 import { recordExportAction } from "./actions";
 
 export type Scope = "me" | "team" | "company";
 
-type SortKey = "competency" | "avgScore" | "avgExpected" | "gap" | "belowCount";
+type SortKey = "competency" | "expected" | "result";
 
 const ALL = "__all__";
 
-const tileTone: Record<GapVerdict, string> = {
-  strength: "text-success",
-  standard: "text-brand",
-  development: "text-amber",
-  critical: "text-accent",
-};
+/**
+ * How far a competency sits from target, for ranking only — never shown. One
+ * person: their gap in levels. Several people: the share of them below target,
+ * then the share above it.
+ */
+function standing(r: AggRow): number | null {
+  if (r.score !== null) return r.score - r.expectedMin;
+  if (!r.scoredCount) return null;
+  return r.aboveCount / r.scoredCount / 100 - r.belowCount / r.scoredCount;
+}
+
+/** "3", or "2–4" when the people in scope have different career roles. */
+const expectedText = (r: AggRow) =>
+  r.expectedMin === r.expectedMax ? String(r.expectedMin) : `${r.expectedMin}–${r.expectedMax}`;
 
 export function ReportsView({
   scope,
@@ -89,7 +86,7 @@ export function ReportsView({
   const router = useRouter();
   const verdictLabel = useVerdictLabel();
 
-  const [sortKey, setSortKey] = useState<SortKey>("gap");
+  const [sortKey, setSortKey] = useState<SortKey>("result");
   const [sortAsc, setSortAsc] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -109,7 +106,8 @@ export function ReportsView({
     (d) => !departmentId || d.departmentId === departmentId,
   );
 
-  const counts = useMemo(() => verdictCounts(rows), [rows]);
+  /** one person: show their scores. Several: count people, never average them. */
+  const single = headcount === 1;
 
   const sorted = useMemo(() => {
     const dir = sortAsc ? 1 : -1;
@@ -117,23 +115,32 @@ export function ReportsView({
       if (sortKey === "competency") {
         return nameOf(a, lang).localeCompare(nameOf(b, lang)) * dir;
       }
-      return (a[sortKey] - b[sortKey]) * dir;
+      if (sortKey === "expected") return (a.expectedMax - b.expectedMax) * dir;
+      // a competency nobody has scored has no standing and goes last either way
+      const x = standing(a);
+      const y = standing(b);
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+      return (x - y) * dir;
     });
   }, [rows, sortKey, sortAsc, lang]);
 
-  const byGapDesc = useMemo(() => [...rows].sort((a, b) => b.gap - a.gap), [rows]);
-  const strongest = byGapDesc.slice(0, 3);
-  const weakest = [...byGapDesc].reverse().slice(0, 3);
+  const ranked = useMemo(
+    () =>
+      rows
+        .filter((r) => standing(r) !== null)
+        .sort((a, b) => standing(b)! - standing(a)!),
+    [rows],
+  );
+  const strongest = ranked.filter((r) => r.belowCount < r.scoredCount).slice(0, 3);
+  const weakest = ranked.filter((r) => r.belowCount > 0).reverse().slice(0, 3);
 
-  const avgScore = rows.length
-    ? Number((rows.reduce((a, r) => a + r.avgScore, 0) / rows.length).toFixed(2))
-    : 0;
-  const avgExpected = rows.length
-    ? Number(
-        (rows.reduce((a, r) => a + r.avgExpected, 0) / rows.length).toFixed(2),
-      )
-    : 0;
-  const belowTotal = rows.reduce((a, r) => a + r.belowCount, 0);
+  const groupTiles = COMPETENCY_GROUPS.flatMap((group) => {
+    const own = rows.filter((r) => r.group === group);
+    if (!own.length) return [];
+    const scored = own.reduce((a, r) => a + r.scoredCount, 0);
+    const below = own.reduce((a, r) => a + r.belowCount, 0);
+    return [{ group, scored, below, met: scored - below }];
+  });
 
   const departmentName =
     departments.find((d) => d.id === departmentId)?.name ?? null;
@@ -157,7 +164,7 @@ export function ReportsView({
       return;
     }
     setSortKey(key);
-    setSortAsc(key === "gap" || key === "competency");
+    setSortAsc(key !== "expected");
   };
 
   /* ------------------------------------------------------------- export */
@@ -177,24 +184,41 @@ export function ReportsView({
       [
         tt("Competency", "สมรรถนะ"),
         tt("Group", "กลุ่ม"),
-        tt("Average self score", "คะแนนประเมินตนเองเฉลี่ย"),
-        tt("Average manager score", "คะแนนหัวหน้าประเมินเฉลี่ย"),
-        t("label.expected"),
-        t("label.gap"),
-        tt("Verdict", "ผลการวิเคราะห์"),
-        tt("Below expectation", "ต่ำกว่าเกณฑ์"),
-        tt("Assessed", "จำนวนที่ประเมิน"),
+        ...(single
+          ? [t("mode.self"), tt("Score", "คะแนน"), t("label.expected"), t("label.gap"), tt("Verdict", "ผลการวิเคราะห์")]
+          : [
+              tt("Scored 1 (people)", "ได้ 1 (คน)"),
+              tt("Scored 2 (people)", "ได้ 2 (คน)"),
+              tt("Scored 3 (people)", "ได้ 3 (คน)"),
+              tt("Scored 4 (people)", "ได้ 4 (คน)"),
+              tt("Expected from", "คาดหวังต่ำสุด"),
+              tt("Expected to", "คาดหวังสูงสุด"),
+              tt("Below target (people)", "ต่ำกว่าเป้า (คน)"),
+              tt("On target (people)", "ถึงเป้า (คน)"),
+              tt("Above target (people)", "เกินเป้า (คน)"),
+              tt("Assessed (people)", "จำนวนที่ต้องประเมิน (คน)"),
+            ]),
       ],
       ...sorted.map((r) => [
         nameOf(r, lang),
         t(groupDictKey(r.group)),
-        r.avgSelf,
-        r.avgScore,
-        r.avgExpected,
-        formatGap(r.gap),
-        verdictLabel(r.verdict),
-        r.belowCount,
-        r.assessedCount,
+        ...(single
+          ? [
+              r.self ?? "-",
+              r.score ?? "-",
+              r.expectedMin,
+              r.score === null ? "-" : formatGap(r.score - r.expectedMin),
+              r.score === null ? "-" : verdictLabel(verdictFor(r.score - r.expectedMin)),
+            ]
+          : [
+              ...r.levels,
+              r.expectedMin,
+              r.expectedMax,
+              r.belowCount,
+              r.metCount,
+              r.aboveCount,
+              r.assessedCount,
+            ]),
       ]),
     ];
 
@@ -203,8 +227,8 @@ export function ReportsView({
       if (peopleTruncated) {
         data.push([
           tt(
-            `Showing the ${peopleLimit} people with the largest average gap.`,
-            `แสดง ${peopleLimit} คนที่มีส่วนต่างเฉลี่ยมากที่สุด`,
+            `Showing the ${peopleLimit} people with the most competencies below target.`,
+            `แสดง ${peopleLimit} คนที่มีสมรรถนะต่ำกว่าเป้ามากที่สุด`,
           ),
         ]);
       }
@@ -213,8 +237,7 @@ export function ReportsView({
         t("label.position"),
         tt("Career role", "บทบาทสายอาชีพ"),
         t("label.department"),
-        tt("Average gap", "ส่วนต่างเฉลี่ย"),
-        tt("Critical competencies", "สมรรถนะที่ต้องพัฒนาเร่งด่วน"),
+        tt("Competencies below target", "จำนวนสมรรถนะที่ต่ำกว่าเป้า"),
         tt("Weakest", "จุดอ่อนที่สุด"),
       ]);
       people.forEach((p) =>
@@ -223,8 +246,7 @@ export function ReportsView({
           p.position ?? "-",
           p.jobRole,
           p.department ?? "-",
-          formatGap(p.avgGap),
-          p.criticalCount,
+          p.belowCount,
           p.worstNameEn
             ? `${pick(lang, p.worstNameEn, p.worstNameTh)} (${formatGap(p.worstGap ?? 0)})`
             : "-",
@@ -344,69 +366,64 @@ export function ReportsView({
         </Card>
       ) : (
         <>
-          {/* ------------------------------------------------ summary tiles */}
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {VERDICT_ORDER.map((v) => (
-              <Card key={v} className="p-5">
-                <div className="flex items-center gap-2">
-                  <span className={`size-2.5 rounded-full ${VERDICT_DOT[v]}`} />
-                  <p className="text-xs text-muted">{verdictLabel(v)}</p>
-                </div>
-                <p className={`mt-1 text-3xl font-bold ${tileTone[v]}`}>
-                  {counts[v]}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted">
-                  {tt("of", "จาก")} {rows.length}{" "}
-                  {tt("competencies", "สมรรถนะ")}
-                </p>
+          {/* ------------------------------- one tile per competency group */}
+          <div
+            className={cn(
+              "mt-6 grid gap-4 sm:grid-cols-2",
+              groupTiles.length >= 3 && "lg:grid-cols-3",
+            )}
+          >
+            {groupTiles.map((g) => (
+              <Card key={g.group} className="p-5">
+                <p className="text-sm font-bold text-ink">{t(groupDictKey(g.group))}</p>
+                {g.scored ? (
+                  <>
+                    <p className="mt-2 text-xs text-muted">{tt("On target", "ถึงเป้า")}</p>
+                    <p className="text-3xl font-bold tabular-nums text-success">
+                      {g.met}
+                      <span className="text-sm font-medium text-muted">
+                        {" "}
+                        {single
+                          ? tt(`of ${g.scored} competencies`, `จาก ${g.scored} ข้อ`)
+                          : tt(`of ${g.scored} ratings`, `จาก ${g.scored} รายการ`)}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {tt("Below target", "ต่ำกว่าเป้า")}{" "}
+                      <b className={g.below ? "text-accent" : "text-ink"}>{g.below}</b>
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-muted">{tt("Not rated yet", "ยังไม่มีคะแนน")}</p>
+                )}
               </Card>
             ))}
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <Card className="p-4">
-              <p className="text-xs text-muted">
-                {tt("Average score", "คะแนนเฉลี่ย")}
-              </p>
-              <p className="mt-0.5 text-xl font-bold text-ink">
-                {avgScore.toFixed(2)}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted">{t("label.expected")}</p>
-              <p className="mt-0.5 text-xl font-bold text-muted">
-                {avgExpected.toFixed(2)}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted">
-                {tt("Ratings below expectation", "รายการที่ต่ำกว่าเกณฑ์")}
-              </p>
-              <p className="mt-0.5 text-xl font-bold text-accent">
-                {belowTotal}
-              </p>
-            </Card>
-          </div>
-
-          {/* ------------------------------------------------------ bar chart */}
+          {/* ------------------------------------------- score / people chart */}
           <Card className="mt-6">
             <CardHeader
-              title={tt(
-                "Average score vs expected level",
-                "คะแนนเฉลี่ยเทียบกับระดับที่คาดหวัง",
-              )}
+              title={
+                single
+                  ? tt("Score in each competency", "คะแนนของแต่ละสมรรถนะ")
+                  : tt("People against their expected level", "จำนวนคนเทียบกับระดับที่คาดหวัง")
+              }
               subtitle={scopeCaption}
             />
-            <div
-              className="scroll-thin min-w-0 overflow-x-auto px-2 pb-5"
-              style={{ minHeight: barChartHeight(byGapDesc.length) }}
-            >
-              <GapBarChart
-                data={toBarData(byGapDesc, lang)}
-                actualLabel={tt("Average manager score", "คะแนนหัวหน้าประเมินเฉลี่ย")}
-                expectedLabel={t("label.expected")}
-                verdictKeyLabel={tt("Score bar colour:", "สีของหลอดคะแนน:")}
-              />
+            <div className="px-5 pb-5">
+              {single ? (
+                <GroupResults
+                  rows={rows.map((r) => ({
+                    id: r.competencyId,
+                    name: nameOf(r, lang),
+                    group: r.group,
+                    expected: r.expectedMin,
+                    score: r.score,
+                  }))}
+                />
+              ) : (
+                <PeopleBars rows={rows} />
+              )}
             </div>
           </Card>
 
@@ -427,7 +444,7 @@ export function ReportsView({
                 <Narrative
                   strongest={strongest}
                   weakest={weakest}
-                  headcount={headcount}
+                  single={single}
                   scope={scope}
                 />
               </p>
@@ -437,9 +454,10 @@ export function ReportsView({
                   title={tt("Strongest at", "ทำได้ดีที่สุด")}
                   rows={strongest}
                   tone="success"
+                  single={single}
                   emptyText={tt("No data", "ไม่มีข้อมูล")}
                   renderMeta={(r) =>
-                    r.topName
+                    r.topName && !single
                       ? `${tt("top", "สูงสุด")}: ${r.topName} (${r.topScore})`
                       : ""
                   }
@@ -448,10 +466,9 @@ export function ReportsView({
                   title={tt("Short on", "ยังขาดมากที่สุด")}
                   rows={weakest}
                   tone="danger"
-                  emptyText={tt("No data", "ไม่มีข้อมูล")}
-                  renderMeta={(r) =>
-                    `${r.belowCount}/${r.assessedCount} ${tt("below expectation", "ต่ำกว่าเกณฑ์")}`
-                  }
+                  single={single}
+                  emptyText={tt("Nothing is below target", "ไม่มีข้อที่ต่ำกว่าเป้า")}
+                  renderMeta={(r) => `${t("label.expected")} ${expectedText(r)}`}
                 />
               </div>
 
@@ -481,10 +498,10 @@ export function ReportsView({
                         </span>
                         <span
                           className={`shrink-0 text-xs font-bold tabular-nums ${
-                            p.avgGap < 0 ? "text-accent" : "text-success"
+                            p.belowCount ? "text-accent" : "text-success"
                           }`}
                         >
-                          {formatGap(p.avgGap)}
+                          {tt(`${p.belowCount} below target`, `ต่ำกว่าเป้า ${p.belowCount} ข้อ`)}
                         </span>
                       </li>
                     ))}
@@ -492,8 +509,8 @@ export function ReportsView({
                   {peopleTruncated ? (
                     <p className="mt-2 text-[11px] text-muted">
                       {tt(
-                        `Ranked across all ${headcount} people in scope; the ${peopleLimit} largest gaps are listed.`,
-                        `จัดอันดับจากพนักงานทั้ง ${headcount} คนในขอบเขตนี้ และแสดง ${peopleLimit} รายที่มีส่วนต่างมากที่สุด`,
+                        `Ranked across all ${headcount} people in scope; the ${peopleLimit} with the most competencies below target are listed.`,
+                        `จัดอันดับจากพนักงานทั้ง ${headcount} คนในขอบเขตนี้ และแสดง ${peopleLimit} รายที่มีข้อต่ำกว่าเป้ามากที่สุด`,
                       )}
                     </p>
                   ) : null}
@@ -506,8 +523,8 @@ export function ReportsView({
           <Card className="mt-6">
             <CardHeader
               title={tt("Gap table", "ตารางวิเคราะห์ช่องว่าง")}
-              subtitle={tt("Click a column heading to sort — largest gap first by default",
-                "คลิกหัวตารางเพื่อจัดเรียง — ค่าเริ่มต้นเรียงส่วนต่างมากที่สุดก่อน",
+              subtitle={tt("Click a column heading to sort — furthest below target first by default",
+                "คลิกหัวตารางเพื่อจัดเรียง — ค่าเริ่มต้นเรียงข้อที่ต่ำกว่าเป้ามากที่สุดก่อน",
               )}
             />
             <ResponsiveTable className="px-4 pb-5" cardClassName="border-line">
@@ -520,37 +537,35 @@ export function ReportsView({
                       asc={sortAsc}
                       onClick={() => toggleSort("competency")}
                     />
-                    <SortTh
-                      label={tt("Average score", "คะแนนเฉลี่ย")}
-                      active={sortKey === "avgScore"}
-                      asc={sortAsc}
-                      align="center"
-                      onClick={() => toggleSort("avgScore")}
-                    />
+                    {single ? (
+                      <>
+                        <th className="px-3 py-3 text-center font-normal">{t("mode.self")}</th>
+                        <th className="px-3 py-3 text-center font-normal">{tt("Score", "คะแนน")}</th>
+                      </>
+                    ) : (
+                      [1, 2, 3, 4].map((n) => (
+                        <th key={n} className="px-2 py-3 text-center font-normal">
+                          {tt(`Scored ${n}`, `ได้ ${n}`)}
+                        </th>
+                      ))
+                    )}
                     <SortTh
                       label={t("label.expected")}
-                      active={sortKey === "avgExpected"}
+                      active={sortKey === "expected"}
                       asc={sortAsc}
                       align="center"
-                      onClick={() => toggleSort("avgExpected")}
+                      onClick={() => toggleSort("expected")}
                     />
                     <SortTh
-                      label={t("label.gap")}
-                      active={sortKey === "gap"}
+                      label={single ? t("label.gap") : tt("Below target", "ต่ำกว่าเป้า")}
+                      active={sortKey === "result"}
                       asc={sortAsc}
                       align="center"
-                      onClick={() => toggleSort("gap")}
+                      onClick={() => toggleSort("result")}
                     />
-                    <th className="px-3 py-3 font-normal">
-                      {tt("Verdict", "ผลการวิเคราะห์")}
-                    </th>
-                    <SortTh
-                      label={tt("Below expectation", "ต่ำกว่าเกณฑ์")}
-                      active={sortKey === "belowCount"}
-                      asc={sortAsc}
-                      align="center"
-                      onClick={() => toggleSort("belowCount")}
-                    />
+                    {single ? (
+                      <th className="px-3 py-3 font-normal">{tt("Verdict", "ผลการวิเคราะห์")}</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -564,31 +579,64 @@ export function ReportsView({
                           {t(groupDictKey(r.group))}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-center">
-                        <span className="block font-bold text-ink tabular-nums">
-                          {r.avgScore.toFixed(2)}
-                        </span>
-                        <span className="block text-[11px] text-muted">
-                          {t("mode.self")} {r.avgSelf.toFixed(2)}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-center text-muted tabular-nums">
-                        {r.avgExpected.toFixed(2)}
-                      </td>
-                      <td
-                        className={`px-3 py-3 text-center font-bold tabular-nums ${
-                          r.gap < 0 ? "text-accent" : "text-success"
-                        }`}
-                      >
-                        {formatGap(r.gap)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <VerdictPill verdict={r.verdict} />
-                      </td>
-                      <td className="px-3 py-3 text-center text-ink tabular-nums">
-                        {r.belowCount}
-                        <span className="text-muted">/{r.assessedCount}</span>
-                      </td>
+                      {single ? (
+                        <>
+                          <td className="px-3 py-3 text-center tabular-nums text-muted">{r.self ?? "—"}</td>
+                          <td className="px-3 py-3 text-center font-bold tabular-nums text-ink">
+                            {r.score ?? "—"}
+                          </td>
+                        </>
+                      ) : (
+                        r.levels.map((n, i) => (
+                          <td
+                            key={i}
+                            className={cn(
+                              "px-2 py-3 text-center tabular-nums",
+                              n ? "font-bold text-ink" : "text-line-2",
+                            )}
+                          >
+                            {n}
+                          </td>
+                        ))
+                      )}
+                      <td className="px-3 py-3 text-center text-muted tabular-nums">{expectedText(r)}</td>
+                      {single ? (
+                        <>
+                          <td
+                            className={cn(
+                              "px-3 py-3 text-center font-bold tabular-nums",
+                              r.score === null
+                                ? "text-muted"
+                                : r.score < r.expectedMin
+                                  ? "text-accent"
+                                  : "text-success",
+                            )}
+                          >
+                            {r.score === null ? "—" : formatGap(r.score - r.expectedMin)}
+                          </td>
+                          <td className="px-3 py-3">
+                            {r.score === null ? (
+                              <span className="text-muted">—</span>
+                            ) : (
+                              <VerdictPill verdict={verdictFor(r.score - r.expectedMin)} />
+                            )}
+                          </td>
+                        </>
+                      ) : (
+                        <td className="px-3 py-3 text-center tabular-nums text-ink">
+                          {r.scoredCount ? (
+                            <>
+                              <b className={r.belowCount ? "text-accent" : "text-success"}>{r.belowCount}</b>
+                              <span className="text-muted">
+                                {" "}
+                                {tt(`of ${r.scoredCount}`, `จาก ${r.scoredCount} คน`)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -660,16 +708,18 @@ function ReadPanel({
   title,
   rows,
   tone,
+  single,
   emptyText,
   renderMeta,
 }: {
   title: string;
   rows: AggRow[];
   tone: "success" | "danger";
+  single: boolean;
   emptyText: string;
   renderMeta: (r: AggRow) => string;
 }) {
-  const { lang } = useT();
+  const { tt, lang } = useT();
   return (
     <div className="rounded-lg border border-line/70 p-4">
       <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">
@@ -696,7 +746,17 @@ function ReadPanel({
                 tone === "success" ? "text-success" : "text-accent"
               }`}
             >
-              {formatGap(r.gap)}
+              {single
+                ? formatGap((r.score ?? 0) - r.expectedMin)
+                : tone === "success"
+                  ? tt(
+                      `${r.scoredCount - r.belowCount} of ${r.scoredCount} on target`,
+                      `ถึงเป้า ${r.scoredCount - r.belowCount} จาก ${r.scoredCount} คน`,
+                    )
+                  : tt(
+                      `${r.belowCount} of ${r.scoredCount} below`,
+                      `ต่ำกว่าเป้า ${r.belowCount} จาก ${r.scoredCount} คน`,
+                    )}
             </span>
           </li>
         ))}
@@ -712,18 +772,18 @@ function ReadPanel({
 function Narrative({
   strongest,
   weakest,
-  headcount,
+  single,
   scope,
 }: {
   strongest: AggRow[];
   weakest: AggRow[];
-  headcount: number;
+  single: boolean;
   scope: Scope;
 }) {
   const { tt, lang } = useT();
   const best = strongest[0];
   const worst = weakest[0];
-  if (!best || !worst) {
+  if (!best && !worst) {
     return <>{tt("Not enough data yet.", "ข้อมูลยังไม่เพียงพอ")}</>;
   }
 
@@ -734,26 +794,31 @@ function Narrative({
         ? tt("The team is", "ทีมนี้")
         : tt("The company is", "ทั้งบริษัท");
 
-  const bestName = nameOf(best, lang);
-  const worstName = nameOf(worst, lang);
+  const detailEn = (r: AggRow, good: boolean) =>
+    single
+      ? `scored ${r.score}, expected ${r.expectedMin}`
+      : good
+        ? `${r.scoredCount - r.belowCount} of ${r.scoredCount} people on target`
+        : `${r.belowCount} of ${r.scoredCount} people below target`;
+  const detailTh = (r: AggRow, good: boolean) =>
+    single
+      ? `ได้ ${r.score} คาดหวัง ${r.expectedMin}`
+      : good
+        ? `ถึงเป้า ${r.scoredCount - r.belowCount} จาก ${r.scoredCount} คน`
+        : `ต่ำกว่าเป้า ${r.belowCount} จาก ${r.scoredCount} คน`;
 
-  const en =
-    `${who} strongest at ${bestName} ` +
-    `(${best.avgScore.toFixed(2)} vs ${best.avgExpected.toFixed(2)} expected, ${formatGap(best.gap)}) ` +
-    `and weakest at ${worstName} ` +
-    `(${worst.avgScore.toFixed(2)} vs ${worst.avgExpected.toFixed(2)}, ${formatGap(worst.gap)})` +
-    (headcount > 1
-      ? `, where ${worst.belowCount} of ${worst.assessedCount} assessed people sit below expectation.`
-      : ".");
+  const en = [
+    best ? `${who} strongest at ${nameOf(best, lang)} (${detailEn(best, true)}).` : "",
+    worst
+      ? `The one to develop first is ${nameOf(worst, lang)} (${detailEn(worst, false)}).`
+      : "Nothing is below target.",
+  ];
+  const th = [
+    best ? `${who}ทำได้ดีที่สุดในสมรรถนะ ${nameOf(best, lang)} (${detailTh(best, true)})` : "",
+    worst
+      ? `สมรรถนะที่ควรพัฒนาก่อนคือ ${nameOf(worst, lang)} (${detailTh(worst, false)})`
+      : "ไม่มีข้อที่ต่ำกว่าเป้า",
+  ];
 
-  const th =
-    `${who}ทำได้ดีที่สุดในสมรรถนะ ${bestName} ` +
-    `(${best.avgScore.toFixed(2)} เทียบกับเกณฑ์ ${best.avgExpected.toFixed(2)} · ${formatGap(best.gap)}) ` +
-    `และอ่อนที่สุดในสมรรถนะ ${worstName} ` +
-    `(${worst.avgScore.toFixed(2)} เทียบกับเกณฑ์ ${worst.avgExpected.toFixed(2)} · ${formatGap(worst.gap)})` +
-    (headcount > 1
-      ? ` โดยมี ${worst.belowCount} จาก ${worst.assessedCount} คนที่ต่ำกว่าเกณฑ์`
-      : "");
-
-  return <>{tt(en, th)}</>;
+  return <>{tt(en.filter(Boolean).join(" "), th.filter(Boolean).join(" "))}</>;
 }

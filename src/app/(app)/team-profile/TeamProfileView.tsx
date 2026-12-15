@@ -37,11 +37,12 @@ import {
 } from "@/components/profile/HeatMapTable";
 import { RadarPanel } from "@/components/profile/RadarPanel";
 import { SkillPointsList } from "@/components/profile/SkillPointsList";
-import { VerdictPill } from "@/components/profile/VerdictPill";
+import { RATING_LEVELS } from "@/components/profile/LevelBar";
 import {
   COMPETENCY_GROUPS,
   groupDictKey,
   pick,
+  tallyByGroup,
   toRadarData,
   type CompetencyGroup,
   type GapRow,
@@ -74,8 +75,6 @@ export type TeamProfileMember = {
   position: string | null;
   jobRole: string;
   level: string;
-  skillIndex: number;
-  averageExpected: number;
   cycleProgress: number;
   /** ISO timestamp of this manager's submitted supervisor assessment */
   reviewedAt: string | null;
@@ -186,43 +185,30 @@ export function TeamProfileView({
 
   /* --------------------------------------------------------- headline numbers */
   const reviewed = members.filter((m) => m.reviewedAt !== null).length;
-  const scoredMembers = members.filter((m) => m.skillIndex > 0);
-  const avgScore = scoredMembers.length
-    ? (
-        scoredMembers.reduce((a, m) => a + m.skillIndex, 0) /
-        scoredMembers.length
-      ).toFixed(2)
-    : null;
+  const scoredMembers = members.filter((m) =>
+    (rowsByMember[m.id] ?? []).some((r) => r.score !== null),
+  );
+  const membersWithGap = scoredMembers.filter((m) =>
+    (rowsByMember[m.id] ?? []).some((r) => r.score !== null && r.score < r.expected),
+  ).length;
 
   const allGoals = members.flatMap((m) => goalsByMember[m.id] ?? []);
   const avgIdp = allGoals.length
     ? Math.round(allGoals.reduce((a, g) => a + g.progress, 0) / allGoals.length)
     : null;
 
-  /* -------------------------------------------------- performance breakdown */
+  /* ------------------------- how many times each level was given, 4 down to 1 */
   const distribution = useMemo<DonutSlice[]>(() => {
-    const buckets = { excellent: 0, good: 0, average: 0, needs: 0 };
-    members.forEach((m) => {
-      const rows = (rowsByMember[m.id] ?? []).filter(
-        (r) => r.group === activeGroup && r.score !== null,
-      );
-      if (!rows.length) return;
-      const avg = rows.reduce((a, r) => a + (r.score ?? 0), 0) / rows.length;
-      if (avg >= 3.5) buckets.excellent += 1;
-      else if (avg >= 3) buckets.good += 1;
-      else if (avg >= 2.5) buckets.average += 1;
-      else buckets.needs += 1;
-    });
-    return [
-      { name: tt("Excellent", "ดีเยี่ยม"), value: buckets.excellent, color: "#00b916" },
-      { name: tt("Good", "ดี"), value: buckets.good, color: "#006bff" },
-      { name: tt("Average", "ปานกลาง"), value: buckets.average, color: "#faa21b" },
-      {
-        name: tt("Needs improvement", "ต้องปรับปรุง"),
-        value: buckets.needs,
-        color: "#f05123",
-      },
-    ];
+    const counts = [0, 0, 0, 0];
+    for (const m of members)
+      for (const r of rowsByMember[m.id] ?? [])
+        if (r.group === activeGroup && r.score !== null) counts[r.score - 1]! += 1;
+    const colors = ["#f05123", "#faa21b", "#006bff", "#00b916"];
+    return RATING_LEVELS.map((l, i) => ({
+      name: `${i + 1} ${tt(l.en, l.th)}`,
+      value: counts[i]!,
+      color: colors[i]!,
+    })).reverse();
   }, [members, rowsByMember, activeGroup, tt]);
 
   const rated = distribution.reduce((a, d) => a + d.value, 0);
@@ -264,9 +250,7 @@ export function TeamProfileView({
   const selectedRows = selected ? (rowsByMember[selected.id] ?? []) : [];
   const groupRows = selectedRows.filter((r) => r.group === activeGroup);
   const memberGoals = selected ? (goalsByMember[selected.id] ?? []) : [];
-  const worstFirst = [...selectedRows]
-    .filter((r) => r.score !== null)
-    .sort((a, b) => a.gap - b.gap);
+  const selectedTally = tallyByGroup(groupRows)[0];
 
   const [note, setNote] = useState<string | null>(null);
   const noteValue = note ?? selected?.note ?? "";
@@ -385,10 +369,17 @@ export function TeamProfileView({
         </Card>
         <Card className="flex flex-col justify-between p-5">
           <p className="text-base font-bold text-ink">
-            {tt("Team average score", "คะแนนเฉลี่ยของทีม")}
+            {tt("People below target on something", "คนที่ยังมีข้อต่ำกว่าเป้า")}
           </p>
-          <p className="mt-1 text-3xl font-bold text-success">
-            {avgScore ?? tt("No scores yet", "ยังไม่มีคะแนน")}
+          <p
+            className={cn(
+              "mt-1 text-3xl font-bold",
+              membersWithGap ? "text-accent" : "text-success",
+            )}
+          >
+            {scoredMembers.length
+              ? `${membersWithGap}/${scoredMembers.length}`
+              : tt("No scores yet", "ยังไม่มีคะแนน")}
           </p>
         </Card>
         <Card className="flex flex-col justify-between p-5">
@@ -466,15 +457,15 @@ export function TeamProfileView({
             <div className="w-full max-w-[300px]">
               <p className="mb-3 text-base font-bold text-white">
                 {tt(
-                  `Performance distribution · ${groupLabel(activeGroup)}`,
-                  `การกระจายผลงาน · ${groupLabel(activeGroup)}`,
+                  `Scores given · ${groupLabel(activeGroup)}`,
+                  `จำนวนข้อที่ได้แต่ละระดับ · ${groupLabel(activeGroup)}`,
                 )}
               </p>
               <DonutLegend data={distribution} dark />
               <p className="mt-3 text-[11px] text-white/70">
                 {tt(
-                  `${rated} of ${members.length} scored on ${groupLabel(activeGroup)}`,
-                  `${rated} จาก ${members.length} คน มีคะแนนในกลุ่ม ${groupLabel(activeGroup)}`,
+                  `${rated} ratings across ${members.length} people`,
+                  `นับจากผลประเมิน ${rated} รายการ ของทีม ${members.length} คน`,
                 )}
               </p>
             </div>
@@ -528,12 +519,23 @@ export function TeamProfileView({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="neutral">
-                {tt("Overall", "ภาพรวม")} {selected.skillIndex.toFixed(2)}
+              <Pill
+                tone={
+                  !selectedTally?.scored
+                    ? "neutral"
+                    : selectedTally.met === selectedTally.scored
+                      ? "success"
+                      : "warn"
+                }
+              >
+                {groupLabel(activeGroup)}:{" "}
+                {selectedTally?.scored
+                  ? tt(
+                      `${selectedTally.met} of ${selectedTally.total} on target`,
+                      `ถึงเป้า ${selectedTally.met} จาก ${selectedTally.total} ข้อ`,
+                    )
+                  : tt("not rated", "ยังไม่มีคะแนน")}
               </Pill>
-              {worstFirst[0] ? (
-                <VerdictPill verdict={worstFirst[0].verdict} />
-              ) : null}
             </div>
           </div>
 

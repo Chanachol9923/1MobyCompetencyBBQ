@@ -22,9 +22,6 @@ export type { GapVerdict };
 /** A server gap row plus the Thai competency name, picked by `lang`. */
 export type GapRow = ServerGapRow & { nameTh: string | null };
 
-const round2 = (n: number) => Number(n.toFixed(2));
-export { round2 };
-
 /* ---------------------------------------------------------------- groups */
 
 export type CompetencyGroup = "CORE" | "FUNCTIONAL" | "MANAGERIAL";
@@ -77,6 +74,40 @@ export function verdictCounts(rows: { verdict: GapVerdict }[]): VerdictCounts {
   return counts;
 }
 
+/* ----------------------------------------------------------------- tallies */
+
+export type GroupTally = {
+  group: CompetencyGroup;
+  /** competencies assessed in the group */
+  total: number;
+  /** of those, how many have a score */
+  scored: number;
+  /** of those, how many are at or above their expected level */
+  met: number;
+};
+
+/**
+ * How a set of results is summed up. A score belongs to one competency and is
+ * never averaged or added to another; the only thing counted is how many
+ * competencies are on target, group by group.
+ */
+export function tallyByGroup(
+  rows: { group: CompetencyGroup; expected: number; score: number | null }[],
+): GroupTally[] {
+  return COMPETENCY_GROUPS.flatMap((group) => {
+    const own = rows.filter((r) => r.group === group);
+    if (!own.length) return [];
+    return [
+      {
+        group,
+        total: own.length,
+        scored: own.filter((r) => r.score !== null).length,
+        met: own.filter((r) => r.score !== null && r.score >= r.expected).length,
+      },
+    ];
+  });
+}
+
 /* -------------------------------------------------------------- language */
 
 export type Lang = "en" | "th";
@@ -106,12 +137,8 @@ export function definitionOf(
 
 /* ------------------------------------------------------------ formatting */
 
-/** "+0.5" / "0" / "-1.25" — signed, trimmed. */
-export function formatGap(gap: number) {
-  const rounded = round2(gap);
-  if (rounded > 0) return `+${rounded}`;
-  return String(rounded);
-}
+/** "+1" / "0" / "-2" — signed. Scores are whole levels, so a gap is too. */
+export const formatGap = (gap: number) => (gap > 0 ? `+${gap}` : String(gap));
 
 /** Radar spokes — expectation against the official score. */
 export function toRadarData(rows: GapRow[], lang: Lang) {
@@ -125,27 +152,32 @@ export function toRadarData(rows: GapRow[], lang: Lang) {
 /* ------------------------------------------------------- aggregate shape */
 
 /**
- * One competency rolled up over a scope. The server builds these with a single
- * aggregate query — the browser only sorts and renders them.
+ * One competency over a scope of people, as counts of people. The server builds
+ * these with a single aggregate query — the browser only sorts and renders.
  */
 export type AggRow = {
   competencyId: string;
   nameEn: string;
   nameTh: string | null;
   group: CompetencyGroup;
-  /** average official score across the people assessed on this competency */
-  avgScore: number;
-  avgSelf: number;
-  avgExpected: number;
-  gap: number;
-  verdict: GapVerdict;
-  /** how many people in scope are assessed on it */
+  /** how many people scored 1, 2, 3 and 4 */
+  levels: [number, number, number, number];
+  /** the expected level depends on the career role, so a scope can span a range */
+  expectedMin: number;
+  expectedMax: number;
+  /** how many people in scope are assessed on it, and how many have a score */
   assessedCount: number;
-  /** how many of those sit below their own expected level */
+  scoredCount: number;
+  /** people below, at and above their own expected level */
   belowCount: number;
+  metCount: number;
+  aboveCount: number;
+  /** the score and self score, only when the scope is a single person */
+  score: number | null;
+  self: number | null;
   /** the highest scorer in scope, for the "who is good at what" read */
   topName: string | null;
-  topScore: number;
+  topScore: number | null;
 };
 
 /** One person rolled up over the same scope. */
@@ -156,8 +188,8 @@ export type ScopePerson = {
   position: string | null;
   jobRole: string;
   department: string | null;
-  avgGap: number;
-  criticalCount: number;
+  /** competencies below their expected level */
+  belowCount: number;
   worstNameEn: string | null;
   worstNameTh: string | null;
   worstGap: number | null;

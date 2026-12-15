@@ -10,6 +10,7 @@
  */
 
 import type { ActionResult, Bilingual } from "@/components/admin/admin-types";
+import type { GroupTally } from "@/components/profile/gap";
 
 export type { ActionResult, Bilingual };
 
@@ -149,8 +150,8 @@ export type OverviewEmployeeRow = {
   grade: string | null;
   remark: string | null;
   managerName: string | null;
-  /** average of the scores this person's role is assessed on, 0 when unscored */
-  skillIndex: number;
+  /** the supervisor's scores as counts on target, one entry per competency group */
+  groups: GroupTally[];
   /** how much of this cycle's assessment is done, 0-100 */
   phase: number;
   /** competencies this person's career role is assessed on at all */

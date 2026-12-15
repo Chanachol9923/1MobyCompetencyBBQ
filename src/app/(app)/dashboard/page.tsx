@@ -58,8 +58,6 @@ export default async function DashboardPage() {
       position={summary?.position ?? summary?.jobRole ?? ""}
       level={summary?.level ?? ""}
       rows={rows}
-      skillIndex={summary?.skillIndex ?? 0}
-      averageExpected={summary?.averageExpected ?? 0}
       cycleProgress={summary?.cycleProgress ?? 0}
       goals={goals}
       points={engagement.points}

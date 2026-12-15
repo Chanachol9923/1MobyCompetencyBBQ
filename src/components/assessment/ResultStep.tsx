@@ -3,33 +3,24 @@
 import { Card, CardHeader, ResponsiveTable } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { VERDICT_LABEL, VERDICT_ORDER, verdictFor } from "@/components/profile/gap";
-import { ScoreSummary } from "./ScoreSummary";
+import { GroupResults } from "@/components/profile/GroupResults";
+import { verdictFor } from "@/components/profile/gap";
 import { VerdictPill } from "./StatusPill";
 import {
   groupDictKey,
   pick,
   signed,
-  summarizeScores,
   type CompetencyQuestion,
   type Mode,
 } from "./lib";
 
-const VERDICT_COLOR = {
-  strength: "text-success",
-  standard: "text-brand",
-  development: "text-[#b57408]",
-  critical: "text-accent",
-} as const;
-
 /**
- * The result step: the overall score against the expected level, the gap
- * table, and — in self mode — the 180° comparison against the supervisor's own
+ * The result step: every competency's score against its expected level,
+ * group by group, the gap table, and — in self mode — the 180° comparison against the supervisor's own
  * scores.
  *
- * The maths is recomputed in the browser from the answers on screen so the
- * figure moves as the wizard is filled in, but it is the same pure function the
- * hub uses on the server, so the two can never disagree.
+ * Each competency keeps its own whole-number score. They measure different
+ * things, so no total and no average is ever shown.
  */
 export function ResultStep({
   mode,
@@ -45,16 +36,11 @@ export function ResultStep({
 }) {
   const { t, tt, lang } = useT();
 
-  const summary = summarizeScores(competencies, scores);
-
   const rows = competencies.map((c) => {
     const score = scores[c.id] ?? null;
     const gap = score === null ? null : score - c.expected;
     return { competency: c, score, gap, verdict: gap === null ? null : verdictFor(gap) };
   });
-
-  const counts = { strength: 0, standard: 0, development: 0, critical: 0 };
-  for (const r of rows) if (r.verdict) counts[r.verdict] += 1;
 
   // 180°: a self assessment sits next to the supervisor's view of the same person
   const compare = counterpart !== null;
@@ -65,33 +51,27 @@ export function ResultStep({
 
   return (
     <div className="space-y-6">
-      {/* ------------------------------------------------- overall score */}
+      {/* ------------------------------------------------ group by group */}
       <Card>
         <CardHeader
-          title={tt("Overall result", "ผลคะแนนรวม")}
+          title={tt("Result by competency group", "ผลการประเมินแยกตามกลุ่มสมรรถนะ")}
           subtitle={tt(
-            "Your score in each competency group against the level this career role expects.",
-            "คะแนนแต่ละกลุ่มสมรรถนะ เทียบกับระดับที่คาดหวังของบทบาทนี้",
+            "Each competency has its own score from 1 to 4, against the level this career role expects.",
+            "แต่ละสมรรถนะมีคะแนนของตัวเอง 1–4 เทียบกับระดับที่คาดหวังของบทบาทนี้",
           )}
         />
         <div className="px-5 pb-5">
-          <ScoreSummary summary={summary} />
+          <GroupResults
+            rows={rows.map((r) => ({
+              id: r.competency.id,
+              name: pick(lang, r.competency.nameEn, r.competency.nameTh),
+              group: r.competency.group,
+              expected: r.competency.expected,
+              score: r.score,
+            }))}
+          />
         </div>
       </Card>
-
-      {/* ------------------------------------------------- verdict counts */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {VERDICT_ORDER.map((v) => (
-          <Card key={v} className="p-4">
-            <p className="break-words text-xs text-muted">
-              {VERDICT_LABEL[v][lang]}
-            </p>
-            <p className={cn("mt-1 text-2xl font-bold", VERDICT_COLOR[v])}>
-              {counts[v]}
-            </p>
-          </Card>
-        ))}
-      </div>
 
       {/* ------------------------------------------------ competency table */}
       <Card>

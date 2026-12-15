@@ -134,7 +134,10 @@ Signing in from a script on the localhost page:
 
 ## Decisions already made by the product owner (don't reopen)
 
-- **No KPI and no weights.** The overall score is the plain average of every competency the person is assessed on, each counting the same (`summarizeScores` in `src/components/assessment/lib.ts`). The owner removed the Core / Functional / Managerial weighting from the whole system on 2026-12-15; do not bring it back.
+- **No KPI and no weights.** The owner removed the Core / Functional / Managerial weighting from the whole system on 2026-12-15; do not bring it back.
+- **Assessment scores are never averaged or added up, and never shown with a decimal.** Each competency is its own subject and keeps its own whole score 1–4; Core, Functional and Managerial are unrelated. There is no overall score.
+  - To sum up, count: "3 of 4 on target", always per group (`tallyByGroup` in `src/components/profile/gap.ts`). Over several people, count people (`PeopleBars` in `/reports`).
+  - Progress percentages (IDP, courses, how much of a review is done) are not scores and stay.
 - **No peer assessment. No SSO yet. No email yet.** Email channels are hidden in `src/lib/delivery.ts`.
 - **No move to shadcn/antd/class-validator.** This is listed in README under "Deliberate differences from the brief".
 - **Pre-test** is mandatory and taken once.

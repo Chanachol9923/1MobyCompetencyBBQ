@@ -15,19 +15,17 @@ import {
   StrengthsPanel,
   type CourseHint,
 } from "@/components/profile/StrengthsPanel";
-import { VerdictPill } from "@/components/profile/VerdictPill";
 import {
   COMPETENCY_GROUPS,
-  formatGap,
   groupDictKey,
   pick,
+  tallyByGroup,
   toRadarData,
-  verdictCounts,
-  verdictFor,
   type CompetencyGroup,
   type GapRow,
 } from "@/components/profile/gap";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
 /** A heat-map row: the member plus their cells, keyed by competency id. */
@@ -57,18 +55,11 @@ export type DashboardGoal = {
 
 type GroupedCompetency = HeatCompetency & { group: CompetencyGroup };
 
-const round2 = (n: number) => Number(n.toFixed(2));
-
-const average = (xs: number[]) =>
-  xs.length ? round2(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
-
 export function DashboardView({
   name,
   position,
   level,
   rows,
-  skillIndex,
-  averageExpected,
   cycleProgress,
   goals,
   points,
@@ -81,8 +72,6 @@ export function DashboardView({
   position: string;
   level: string;
   rows: GapRow[];
-  skillIndex: number;
-  averageExpected: number;
   cycleProgress: number;
   goals: DashboardGoal[];
   points: number;
@@ -129,14 +118,13 @@ export function DashboardView({
 
   const isManager = team.length > 0;
 
-  const overallGap = round2(skillIndex - averageExpected);
-  const counts = verdictCounts(rows.filter((r) => r.score !== null));
-  const selfAvg = average(
-    rows.filter((r) => r.self !== null).map((r) => r.self!),
-  );
-  const managerAvg = average(
-    rows.filter((r) => r.manager !== null).map((r) => r.manager!),
-  );
+  // each group is its own subject, so each gets its own count — scores are
+  // never averaged, not inside a group and not across them
+  const tallies = useMemo(() => tallyByGroup(rows), [rows]);
+  const activeTally = tallies.find((g) => g.group === activeGroup);
+  const bothRated = groupRows.filter((r) => r.self !== null && r.manager !== null);
+  const agreed = bothRated.filter((r) => r.self === r.manager).length;
+  const gaps = rows.filter((r) => r.score !== null && r.score < r.expected).length;
   const goalsDone = goals.filter((g) => g.complete).length;
 
   const groupLabel = (g: CompetencyGroup) => t(groupDictKey(g));
@@ -164,19 +152,24 @@ export function DashboardView({
       {/* ------------------------------------------------------- page content */}
       <div className="mx-auto -mt-10 max-w-[1200px] space-y-6 px-6 lg:px-10">
         {/* stat cards overlapping the hero */}
-        <div className="grid items-stretch gap-6 sm:grid-cols-3">
-          <Stat
-            label={tt("Overall score", "คะแนนรวม")}
-            value={skillIndex.toFixed(2)}
-            delta={`${t("label.expected")} ${averageExpected.toFixed(2)}`}
-            tone={overallGap < 0 ? "amber" : "success"}
-          />
-          <Stat
-            label={tt("Self vs manager", "ประเมินตนเองเทียบหัวหน้า")}
-            value={`${selfAvg.toFixed(2)} / ${managerAvg.toFixed(2)}`}
-            delta={formatGap(round2(managerAvg - selfAvg))}
-            tone="brand"
-          />
+        <div
+          className={cn(
+            "grid items-stretch gap-4 sm:grid-cols-2 lg:gap-6",
+            tallies.length >= 3 ? "lg:grid-cols-4" : "lg:grid-cols-3",
+          )}
+        >
+          {tallies.map((g) => (
+            <Stat
+              key={g.group}
+              label={groupLabel(g.group)}
+              value={
+                g.scored
+                  ? tt(`${g.met} of ${g.total} on target`, `ถึงเป้า ${g.met} จาก ${g.total} ข้อ`)
+                  : tt("Not rated yet", "ยังไม่มีคะแนน")
+              }
+              tone={g.scored === 0 ? "ink" : g.met === g.scored ? "success" : "amber"}
+            />
+          ))}
           <Stat
             label={
               goals.length
@@ -186,7 +179,7 @@ export function DashboardView({
             value={
               goals.length ? `${goalsDone}/${goals.length}` : `${cycleProgress}%`
             }
-            delta={`${counts.critical + counts.development} ${tt("gaps", "ช่องว่าง")}`}
+            delta={tt(`${gaps} ${gaps === 1 ? "gap" : "gaps"}`, `${gaps} ช่องว่าง`)}
           />
         </div>
 
@@ -208,14 +201,21 @@ export function DashboardView({
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {/* nothing assessed means no gap — not a gap of zero */}
-              {rows.length ? (
-                <>
-                  <Pill tone="neutral">
-                    {t("label.gap")} {formatGap(overallGap)}
-                  </Pill>
-                  <VerdictPill verdict={verdictFor(overallGap)} />
-                </>
+              {activeTally?.scored ? (
+                <Pill tone={activeTally.met === activeTally.scored ? "success" : "warn"}>
+                  {tt(
+                    `${activeTally.met} of ${activeTally.total} on target`,
+                    `ถึงเป้า ${activeTally.met} จาก ${activeTally.total} ข้อ`,
+                  )}
+                </Pill>
+              ) : null}
+              {bothRated.length ? (
+                <Pill tone="neutral">
+                  {tt(
+                    `Self and manager agree on ${agreed} of ${bothRated.length}`,
+                    `ตนเองกับหัวหน้าให้ตรงกัน ${agreed} จาก ${bothRated.length} ข้อ`,
+                  )}
+                </Pill>
               ) : null}
               <Button
                 variant="outline"
