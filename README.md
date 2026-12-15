@@ -47,7 +47,7 @@ every table and revokes all privileges from `anon` and `authenticated`, so that 
 `permission denied` for everything. The app connects as the table owner and is unaffected.
 
 The migration also carries what Prisma's schema language cannot express: `CHECK` constraints
-(scores 1–4, weights summing to 100, a supervisor review never written by its subject, a goal that
+(scores 1–4, a supervisor review never written by its subject, a goal that
 actually raises a level, Employee_ID of 3–4 characters, lower-case login ids…) and partial unique
 indexes that make a certificate or a one-off points award impossible to issue twice.
 
@@ -147,9 +147,8 @@ Browser ─ server actions ────┘        │
 
 **Assessment** — 180°: self and supervisor. The steps are derived from the target's career role,
 so an Executive never sees a Managerial step. Each 1–4 option shows that level's own description
-and a worked example from the framework, with the expected level marked on the scale. The score is competencies only, weighted by group (Core / Functional / Managerial) as HR sets them
-on the cycle; KPIs are run outside this system. The result page shows the weighted total as a readable formula, the full
-gap table, and a side-by-side of self against supervisor.
+and a worked example from the framework, with the expected level marked on the scale. The overall score is the plain average of every competency assessed; KPIs are run outside this system.
+The result page shows it against the expected level, group by group, with the full gap table and a side-by-side of self against supervisor.
 
 **IDP** — a plan seeded from that person's own worst gaps. Goals read "raise Take Ownership from
 level 2 to 3", carry dates and a development activity, derive their status from the dates and
@@ -202,7 +201,7 @@ is picked up and when it is fixed, and follows their reports on “My problem re
 division, career role or one person, with read receipts. Publishing fans out notifications.
 
 **Administration** — account provisioning and activation links, roles and permissions, the competency framework and
-expected-level matrix, assessment cycles and weighting, courses, shorts and documents, rewards and
+expected-level matrix, assessment cycles, courses, shorts and documents, rewards and
 achievements, announcements, and the activity log.
 
 **Bilingual** Thai/English throughout, switchable before and after sign-in. Responsive to phones,
@@ -223,6 +222,7 @@ component-for-component without redoing the layouts.
 Each of these was decided by the product owner; they are not omissions.
 
 - **No KPI.** The final score is built from the three competency groups only; KPIs are run outside this system.
+- **No weighting.** Every competency counts the same, so the overall score is a plain average and reads the same on every screen. The brief asks for weights per competency group.
 - **No peer assessment.** The assessment is 180° (self and supervisor); there is no peer review.
 - **SSO not connected yet.** Sign-in is by company account and password; single sign-on can be added later.
 - **UI stack.** Own Tailwind components (`src/components/ui`) and zod instead of shadcn/ui + antd and class-validator; moving would add no capability.

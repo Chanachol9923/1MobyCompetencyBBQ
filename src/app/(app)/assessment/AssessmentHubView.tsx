@@ -18,6 +18,7 @@ import {
   Pill,
   Progress,
 } from "@/components/ui";
+import { ScoreSummary } from "@/components/assessment/ScoreSummary";
 import { StatusPill, VerdictPill } from "@/components/assessment/StatusPill";
 import {
   formatDate,
@@ -26,7 +27,7 @@ import {
   pick,
   runHref,
   signed,
-  weightedFromParts,
+  summarizeScores,
   type AssessmentStatus,
 } from "@/components/assessment/lib";
 import { VERDICT_LABEL, VERDICT_ORDER } from "@/components/profile/gap";
@@ -72,8 +73,11 @@ export function AssessmentHubView({
   const closes = formatDate(cycle.endsAt, lang);
   const cycleName = pick(lang, cycle.nameEn, cycle.nameTh);
 
-  const weighted = result
-    ? weightedFromParts(cycle.weights, result.parts, groups)
+  const summary = result
+    ? summarizeScores(
+        result.rows.map((r) => ({ id: r.competencyId, group: r.group, expected: r.expected })),
+        Object.fromEntries(result.rows.map((r) => [r.competencyId, r.score])),
+      )
     : null;
 
   const focus = (result?.rows ?? [])
@@ -207,8 +211,8 @@ export function AssessmentHubView({
             </span>
           }
           subtitle={tt(
-            "Weighted total and gap verdicts from the supervisor review — the official record.",
-            "คะแนนรวมถ่วงน้ำหนักและผลวิเคราะห์ส่วนต่างจากการประเมินโดยหัวหน้า ซึ่งเป็นผลอย่างเป็นทางการ",
+            "Overall score and gap verdicts from the supervisor review — the official record.",
+            "คะแนนรวมและผลวิเคราะห์ส่วนต่างจากการประเมินโดยหัวหน้า ซึ่งเป็นผลอย่างเป็นทางการ",
           )}
           right={
             result ? (
@@ -219,22 +223,9 @@ export function AssessmentHubView({
           }
         />
         <div className="px-5 pb-5">
-          {result && weighted ? (
+          {result && summary ? (
             <>
-              <div className="flex flex-wrap items-end gap-6">
-                <div>
-                  <p className="text-xs text-muted">
-                    {tt("Weighted total", "คะแนนรวมถ่วงน้ำหนัก")}
-                  </p>
-                  <p className="mt-0.5 text-4xl font-bold text-brand">
-                    {weighted.total === null ? "—" : weighted.total.toFixed(2)}
-                    <span className="text-lg font-medium text-muted"> / 4</span>
-                  </p>
-                </div>
-                <div className="min-w-[180px] flex-1">
-                  <Progress value={weighted.percent ?? 0} showLabel />
-                </div>
-              </div>
+              <ScoreSummary summary={summary} />
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {VERDICT_ORDER.map((v) => (
@@ -310,8 +301,8 @@ export function AssessmentHubView({
                 "ยังไม่มีผลการประเมินจากหัวหน้า",
               )}
               hint={tt(
-                "Your weighted total and gap analysis appear here once your supervisor submits their review.",
-                "คะแนนรวมถ่วงน้ำหนักและการวิเคราะห์ส่วนต่างจะแสดงที่นี่เมื่อหัวหน้าส่งผลการประเมินแล้ว",
+                "Your overall score and gap analysis appear here once your supervisor submits their review.",
+                "คะแนนรวมและการวิเคราะห์ส่วนต่างจะแสดงที่นี่เมื่อหัวหน้าส่งผลการประเมินแล้ว",
               )}
             />
           )}

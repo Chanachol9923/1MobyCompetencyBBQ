@@ -84,7 +84,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
     {
       href: "/admin/assessment",
       label: t("nav.assessment"),
-      hint: tt("Cycle, weighting, framework", "รอบประเมิน น้ำหนัก กรอบสมรรถนะ"),
+      hint: tt("Cycles, expected levels", "รอบประเมิน ระดับที่คาดหวัง"),
       icon: ClipboardList,
       requires: PERMISSIONS.MANAGE_CYCLE,
     },

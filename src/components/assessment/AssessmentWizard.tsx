@@ -192,7 +192,6 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
   const resultStep = (
     <ResultStep
       mode={mode}
-      weights={cycle.weights}
       competencies={competencies}
       scores={scores}
       counterpart={data.counterpart}

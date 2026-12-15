@@ -1151,9 +1151,6 @@ function toCycleSummary(cycle: {
   startsAt: Date;
   endsAt: Date;
   status: "DRAFT" | "OPEN" | "REVIEW" | "CLOSED";
-  weightCore: number;
-  weightFunctional: number;
-  weightManagerial: number;
 }): CycleSummary {
   return {
     id: cycle.id,
@@ -1164,9 +1161,6 @@ function toCycleSummary(cycle: {
     endsAt: cycle.endsAt.toISOString().slice(0, 10),
     // the dates decide where a cycle stands, not the last stored status
     status: STATUS_OF_PHASE[cyclePhase(cycle)],
-    weightCore: cycle.weightCore,
-    weightFunctional: cycle.weightFunctional,
-    weightManagerial: cycle.weightManagerial,
     daysRemaining: Math.max(
       0,
       Math.ceil((cycle.endsAt.getTime() - Date.now()) / DAY_MS),
@@ -3069,7 +3063,7 @@ export async function deleteCourse(
 }
 
 /* ==========================================================================
-   /admin/assessment — the cycle, the weighting and the framework itself
+   /admin/assessment — the cycle and the framework itself
    ========================================================================== */
 
 const cellKey = (jobRoleId: string, competencyId: string) =>
@@ -3250,9 +3244,6 @@ const cycleSchema = z.object({
   nameTh: shortText,
   startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
   endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
-  core: z.coerce.number().int().min(0).max(100),
-  functional: z.coerce.number().int().min(0).max(100),
-  managerial: z.coerce.number().int().min(0).max(100),
 });
 
 const CYCLE_STARTED = fail(
@@ -3263,8 +3254,8 @@ const CYCLE_STARTED = fail(
 /**
  * Creates a cycle, or changes one that has not started.
  *
- * A cycle is set up ahead of its quarter — names, dates and weighting — and is
- * frozen from its first day: everyone rates against the same settings, and an
+ * A cycle is set up ahead of its quarter — names and dates — and is
+ * frozen from its first day: everyone rates in the same window, and an
  * old cycle stays an honest record. Where a cycle stands comes from its dates
  * (`cyclePhase`); `status` is written to match for older readers.
  */
@@ -3275,18 +3266,11 @@ export async function saveCycle(
     const parsed = cycleSchema.safeParse(input);
     if (!parsed.success) {
       return fail(
-        "A cycle needs a name in both languages, a start and an end date, and whole-number weights.",
-        "รอบการประเมินต้องมีชื่อทั้งสองภาษา วันที่เริ่มและสิ้นสุด และน้ำหนักเป็นจำนวนเต็ม",
+        "A cycle needs a name in both languages, a start date and an end date.",
+        "รอบการประเมินต้องมีชื่อทั้งสองภาษา วันที่เริ่ม และวันที่สิ้นสุด",
       );
     }
     const d = parsed.data;
-    const total = d.core + d.functional + d.managerial;
-    if (total !== 100) {
-      return fail(
-        `The weights add up to ${total}%. They have to make exactly 100%.`,
-        `น้ำหนักรวมได้ ${total}% ต้องเท่ากับ 100% พอดี`,
-      );
-    }
     const startsAt = new Date(`${d.startsAt}T00:00:00.000Z`);
     const endsAt = new Date(`${d.endsAt}T00:00:00.000Z`);
     if (endsAt <= startsAt) {
@@ -3332,11 +3316,7 @@ export async function saveCycle(
       startsAt,
       endsAt,
       status: STATUS_OF_PHASE[cyclePhase({ startsAt, endsAt })],
-      weightCore: d.core,
-      weightFunctional: d.functional,
-      weightManagerial: d.managerial,
     };
-    const weights = `Core ${d.core}% / Functional ${d.functional}% / Managerial ${d.managerial}%`;
 
     if (existing) {
       await db.assessmentCycle.update({ where: { id: existing.id }, data });
@@ -3346,7 +3326,7 @@ export async function saveCycle(
         targetType: "cycle",
         targetId: existing.id,
         targetLabel: d.nameEn,
-        detail: `${d.startsAt} → ${d.endsAt}, ${weights}`,
+        detail: `${d.startsAt} → ${d.endsAt}`,
       });
       revalidateContent("/assessment");
       return done(`"${d.nameEn}" saved.`, `บันทึกรอบ "${d.nameTh}" แล้ว`);
@@ -3362,7 +3342,7 @@ export async function saveCycle(
       targetType: "cycle",
       targetId: created.id,
       targetLabel: d.nameEn,
-      detail: `${d.startsAt} → ${d.endsAt}, ${weights}`,
+      detail: `${d.startsAt} → ${d.endsAt}`,
     });
     revalidateContent("/assessment");
     return done(

@@ -117,9 +117,6 @@ export type CycleSummary = {
   startsAt: string;
   endsAt: string;
   status: CycleStatusValue;
-  weightCore: number;
-  weightFunctional: number;
-  weightManagerial: number;
   /** whole days from today to `endsAt`, floored at zero */
   daysRemaining: number;
 };

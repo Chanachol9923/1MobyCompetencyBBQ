@@ -18,7 +18,7 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
 | # | Brief requirement | Status / where in the system |
 |---|---|---|
 | 1 | 180° assessment (Self, Peer, Supervisor) | ✅ Self + Supervisor. ⛔ **No Peer** (owner's decision) |
-| 1 | Set competency groups Core / Managerial / Functional and their weights | ✅ Admin → Assessment (weights of the 3 groups sum to 100). ⛔ **No KPI** |
+| 1 | Set competency groups Core / Managerial / Functional and their weights | ✅ Groups. ⛔ **No weights** — every competency counts the same (owner's decision, 2026-12-15). ⛔ **No KPI** |
 | 1 | Score 1–4, no .5, with Behavioral Indicators | ✅ |
 | 1 | Total score calculated automatically and compared with the Expected Level | ✅ |
 | 2 | Score and GAP per competency; Radar / Bar / Heatmap | ✅ Dashboard, Team profile, Reports |
@@ -91,7 +91,7 @@ Build a web app for Competency Assessment that is easy to use and engaging. It m
   - Specialist Lead SP3–SP4
   - Expertise EP1–EP4
   - ✅ in migrations 0011 and 0013. C Suite is not assessed.
-- Weighting. ✅ (KPI removed)
+- Weighting. ⛔ Removed by the owner on 2026-12-15 (KPI removed earlier)
 - Total score compared with the Expected Level, giving the GAP. ✅
 - Only competencies with a GAP go into the IDP. ✅
 - Managers are notified in the system to finish their assessments. ✅ "Remind supervisors" button in Admin → Assessment.

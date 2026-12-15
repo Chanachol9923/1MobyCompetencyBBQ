@@ -54,12 +54,6 @@ export type CycleSummary = {
   startsAt: string;
   endsAt: string;
   status: "DRAFT" | "OPEN" | "REVIEW" | "CLOSED";
-  /** whole percentages of the competency groups, set by HR; they sum to 100 */
-  weights: {
-    core: number;
-    functional: number;
-    managerial: number;
-  };
 };
 
 type CycleRow = NonNullable<Awaited<ReturnType<typeof getActiveCycle>>>;
@@ -73,11 +67,6 @@ export function toCycleSummary(cycle: CycleRow): CycleSummary {
     startsAt: cycle.startsAt.toISOString(),
     endsAt: cycle.endsAt.toISOString(),
     status: cycle.status,
-    weights: {
-      core: cycle.weightCore,
-      functional: cycle.weightFunctional,
-      managerial: cycle.weightManagerial,
-    },
   };
 }
 
@@ -386,8 +375,6 @@ export type HubResult = {
   submittedAt: string;
   rows: HubResultRow[];
   counts: Record<GapVerdict, number>;
-  /** the parts of the weighted total, already scored on the server */
-  parts: { key: "core" | "functional" | "managerial"; score: number | null }[];
 };
 
 export type HubData = {
@@ -552,26 +539,10 @@ export async function getHubData(input: {
       });
     }
 
-    const groupScore = (group: CompetencyGroup) => {
-      const rated = myCompetencies
-        .filter((c) => c.group === group)
-        .map((c) => scores.get(c.id))
-        .filter((s): s is number => s !== undefined);
-      if (!rated.length) return null;
-      return Number(
-        (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(2),
-      );
-    };
-
     result = {
       submittedAt: review.submittedAt.toISOString(),
       rows,
       counts,
-      parts: [
-        { key: "core", score: groupScore("CORE") },
-        { key: "functional", score: groupScore("FUNCTIONAL") },
-        { key: "managerial", score: groupScore("MANAGERIAL") },
-      ],
     };
   }
 

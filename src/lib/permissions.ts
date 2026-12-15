@@ -141,8 +141,8 @@ export const PERMISSION_CATALOGUE: PermissionMeta[] = [
     nameEn: "Manage competency framework",
     nameTh: "จัดการกรอบสมรรถนะ",
     category: "administration",
-    descEn: "Competencies, expected levels and weighting.",
-    descTh: "สมรรถนะ ระดับที่คาดหวัง และการถ่วงน้ำหนัก",
+    descEn: "Competencies and expected levels.",
+    descTh: "สมรรถนะและระดับที่คาดหวัง",
     source: "Scope 5",
   },
   {

@@ -125,7 +125,6 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "label.competency": { en: "Competency", th: "สมรรถนะ" },
   "label.channel": { en: "Channel", th: "ช่องทาง" },
   "label.audience": { en: "Audience", th: "กลุ่มผู้รับ" },
-  "label.weight": { en: "Weight", th: "น้ำหนัก" },
   "label.all": { en: "All", th: "ทั้งหมด" },
   "label.total": { en: "Total", th: "รวม" },
   "label.everyone": { en: "All employees", th: "พนักงานทั้งหมด" },

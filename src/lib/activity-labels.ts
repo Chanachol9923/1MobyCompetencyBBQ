@@ -119,7 +119,6 @@ const ACTION_TH: Record<string, string> = {
   "Updated employee": "แก้ไขข้อมูลพนักงาน",
   "Updated learning path project": "แก้ไขโปรเจกต์เส้นทางการเรียนรู้",
   "Updated position": "แก้ไขตำแหน่ง",
-  "Updated score weighting": "แก้ไขการถ่วงน้ำหนักคะแนน",
 };
 
 export function actionLabel(action: string, lang: Lang): string {

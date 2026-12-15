@@ -1,19 +1,18 @@
 "use client";
 
-import { Card, CardHeader, Pill, Progress, ResponsiveTable } from "@/components/ui";
+import { Card, CardHeader, ResponsiveTable } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { VERDICT_LABEL, VERDICT_ORDER, verdictFor } from "@/components/profile/gap";
+import { ScoreSummary } from "./ScoreSummary";
 import { VerdictPill } from "./StatusPill";
 import {
-  PART_DICT_KEY,
   groupDictKey,
   pick,
   signed,
-  weightedTotal,
+  summarizeScores,
   type CompetencyQuestion,
   type Mode,
-  type Weights,
 } from "./lib";
 
 const VERDICT_COLOR = {
@@ -24,7 +23,7 @@ const VERDICT_COLOR = {
 } as const;
 
 /**
- * The result step: the weighted total with its formula spelled out, the gap
+ * The result step: the overall score against the expected level, the gap
  * table, and — in self mode — the 180° comparison against the supervisor's own
  * scores.
  *
@@ -34,13 +33,11 @@ const VERDICT_COLOR = {
  */
 export function ResultStep({
   mode,
-  weights,
   competencies,
   scores,
   counterpart,
 }: {
   mode: Mode;
-  weights: Weights;
   competencies: CompetencyQuestion[];
   scores: Record<string, number | undefined>;
   /** the other half of the 180°, when it has been submitted */
@@ -48,11 +45,7 @@ export function ResultStep({
 }) {
   const { t, tt, lang } = useT();
 
-  const result = weightedTotal({
-    weights,
-    competencies,
-    scores,
-  });
+  const summary = summarizeScores(competencies, scores);
 
   const rows = competencies.map((c) => {
     const score = scores[c.id] ?? null;
@@ -63,10 +56,6 @@ export function ResultStep({
   const counts = { strength: 0, standard: 0, development: 0, critical: 0 };
   for (const r of rows) if (r.verdict) counts[r.verdict] += 1;
 
-  const redistributed = result.rows.some(
-    (r) => r.score !== null && Math.abs(r.effWeight - r.weight) > 0.05,
-  );
-
   // 180°: a self assessment sits next to the supervisor's view of the same person
   const compare = counterpart !== null;
   const counterpartLabel =
@@ -76,74 +65,17 @@ export function ResultStep({
 
   return (
     <div className="space-y-6">
-      {/* ------------------------------------------------ weighted total */}
+      {/* ------------------------------------------------- overall score */}
       <Card>
         <CardHeader
-          title={tt("Weighted result", "ผลคะแนนถ่วงน้ำหนัก")}
+          title={tt("Overall result", "ผลคะแนนรวม")}
           subtitle={tt(
-            "The competency groups combined with the weights set by HR on this cycle.",
-            "คะแนนสมรรถนะแต่ละกลุ่ม รวมกันตามน้ำหนักที่ฝ่ายบุคคลกำหนดไว้ในรอบนี้",
+            "Your score in each competency group against the level this career role expects.",
+            "คะแนนแต่ละกลุ่มสมรรถนะ เทียบกับระดับที่คาดหวังของบทบาทนี้",
           )}
-          right={
-            <Pill tone={result.total === null ? "neutral" : "brand"}>
-              {result.total === null ? "—" : `${result.percent}%`}
-            </Pill>
-          }
         />
         <div className="px-5 pb-5">
-          <div className="flex flex-wrap items-end gap-6">
-            <div>
-              <p className="text-xs text-muted">{tt("Total score", "คะแนนรวม")}</p>
-              <p className="mt-0.5 text-4xl font-bold text-brand">
-                {result.total === null ? "—" : result.total.toFixed(2)}
-                <span className="text-lg font-medium text-muted"> / 4</span>
-              </p>
-            </div>
-            <div className="min-w-[200px] flex-1">
-              <Progress value={result.percent ?? 0} showLabel />
-            </div>
-          </div>
-
-          {/* readable formula */}
-          <div className="mt-5 rounded-lg border border-line/70 bg-surface/60 p-4">
-            <p className="text-xs font-medium text-ink">
-              {tt("How this is calculated", "วิธีคำนวณ")}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
-              {result.rows.map((r, i) => (
-                <span key={r.key} className="flex items-center gap-2">
-                  {i > 0 ? <span className="text-muted">+</span> : null}
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1",
-                      r.score === null
-                        ? "border-line bg-white text-line-2"
-                        : "border-brand/30 bg-white text-ink",
-                    )}
-                  >
-                    <span className="text-xs font-medium text-muted">
-                      {t(PART_DICT_KEY[r.key])}
-                    </span>
-                    <b>{r.score === null ? "—" : r.score.toFixed(2)}</b>
-                    <span className="text-xs text-muted">
-                      × {r.effWeight.toFixed(1)}%
-                    </span>
-                  </span>
-                </span>
-              ))}
-              <span className="text-muted">=</span>
-              <span className="rounded-md bg-brand px-2.5 py-1 text-sm font-bold text-white">
-                {result.total === null ? "—" : result.total.toFixed(2)} / 4
-              </span>
-            </div>
-            {redistributed ? (
-              <p className="mt-2 break-words text-xs leading-relaxed text-muted">
-                {tt(`Weights for this cycle: Core ${weights.core}% / Functional ${weights.functional}% / Managerial ${weights.managerial}%. Groups this career role is not assessed on are left out and their weight is shared among the rest.`,
-                  `น้ำหนักของรอบนี้: สมรรถนะหลัก ${weights.core}% / สมรรถนะตามสายงาน ${weights.functional}% / สมรรถนะการบริหาร ${weights.managerial}% กลุ่มที่บทบาทนี้ไม่ได้ประเมินจะถูกตัดออก และแบ่งน้ำหนักให้กลุ่มที่เหลือตามสัดส่วน`,
-                )}
-              </p>
-            ) : null}
-          </div>
+          <ScoreSummary summary={summary} />
         </div>
       </Card>
 

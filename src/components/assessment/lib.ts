@@ -3,8 +3,8 @@
  *
  * The data lives in Postgres and `src/server/assessment.ts` reads it; this
  * module carries only what a browser bundle needs — the shapes it receives, how
- * the steps are derived from them, and the weighted-total formula the wizard
- * has to recompute on every click without a round trip.
+ * the steps are derived from them, and the overall score the wizard has
+ * to recompute on every click without a round trip.
  *
  * Everything here is pure. Nothing reads a database, a store or a session, so
  * the hub (a server component) and the wizard (a client one) can share it and
@@ -115,132 +115,63 @@ export const LEVEL_DESC_EN: Record<number, string> = {
 
 /* ------------------------------------------------------------------ scores */
 
-export type PartKey = "core" | "functional" | "managerial";
+const mean = (xs: number[]) =>
+  xs.length ? Number((xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(2)) : null;
 
-export const PART_DICT_KEY: Record<PartKey, string> = {
-  core: "group.core",
-  functional: "group.functional",
-  managerial: "group.managerial",
-};
-
-export type Weights = CycleSummary["weights"];
-
-export type WeightRow = {
-  key: PartKey;
-  /** the weight HR configured on the cycle */
-  weight: number;
-  /** that weight after the parts this role has no score for are removed */
-  effWeight: number;
+export type GroupSummary = {
+  group: CompetencyGroup;
+  /** competencies of this group the career role is assessed on */
+  count: number;
+  /** means over the ones rated so far; null until one is */
   score: number | null;
+  expected: number | null;
 };
 
-export type WeightedResult = {
-  rows: WeightRow[];
+export type ScoreSummary = {
+  groups: GroupSummary[];
+  count: number;
+  rated: number;
+  sum: number;
   /** 1–4 */
   total: number | null;
-  /** 0–100 */
-  percent: number | null;
+  expected: number | null;
+  gap: number | null;
 };
 
-/** Mean of the competencies of one group that have been rated. */
-export function groupScore(
-  competencies: { id: string; group: CompetencyGroup }[],
-  group: CompetencyGroup,
-  scores: Record<string, number | undefined>,
-): number | null {
-  const rated = competencies
-    .filter((c) => c.group === group)
-    .map((c) => scores[c.id])
-    .filter((s): s is number => Boolean(s));
-  if (!rated.length) return null;
-  return Number((rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(2));
-}
-
 /**
- * Weighted total = Σ (part score × part weight), out of 4.
+ * Overall score = the plain average of every competency rated, out of 4. Each
+ * one counts the same — the same figure the dashboard, the team profile and the
+ * admin staff table show.
  *
- * A part the career role is not assessed on — Managerial for an Executive —
- * drops out entirely and its weight is shared across the parts that remain in
- * proportion, so the total is always comparable with anybody else's.
+ * The expected level is averaged over the same competencies, so a half-finished
+ * assessment is compared like with like.
  */
-export function weightedTotal(input: {
-  weights: Weights;
-  competencies: { id: string; group: CompetencyGroup }[];
-  scores: Record<string, number | undefined>;
-}): WeightedResult {
-  const { weights, competencies, scores } = input;
+export function summarizeScores(
+  competencies: { id: string; group: CompetencyGroup; expected: number }[],
+  scores: Record<string, number | undefined>,
+): ScoreSummary {
+  const ratedIn = (list: typeof competencies) => list.filter((c) => Boolean(scores[c.id]));
+  const scoreOf = (list: typeof competencies) => mean(list.map((c) => scores[c.id]!));
+  const expectedOf = (list: typeof competencies) => mean(list.map((c) => c.expected));
 
-  const raw: { key: PartKey; weight: number; score: number | null }[] = [
-    { key: "core", weight: weights.core, score: groupScore(competencies, "CORE", scores) },
-    {
-      key: "functional",
-      weight: weights.functional,
-      score: groupScore(competencies, "FUNCTIONAL", scores),
-    },
-    {
-      key: "managerial",
-      weight: weights.managerial,
-      score: groupScore(competencies, "MANAGERIAL", scores),
-    },
-  ];
+  const rated = ratedIn(competencies);
+  const total = scoreOf(rated);
+  const expected = expectedOf(rated);
 
-  const applicable = raw.filter((r) => competencies.some((c) => c.group === r.key.toUpperCase()));
-
-  const denom = applicable
-    .filter((r) => r.score !== null)
-    .reduce((a, r) => a + r.weight, 0);
-
-  const rows: WeightRow[] = applicable.map((r) => ({
-    ...r,
-    effWeight:
-      denom && r.score !== null
-        ? Number(((r.weight / denom) * 100).toFixed(1))
-        : 0,
-  }));
-
-  if (!denom) return { rows, total: null, percent: null };
-
-  const total = Number(
-    rows.reduce((a, r) => a + (r.score ?? 0) * (r.effWeight / 100), 0).toFixed(2),
-  );
-  return { rows, total, percent: Number(((total / 4) * 100).toFixed(1)) };
-}
-
-/**
- * The same formula from parts the server already scored — the hub reads its
- * weighted total straight out of Postgres rather than shipping every answer to
- * the browser to add up again.
- */
-export function weightedFromParts(
-  weights: Weights,
-  parts: { key: PartKey; score: number | null }[],
-  groups: CompetencyGroup[],
-): WeightedResult {
-  const weightOf: Record<PartKey, number> = {
-    core: weights.core,
-    functional: weights.functional,
-    managerial: weights.managerial,
+  return {
+    groups: GROUP_ORDER.flatMap((group) => {
+      const all = competencies.filter((c) => c.group === group);
+      if (!all.length) return [];
+      const done = ratedIn(all);
+      return [{ group, count: all.length, score: scoreOf(done), expected: expectedOf(done) }];
+    }),
+    count: competencies.length,
+    rated: rated.length,
+    sum: rated.reduce((a, c) => a + scores[c.id]!, 0),
+    total,
+    expected,
+    gap: total === null || expected === null ? null : Number((total - expected).toFixed(2)),
   };
-  const applicable = parts.filter((p) => groups.includes(p.key.toUpperCase() as CompetencyGroup));
-  const denom = applicable
-    .filter((p) => p.score !== null)
-    .reduce((a, p) => a + weightOf[p.key], 0);
-
-  const rows: WeightRow[] = applicable.map((p) => ({
-    key: p.key,
-    weight: weightOf[p.key],
-    score: p.score,
-    effWeight:
-      denom && p.score !== null
-        ? Number(((weightOf[p.key] / denom) * 100).toFixed(1))
-        : 0,
-  }));
-
-  if (!denom) return { rows, total: null, percent: null };
-  const total = Number(
-    rows.reduce((a, r) => a + (r.score ?? 0) * (r.effWeight / 100), 0).toFixed(2),
-  );
-  return { rows, total, percent: Number(((total / 4) * 100).toFixed(1)) };
 }
 
 /* ---------------------------------------------------------------- progress */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -55,15 +55,6 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIso, type CyclePhase } from "@/lib/cycle-phase";
 
-type WeightKey = "core" | "functional" | "managerial";
-const WEIGHT_KEYS: WeightKey[] = ["core", "functional", "managerial"];
-type Weights = Record<WeightKey, number>;
-const WEIGHT_TONE: Record<WeightKey, { bar: string; text: string; accent: string }> = {
-  core: { bar: "bg-amber", text: "text-amber", accent: "accent-[#faa21b]" },
-  functional: { bar: "bg-success", text: "text-success", accent: "accent-[#00b916]" },
-  managerial: { bar: "bg-accent", text: "text-accent", accent: "accent-[#f05123]" },
-};
-
 const GROUPS: CompetencyGroupValue[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
 const GROUP_KEY: Record<CompetencyGroupValue, string> = {
   CORE: "group.core",
@@ -80,7 +71,6 @@ type CycleDraft = {
   nameTh: string;
   startsAt: string;
   endsAt: string;
-  weights: Weights;
 };
 
 const DAY_MS = 86_400_000;
@@ -88,7 +78,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
  * A ready-made next cycle: the quarter after the latest one (or the current
- * quarter's remainder when there is none), with the latest cycle's weighting.
+ * quarter's remainder when there is none).
  */
 function nextCycleDraft(latest: CycleListItem | undefined): CycleDraft {
   const today = todayIso();
@@ -104,11 +94,6 @@ function nextCycleDraft(latest: CycleListItem | undefined): CycleDraft {
     nameTh: `ไตรมาส ${quarter + 1} ปี ${year + 543}`,
     startsAt,
     endsAt,
-    weights: {
-      core: latest?.weightCore ?? 35,
-      functional: latest?.weightFunctional ?? 40,
-      managerial: latest?.weightManagerial ?? 25,
-    },
   };
 }
 
@@ -126,7 +111,7 @@ type PendingCell = {
  * Assessment cycles and the competency framework.
  *
  * Cycles: a list of every quarter, newest first. A cycle is set up before it
- * starts — names, dates, weighting — and from its first day it is read-only:
+ * starts — names and dates — and from its first day it is read-only:
  * opening it shows its progress and who still has to submit. Old cycles stay
  * one click away.
  *
@@ -165,11 +150,6 @@ export function AssessmentAdminScreen({
           nameTh: selected.nameTh,
           startsAt: selected.startsAt,
           endsAt: selected.endsAt,
-          weights: {
-            core: selected.weightCore,
-            functional: selected.weightFunctional,
-            managerial: selected.weightManagerial,
-          },
         }
       : null,
   );
@@ -212,7 +192,6 @@ export function AssessmentAdminScreen({
         nameTh: d.nameTh,
         startsAt: d.startsAt,
         endsAt: d.endsAt,
-        ...d.weights,
       });
       setResult(res);
       if (res.ok) {
@@ -401,7 +380,7 @@ export function AssessmentAdminScreen({
                   <div className="mt-5 border-t border-line pt-5">
                     <CycleForm draft={draft} onChange={setDraft} />
                     <div className="mt-5 flex justify-end">
-                      <Button disabled={busy || weightTotal(draft.weights) !== 100} onClick={() => submitCycle(draft)}>
+                      <Button disabled={busy || !cycleReady(draft)} onClick={() => submitCycle(draft)}>
                         <Save size={15} />
                         {tt("Save changes", "บันทึกการเปลี่ยนแปลง")}
                       </Button>
@@ -421,22 +400,12 @@ export function AssessmentAdminScreen({
                         total={counts.assessable}
                       />
                     </div>
-                    <div className="mt-5">
-                      <p className="mb-2 text-xs font-medium text-muted">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
-                      <WeightBar
-                        weights={{
-                          core: selected.weightCore,
-                          functional: selected.weightFunctional,
-                          managerial: selected.weightManagerial,
-                        }}
-                      />
-                    </div>
                     <p className="mt-4 flex items-center gap-1.5 text-xs text-muted">
                       <Lock size={12} />
                       {phase === "active"
                         ? tt(
-                            "This cycle has started, so its settings are locked. Changes go into the next cycle.",
-                            "รอบนี้เริ่มแล้ว จึงแก้การตั้งค่าไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
+                            "This cycle has started, so its name and dates are locked. Changes go into the next cycle.",
+                            "รอบนี้เริ่มแล้ว จึงแก้ชื่อและวันที่ไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
                           )
                         : tt("This cycle has ended. It is kept as a record.", "รอบนี้สิ้นสุดแล้ว เก็บไว้เป็นข้อมูลย้อนหลัง")}
                     </p>
@@ -706,8 +675,8 @@ export function AssessmentAdminScreen({
         onClose={() => setNewDraft(null)}
         title={tt("New cycle", "สร้างรอบการประเมินใหม่")}
         subtitle={tt(
-          "Filled in with the next quarter and the last cycle's weighting. Everything can be changed until the start date.",
-          "ระบบใส่ไตรมาสถัดไปและน้ำหนักของรอบล่าสุดไว้ให้ แก้ได้ทุกอย่างจนถึงวันเริ่ม",
+          "Filled in with the next quarter. The name and dates can be changed until the start date.",
+          "ระบบใส่ไตรมาสถัดไปไว้ให้แล้ว แก้ชื่อและวันที่ได้จนถึงวันเริ่ม",
         )}
         width="max-w-2xl"
         footer={
@@ -716,7 +685,7 @@ export function AssessmentAdminScreen({
               {t("action.cancel")}
             </Button>
             <Button
-              disabled={busy || !newDraft || weightTotal(newDraft.weights) !== 100}
+              disabled={busy || !newDraft || !cycleReady(newDraft)}
               onClick={() => newDraft && submitCycle(newDraft, () => setNewDraft(null))}
             >
               <Plus size={15} />
@@ -921,8 +890,9 @@ function CycleTimeline({ cycle }: { cycle: { startsAt: string; endsAt: string; p
   );
 }
 
-const weightTotal = (w: Weights) => w.core + w.functional + w.managerial;
-
+/** Both names are filled in and the dates run forwards; the server checks the rest. */
+const cycleReady = (d: CycleDraft) =>
+  Boolean(d.nameEn.trim() && d.nameTh.trim() && d.startsAt && d.endsAt && d.endsAt > d.startsAt);
 
 function PhasePill({ phase }: { phase: CyclePhase }) {
   const { tt } = useT();
@@ -948,194 +918,7 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
   );
 }
 
-/** The three weights as one bar, each part labelled. */
-function WeightBar({ weights }: { weights: Weights }) {
-  const { t } = useT();
-  return (
-    <div>
-      <div className="flex h-2 overflow-hidden rounded-full bg-surface">
-        {WEIGHT_KEYS.map((k) => (
-          <div key={k} className={WEIGHT_TONE[k].bar} style={{ width: `${weights[k]}%` }} />
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        {WEIGHT_KEYS.map((k) => (
-          <span key={k} className="inline-flex items-center gap-1.5">
-            <span className={cn("size-2 rounded-full", WEIGHT_TONE[k].bar)} />
-            {t(`group.${k}`)} <b className="text-ink">{weights[k]}%</b>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * The three weights as one bar with two dividers — the pattern allocation and
- * budget-split tools use. Dragging a divider trades percent between the two
- * groups on either side of it and nothing else, so the total cannot leave 100.
- * Each divider is a keyboard slider too (arrows ±1, Page Up/Down ±5).
- */
-function WeightSplitter({ weights, onChange }: { weights: Weights; onChange: (w: Weights) => void }) {
-  const { t, tt } = useT();
-  const track = useRef<HTMLDivElement>(null);
-  // While dragging, the two divider positions live here as exact fractions so
-  // the divider sits right under the pointer and the bar re-renders alone.
-  // The form hears about it once, on release, rounded to whole percent.
-  type Drag = { which: 0 | 1 | "tie"; x1: number; x2: number } | null;
-  const [drag, setDragState] = useState<Drag>(null);
-  // pointer events can arrive faster than React re-renders; read the latest
-  // drag from a ref so no movement is dropped
-  const dragRef = useRef<Drag>(null);
-  const setDrag = (d: Drag) => {
-    dragRef.current = d;
-    setDragState(d);
-  };
-
-  const x1 = drag ? drag.x1 : weights.core;
-  const x2 = drag ? drag.x2 : weights.core + weights.functional;
-  // the numbers shown are always whole and always add up to 100
-  const r1 = Math.round(x1);
-  const r2 = Math.round(x2);
-  const shown: Weights = { core: r1, functional: r2 - r1, managerial: 100 - r2 };
-
-  const pctAt = (clientX: number) => {
-    const r = track.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100));
-  };
-  const moved = (which: 0 | 1, pos: number, from: { x1: number; x2: number }) =>
-    which === 0 ? { x1: Math.min(pos, from.x2), x2: from.x2 } : { x1: from.x1, x2: Math.max(pos, from.x1) };
-  const commit = (b1: number, b2: number) => {
-    const c1 = Math.round(b1);
-    const c2 = Math.round(b2);
-    onChange({ core: c1, functional: c2 - c1, managerial: 100 - c2 });
-  };
-
-  // the whole bar is the drag surface: press anywhere and the nearest divider
-  // jumps there and follows the pointer
-  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const pos = pctAt(e.clientX);
-    const from = { x1, x2 };
-    if (x1 === x2) return setDrag({ which: "tie", ...from });
-    const which = Math.abs(pos - x1) <= Math.abs(pos - x2) ? 0 : 1;
-    setDrag({ which, ...moved(which, pos, from) });
-  };
-  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const pos = pctAt(e.clientX);
-    // two dividers on one spot: the direction of the drag picks which one
-    const which = drag.which === "tie" ? (pos < drag.x1 ? 0 : pos > drag.x2 ? 1 : null) : drag.which;
-    if (which === null) return;
-    setDrag({ which, ...moved(which, pos, drag) });
-  };
-  const onUp = () => {
-    const drag = dragRef.current;
-    if (drag) commit(drag.x1, drag.x2);
-    setDrag(null);
-  };
-
-  // segments and dividers share one position source and one transition, so
-  // they always move together — instant under the pointer, eased otherwise
-  const motion = drag ? "" : "transition-[left,width] duration-200 ease-out";
-  const segments: { k: WeightKey; left: number; width: number }[] = [
-    { k: "core", left: 0, width: x1 },
-    { k: "functional", left: x1, width: x2 - x1 },
-    { k: "managerial", left: x2, width: 100 - x2 },
-  ];
-
-  const handle = (which: 0 | 1) => {
-    const at = which === 0 ? x1 : x2;
-    const left: WeightKey = which === 0 ? "core" : "functional";
-    const right: WeightKey = which === 0 ? "functional" : "managerial";
-    const active = drag?.which === which;
-    const nudge = (step: number) =>
-      which === 0 ? commit(Math.max(0, Math.min(r2, r1 + step)), r2) : commit(r1, Math.max(r1, Math.min(100, r2 + step)));
-    return (
-      <div
-        key={which}
-        role="slider"
-        tabIndex={0}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={which === 0 ? r1 : r2}
-        aria-label={`${t(`group.${left}`)} | ${t(`group.${right}`)}`}
-        aria-valuetext={`${t(`group.${left}`)} ${shown[left]}%, ${t(`group.${right}`)} ${shown[right]}%`}
-        className={cn(
-          "absolute inset-y-0 z-10 flex w-5 -translate-x-1/2 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/80",
-          // when both dividers meet, the one that can still move sits on top
-          x1 === x2 && (x2 === 100 ? which === 0 && "z-20" : which === 1 && "z-20"),
-          motion,
-        )}
-        style={{ left: `${at}%` }}
-        onKeyDown={(e) => {
-          const step = e.key === "PageUp" || e.key === "PageDown" ? 5 : 1;
-          if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "PageDown") nudge(-step);
-          else if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "PageUp") nudge(step);
-          else return;
-          e.preventDefault();
-        }}
-      >
-        <span
-          className={cn(
-            "w-[3px] rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,.08),0_1px_4px_rgba(0,0,0,.18)] transition-[height,width] duration-150 ease-out",
-            active ? "h-8 w-1" : "h-6 group-hover:h-7",
-          )}
-        />
-      </div>
-    );
-  };
-
-  return (
-    <div>
-      <div
-        ref={track}
-        className={cn("group relative h-11 touch-none select-none", drag ? "cursor-grabbing" : "cursor-ew-resize")}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      >
-        <div className="absolute inset-0 overflow-hidden rounded-xl">
-          {segments.map(({ k, left, width }) => (
-            <div
-              key={k}
-              className={cn(
-                "absolute inset-y-0 grid place-items-center overflow-hidden text-sm font-bold tabular-nums text-white",
-                WEIGHT_TONE[k].bar,
-                motion,
-              )}
-              style={{ left: `${left}%`, width: `${width}%` }}
-            >
-              {shown[k] >= 8 ? `${shown[k]}%` : null}
-            </div>
-          ))}
-        </div>
-        {handle(0)}
-        {handle(1)}
-      </div>
-      <dl className="mt-4 grid grid-cols-3 gap-2">
-        {WEIGHT_KEYS.map((k) => (
-          <div key={k} className="rounded-xl border border-line/70 px-3 py-2">
-            <dt className="flex items-center gap-1.5 truncate text-xs text-muted">
-              <span className={cn("size-2 shrink-0 rounded-full", WEIGHT_TONE[k].bar)} />
-              {t(`group.${k}`)}
-            </dt>
-            <dd className="mt-0.5 text-xl font-bold tabular-nums text-ink">{shown[k]}%</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="sr-only">{tt("Total 100%", "รวม 100%")}</p>
-    </div>
-  );
-}
-
-/**
- * Name, dates and weighting of a cycle that has not started. The weighting is
- * one bar split in three, so it cannot add up to anything but 100%.
- */
+/** Name and dates of a cycle that has not started. */
 function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: CycleDraft) => void }) {
   const { t, tt } = useT();
   const set = (patch: Partial<CycleDraft>) => onChange({ ...draft, ...patch });
@@ -1152,20 +935,9 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
         <Field label={t("label.startDate")}>
           <Input type="date" min={todayIso()} value={draft.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
         </Field>
-        <Field label={t("label.dueDate")}>
+        <Field label={tt("End date", "วันสิ้นสุด")}>
           <Input type="date" min={draft.startsAt} value={draft.endsAt} onChange={(e) => set({ endsAt: e.target.value })} />
         </Field>
-      </div>
-
-      <div>
-        <p className="mb-3 text-sm font-medium text-ink">{tt("Score weighting", "การถ่วงน้ำหนักคะแนน")}</p>
-        <WeightSplitter weights={draft.weights} onChange={(weights) => set({ weights })} />
-        <p className="mt-3 text-xs text-muted">
-          {tt(
-            "Drag a divider between two colours: only the two groups beside it change, so the total is always 100%. Arrow keys move a divider by 1. KPIs are run outside this system.",
-            "ลากเส้นแบ่งระหว่างสองสี จะเปลี่ยนเฉพาะสองกลุ่มที่อยู่ติดเส้นนั้น ผลรวมจึงเป็น 100% เสมอ (กดลูกศรบนคีย์บอร์ดเพื่อขยับทีละ 1) KPI ประเมินนอกระบบนี้",
-          )}
-        </p>
       </div>
     </div>
   );

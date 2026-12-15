@@ -359,6 +359,8 @@ enum CycleStatus {
   CLOSED
 }
 
+// The score is competencies only: no KPI and no weighting. The old KpiItem
+// table stays in the database, empty and unused.
 model AssessmentCycle {
   id        String      @id @default(cuid())
   key       String      @unique // 2026-Q3
@@ -367,14 +369,6 @@ model AssessmentCycle {
   startsAt  DateTime
   endsAt    DateTime
   status    CycleStatus @default(OPEN)
-
-  // weighting of the competency groups, as whole percentages summing to 100.
-  // KPIs are run outside this system and are not part of the score (the old
-  // weightKpi column and KpiItem table stay in the database, unused, until
-  // they are dropped on purpose)
-  weightCore       Int @default(35)
-  weightFunctional Int @default(40)
-  weightManagerial Int @default(25)
 
   assessments Assessment[]
 

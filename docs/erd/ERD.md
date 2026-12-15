@@ -220,9 +220,6 @@ erDiagram
         DateTime startsAt
         DateTime endsAt
         CycleStatus status
-        Int weightCore
-        Int weightFunctional
-        Int weightManagerial
         DateTime createdAt
         DateTime updatedAt
     }
