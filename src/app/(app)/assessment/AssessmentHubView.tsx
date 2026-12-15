@@ -86,7 +86,7 @@ export function AssessmentHubView({
         <div className="grid size-11 shrink-0 place-items-center rounded-lg bg-white text-brand">
           <CalendarClock size={22} />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[calc(100%-3.75rem)] flex-1 sm:min-w-0">
           <p className="text-sm font-bold text-ink">
             {tt("Current cycle", "รอบการประเมินปัจจุบัน")} · {cycleName}
           </p>
