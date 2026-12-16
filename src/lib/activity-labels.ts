@@ -24,6 +24,8 @@ const ACTION_TH: Record<string, string> = {
   "Completed course": "เรียนจบหลักสูตร",
   "Completed learning path": "เรียนจบเส้นทางการฝึกอบรม",
   "Opened journey chest": "เปิดหีบบนเส้นทางการฝึกอบรม",
+  "Opened plan chest": "เปิดหีบในแผนพัฒนา",
+  "Conquered plan stronghold": "พิชิตป้อมในแผนพัฒนา",
   "Created training journey": "สร้างเส้นทางการฝึกอบรม",
   "Updated training journey": "แก้ไขเส้นทางการฝึกอบรม",
   "Published training journey": "เผยแพร่เส้นทางการฝึกอบรม",

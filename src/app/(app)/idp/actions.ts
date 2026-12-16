@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { POINT_REASON } from "@/components/learning/model";
 import { assertEmployee, recordActivity } from "@/server/session";
+import { getKeep, planChestRef } from "@/server/plan-world";
 
 /**
  * "แนบหลักฐานการเรียนรู้" — the evidence an employee hangs on a goal of their
@@ -200,4 +202,67 @@ export async function removeEvidenceAction(
 
   revalidatePlan();
   return { ok: true };
+}
+
+/* ------------------------------------------------------------------ chests */
+
+const chestSchema = z.object({
+  key: z.string().trim().min(1).max(120),
+  /** null for the big one at the end */
+  courseId: z.string().trim().min(1).max(200).nullable(),
+});
+
+/**
+ * Open a chest in a stronghold. The server works out again whether the person
+ * has got that far; the unique index on the ledger pays it once even when two
+ * tabs ask at the same moment.
+ */
+export async function openPlanChestAction(
+  input: z.infer<typeof chestSchema>,
+): Promise<{ ok: true; points: number } | { ok: false; error: "not_authorised" | "not_found" | "not_complete" }> {
+  const parsed = chestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "not_found" };
+  let viewer;
+  try {
+    viewer = await assertEmployee();
+  } catch {
+    return { ok: false, error: "not_authorised" };
+  }
+  const { key, courseId } = parsed.data;
+  const inside = await getKeep(viewer.employeeId, key);
+  const chest = courseId ? inside?.steps.find((s) => s.courseId === courseId)?.chest : inside?.hoard;
+  if (!inside || !chest) return { ok: false, error: "not_found" };
+  if (chest.state === "locked") return { ok: false, error: "not_complete" };
+
+  let points = 0;
+  if (chest.state === "ready" && chest.points > 0) {
+    points = await db.pointLedger
+      .create({
+        data: {
+          employeeId: viewer.employeeId,
+          delta: chest.points,
+          reason: courseId ? POINT_REASON.planChest : POINT_REASON.planKeep,
+          ...planChestRef(inside, courseId),
+        },
+      })
+      .then(
+        () => chest.points,
+        (err: { code?: string }) => {
+          if (err?.code === "P2002") return 0;
+          throw err;
+        },
+      );
+  }
+  if (points) {
+    await recordActivity({
+      viewer,
+      action: courseId ? "Opened plan chest" : "Conquered plan stronghold",
+      targetType: "Competency",
+      targetId: inside.keep.competencyId,
+      targetLabel: inside.keep.nameEn,
+      detail: `+${points}`,
+    });
+  }
+  for (const path of ["/idp", `/idp/${key}`, "/dashboard", "/badges", "/reward"]) revalidatePath(path);
+  return { ok: true, points };
 }

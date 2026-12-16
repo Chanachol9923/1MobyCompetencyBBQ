@@ -18,6 +18,10 @@ export const DEFAULT_POINT_RULES = {
   document: 10,
   /** a development goal in the IDP reaching 100%, once per goal */
   idpGoal: 20,
+  /** a chest in a stronghold of the plan, before each course's post-test */
+  planChest: 10,
+  /** the big one, for everything a competency's plan asks for */
+  planKeep: 50,
   /** every day the fire is fed */
   streakDay: 1,
   /** the milestones along a run of days */

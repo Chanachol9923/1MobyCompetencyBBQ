@@ -3,6 +3,7 @@
 import {
   Award,
   BookOpen,
+  Castle,
   CheckCircle2,
   ClipboardList,
   FileText,
@@ -48,6 +49,8 @@ export function EarnPoints({ data }: { data: EarnPointsData }) {
     { icon: Flag, points: range(paths), label: tt("Finish a training journey", "เรียนจบเส้นทางการฝึกอบรม") },
     { icon: Gem, points: range(chests), label: tt("Open a chest on a training journey", "เปิดหีบระหว่างเส้นทางการฝึกอบรม") },
     { icon: Target, points: String(rules.idpGoal), label: tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ") },
+    { icon: Gem, points: String(rules.planChest), label: tt("Open a chest in your plan (IDP)", "เปิดหีบในแผนพัฒนา (IDP)") },
+    { icon: Castle, points: String(rules.planKeep), label: tt("Conquer a stronghold in your plan (IDP)", "พิชิตป้อมในแผนพัฒนา (IDP)") },
     { icon: Flame, points: String(rules.streakDay), label: tt("Feed the fire each day", "เติมไฟในแต่ละวัน") },
     { icon: Milestone, points: range(milestones), label: tt("Keep the fire going to a milestone", "เติมไฟต่อเนื่องจนถึงหมุดหมาย") },
     { icon: UserCheck, points: String(badges.selfAssessment), label: tt("Submit your self assessment, every cycle", "ส่งแบบประเมินตนเอง ได้ทุกรอบ") },

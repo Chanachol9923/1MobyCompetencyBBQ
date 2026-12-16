@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireEmployee } from "@/server/session";
-import { getIdpView } from "@/server/learning";
+import { getPlanWorld } from "@/server/plan-world";
 import { IdpView } from "./IdpView";
 
 export const metadata: Metadata = { title: "IDP" };
@@ -13,25 +14,28 @@ export const metadata: Metadata = { title: "IDP" };
  * at a report's plan goes through Team Profile, which has its own row-level
  * check.
  *
- * Progress is read, not stored. `getIdpView` leans on `getGoalRows` in
- * `src/server/team.ts`, which turns a course-backed goal into a percentage from
- * that person's chapter completions — one definition of the rule, shared with
- * the Team Profile.
+ * Progress is read, not stored: `getPlanWorld` works it out from that person's
+ * own chapters and tests.
  *
- * The owner reads the plan and attaches evidence; the goals themselves come
- * from the courses the assessment assigned and from their supervisor.
+ * A notification about a goal points at `/idp?goal=<id>`. The goal is inside
+ * its competency's stronghold, so that is where the person is taken.
  */
-export default async function IdpPage() {
+export default async function IdpPage({ searchParams }: { searchParams: Promise<{ goal?: string; land?: string }> }) {
   const viewer = await requireEmployee();
-  const { goals, certificates, assessedGroups, resume, competencies } = await getIdpView(viewer.employeeId);
+  const { goal, land } = await searchParams;
+  const { view, insides } = await getPlanWorld(viewer.employeeId);
+
+  const home = goal ? insides.find((i) => i.keep.goalIds.includes(goal)) : undefined;
+  if (home) redirect(`/idp/${home.keep.key}?goal=${encodeURIComponent(goal!)}`);
 
   return (
     <IdpView
-      goals={goals}
-      certificates={certificates}
-      assessedGroups={assessedGroups}
-      resume={resume}
-      competencies={competencies}
+      goals={view.goals}
+      certificates={view.certificates}
+      assessedGroups={view.assessedGroups}
+      resume={view.resume}
+      keeps={insides.map((i) => i.keep)}
+      land={land ?? null}
     />
   );
 }

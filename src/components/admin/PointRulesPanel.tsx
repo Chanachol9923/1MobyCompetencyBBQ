@@ -203,6 +203,8 @@ export function PointRulesPanel({
     ["postTest", tt("Pass a post-test", "ผ่านแบบทดสอบหลังเรียน")],
     ["document", tt("Read a document to the end", "อ่านเอกสารจนจบ")],
     ["idpGoal", tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ")],
+    ["planChest", tt("Open a chest in the plan (IDP), one per course", "เปิดหีบในแผนพัฒนา (IDP) คอร์สละ 1 หีบ")],
+    ["planKeep", tt("Clear a whole competency in the plan (IDP)", "พิชิตครบทั้งสมรรถนะในแผนพัฒนา (IDP)")],
   ];
   const fire: [PointRuleKey, string][] = [
     ["streakDay", tt("Every day the fire is fed", "เติมไฟในแต่ละวัน")],

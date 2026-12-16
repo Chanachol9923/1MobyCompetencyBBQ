@@ -870,6 +870,97 @@ video::cue {
 .animate-chest-beam { animation: chest-beam .6s cubic-bezier(.2, .8, .3, 1) both; }
 
 /* ---------------------------------------------------------------
+   The plan as a world: three lands, strongholds and guardians
+   --------------------------------------------------------------- */
+/* another land opens out of the button that was pressed */
+@keyframes biome-reveal {
+  from { clip-path: circle(0% at var(--from-x, 50%) 44px); }
+  to { clip-path: circle(150% at var(--from-x, 50%) 44px); }
+}
+.animate-biome-reveal { animation: biome-reveal .9s cubic-bezier(.45, 0, .2, 1) both; }
+.biome-mote { position: absolute; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
+.biome-mote-forest { background: #fff7a8; box-shadow: 0 0 10px 3px rgb(255 244 140 / .7); animation: mote-wander 9s ease-in-out infinite; }
+.biome-mote-forge { bottom: -2%; background: #ffc35a; box-shadow: 0 0 10px 2px rgb(255 140 40 / .8); animation: mote-rise 8s linear infinite; }
+.biome-mote-peaks { top: -2%; background: #fff; animation: mote-fall 10s linear infinite; }
+@keyframes mote-wander {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: .95; }
+  55% { opacity: .25; transform: translate(var(--sway), -34px); }
+  75% { opacity: .9; }
+}
+@keyframes mote-rise {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sway), -620px); }
+}
+@keyframes mote-fall {
+  0% { opacity: 0; transform: translate(0, 0); }
+  10%, 80% { opacity: .9; }
+  100% { opacity: 0; transform: translate(var(--sway), 720px); }
+}
+.world-map { height: var(--tall); }
+.world-keep { left: var(--mx); top: var(--my); transform: translate(-50%, -50%); }
+@media (min-width: 768px) {
+  .world-map { height: clamp(560px, calc(100dvh - 318px), 680px); }
+  .world-keep { left: var(--x); top: var(--y); }
+}
+@keyframes keep-rise {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 34px)) scale(.8); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+.animate-keep-rise { animation: keep-rise .6s cubic-bezier(.25, 1.3, .5, 1) both; }
+@keyframes keep-window { 0%, 100% { opacity: 1; } 45% { opacity: .72; } 60% { opacity: .95; } 78% { opacity: .78; } }
+/* only the one to take on next moves; the rest are cut-outs that cost nothing */
+.guardian-glow, .keep-alive .keep-window { animation: keep-window 3.2s ease-in-out infinite; }
+.keep-cut {
+  filter: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(0 12px 10px rgb(0 0 0 / .42));
+}
+.keep-cut-grey { filter: grayscale(.9) brightness(.82) drop-shadow(2px 0 0 #ffffff99) drop-shadow(-2px 0 0 #ffffff99) drop-shadow(0 -2px 0 #ffffff99); }
+.keep-cut-mist { opacity: .85; filter: grayscale(.55) drop-shadow(0 12px 10px rgb(0 0 0 / .3)); }
+/* the room inside a stronghold */
+@keyframes hall-light { 0%, 100% { opacity: .6; } 38% { opacity: 1; } 62% { opacity: .78; } }
+.hall-light { animation: hall-light 3.4s ease-in-out infinite; }
+@keyframes hall-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.hall-float { animation: hall-float 2.8s ease-in-out infinite; }
+.hall-3d, .hall-3d > * { transform-style: preserve-3d; }
+.hall-3d [data-d] { position: absolute; left: 0; top: 0; }
+@media (prefers-reduced-motion: reduce) { .hall-light, .hall-float { animation: none; } }
+.biome-behind { filter: blur(1.6px) saturate(.82) brightness(.9); scale: 1.012; }
+.keep-halo {
+  position: absolute; left: 50%; top: 38%; width: 340px; height: 340px; margin: -170px 0 0 -170px; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--halo) 78%, transparent), color-mix(in srgb, var(--halo) 28%, transparent) 48%, transparent);
+  transition: transform .35s ease-out;
+}
+.group:hover > .keep-halo { transform: scale(1.18); }
+@keyframes keep-halo { 0%, 100% { opacity: .75; scale: .94; } 50% { opacity: 1; scale: 1.14; } }
+.keep-halo-next { animation: keep-halo 2.6s ease-in-out infinite; }
+@keyframes keep-flag { 0%, 100% { transform: none; } 50% { transform: skewY(7deg) scaleX(.93); } }
+.keep-flag { transform-box: fill-box; transform-origin: left center; }
+.keep-alive .keep-flag, .group:hover .keep-flag { animation: keep-flag 1.9s ease-in-out infinite; }
+@keyframes quick-look { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.animate-quick-look { animation: quick-look .18s cubic-bezier(.2, .9, .3, 1.2) both; }
+/* going in: the land rushes up to the gate */
+.map-dive { transition: transform .62s cubic-bezier(.5, 0, .9, .5), opacity .5s .14s ease-in; transform: scale(3.4); opacity: 0; }
+@keyframes guardian-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.012, .99); } }
+.animate-guardian { transform-origin: 50% 100%; animation: guardian-breathe 3.6s ease-in-out infinite; }
+@keyframes guardian-hit {
+  0%, 100% { transform: none; filter: none; }
+  12% { transform: translateX(-9px) rotate(-3deg); filter: brightness(2.2); }
+  30% { transform: translateX(8px) rotate(3deg); filter: none; }
+  48% { transform: translateX(-6px); filter: brightness(1.6); }
+  70% { transform: translateX(4px); filter: none; }
+}
+.animate-guardian-hit { animation: guardian-hit .62s .7s ease-out both; }
+@keyframes hit-points {
+  0% { opacity: 0; transform: translateY(14px) scale(.6); }
+  22% { opacity: 1; transform: translateY(0) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-46px) scale(1); }
+}
+.animate-hit-points { animation: hit-points 1.5s .8s ease-out both; }
+@keyframes guardian-zz { 0%, 100% { opacity: .35; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
+.guardian-zz { animation: guardian-zz 3s ease-in-out infinite; }
+
+/* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.
    --------------------------------------------------------------- */

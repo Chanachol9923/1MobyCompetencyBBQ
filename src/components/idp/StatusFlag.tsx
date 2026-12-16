@@ -1,0 +1,52 @@
+import { Check, Clock, Hourglass, Lock, Swords, Trophy, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Keep } from "@/server/plan-world";
+import { Emblem, type Biome } from "./biomes";
+
+export type FlagKind = "cleared" | "held" | "battle" | "ready" | "late" | "fog" | "sealed";
+
+/** In the order the key under the map lists them. */
+export const FLAG_KINDS: FlagKind[] = ["cleared", "held", "battle", "ready", "late", "fog", "sealed"];
+
+/** Colour and sign together, so nobody has to tell them apart by colour alone. */
+const FLAG: Record<FlagKind, { cloth: string | null; fold: string; ink: string; icon: LucideIcon | null; en: string; th: string }> = {
+  cleared: { cloth: "#ffc21a", fold: "#e09a00", ink: "#5a3a00", icon: Trophy, en: "Conquered", th: "พิชิตแล้ว" },
+  held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "Already at your level", th: "ถึงระดับแล้ว" },
+  battle: { cloth: "#1f6fff", fold: "#134dc0", ink: "#fff", icon: Swords, en: "In progress", th: "กำลังบุก" },
+  ready: { cloth: null, fold: "rgb(0 0 0 / .28)", ink: "#fff", icon: null, en: "Ready to enter", th: "พร้อมให้บุก" },
+  late: { cloth: "#e5342b", fold: "#ae1d16", ink: "#fff", icon: Clock, en: "Past its due date", th: "เลยกำหนด" },
+  fog: { cloth: "#8a93a3", fold: "#687182", ink: "#fff", icon: Hourglass, en: "Waiting for a review", th: "รอหัวหน้าประเมิน" },
+  sealed: { cloth: "#4a4f5c", fold: "#31353f", ink: "#fff", icon: Lock, en: "No course yet", th: "ยังไม่มีคอร์ส" },
+};
+export const flagLabel = (kind: FlagKind) => [FLAG[kind].en, FLAG[kind].th] as const;
+
+export const flagOf = (k: Keep, late: boolean): FlagKind => (late && k.state !== "cleared" ? "late" : k.state);
+
+/** A flag on its pole, the foot of the pole at 0,0. For inside another drawing. */
+export function FlagShape({ kind, biome }: { kind: FlagKind; biome: Biome }) {
+  const f = FLAG[kind];
+  const cloth = f.cloth ?? biome.main;
+  const Icon = f.icon;
+  return (
+    <g>
+      <path d="M0 2 V-62" stroke="#6b4d2a" strokeWidth="4.500" strokeLinecap="round" />
+      <circle cx="0" cy="-64" r="4" fill="#ffd75e" />
+      <g className="keep-flag">
+        <path d="M2 -60 C16 -67 28 -53 50 -60 L43 -44 L50 -27 C28 -20 16 -34 2 -27 Z" fill={cloth} />
+        <path d="M2 -60 C6 -62 9 -62.500 12 -62 V-29 C9 -29.500 6 -29 2 -27 Z" fill={f.fold} />
+        <svg x="15" y="-55" width="23" height="23" viewBox="0 0 24 24" overflow="visible">
+          {Icon ? <Icon width={24} height={24} color={f.ink} strokeWidth={3} /> : <g color={f.ink}><Emblem id={biome.id} size={24} /></g>}
+        </svg>
+      </g>
+    </g>
+  );
+}
+
+/** The flag by itself, for the key and the list. */
+export function StatusFlag({ kind, biome, className }: { kind: FlagKind; biome: Biome; className?: string }) {
+  return (
+    <svg viewBox="-6 -70 60 76" aria-hidden className={cn("block", className)}>
+      <FlagShape kind={kind} biome={biome} />
+    </svg>
+  );
+}

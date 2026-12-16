@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCourseLocks } from "@/server/course-prerequisites";
 import { courseProgress, type PlayerCertificate } from "@/server/learning";
@@ -33,6 +34,8 @@ export type JourneyStop = {
 export type JourneyChest = {
   points: number;
   state: "locked" | "ready" | "opened";
+  /** it stands before the post-test, not after it */
+  beforeTest?: boolean;
 };
 
 export type PathStepView = {
@@ -91,44 +94,40 @@ export const chestRef = (pathId: string, courseId: string) => `${pathId}:${cours
 /** A course nobody can open or finish would block everything behind it. */
 export const USABLE_COURSE = { status: "PUBLISHED", chapters: { some: {} } } as const;
 
-export const listPathViews = cache(async (employeeId: string): Promise<PathView[]> => {
-  const paths = await db.learningPath.findMany({
-    where: { status: "PUBLISHED", steps: { some: { course: USABLE_COURSE } } },
-    orderBy: { titleEn: "asc" },
-    include: {
-      steps: {
-        where: { course: USABLE_COURSE },
-        orderBy: { sortOrder: "asc" },
-        select: {
-          chestPoints: true,
-          course: {
-            select: {
-              id: true,
-              slug: true,
-              titleEn: true,
-              titleTh: true,
-              category: true,
-              hours: true,
-              cover: true,
-              chapters: {
-                orderBy: { sortOrder: "asc" },
-                select: { id: true, kind: true, titleEn: true, titleTh: true, minutes: true },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-  if (!paths.length) return [];
+/** What the way through a course is drawn from. */
+export const WALK_COURSE = {
+  id: true,
+  slug: true,
+  titleEn: true,
+  titleTh: true,
+  category: true,
+  hours: true,
+  cover: true,
+  chapters: {
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, kind: true, titleEn: true, titleTh: true, minutes: true },
+  },
+} as const satisfies Prisma.CourseSelect;
+export type WalkCourse = Prisma.CourseGetPayload<{ select: typeof WALK_COURSE }>;
 
-  const pathIds = paths.map((p) => p.id);
-  const courses = new Map(paths.flatMap((p) => p.steps.map((s) => [s.course.id, s.course] as const)));
-  const courseIds = [...courses.keys()];
-  const chapterIds = [...courses.values()].flatMap((c) => c.chapters.map((ch) => ch.id));
-  const chestRefs = paths.flatMap((p) => p.steps.map((s) => chestRef(p.id, s.course.id)));
+/** A course on the way, and the chest after it with what the ledger calls it. */
+export type Leg = {
+  course: WalkCourse;
+  chestPoints: number;
+  chest: { refType: string; refId: string };
+  /** it stands before the post-test, not after it */
+  chestBeforeTest?: boolean;
+};
 
-  const [rules, locks, enrolments, tests, certificates, completions, ledger] = await Promise.all([
+/** Everything a person has done in these courses, in a handful of queries. */
+export async function loadRecord(
+  employeeId: string,
+  courses: WalkCourse[],
+  alsoPaid: { refType: string; refId: { in: string[] } }[] = [],
+) {
+  const courseIds = [...new Set(courses.map((c) => c.id))];
+  const chapterIds = courses.flatMap((c) => c.chapters.map((ch) => ch.id));
+  const [rules, locks, enrolments, tests, certificates, ledger] = await Promise.all([
     getPointRules(),
     getCourseLocks(employeeId, courseIds),
     db.enrollment.findMany({
@@ -140,12 +139,8 @@ export const listPathViews = cache(async (employeeId: string): Promise<PathView[
       select: { courseId: true, kind: true, score: true },
     }),
     db.certificate.findMany({
-      where: { employeeId, OR: [{ pathId: { in: pathIds } }, { courseId: { in: courseIds } }] },
-      select: { id: true, code: true, score: true, issuedAt: true, pathId: true, courseId: true },
-    }),
-    db.pathCompletion.findMany({
-      where: { employeeId, pathId: { in: pathIds } },
-      select: { pathId: true, deliverable: true },
+      where: { employeeId, courseId: { in: courseIds } },
+      select: { courseId: true },
     }),
     db.pointLedger.findMany({
       where: {
@@ -153,106 +148,167 @@ export const listPathViews = cache(async (employeeId: string): Promise<PathView[
         OR: [
           { refType: POINT_REF.chapter, refId: { in: chapterIds } },
           { refType: { in: [POINT_REF.preTest, POINT_REF.postTest] }, refId: { in: courseIds } },
-          { refType: POINT_REF.path, refId: { in: pathIds } },
-          { refType: POINT_REF.chest, refId: { in: chestRefs } },
+          ...alsoPaid,
         ],
       },
       select: { refType: true, refId: true, delta: true },
     }),
   ]);
+  return {
+    rules,
+    locks,
+    enrolmentOf: new Map(enrolments.map((e) => [e.courseId, e])),
+    score: new Map(tests.map((t) => [`${t.kind}:${t.courseId}`, t.score])),
+    certified: new Set(certificates.map((c) => c.courseId)),
+    paid: new Map(ledger.map((l) => [`${l.refType}:${l.refId}`, l.delta])),
+  };
+}
+export type LearnerRecord = Awaited<ReturnType<typeof loadRecord>>;
 
-  const enrolmentOf = new Map(enrolments.map((e) => [e.courseId, e]));
-  const score = new Map(tests.map((t) => [`${t.kind}:${t.courseId}`, t.score]));
-  const certified = new Set(certificates.map((c) => c.courseId));
+/**
+ * The way through some courses, one after the other, as far as this person has
+ * come. A course opens when the ones before it are finished; `begunStaysOpen`
+ * lets one already started be carried on out of turn.
+ */
+export function walk(rec: LearnerRecord, legs: Leg[], begunStaysOpen = false) {
+  let reached = true;
+  let cleared = true;
+  let found = false;
+  let collected = 0;
+  let ahead = 0;
+  /** a stop's points: collected already, or still lying there */
+  const worth = (refType: string, refId: string, points: number) => {
+    const got = rec.paid.get(`${refType}:${refId}`);
+    if (got !== undefined) collected += got;
+    return got === undefined ? points : 0;
+  };
+
+  const steps = legs.map(({ course: c, chestPoints, chest: chestAt, chestBeforeTest = false }): PathStepView => {
+    const mine = rec.enrolmentOf.get(c.id);
+    const finished = new Set(mine?.chapters.map((ch) => ch.chapterId));
+    const missing = rec.locks.get(c.id)?.locked ? rec.locks.get(c.id)!.missing : [];
+    const progress = courseProgress(finished.size, c.chapters.length, mine?.completedAt ?? null);
+    const complete = progress >= 100;
+    // someone part-way through from before the pre-test was required carries on
+    const began = rec.score.has(`PRE:${c.id}`) || finished.size > 0 || complete;
+    const open = (reached || (begunStaysOpen && began)) && !missing.length;
+    const passed = rec.certified.has(c.id) || (rec.score.get(`POST:${c.id}`) ?? 0) >= PASS_MARK;
+
+    const stop = (
+      base: Pick<JourneyStop, "id" | "kind" | "titleEn" | "titleTh" | "minutes">,
+      done: boolean,
+      ready: boolean,
+      points: number,
+    ): JourneyStop => {
+      const left = done ? 0 : points;
+      ahead += left;
+      let state: JourneyStop["state"] = done ? "done" : ready ? "open" : "locked";
+      if (state === "open" && !found) {
+        found = true;
+        state = "current";
+      }
+      return { ...base, points: left, state };
+    };
+    const test = (kind: "PRE" | "POST") => ({ id: `${kind}:${c.id}`, kind, titleEn: null, titleTh: null, minutes: 0 });
+
+    const stops = [
+      stop(test("PRE"), began, open, worth(POINT_REF.preTest, c.id, rec.rules.preTest)),
+      ...c.chapters.map((ch) =>
+        stop(
+          { id: ch.id, kind: chapterKind(ch.kind), titleEn: ch.titleEn, titleTh: ch.titleTh, minutes: ch.minutes },
+          finished.has(ch.id),
+          open && began,
+          worth(POINT_REF.chapter, ch.id, rec.rules.chapter),
+        ),
+      ),
+      stop(test("POST"), passed, open && complete, worth(POINT_REF.postTest, c.id, rec.rules.postTest)),
+    ];
+
+    const state: StepState = complete ? "complete" : !open ? "locked" : began ? "in-progress" : "available";
+    reached = reached && complete;
+    cleared = cleared && complete && passed;
+
+    const opened = rec.paid.get(`${chestAt.refType}:${chestAt.refId}`);
+    let chest: JourneyChest | null = null;
+    if (opened !== undefined) {
+      collected += opened;
+      chest = { points: opened, state: "opened", beforeTest: chestBeforeTest };
+    } else if (chestPoints > 0) {
+      ahead += chestPoints;
+      const ready = chestBeforeTest ? open && complete : reached && passed;
+      chest = { points: chestPoints, state: ready ? "ready" : "locked", beforeTest: chestBeforeTest };
+    }
+
+    return {
+      courseId: c.id,
+      slug: c.slug,
+      titleEn: c.titleEn,
+      titleTh: c.titleTh,
+      category: c.category,
+      hours: c.hours,
+      cover: c.cover,
+      progress,
+      state,
+      missing: missing.map((m) => ({ slug: m.slug, titleEn: m.titleEn, titleTh: m.titleTh })),
+      stops,
+      chest,
+    };
+  });
+  return { steps, collected, ahead, reached, cleared };
+}
+
+export const listPathViews = cache(async (employeeId: string): Promise<PathView[]> => {
+  const paths = await db.learningPath.findMany({
+    where: { status: "PUBLISHED", steps: { some: { course: USABLE_COURSE } } },
+    orderBy: { titleEn: "asc" },
+    include: {
+      steps: {
+        where: { course: USABLE_COURSE },
+        orderBy: { sortOrder: "asc" },
+        select: {
+          chestPoints: true,
+          course: { select: WALK_COURSE },
+        },
+      },
+    },
+  });
+  if (!paths.length) return [];
+
+  const pathIds = paths.map((p) => p.id);
+  const chestRefs = paths.flatMap((p) => p.steps.map((s) => chestRef(p.id, s.course.id)));
+  const [rec, certificates, completions] = await Promise.all([
+    loadRecord(
+      employeeId,
+      paths.flatMap((p) => p.steps.map((s) => s.course)),
+      [
+        { refType: POINT_REF.path, refId: { in: pathIds } },
+        { refType: POINT_REF.chest, refId: { in: chestRefs } },
+      ],
+    ),
+    db.certificate.findMany({
+      where: { employeeId, pathId: { in: pathIds } },
+      select: { id: true, code: true, score: true, issuedAt: true, pathId: true },
+    }),
+    db.pathCompletion.findMany({
+      where: { employeeId, pathId: { in: pathIds } },
+      select: { pathId: true, deliverable: true },
+    }),
+  ]);
   const completionOf = new Map(completions.map((c) => [c.pathId, c]));
-  const paid = new Map(ledger.map((l) => [`${l.refType}:${l.refId}`, l.delta]));
 
   return paths.map((p): PathView => {
-    let reached = true;
-    let found = false;
-    let collected = 0;
-    let ahead = 0;
-    /** a stop's points: collected already, or still lying there */
-    const worth = (refType: string, refId: string, points: number) => {
-      const got = paid.get(`${refType}:${refId}`);
-      if (got !== undefined) collected += got;
-      return got === undefined ? points : 0;
-    };
-
-    const steps = p.steps.map(({ course: c, chestPoints }): PathStepView => {
-      const mine = enrolmentOf.get(c.id);
-      const finished = new Set(mine?.chapters.map((ch) => ch.chapterId));
-      const missing = locks.get(c.id)?.locked ? locks.get(c.id)!.missing : [];
-      const progress = courseProgress(finished.size, c.chapters.length, mine?.completedAt ?? null);
-      const complete = progress >= 100;
-      const open = reached && !missing.length;
-      // someone part-way through from before the pre-test was required carries on
-      const began = score.has(`PRE:${c.id}`) || finished.size > 0 || complete;
-      const passed = certified.has(c.id) || (score.get(`POST:${c.id}`) ?? 0) >= PASS_MARK;
-
-      const stop = (
-        base: Pick<JourneyStop, "id" | "kind" | "titleEn" | "titleTh" | "minutes">,
-        done: boolean,
-        ready: boolean,
-        points: number,
-      ): JourneyStop => {
-        const left = done ? 0 : points;
-        ahead += left;
-        let state: JourneyStop["state"] = done ? "done" : ready ? "open" : "locked";
-        if (state === "open" && !found) {
-          found = true;
-          state = "current";
-        }
-        return { ...base, points: left, state };
-      };
-      const test = (kind: "PRE" | "POST") => ({ id: `${kind}:${c.id}`, kind, titleEn: null, titleTh: null, minutes: 0 });
-
-      const stops = [
-        stop(test("PRE"), began, open, worth(POINT_REF.preTest, c.id, rules.preTest)),
-        ...c.chapters.map((ch) =>
-          stop(
-            { id: ch.id, kind: chapterKind(ch.kind), titleEn: ch.titleEn, titleTh: ch.titleTh, minutes: ch.minutes },
-            finished.has(ch.id),
-            open && began,
-            worth(POINT_REF.chapter, ch.id, rules.chapter),
-          ),
-        ),
-        stop(test("POST"), passed, open && complete, worth(POINT_REF.postTest, c.id, rules.postTest)),
-      ];
-
-      const state: StepState = complete ? "complete" : !open ? "locked" : began ? "in-progress" : "available";
-      reached = reached && complete;
-
-      const opened = paid.get(`${POINT_REF.chest}:${chestRef(p.id, c.id)}`);
-      let chest: JourneyChest | null = null;
-      if (opened !== undefined) {
-        collected += opened;
-        chest = { points: opened, state: "opened" };
-      } else if (chestPoints > 0) {
-        ahead += chestPoints;
-        chest = { points: chestPoints, state: reached && passed ? "ready" : "locked" };
-      }
-
-      return {
-        courseId: c.id,
-        slug: c.slug,
-        titleEn: c.titleEn,
-        titleTh: c.titleTh,
-        category: c.category,
-        hours: c.hours,
-        cover: c.cover,
-        progress,
-        state,
-        missing: missing.map((m) => ({ slug: m.slug, titleEn: m.titleEn, titleTh: m.titleTh })),
-        stops,
-        chest,
-      };
-    });
-
+    const way = walk(
+      rec,
+      p.steps.map((s) => ({
+        course: s.course,
+        chestPoints: s.chestPoints,
+        chest: { refType: POINT_REF.chest, refId: chestRef(p.id, s.course.id) },
+      })),
+    );
+    const { steps, reached } = way;
     const completion = completionOf.get(p.id);
-    const finalPoints = completion ? 0 : worth(POINT_REF.path, p.id, projectPay(p));
-    if (completion) worth(POINT_REF.path, p.id, 0);
-    ahead += finalPoints;
+    const paidEnd = rec.paid.get(`${POINT_REF.path}:${p.id}`);
+    const finalPoints = completion || paidEnd !== undefined ? 0 : projectPay(p);
     const certificate = certificates.find((c) => c.pathId === p.id);
     const total = steps.length + 1;
     const done = steps.filter((s) => s.state === "complete").length + (completion ? 1 : 0);
@@ -289,8 +345,8 @@ export const listPathViews = cache(async (employeeId: string): Promise<PathView[
             issuedAt: certificate.issuedAt.toISOString(),
           }
         : null,
-      collected,
-      ahead,
+      collected: way.collected + (paidEnd ?? 0),
+      ahead: way.ahead + finalPoints,
       done,
       total,
       complete: done === total,
