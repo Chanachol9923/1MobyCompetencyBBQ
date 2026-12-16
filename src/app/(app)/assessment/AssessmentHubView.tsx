@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -28,11 +29,13 @@ import {
   signed,
   type AssessmentStatus,
 } from "@/components/assessment/lib";
-import { GroupResults } from "@/components/profile/GroupResults";
+import { CompetencyPanel } from "@/components/profile/CompetencyPanel";
+import { COMPETENCY_GROUPS, type CompetencyGroup, type GapRow } from "@/components/profile/gap";
 import type {
   CycleSummary,
   HubData,
   HubReport,
+  HubResultRow,
 } from "@/server/assessment";
 import { useT } from "@/lib/i18n";
 
@@ -40,8 +43,8 @@ import { useT } from "@/lib/i18n";
  * The hub: what the viewer still owes this cycle, what their team still owes
  * them, and what came back about them.
  *
- * Everything on screen arrives as props from the server — this component holds
- * no state and reads no store, so what it shows is what is in the database.
+ * Everything on screen arrives as props from the server — apart from the tab of
+ * the result being looked at, what it shows is what is in the database.
  */
 export function AssessmentHubView({
   viewerId,
@@ -111,7 +114,7 @@ export function AssessmentHubView({
 
       {/* --------------------------------------------------------- self */}
       {canSelfAssess && self.competencyCount > 0 ? (
-        <Card className="flex flex-col">
+        <Card id="self" className="flex scroll-mt-20 flex-col">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -159,7 +162,7 @@ export function AssessmentHubView({
 
       {/* --------------------------------------------------- supervisor */}
       {reports.length ? (
-        <Card className="mt-5">
+        <Card id="reviews" className="mt-5 scroll-mt-20">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -185,7 +188,7 @@ export function AssessmentHubView({
       ) : null}
 
       {/* ------------------------------------------------------- my result */}
-      <Card className="mt-5">
+      <Card id="result" className="mt-5 scroll-mt-20">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -208,15 +211,7 @@ export function AssessmentHubView({
         <div className="px-5 pb-5">
           {result ? (
             <>
-              <GroupResults
-                rows={result.rows.map((r) => ({
-                  id: r.competencyId,
-                  name: pick(lang, r.nameEn, r.nameTh),
-                  group: r.group,
-                  expected: r.expected,
-                  score: r.score,
-                }))}
-              />
+              <MyResult rows={result.rows} />
 
               {focus.length ? (
                 <div className="mt-5">
@@ -285,6 +280,27 @@ export function AssessmentHubView({
       </Card>
     </div>
   );
+}
+
+/* -------------------------------------------------------------- my result */
+
+/** The same panel the dashboard shows. */
+function MyResult({ rows }: { rows: HubResultRow[] }) {
+  const [chosen, setChosen] = useState<CompetencyGroup | null>(null);
+  const gapRows = useMemo(
+    (): GapRow[] =>
+      rows.map((r) => ({
+        ...r,
+        key: r.competencyId,
+        definitionEn: null,
+        definitionTh: null,
+        manager: r.score,
+      })),
+    [rows],
+  );
+  const groups = COMPETENCY_GROUPS.filter((g) => rows.some((r) => r.group === g));
+  const group = chosen && groups.includes(chosen) ? chosen : groups[0];
+  return <CompetencyPanel rows={gapRows} groups={groups} group={group} onGroup={setChosen} />;
 }
 
 /* ------------------------------------------------------------- report row */

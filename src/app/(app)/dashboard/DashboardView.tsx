@@ -4,25 +4,21 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Medal, User } from "lucide-react";
-import { Button, Card, Pill, Progress, Tabs } from "@/components/ui";
+import { Button, Card, Progress } from "@/components/ui";
 import { BadgeMedal } from "@/components/profile/BadgeMedal";
 import { BadgeTile, type EarnedBadge } from "@/components/profile/BadgeTile";
+import { CompetencyPanel } from "@/components/profile/CompetencyPanel";
 import {
   HeatMapTable,
   type HeatCompetency,
 } from "@/components/profile/HeatMapTable";
-import { RadarPanel } from "@/components/profile/RadarPanel";
-import { SkillPointsList } from "@/components/profile/SkillPointsList";
 import {
   StrengthsPanel,
   type CourseHint,
 } from "@/components/profile/StrengthsPanel";
 import {
   COMPETENCY_GROUPS,
-  groupDictKey,
   pick,
-  tallyByGroup,
-  toRadarData,
   type CompetencyGroup,
   type GapRow,
 } from "@/components/profile/gap";
@@ -30,7 +26,6 @@ import { useT } from "@/lib/i18n";
 import { useViewer } from "@/lib/viewer";
 import { PERMISSIONS, can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { SmoothPanel } from "@/components/ui/SmoothPanel";
 import { StreakCard } from "@/components/streak/StreakCard";
 import type { Milestone, StreakState } from "@/lib/streak";
 
@@ -108,16 +103,6 @@ export function DashboardView({
   );
   const activeGroup = group && groups.includes(group) ? group : groups[0];
 
-  const groupRows = useMemo(
-    () => (activeGroup ? rows.filter((r) => r.group === activeGroup) : []),
-    [rows, activeGroup],
-  );
-
-  const radar = useMemo(
-    () => toRadarData(groupRows, lang),
-    [groupRows, lang],
-  );
-
   /** Heat map columns follow the group tab. */
   const heatCompetencies = useMemo(
     () => teamCompetencies.filter((c) => c.group === activeGroup),
@@ -125,15 +110,6 @@ export function DashboardView({
   );
 
   const isManager = team.length > 0;
-
-  // each group is its own subject, so each gets its own count — scores are
-  // never averaged, not inside a group and not across them
-  const tallies = useMemo(() => tallyByGroup(rows), [rows]);
-  const activeTally = tallies.find((g) => g.group === activeGroup);
-  const bothRated = groupRows.filter((r) => r.self !== null && r.manager !== null);
-  const agreed = bothRated.filter((r) => r.self === r.manager).length;
-
-  const groupLabel = (g: CompetencyGroup) => t(groupDictKey(g));
 
   return (
     <div className="pb-12">
@@ -163,64 +139,18 @@ export function DashboardView({
 
         {/* --------------------------------------------- competency main card */}
         <Card className="p-5 lg:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {activeGroup ? (
-              <Tabs
-                variant="dark"
-                value={activeGroup}
-                onChange={setGroup}
-                options={groups.map((g) => ({ value: g, label: groupLabel(g) }))}
-              />
-            ) : (
-              <p className="text-sm text-muted">
-                {tt("Your career role is not assessed on any competency.",
-                  "บทบาทสายอาชีพของคุณไม่ได้ถูกประเมินสมรรถนะใด",
-                )}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              {activeTally?.scored ? (
-                <Pill tone={activeTally.met === activeTally.scored ? "success" : "warn"}>
-                  {tt(
-                    `${activeTally.met} of ${activeTally.total} on target`,
-                    `ถึงเป้า ${activeTally.met} จาก ${activeTally.total} ข้อ`,
-                  )}
-                </Pill>
-              ) : null}
-              {bothRated.length ? (
-                <Pill tone="neutral">
-                  {tt(
-                    `Self and manager agree on ${agreed} of ${bothRated.length}`,
-                    `ตนเองกับหัวหน้าให้ตรงกัน ${agreed} จาก ${bothRated.length} ข้อ`,
-                  )}
-                </Pill>
-              ) : null}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push("/reports")}
-              >
+          <CompetencyPanel
+            rows={rows}
+            groups={groups}
+            group={activeGroup}
+            onGroup={setGroup}
+            action={
+              <Button variant="outline" size="sm" onClick={() => router.push("/reports")}>
                 <BarChart3 size={14} />
                 {tt("View full report", "ดูรายงานฉบับเต็ม")}
               </Button>
-            </div>
-          </div>
-
-          <SmoothPanel swapKey={activeGroup ?? ""} className="mt-6 grid items-stretch gap-8 lg:grid-cols-2">
-            <RadarPanel
-              data={radar}
-              height={300}
-              label={activeGroup ? groupLabel(activeGroup) : undefined}
-              fill
-            />
-            <SkillPointsList rows={groupRows} fill />
-          </SmoothPanel>
-
-          <p className="mt-5 text-xs text-muted">
-            {tt("The manager's score is the official result; Self is your own rating. Competencies your role is not assessed on are hidden.",
-              "คะแนนจากหัวหน้าคือผลอย่างเป็นทางการ ส่วน “ตนเอง” คือคะแนนที่คุณให้ตัวเอง สมรรถนะที่บทบาทของคุณไม่ได้ประเมินจะไม่แสดง",
-            )}
-          </p>
+            }
+          />
         </Card>
 
         {/* ------------------------- automatic strengths / development areas */}

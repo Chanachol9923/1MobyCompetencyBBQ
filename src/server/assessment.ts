@@ -366,6 +366,8 @@ export type HubResultRow = {
   nameTh: string | null;
   group: CompetencyGroup;
   expected: number;
+  /** their own rating, once their self assessment is in */
+  self: number | null;
   score: number;
   gap: number;
   verdict: GapVerdict;
@@ -513,6 +515,11 @@ export async function getHubData(input: {
   let result: HubResult | null = null;
   if (review?.submittedAt) {
     const scores = new Map(review.scores.map((s) => [s.competencyId, s.score]));
+    const own = new Map(
+      assessments
+        .find((a) => a.mode === "SELF" && a.subjectId === me && a.submittedAt !== null)
+        ?.scores.map((s) => [s.competencyId, s.score]),
+    );
     const rows: HubResultRow[] = [];
     for (const c of myCompetencies) {
       const score = scores.get(c.id);
@@ -525,6 +532,7 @@ export async function getHubData(input: {
         nameTh: c.nameTh,
         group: c.group,
         expected: c.expected,
+        self: own.get(c.id) ?? null,
         score,
         gap,
         verdict,
