@@ -55,6 +55,7 @@ import {
 } from "@/components/admin/ChapterEditor";
 import { CourseTestEditor } from "@/components/admin/CourseTestEditor";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const CATEGORIES: CompetencyGroupValue[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
 
@@ -132,6 +133,8 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
   const { courses, competencies, counts } = data;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  /** only the courses that have no test questions yet */
+  const [noTest, setNoTest] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -176,11 +179,13 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return courses.filter((c) => {
+      if (noTest && (c.questionCount > 0 || c.status === "ARCHIVED")) return false;
       if (filter !== "all" && c.competencyId !== filter) return false;
       if (!q) return true;
       return `${c.titleEn} ${c.titleTh ?? ""} ${c.slug}`.toLowerCase().includes(q);
     });
-  }, [courses, query, filter]);
+  }, [courses, query, filter, noTest]);
+  const withoutTest = courses.filter((c) => !c.questionCount && c.status !== "ARCHIVED").length;
 
   const competencyOptions = useMemo(
     () => competencies.filter((c) => c.group === draft.category),
@@ -324,6 +329,19 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
               </option>
             ))}
           </Select>
+          <button
+            type="button"
+            aria-pressed={noTest}
+            onClick={() => setNoTest((v) => !v)}
+            className={cn(
+              "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11",
+              noTest ? "border-brand bg-brand-tint font-medium text-brand" : "border-line bg-white text-muted hover:text-ink",
+            )}
+          >
+            <ClipboardCheck size={15} />
+            {tt("No test yet", "ยังไม่มีข้อสอบ")}
+            <b className="tabular-nums">{withoutTest}</b>
+          </button>
           <Button className="ml-auto" size="sm" onClick={openCreate}>
             <Plus size={15} />
             {tt("New course", "หลักสูตรใหม่")}
@@ -338,6 +356,7 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
                 <Th>{t("label.category")}</Th>
                 <Th>{t("label.competency")}</Th>
                 <Th>{tt("Chapters", "บทเรียน")}</Th>
+                <Th>{tt("Test", "ข้อสอบ")}</Th>
                 <Th>{tt("Hours", "ชั่วโมง")}</Th>
                 <Th>{tt("Enrolled", "ผู้ลงทะเบียน")}</Th>
                 <Th>{t("label.status")}</Th>
@@ -379,6 +398,22 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
                         </span>
                       ) : null;
                     })()}
+                  </Td>
+                  <Td>
+                    <button
+                      type="button"
+                      onClick={() => setTestFor(c)}
+                      aria-label={tt(`Test questions for ${c.titleEn}`, `ข้อสอบของ ${c.titleTh ?? c.titleEn}`)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors max-lg:min-h-11",
+                        c.questionCount
+                          ? "border-line bg-white text-ink hover:border-brand hover:text-brand"
+                          : "border-dashed border-amber text-[#9a5b00] hover:bg-amber/10",
+                      )}
+                    >
+                      {c.questionCount ? <ClipboardCheck size={13} className="text-success" /> : <Plus size={13} />}
+                      {c.questionCount ? tt(`${c.questionCount} questions`, `${c.questionCount} ข้อ`) : tt("Add test", "เพิ่มข้อสอบ")}
+                    </button>
                   </Td>
                   <Td className="whitespace-nowrap text-muted">
                     {tt(`${c.hours} hours`, `${c.hours} ชม.`)}
@@ -429,14 +464,6 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
                       </IconAction>
                       <IconAction
                         tone="brand"
-                        aria-label={tt(`Test questions for ${c.titleEn}`, `ข้อสอบของ ${c.titleEn}`)}
-                        title={tt("Pre/post-test questions", "ข้อสอบก่อน/หลังเรียน")}
-                        onClick={() => setTestFor(c)}
-                      >
-                        <ClipboardCheck size={14} />
-                      </IconAction>
-                      <IconAction
-                        tone="brand"
                         aria-label={`${t("action.edit")} ${c.titleEn}`}
                         onClick={() => openEdit(c)}
                       >
@@ -455,7 +482,7 @@ export function LmsAdminScreen({ data }: { data: LmsAdminData }) {
               ))}
               {visible.length === 0 ? (
                 <tr>
-                  <Td colSpan={8} className="py-10 text-center text-muted">
+                  <Td colSpan={9} className="py-10 text-center text-muted">
                     {t("admin.noMatch")}
                   </Td>
                 </tr>

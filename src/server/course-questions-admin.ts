@@ -109,7 +109,7 @@ const text = (max: number) => z.string().trim().max(max);
 
 const questionSchema = z
   .object({
-    stemEn: text(600).min(1),
+    stemEn: text(600),
     stemTh: text(600),
     options: z
       .array(z.object({ en: text(300), th: text(300) }))
@@ -119,6 +119,7 @@ const questionSchema = z
     explainEn: text(600),
     explainTh: text(600),
   })
+  .refine((q) => q.stemEn || q.stemTh, "stem")
   .refine((q) => q.answerIndex < q.options.length, "answer")
   .refine((q) => q.options.every((o) => o.en || o.th), "option");
 
@@ -134,8 +135,8 @@ export async function saveCourseQuestionBank(
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) {
     return fail(
-      "Every question needs an English question, at least two options with text, and a correct answer.",
-      "ทุกข้อต้องมีคำถามภาษาอังกฤษ ตัวเลือกที่มีข้อความอย่างน้อยสองตัวเลือก และเฉลยหนึ่งข้อ",
+      "Every question needs its text, at least two options and a correct answer.",
+      "ทุกข้อต้องมีคำถาม ตัวเลือกอย่างน้อยสองตัวเลือก และข้อที่ถูกหนึ่งข้อ",
     );
   }
   const { courseId, questions } = parsed.data;
@@ -154,7 +155,8 @@ export async function saveCourseQuestionBank(
         data: questions.map((q, i) => ({
           courseId,
           sortOrder: i,
-          stemEn: q.stemEn,
+          // either language alone is enough; the English column may not be empty
+          stemEn: q.stemEn || q.stemTh,
           stemTh: q.stemTh || null,
           options: q.options.map((o) => ({ en: o.en || o.th, th: o.th || o.en })),
           answerIndex: q.answerIndex,

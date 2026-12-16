@@ -20,3 +20,6 @@ scripts-tmp-*.ts
 
 # full chat export handed to teammates privately (see docs/ONBOARDING-TH.md)
 chat-history.md
+
+# test questions with their answers: this repository is public
+/data-private/

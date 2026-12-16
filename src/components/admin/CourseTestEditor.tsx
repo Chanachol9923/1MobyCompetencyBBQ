@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
-import { Button, Field, Input, Modal } from "@/components/ui";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { ChevronDown, Copy, FileDown, FileUp, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Button, Expand, Field, Input, Modal, Pill, Tabs, Textarea } from "@/components/ui";
 import { IconAction } from "@/components/admin/shared";
+import { downloadQuestionSheet, readQuestionSheet } from "@/components/admin/question-sheet";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -14,27 +15,50 @@ import {
 } from "@/server/course-questions-admin";
 import type { ActionResult } from "@/components/admin/content-types";
 
+type Lang = "th" | "en";
+/** a question on the screen; the key keeps its row while others come and go */
+type Row = BankQuestion & { key: number };
+
+/** One paper asks at most this many; a bigger bank gives each test a different pick. */
+const PAPER_SIZE = 10;
+const MAX_QUESTIONS = 50;
+
 const blankQuestion = (): BankQuestion => ({
   stemEn: "",
   stemTh: "",
-  options: [
-    { en: "", th: "" },
-    { en: "", th: "" },
-    { en: "", th: "" },
-    { en: "", th: "" },
-  ],
+  options: Array.from({ length: 4 }, () => ({ en: "", th: "" })),
   answerIndex: 0,
   explainEn: "",
   explainTh: "",
 });
 
+const plain = (rows: Row[]): BankQuestion[] => rows.map(({ key: _key, ...q }) => q);
+
+/** An empty option is simply not there; what is left must be a question. */
+function tidy(q: BankQuestion): BankQuestion {
+  const kept = q.options.map((o, i) => ({ o, i })).filter(({ o }) => o.en.trim() || o.th.trim());
+  return { ...q, options: kept.map(({ o }) => o), answerIndex: kept.findIndex(({ i }) => i === q.answerIndex) };
+}
+
+type Problem = "stem" | "options" | "answer";
+function problemOf(q: BankQuestion): Problem | null {
+  if (!q.stemEn.trim() && !q.stemTh.trim()) return "stem";
+  const t = tidy(q);
+  if (t.options.length < 2) return "options";
+  return t.answerIndex < 0 ? "answer" : null;
+}
+
+const untranslated = (q: BankQuestion, lang: Lang) =>
+  !(lang === "th" ? q.stemTh : q.stemEn).trim() ||
+  q.options.some((o) => (o.en.trim() || o.th.trim()) && !o[lang].trim());
+
 /**
  * "แบบทดสอบ" — the pre/post-test bank of one course.
  *
- * Both tests draw from these questions in their own order; learners never see
- * which option is right until they hand the paper in, and the server grades
- * it. "Draft with AI" asks Typhoon for a set written from the whole course,
- * which lands here for the administrator to check — nothing is saved until
+ * The bank is a list to look down: each row says the question, its right answer
+ * and whether something is missing, and opens in place to be edited, one
+ * language at a time. Questions come from the keyboard, an Excel sheet or a
+ * draft by the AI; all three land in the list first and nothing is saved until
  * Save. An empty bank keeps the paper generated from the chapters.
  */
 export function CourseTestEditor({
@@ -46,13 +70,27 @@ export function CourseTestEditor({
   onClose: () => void;
   onSaved: (result: ActionResult) => void;
 }) {
-  const { tt } = useT();
-  const [questions, setQuestions] = useState<BankQuestion[] | null>(null);
+  const { tt, lang: viewerLang } = useT();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [lang, setLang] = useState<Lang>(viewerLang === "th" ? "th" : "en");
+  const [openKey, setOpenKey] = useState<number | null>(null);
   const [available, setAvailable] = useState(true);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, startTransition] = useTransition();
+  const [working, setWorking] = useState<"ai" | "save" | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [, startTransition] = useTransition();
+  const saved = useRef("[]");
+  const nextKey = useRef(1);
+  const file = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  const count = rows?.length ?? 0;
+  const dirty = rows !== null && JSON.stringify(plain(rows)) !== saved.current;
+  const blocked = working !== null || !available || rows === null;
+  const full = count >= MAX_QUESTIONS;
+  const withKeys = (qs: BankQuestion[]): Row[] => qs.map((q) => ({ ...q, key: nextKey.current++ }));
 
   useEffect(() => {
     let live = true;
@@ -61,12 +99,14 @@ export function CourseTestEditor({
       if (!live) return;
       if (!res.ok) {
         setError(tt(res.error.en, res.error.th));
-        setQuestions([]);
+        setAvailable(false);
+        setRows([]);
         return;
       }
       setAvailable(res.data.available);
       setAiAvailable(res.data.aiAvailable);
-      setQuestions(res.data.questions);
+      saved.current = JSON.stringify(res.data.questions);
+      setRows(withKeys(res.data.questions));
     });
     return () => {
       live = false;
@@ -74,47 +114,123 @@ export function CourseTestEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course.id]);
 
-  const update = (i: number, patch: Partial<BankQuestion>) =>
-    setQuestions((qs) => (qs ?? []).map((q, k) => (k === i ? { ...q, ...patch } : q)));
+  const update = (key: number, patch: Partial<BankQuestion>) =>
+    setRows((rs) => (rs ?? []).map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
-  const setOption = (i: number, oi: number, lang: "en" | "th", value: string) =>
-    setQuestions((qs) =>
-      (qs ?? []).map((q, k) =>
-        k === i
-          ? {
-              ...q,
-              options: q.options.map((o, n) => (n === oi ? { ...o, [lang]: value } : o)),
-            }
-          : q,
-      ),
+  const show = (key: number) =>
+    window.setTimeout(
+      () =>
+        list.current
+          ?.querySelector(`[data-question="${key}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      60,
     );
 
-  const draft = () => {
+  /** New questions go to the end, and the first of them is brought into view. */
+  function append(qs: BankQuestion[], open: boolean) {
+    const added = withKeys(qs);
+    if (!added.length) return;
+    setRows((rs) => [...(rs ?? []), ...added]);
+    setOpenKey(open ? added[0]!.key : null);
+    show(added[0]!.key);
+  }
+
+  function remove(key: number) {
+    setRows((rs) => (rs ?? []).filter((r) => r.key !== key));
+    if (openKey === key) setOpenKey(null);
+  }
+
+  function draft() {
     setError(null);
     setNotice(null);
+    setWorking("ai");
     startTransition(async () => {
-      const res = await draftCourseQuestionsWithAi({ courseId: course.id });
-      if (!res.ok) {
-        setError(tt(res.error.en, res.error.th));
+      const res = await draftCourseQuestionsWithAi({ courseId: course.id }).catch(() => null);
+      setWorking(null);
+      if (!res?.ok) {
+        setError(
+          res
+            ? tt(res.error.en, res.error.th)
+            : tt("The AI did not answer. Please try again.", "AI ไม่ตอบกลับ กรุณาลองใหม่อีกครั้ง"),
+        );
         return;
       }
-      setQuestions((qs) => [...(qs ?? []), ...res.data.questions]);
+      const taken = res.data.questions.slice(0, MAX_QUESTIONS - count);
+      append(taken, false);
       setNotice(
         tt(
-          `${res.data.questions.length} drafted questions added below — check every one before saving.`,
-          `เพิ่มข้อสอบที่ AI ร่าง ${res.data.questions.length} ข้อไว้ด้านล่างแล้ว กรุณาตรวจทุกข้อก่อนบันทึก`,
+          `${taken.length} drafted questions were added to the list. Check every one, then save.`,
+          `เพิ่มข้อสอบที่ AI ร่างให้ ${taken.length} ข้อแล้ว กรุณาตรวจทุกข้อก่อนบันทึก`,
         ),
       );
     });
-  };
+  }
 
-  const save = () => {
-    if (!questions) return;
+  async function bringIn(f: File | undefined) {
+    if (!f || !rows) return;
     setError(null);
+    setNotice(null);
+    try {
+      const { questions, skipped } = await readQuestionSheet(f);
+      const taken = questions.slice(0, MAX_QUESTIONS - rows.length);
+      const left = skipped.length
+        ? tt(
+            ` Rows ${skipped.join(", ")} were left out: each needs a question, two options and the letter of the right one.`,
+            ` ข้ามแถวที่ ${skipped.join(", ")} เพราะต้องมีคำถาม ตัวเลือกอย่างน้อยสองตัวเลือก และตัวอักษรของข้อที่ถูก`,
+          )
+        : "";
+      if (!taken.length) {
+        setError(
+          tt(
+            "No questions were found in that file. Download the sheet here and fill it in.",
+            "ไม่พบข้อสอบในไฟล์นี้ กรุณาดาวน์โหลดแบบฟอร์มจากหน้านี้ไปกรอก",
+          ) + left,
+        );
+        return;
+      }
+      append(taken, false);
+      setNotice(
+        tt(
+          `${taken.length} questions were added from the file. Save to keep them.`,
+          `เพิ่มข้อสอบจากไฟล์ ${taken.length} ข้อแล้ว กดบันทึกเพื่อเก็บไว้`,
+        ) + left,
+      );
+    } catch {
+      setError(tt("That file could not be read. It must be an .xlsx file.", "อ่านไฟล์นี้ไม่ได้ ต้องเป็นไฟล์ .xlsx"));
+    }
+  }
+
+  const problemText = (p: Problem) =>
+    p === "stem"
+      ? tt("write the question", "ยังไม่มีคำถาม")
+      : p === "options"
+        ? tt("it needs at least two options", "ต้องมีตัวเลือกอย่างน้อยสองตัวเลือก")
+        : tt("the option marked as right is empty", "ตัวเลือกที่เลือกเป็นข้อถูกยังว่างอยู่");
+
+  function save() {
+    if (!rows) return;
+    setError(null);
+    const bad = rows.findIndex((r) => problemOf(r));
+    if (bad >= 0) {
+      const row = rows[bad]!;
+      setError(`${tt(`Question ${bad + 1}`, `ข้อ ${bad + 1}`)}: ${problemText(problemOf(row)!)}`);
+      setOpenKey(row.key);
+      show(row.key);
+      return;
+    }
+    setWorking("save");
     startTransition(async () => {
-      const res = await saveCourseQuestionBank({ courseId: course.id, questions });
-      if (!res.ok) {
-        setError(tt(res.error.en, res.error.th));
+      const res = await saveCourseQuestionBank({
+        courseId: course.id,
+        questions: plain(rows).map(tidy),
+      }).catch(() => null);
+      setWorking(null);
+      if (!res?.ok) {
+        setError(
+          res
+            ? tt(res.error.en, res.error.th)
+            : tt("Could not save. Please try again.", "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+        );
         return;
       }
       onSaved({
@@ -125,162 +241,313 @@ export function CourseTestEditor({
         },
       });
     });
-  };
+  }
+
+  const close = () => (dirty ? setLeaving(true) : onClose());
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       width="max-w-3xl"
-      title={`${tt("Pre/post-test", "แบบทดสอบก่อน/หลังเรียน")} — ${course.title}`}
+      fixedHeight
+      title={`${tt("Pre/post-test", "แบบทดสอบก่อน/หลังเรียน")} · ${course.title}`}
       subtitle={tt(
-        "Both tests use these questions, each in its own order. With no questions, the test is generated from the chapters.",
-        "แบบทดสอบก่อนและหลังเรียนใช้คำถามชุดนี้ สลับลำดับต่างกัน หากไม่มีคำถาม ระบบจะสร้างแบบทดสอบจากบทเรียนให้",
+        `Both tests draw up to ${PAPER_SIZE} questions from this list, in a different order.`,
+        `แบบทดสอบก่อนและหลังเรียนสุ่มจากรายการนี้ครั้งละไม่เกิน ${PAPER_SIZE} ข้อ และสลับลำดับต่างกัน`,
       )}
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {tt("Cancel", "ยกเลิก")}
-          </Button>
-          <Button onClick={save} disabled={busy || !available || questions === null}>
-            {tt("Save questions", "บันทึกข้อสอบ")}
-          </Button>
-        </>
+        leaving ? (
+          <>
+            <p className="mr-auto self-center text-sm text-ink">
+              {tt("Leave without saving your changes?", "ออกโดยไม่บันทึกสิ่งที่แก้ไขไว้ใช่ไหม")}
+            </p>
+            <Button variant="outline" onClick={onClose}>
+              {tt("Leave", "ออก")}
+            </Button>
+            <Button onClick={() => setLeaving(false)}>{tt("Keep editing", "แก้ไขต่อ")}</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="outline" onClick={close}>
+              {dirty ? tt("Cancel", "ยกเลิก") : tt("Close", "ปิด")}
+            </Button>
+            <Button onClick={save} disabled={blocked || !dirty}>
+              {working === "save" ? tt("Saving…", "กำลังบันทึก…") : tt("Save questions", "บันทึกข้อสอบ")}
+            </Button>
+          </>
+        )
       }
     >
-      {error ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink"
+      {/* the ways to get questions in, always in the same place */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={blocked || full} onClick={() => append([blankQuestion()], true)}>
+          <Plus size={15} />
+          {tt("Add question", "เพิ่มข้อสอบ")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={blocked || full || !aiAvailable}
+          title={aiAvailable ? undefined : tt("The AI assistant is not switched on.", "ยังไม่ได้เปิดใช้ผู้ช่วย AI")}
+          onClick={draft}
         >
+          <Sparkles size={14} />
+          {working === "ai" ? tt("Writing…", "กำลังร่าง…") : tt("Draft with AI", "ให้ AI ร่าง")}
+        </Button>
+        <Button size="sm" variant="outline" disabled={blocked || full} onClick={() => file.current?.click()}>
+          <FileUp size={14} />
+          {tt("From Excel", "นำเข้า Excel")}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={rows === null}
+          onClick={() =>
+            void downloadQuestionSheet(`test-${course.title}`.replace(/[\\/:*?"<>|]+/g, " "), plain(rows ?? []))
+          }
+        >
+          <FileDown size={14} />
+          {count ? tt("Download Excel", "ดาวน์โหลด Excel") : tt("Excel form", "แบบฟอร์ม Excel")}
+        </Button>
+        <input
+          ref={file}
+          type="file"
+          accept=".xlsx"
+          className="hidden"
+          aria-label={tt("Question file", "ไฟล์ข้อสอบ")}
+          onChange={(e) => {
+            void bringIn(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {error ? (
+        <p role="alert" className="mt-4 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">
           {error}
         </p>
-      ) : null}
-      {notice ? (
-        <p className="mb-4 rounded-lg border border-brand/30 bg-brand-tint px-3 py-2 text-xs text-ink">
+      ) : notice ? (
+        <p role="status" className="mt-4 rounded-lg border border-brand/30 bg-brand-tint px-3 py-2 text-sm text-ink">
           {notice}
         </p>
-      ) : null}
-      {!available ? (
-        <p className="mb-4 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-muted">
+      ) : !available ? (
+        <p className="mt-4 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
           {tt(
-            "The question bank is not set up in the database yet (migration 0015). Until then every course uses the test generated from its chapters.",
-            "ฐานข้อมูลยังไม่มีคลังข้อสอบ (ต้องรัน migration 0015) ระหว่างนี้ทุกหลักสูตรใช้แบบทดสอบที่สร้างจากบทเรียน",
+            "The question bank is not set up in the database yet (migration 0015).",
+            "ฐานข้อมูลยังไม่มีคลังข้อสอบ (ต้องรัน migration 0015)",
           )}
         </p>
       ) : null}
 
-      {questions === null ? (
-        <p className="py-10 text-center text-sm text-muted">
-          {tt("Loading questions…", "กำลังโหลดคำถาม…")}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {rows === null ? (
+            tt("Loading questions…", "กำลังโหลดข้อสอบ…")
+          ) : (
+            <>
+              <b className="text-ink">{tt(`${count} questions`, `${count} ข้อ`)}</b>
+              {" · "}
+              {count === 0
+                ? tt("for now the test is made from the chapters", "ตอนนี้ระบบสร้างข้อสอบจากหัวข้อในบทเรียนให้")
+                : count < PAPER_SIZE
+                  ? tt(`a full test has ${PAPER_SIZE}`, `ข้อสอบเต็มชุดมี ${PAPER_SIZE} ข้อ`)
+                  : tt("enough for a full test", "ครบข้อสอบหนึ่งชุดแล้ว")}
+            </>
+          )}
         </p>
-      ) : (
-        <div className="space-y-4">
-          {questions.map((q, i) => (
-            <div key={i} className="rounded-xl border border-line/70 p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-ink">
-                  {tt(`Question ${i + 1}`, `ข้อ ${i + 1}`)}
-                </p>
-                <IconAction
-                  tone="danger"
-                  aria-label={tt(`Remove question ${i + 1}`, `ลบข้อ ${i + 1}`)}
-                  onClick={() => setQuestions((qs) => (qs ?? []).filter((_, k) => k !== i))}
+        <Tabs
+          value={lang}
+          onChange={setLang}
+          options={[
+            { value: "th", label: "ไทย" },
+            { value: "en", label: "English" },
+          ]}
+        />
+      </div>
+
+      {rows && count ? (
+        <ul ref={list} className="mt-3 space-y-2">
+          {rows.map((q, i) => {
+            const open = openKey === q.key;
+            const problem = problemOf(q);
+            const stem = (lang === "th" ? q.stemTh || q.stemEn : q.stemEn || q.stemTh).trim();
+            const right = q.options[q.answerIndex];
+            const answer = right ? (lang === "th" ? right.th || right.en : right.en || right.th) : "";
+            const stemKey = lang === "th" ? "stemTh" : "stemEn";
+            const whyKey = lang === "th" ? "explainTh" : "explainEn";
+            return (
+              <li
+                key={q.key}
+                data-question={q.key}
+                className={cn(
+                  "rounded-xl border transition-colors duration-200",
+                  open ? "border-brand/50" : problem ? "border-accent/50" : "border-line/70",
+                )}
+              >
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpenKey(open ? null : q.key)}
+                  className="flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left hover:bg-surface/60"
                 >
-                  <Trash2 size={14} />
-                </IconAction>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={`${tt("Question (English)", "คำถาม (อังกฤษ)")} *`}>
-                  <Input value={q.stemEn} onChange={(e) => update(i, { stemEn: e.target.value })} />
-                </Field>
-                <Field label={tt("Question (Thai)", "คำถาม (ไทย)")}>
-                  <Input value={q.stemTh} onChange={(e) => update(i, { stemTh: e.target.value })} />
-                </Field>
-              </div>
-              <fieldset className="mt-3 space-y-2">
-                <legend className="mb-1 text-xs text-muted">
-                  {tt("Options — pick the correct one", "ตัวเลือก — เลือกข้อที่ถูก")}
-                </legend>
-                {q.options.map((o, oi) => (
-                  <div
-                    key={oi}
+                  <span className="w-5 shrink-0 text-sm font-bold tabular-nums text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-sm", stem ? "font-medium text-ink" : "text-muted")}>
+                      {stem || tt("New question", "ข้อสอบใหม่")}
+                    </span>
+                    {answer ? <span className="mt-0.5 block text-xs text-success">✓ {answer}</span> : null}
+                  </span>
+                  {problem ? (
+                    <Pill tone="danger">{tt("Incomplete", "ยังไม่ครบ")}</Pill>
+                  ) : untranslated(q, lang) ? (
+                    <Pill tone="warn">
+                      {lang === "th" ? tt("No Thai yet", "ยังไม่มีไทย") : tt("No English yet", "ยังไม่มีอังกฤษ")}
+                    </Pill>
+                  ) : null}
+                  <ChevronDown
+                    size={18}
                     className={cn(
-                      "grid items-center gap-2 rounded-lg border px-2 py-2 sm:grid-cols-[auto_1fr_1fr]",
-                      q.answerIndex === oi ? "border-success/60 bg-success/5" : "border-line",
+                      "mt-0.5 shrink-0 text-muted transition-transform duration-250",
+                      open && "rotate-180",
                     )}
-                  >
-                    <label className="flex items-center gap-1.5 text-xs text-muted">
-                      <input
-                        type="radio"
-                        name={`answer-${i}`}
-                        checked={q.answerIndex === oi}
-                        onChange={() => update(i, { answerIndex: oi })}
+                  />
+                </button>
+
+                <Expand open={open}>
+                  <div className="space-y-4 border-t border-line/60 px-4 py-4">
+                    <Field
+                      label={
+                        lang === "th" ? tt("Question in Thai", "คำถามภาษาไทย") : tt("Question in English", "คำถามภาษาอังกฤษ")
+                      }
+                    >
+                      <Textarea
+                        rows={2}
+                        maxLength={600}
+                        className="min-h-16"
+                        value={q[stemKey]}
+                        placeholder={lang === "th" ? q.stemEn : q.stemTh}
+                        onChange={(e) => update(q.key, { [stemKey]: e.target.value })}
                       />
-                      {String.fromCharCode(65 + oi)}
-                    </label>
-                    <Input
-                      value={o.en}
-                      placeholder={tt("English", "อังกฤษ")}
-                      aria-label={tt(`Option ${oi + 1} in English`, `ตัวเลือก ${oi + 1} ภาษาอังกฤษ`)}
-                      onChange={(e) => setOption(i, oi, "en", e.target.value)}
-                    />
-                    <Input
-                      value={o.th}
-                      placeholder={tt("Thai", "ไทย")}
-                      aria-label={tt(`Option ${oi + 1} in Thai`, `ตัวเลือก ${oi + 1} ภาษาไทย`)}
-                      onChange={(e) => setOption(i, oi, "th", e.target.value)}
-                    />
+                    </Field>
+
+                    <fieldset>
+                      <legend className="mb-1.5 text-sm font-medium text-ink">
+                        {tt("Options: press the circle of the right one", "ตัวเลือก: กดวงกลมหน้าข้อที่ถูก")}
+                      </legend>
+                      <div className="space-y-2">
+                        {q.options.map((o, oi) => {
+                          const isRight = q.answerIndex === oi;
+                          return (
+                            <div key={oi} className="flex items-center gap-2">
+                              <label
+                                className={cn(
+                                  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border text-sm font-bold transition-colors max-lg:size-11",
+                                  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+                                  isRight
+                                    ? "border-success bg-success text-white"
+                                    : "border-line-2 text-muted hover:border-success hover:text-success",
+                                )}
+                              >
+                                <input
+                                  type="radio"
+                                  className="sr-only"
+                                  name={`answer-${q.key}`}
+                                  checked={isRight}
+                                  aria-label={tt(`Option ${oi + 1} is right`, `ตัวเลือก ${oi + 1} คือข้อที่ถูก`)}
+                                  onChange={() => update(q.key, { answerIndex: oi })}
+                                />
+                                {String.fromCharCode(65 + oi)}
+                              </label>
+                              <Input
+                                value={o[lang]}
+                                maxLength={300}
+                                placeholder={lang === "th" ? o.en : o.th}
+                                aria-label={tt(`Option ${oi + 1}`, `ตัวเลือก ${oi + 1}`)}
+                                onChange={(e) =>
+                                  update(q.key, {
+                                    options: q.options.map((x, n) =>
+                                      n === oi ? { ...x, [lang]: e.target.value } : x,
+                                    ),
+                                  })
+                                }
+                              />
+                              <IconAction
+                                disabled={q.options.length <= 2}
+                                className="shrink-0 disabled:opacity-40"
+                                aria-label={tt(`Remove option ${oi + 1}`, `ลบตัวเลือก ${oi + 1}`)}
+                                onClick={() =>
+                                  update(q.key, {
+                                    options: q.options.filter((_, n) => n !== oi),
+                                    answerIndex: isRight
+                                      ? 0
+                                      : q.answerIndex > oi
+                                        ? q.answerIndex - 1
+                                        : q.answerIndex,
+                                  })
+                                }
+                              >
+                                <X size={14} />
+                              </IconAction>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="mt-2"
+                        disabled={q.options.length >= 6}
+                        onClick={() => update(q.key, { options: [...q.options, { en: "", th: "" }] })}
+                      >
+                        <Plus size={14} />
+                        {tt("Add option", "เพิ่มตัวเลือก")}
+                      </Button>
+                    </fieldset>
+
+                    <Field
+                      label={tt("Why it is right", "เหตุผลที่ข้อนี้ถูก")}
+                      hint={tt("Learners read this after they pass.", "ผู้เรียนจะเห็นหลังสอบผ่านแล้ว")}
+                    >
+                      <Textarea
+                        rows={2}
+                        maxLength={600}
+                        className="min-h-16"
+                        value={q[whyKey]}
+                        placeholder={lang === "th" ? q.explainEn : q.explainTh}
+                        onChange={(e) => update(q.key, { [whyKey]: e.target.value })}
+                      />
+                    </Field>
+
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={full}
+                        onClick={() => append(plain([q]).map((x) => ({ ...x, options: x.options.map((o) => ({ ...o })) })), true)}
+                      >
+                        <Copy size={14} />
+                        {tt("Duplicate", "ทำสำเนา")}
+                      </Button>
+                      <Button size="sm" variant="ghost" className="text-accent" onClick={() => remove(q.key)}>
+                        <Trash2 size={14} />
+                        {tt("Delete question", "ลบข้อนี้")}
+                      </Button>
+                    </div>
                   </div>
-                ))}
-              </fieldset>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label={tt("Why it is right (English)", "เหตุผลที่ถูก (อังกฤษ)")}>
-                  <Input value={q.explainEn} onChange={(e) => update(i, { explainEn: e.target.value })} />
-                </Field>
-                <Field label={tt("Why it is right (Thai)", "เหตุผลที่ถูก (ไทย)")}>
-                  <Input value={q.explainTh} onChange={(e) => update(i, { explainTh: e.target.value })} />
-                </Field>
-              </div>
-            </div>
-          ))}
-
-          {questions.length === 0 ? (
-            <p className="rounded-lg bg-surface px-3 py-6 text-center text-xs text-muted">
-              {tt(
-                "No questions yet — learners get the test generated from the chapters.",
-                "ยังไม่มีข้อสอบ ผู้เรียนจะได้แบบทดสอบที่สร้างจากบทเรียน",
-              )}
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              disabled={busy || !available || questions.length >= 50}
-              onClick={() => setQuestions((qs) => [...(qs ?? []), blankQuestion()])}
-            >
-              <Plus size={15} />
-              {tt("Add question", "เพิ่มข้อสอบ")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || !available || !aiAvailable}
-              title={
-                aiAvailable
-                  ? undefined
-                  : tt("The AI assistant is not switched on.", "ยังไม่ได้เปิดใช้ผู้ช่วย AI")
-              }
-              onClick={draft}
-            >
-              <Sparkles size={15} className="text-brand" />
-              {busy
-                ? tt("Working…", "กำลังทำงาน…")
-                : tt("Draft with AI", "ให้ AI ร่างข้อสอบ")}
-            </Button>
-          </div>
-        </div>
-      )}
+                </Expand>
+              </li>
+            );
+          })}
+        </ul>
+      ) : rows ? (
+        <p className="mt-3 rounded-xl bg-surface px-4 py-10 text-center text-sm text-muted">
+          {tt(
+            "No questions yet. Write one, let the AI draft a set, or bring in an Excel file.",
+            "ยังไม่มีข้อสอบ เริ่มจากเขียนเอง ให้ AI ร่าง หรือนำเข้าไฟล์ Excel ได้เลย",
+          )}
+        </p>
+      ) : null}
     </Modal>
   );
 }

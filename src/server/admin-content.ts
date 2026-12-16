@@ -2663,7 +2663,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
           },
         },
         _count: {
-          select: { enrollments: true, certificates: true, pathSteps: true },
+          select: { enrollments: true, certificates: true, pathSteps: true, questions: true },
         },
       },
     }),
@@ -2704,6 +2704,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     completedCount: completedByCourse.get(c.id) ?? 0,
     certificateCount: c._count.certificates,
     pathStepCount: c._count.pathSteps,
+    questionCount: c._count.questions,
     prerequisiteIds: prerequisites?.get(c.id) ?? [],
   }));
 

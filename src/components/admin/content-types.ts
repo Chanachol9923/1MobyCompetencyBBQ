@@ -370,6 +370,8 @@ export type AdminCourseRow = {
   certificateCount: number;
   /** learning paths that include this course as a step */
   pathStepCount: number;
+  /** questions in its pre/post-test bank; with none the test is generated */
+  questionCount: number;
   /** the courses a learner completes before this one */
   prerequisiteIds: string[];
 };
