@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 export default async function PendingPage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
-  if (viewer.status === "ACTIVE" && (viewer.employeeId || viewer.permissions.length)) {
-    redirect(homeFor(viewer));
-  }
+  // someone whose role opens no page at all has this one as their home
+  const home = homeFor(viewer);
+  if (viewer.status === "ACTIVE" && home !== "/pending") redirect(home);
 
   return (
     <main className="grid min-h-screen place-items-center bg-surface/50 p-6">

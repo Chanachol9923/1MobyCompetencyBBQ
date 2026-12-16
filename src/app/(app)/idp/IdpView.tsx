@@ -30,6 +30,7 @@ import {
   type CourseCategory,
 } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
+import { usePointedOut } from "@/lib/point-out";
 import type {
   CertificateOption,
   IdpCompetency,
@@ -157,6 +158,12 @@ export function IdpView({
     group && groups.includes(group)
       ? group
       : (groups.find((gr) => goals.some((g) => g.group === gr && !g.complete)) ?? groups[0] ?? "CORE");
+
+  // a notification about a goal opens the tab it is in
+  usePointedOut((id) => {
+    const goal = goals.find((g) => `goal-${g.id}` === id);
+    if (goal && goal.group !== activeGroup) setGroup(goal.group);
+  });
 
   const timelineGoals = useMemo(
     () =>

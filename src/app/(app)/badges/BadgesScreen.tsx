@@ -21,6 +21,7 @@ import {
 import { BadgeMedal, badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
 import { Certificate } from "@/components/learning/Certificate";
 import { useT } from "@/lib/i18n";
+import { usePointedOut } from "@/lib/point-out";
 import { cn, formatNumber, initials } from "@/lib/utils";
 import { setFeaturedBadge } from "@/server/engagement";
 import type { BadgeCard, BadgesScreenData, LeaderRow } from "./types";
@@ -87,6 +88,11 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
   const earned = badges.filter((b) => b.earned).length;
   const completion = Math.round((earned / Math.max(1, badges.length)) * 100);
   const visibleBadges = showAllBadges ? badges : badges.slice(0, 8);
+
+  // a notification about a badge brings it out from behind "see all"
+  usePointedOut((id) => {
+    if (!showAllBadges && badges.findIndex((b) => `badge-${b.key}` === id) >= 8) setShowAllBadges(true);
+  });
 
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
@@ -264,19 +270,20 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
         {shownCertificates.length ? (
           <div className="scroll-thin flex gap-5 overflow-x-auto pb-3">
             {shownCertificates.map((c) => (
-              <Certificate
-                key={c.id}
-                recipient={c.holderName}
-                subject={lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn}
-                score={c.score ?? undefined}
-                kind={
-                  c.kind === "PATH"
-                    ? tt("Learning path", "เส้นทางการเรียนรู้")
-                    : tt("Course completion", "สำเร็จหลักสูตร")
-                }
-                date={c.issuedAt.slice(0, 10)}
-                onDownload={() => window.print()}
-              />
+              <div key={c.id} id={`certificate-${c.id}`}>
+                <Certificate
+                  recipient={c.holderName}
+                  subject={lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn}
+                  score={c.score ?? undefined}
+                  kind={
+                    c.kind === "PATH"
+                      ? tt("Learning path", "เส้นทางการเรียนรู้")
+                      : tt("Course completion", "สำเร็จหลักสูตร")
+                  }
+                  date={c.issuedAt.slice(0, 10)}
+                  onDownload={() => window.print()}
+                />
+              </div>
             ))}
           </div>
         ) : (
@@ -323,7 +330,7 @@ function BadgeTile({
   const pct = showProgress ? Math.round((b.current! / b.target!) * 100) : 0;
 
   return (
-    <div className="flex flex-col">
+    <div id={`badge-${b.key}`} className="flex flex-col">
       <div
         className={cn(
           "relative grid h-24 place-items-center rounded-xl bg-gradient-to-br",

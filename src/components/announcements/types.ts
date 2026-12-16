@@ -20,31 +20,7 @@ export type NotificationKind =
   | "SYSTEM"
   | "PROBLEM";
 
-/** One published announcement as an employee sees it. */
-export type AnnouncementCard = {
-  id: string;
-  titleEn: string;
-  titleTh: string | null;
-  bodyEn: string;
-  bodyTh: string | null;
-  audience: Audience;
-  /** resolved name of the department / division / job role / person, null for ALL */
-  audienceLabel: string | null;
-  channel: Channel;
-  pinned: boolean;
-  /** ISO timestamp, null only for rows that have not been published */
-  publishedAt: string | null;
-  read: boolean;
-};
-
-export type AnnouncementFeed = {
-  items: AnnouncementCard[];
-  /** unread among everything addressed to this viewer, not just the filtered page */
-  unreadCount: number;
-  totalCount: number;
-};
-
-/** The same announcement from the admin side, with its unpublished state. */
+/** An announcement from the admin side, with its unpublished state. */
 export type AdminAnnouncementRow = {
   id: string;
   titleEn: string;
@@ -84,13 +60,16 @@ export type NotificationRow = {
   badge: PinnedBadge | null;
   /** it hands over a certificate */
   certificate: boolean;
+  /** set on an announcement: who it was addressed to, and whether it is pinned */
+  announcement: { audience: Audience; audienceLabel: string | null; pinned: boolean } | null;
   read: boolean;
   createdAt: string;
 };
 
 export type NotificationFeed = {
   items: NotificationRow[];
-  unreadCount: number;
+  /** how many are unread, by kind, whether or not they are in `items` */
+  unread: Partial<Record<NotificationKind, number>>;
 };
 
 export type NotificationRuleRow = {

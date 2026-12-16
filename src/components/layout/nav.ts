@@ -8,6 +8,8 @@ export type NavItem = {
   requires?: PermissionKey;
   /** shown only when the viewer is linked to a staff record */
   requiresEmployee?: boolean;
+  /** listed only for an account with no staff record; the page stays open to others */
+  requiresNoEmployee?: boolean;
   /** sub-pages listed under this item in the sidebar */
   children?: { href: string; labelKey: string }[];
 };
@@ -62,16 +64,13 @@ const ALL_ITEMS: NavItem[] = [
     requires: PERMISSIONS.RUN_SELF_ASSESSMENT,
     requiresEmployee: true,
   },
-  {
-    href: "/announcements",
-    label: "Announcements",
-    labelKey: "nav.announcements",
-  },
+  // everyone with Team Profile has the report there, as a tab
   {
     href: "/reports",
     label: "Reports",
     labelKey: "nav.reports",
     requires: PERMISSIONS.SEE_TEAM_RESULT,
+    requiresNoEmployee: true,
   },
   {
     href: "/reward",
@@ -98,8 +97,8 @@ const ADMIN_ITEMS: NavItem[] = [
   { href: "/admin/assessment", label: "Assessment", labelKey: "nav.assessment", requires: PERMISSIONS.MANAGE_CYCLE },
   { href: "/admin/badges", label: "Achievements", labelKey: "nav.achievements", requires: PERMISSIONS.MANAGE_REWARDS },
   { href: "/admin/reward", label: "Reward", labelKey: "nav.reward", requires: PERMISSIONS.MANAGE_REWARDS },
-  // reading and managing are one page; senders see it among their admin tools
-  { href: "/announcements", label: "Announcements", labelKey: "nav.announcements", requires: PERMISSIONS.SEND_ANNOUNCEMENTS },
+  // where they are written; everyone reads them in the bell
+  { href: "/admin/announcement", label: "Announcements", labelKey: "nav.announcements", requires: PERMISSIONS.SEND_ANNOUNCEMENTS },
   { href: "/admin/problems", label: "Problems", labelKey: "nav.problems", requires: PERMISSIONS.MANAGE_PROBLEMS },
   { href: "/admin/audit", label: "Activity Log", labelKey: "nav.auditLog", requires: PERMISSIONS.VIEW_AUDIT_LOG },
 ];
@@ -109,15 +108,13 @@ export function navFor(viewer: {
   employeeId: string | null;
 }): NavItem[] {
   const keep = (item: NavItem) => {
+    if (item.requiresNoEmployee && viewer.employeeId) return false;
     if (item.requiresEmployee && !viewer.employeeId) return false;
     if (item.requires && !can(viewer.permissions, item.requires)) return false;
     return true;
   };
   const admin = ADMIN_ITEMS.filter(keep);
-  // one Announcements entry, never two
-  const staff = ALL_ITEMS.filter(
-    (i) => keep(i) && !admin.some((a) => a.href === i.href),
-  );
+  const staff = ALL_ITEMS.filter(keep);
   // someone with no staff record is here to administer: their tools come first,
   // and the first item is where they land after signing in
   return viewer.employeeId ? [...staff, ...admin] : [...admin, ...staff];
@@ -129,7 +126,7 @@ export function homeFor(viewer: {
   employeeId: string | null;
 }): string {
   const items = navFor(viewer);
-  return items[0]?.href ?? "/announcements";
+  return items[0]?.href ?? "/pending";
 }
 
 /**
@@ -140,7 +137,6 @@ export function canAccess(
   viewer: { permissions: string[]; employeeId: string | null },
   pathname: string,
 ): boolean {
-  if (pathname === "/announcements" || pathname.startsWith("/announcements/")) return true;
   const items = [...ALL_ITEMS, ...ADMIN_ITEMS];
   // longest prefix wins so /admin/users is not matched by /admin
   const match = items

@@ -269,7 +269,7 @@ export function CatalogueView({
             {shorts.length ? <ShortsButton shorts={shorts} /> : null}
 
             {assigned.length ? (
-              <section className="mb-8">
+              <section id="assigned" className="mb-8 scroll-mt-20">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
                   <Target size={18} className="text-accent" />
                   {tt("Assigned to you", "คอร์สที่ได้รับมอบหมาย")}

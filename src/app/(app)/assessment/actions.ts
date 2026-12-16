@@ -272,7 +272,7 @@ export async function submitAssessmentAction(
         titleTh: "หัวหน้าของคุณส่งผลการประเมินแล้ว",
         bodyEn: `${who.viewer.name} submitted your ${cycle.nameEn} supervisor review. Open Assessment to see your score in each competency and gap analysis.`,
         bodyTh: `${who.viewer.name} ส่งผลการประเมินรอบ ${cycle.nameTh} ของคุณแล้ว เปิดหน้าการประเมินเพื่อดูคะแนนแต่ละสมรรถนะและการวิเคราะห์ส่วนต่าง`,
-        href: "/assessment",
+        href: "/assessment#result",
       },
     });
     // the official result is in: courses for the gaps are assigned from it

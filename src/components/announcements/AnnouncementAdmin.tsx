@@ -108,13 +108,10 @@ export function AnnouncementAdmin({
   rows,
   options,
   rules,
-  embedded = false,
 }: {
   rows: AdminAnnouncementRow[];
   options: AudienceOptions;
   rules: NotificationRuleRow[];
-  /** inside the Announcements page, which supplies the heading and tabs */
-  embedded?: boolean;
 }) {
   const { t, tt, lang } = useT();
   const router = useRouter();
@@ -312,19 +309,15 @@ export function AnnouncementAdmin({
   );
 
   return (
-    <div className={embedded ? undefined : "mx-auto max-w-[1200px] p-6 lg:p-10"}>
-      {embedded ? (
-        <div className="mb-4 flex justify-end max-sm:[&>*]:w-full">{createButton}</div>
-      ) : (
-        <PageHeading
-          title={tt("Manage announcements", "จัดการประกาศ")}
-          subtitle={tt(
-            "Published announcements appear in every recipient's feed and raise a notification.",
-            "ประกาศที่เผยแพร่จะแสดงในฟีดของผู้รับทุกคนพร้อมส่งการแจ้งเตือน",
-          )}
-          right={createButton}
-        />
-      )}
+    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
+      <PageHeading
+        title={tt("Announcements", "ประกาศ")}
+        subtitle={tt(
+          "Write, schedule and publish. Everyone it is addressed to reads it in their notifications.",
+          "เขียน ตั้งเวลา และเผยแพร่ประกาศ ผู้รับจะอ่านได้จากการแจ้งเตือน (กระดิ่ง)",
+        )}
+        right={createButton}
+      />
 
       <Card className="p-5">
         <div className={cn("grid gap-3", CHANNELS.length > 1 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
@@ -429,8 +422,8 @@ export function AnnouncementAdmin({
                       disabled={pending}
                       onClick={() =>
                         run(() => unpublishAnnouncement(row.id), {
-                          en: "Taken off the feed.",
-                          th: "นำออกจากฟีดแล้ว",
+                          en: "Taken back. It is gone from everyone's notifications.",
+                          th: "ยกเลิกแล้ว ประกาศหายไปจากการแจ้งเตือนของทุกคน",
                         })
                       }
                     >
@@ -463,8 +456,8 @@ export function AnnouncementAdmin({
                     }
                     onClick={() =>
                       run(() => setAnnouncementPinned(row.id, !row.pinned), {
-                        en: row.pinned ? "Unpinned." : "Pinned to the top of the feed.",
-                        th: row.pinned ? "เลิกปักหมุดแล้ว" : "ปักหมุดไว้บนสุดของฟีดแล้ว",
+                        en: row.pinned ? "Unpinned." : "Pinned to the top of the announcements.",
+                        th: row.pinned ? "เลิกปักหมุดแล้ว" : "ปักหมุดไว้บนสุดของหมวดประกาศแล้ว",
                       })
                     }
                   >
@@ -666,8 +659,8 @@ export function AnnouncementAdmin({
                 <Field
                   label={tt("Send to", "ส่งถึง")}
                   hint={tt(
-                    "Only these people will see it in their feed.",
-                    "เฉพาะกลุ่มนี้เท่านั้นที่จะเห็นประกาศในฟีด",
+                    "Only these people will get it.",
+                    "เฉพาะกลุ่มนี้เท่านั้นที่จะได้รับประกาศ",
                   )}
                 >
                   <Select
@@ -731,7 +724,7 @@ export function AnnouncementAdmin({
                 onChange={(e) => set("pinned", e.target.checked)}
                 className="accent-[#006bff]"
               />
-              {tt("Pin to the top of the feed", "ปักหมุดไว้บนสุดของฟีด")}
+              {tt("Pin to the top of the announcements", "ปักหมุดไว้บนสุดของหมวดประกาศ")}
             </label>
           </div>
         ) : (
@@ -862,8 +855,8 @@ export function AnnouncementAdmin({
             {confirm ? pick(lang, confirm.titleEn, confirm.titleTh) : ""}
           </span>
           ?{" "}
-          {tt("It disappears from every employee's feed. Notifications already delivered stay as they are.",
-            "ประกาศจะหายไปจากฟีดของพนักงานทุกคน ส่วนการแจ้งเตือนที่ส่งไปแล้วจะยังคงอยู่",
+          {tt("It disappears from everyone's notifications.",
+            "ประกาศจะหายไปจากการแจ้งเตือนของทุกคน",
           )}
         </p>
       </Modal>

@@ -104,6 +104,7 @@ export async function saveGoalAction(input: GoalInput): Promise<ActionResult> {
     `${data.fromLevel} → ${data.toLevel} · ${data.activity} · ` +
     `${data.startDate} → ${data.dueDate}`;
 
+  let goalId = data.goalId;
   if (data.goalId) {
     const existing = await db.idpGoal.findUnique({
       where: { id: data.goalId },
@@ -115,13 +116,15 @@ export async function saveGoalAction(input: GoalInput): Promise<ActionResult> {
     }
     await db.idpGoal.update({ where: { id: existing.id }, data: fields });
   } else {
-    await db.idpGoal.create({
+    const created = await db.idpGoal.create({
       data: {
         ...fields,
         employeeId: data.employeeId,
         createdById: viewer.employeeId,
       },
+      select: { id: true },
     });
+    goalId = created.id;
   }
 
   await db.notification.create({
@@ -137,7 +140,7 @@ export async function saveGoalAction(input: GoalInput): Promise<ActionResult> {
         : "หัวหน้าเพิ่มเป้าหมายพัฒนาให้คุณ",
       bodyEn: `${competency.nameEn}: level ${data.fromLevel} → ${data.toLevel} by ${data.dueDate}.`,
       bodyTh: `${competency.nameTh ?? competency.nameEn}: ระดับ ${data.fromLevel} → ${data.toLevel} ภายใน ${data.dueDate}`,
-      href: "/idp",
+      href: `/idp?goal=${goalId}`,
     },
   });
 

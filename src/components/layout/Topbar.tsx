@@ -2,19 +2,20 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Bell, Languages, Menu } from "lucide-react";
-import { Button, Modal } from "@/components/ui";
+import { Bell, Languages, Menu, Pin, Users } from "lucide-react";
+import { Modal, Pill } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { EMAIL_DELIVERY } from "@/lib/delivery";
 import { useT } from "@/lib/i18n";
 import { useViewer } from "@/lib/viewer";
 import { useUi } from "@/lib/ui-state";
+import { pointOut } from "@/lib/point-out";
 import { useStreakPlaying } from "@/components/streak/streak-store";
 import { markAllNotificationsRead, markNotificationRead } from "@/server/announcements";
 import type { NotificationFeed, NotificationRow } from "@/components/announcements/types";
-import { formatWhen, pick, timeAgo } from "@/components/announcements/format";
+import { audienceLabel, formatWhen, pick } from "@/components/announcements/format";
 import { useMobileNav } from "./mobile-nav";
 import { NotificationIcon } from "./NotificationIcon";
+import { NotificationList } from "./NotificationList";
 import { NotificationPops } from "./NotificationPops";
 
 /** how often a page in front of someone looks for news */
@@ -23,18 +24,6 @@ const LOOK_EVERY_MS = 60_000;
 const SHOWN_KEY = (userId: string) => `1moby-notifications-shown:${userId}`;
 /** more than this at once is a list, and the bell has the list */
 const MOST_POPS = 3;
-
-/** Where a notification leads, by the start of its address. */
-const PLACES: [prefix: string, en: string, th: string][] = [
-  ["/idp", "Open my development plan", "เปิดแผนพัฒนา"],
-  ["/lms", "Open Learning", "เปิดหน้าการเรียนรู้"],
-  ["/assessment", "Open Assessment", "เปิดหน้าการประเมิน"],
-  ["/badges", "Open Achievements", "เปิดหน้าความสำเร็จ"],
-  // sent before the page was renamed
-  ["/achievements", "Open Achievements", "เปิดหน้าความสำเร็จ"],
-  ["/reward", "Open Rewards", "เปิดหน้าของรางวัล"],
-  ["/team-profile", "Open team profile", "เปิดโปรไฟล์ทีม"],
-];
 
 export function Topbar() {
   const viewer = useViewer();
@@ -45,7 +34,8 @@ export function Topbar() {
   const [items, setItems] = useState<NotificationRow[]>([]);
   /** the one being read as a card */
   const [reading, setReading] = useState<NotificationRow | null>(null);
-  const [unread, setUnread] = useState(0);
+  const [unreadBy, setUnreadBy] = useState<NotificationFeed["unread"]>({});
+  const unread = Object.values(unreadBy).reduce((sum, n) => sum + n, 0);
   const [loaded, setLoaded] = useState(false);
   // bumps when the unread count goes up, which swings the bell once
   const [ring, setRing] = useState(0);
@@ -67,14 +57,15 @@ export function Topbar() {
   const load = useCallback(async () => {
     let feed: NotificationFeed;
     try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
+      // the open list filters by category, so it needs more than the latest
+      const res = await fetch(openNow.current ? "/api/notifications?all" : "/api/notifications", { cache: "no-store" });
       if (!res.ok || res.redirected) return;
       feed = await res.json();
     } catch {
       return; // offline for a moment; the next look catches up
     }
     setItems(feed.items);
-    setUnread(feed.unreadCount);
+    setUnreadBy(feed.unread);
     setLoaded(true);
 
     const key = SHOWN_KEY(viewer.userId);
@@ -142,7 +133,7 @@ export function Topbar() {
 
   const markAllRead = () => {
     setItems((list) => list.map((n) => ({ ...n, read: true })));
-    setUnread(0);
+    setUnreadBy({});
     startTransition(async () => {
       await markAllNotificationsRead();
       await load();
@@ -151,12 +142,14 @@ export function Topbar() {
 
   const openNotification = (n: NotificationRow) => {
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-    if (!n.read) setUnread((u) => Math.max(0, u - 1));
+    if (!n.read) setUnreadBy((by) => ({ ...by, [n.kind]: Math.max(0, (by[n.kind] ?? 0) - 1) }));
     setOpen(false);
-    // an announcement opens as its own card; one that says more than its title
-    // is read here first; the rest go straight to where they lead
-    if (n.kind !== "ANNOUNCEMENT" && n.bodyEn) setReading(n);
-    else if (n.href) router.push(n.href);
+    // straight to the very thing it is about; only one that leads nowhere, an
+    // announcement above all, is read here as a card
+    if (n.href) {
+      router.push(n.href);
+      pointOut(n.href);
+    } else setReading(n);
     startTransition(async () => {
       await markNotificationRead(n.id);
       await load();
@@ -217,68 +210,13 @@ export function Topbar() {
         </button>
 
         {open ? (
-          <div className="animate-fade-up absolute right-0 top-11 w-[min(340px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-line bg-white shadow-xl max-lg:top-[52px]">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <p className="text-sm font-bold text-ink">
-                {tt("Notifications", "การแจ้งเตือน")}
-              </p>
-              <button
-                type="button"
-                onClick={markAllRead}
-                disabled={unread === 0}
-                className="rounded px-1 text-xs font-medium text-brand transition-colors hover:underline disabled:opacity-45 disabled:hover:no-underline max-lg:min-h-11"
-              >
-                {tt("Mark all as read", "อ่านทั้งหมดแล้ว")}
-              </button>
-            </div>
-            <ul className="max-h-[360px] overflow-y-auto scroll-thin max-lg:max-h-[min(360px,60dvh)]">
-              {items.length === 0 ? (
-                <li className="px-4 py-8 text-center text-xs text-muted">
-                  {loaded
-                    ? tt("Nothing new", "ไม่มีการแจ้งเตือนใหม่")
-                    : tt("Loading...", "กำลังโหลด...")}
-                </li>
-              ) : (
-                items.map((n) => {
-                  return (
-                    <li key={n.id}>
-                      <button
-                        type="button"
-                        onClick={() => openNotification(n)}
-                        className={cn(
-                          "flex w-full gap-3 border-b border-line/70 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface/70 active:bg-surface",
-                          !n.read && "bg-brand-tint/60",
-                        )}
-                      >
-                        <span className="mt-0.5 shrink-0">
-                          <NotificationIcon n={n} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
-                              {pick(lang, n.titleEn, n.titleTh)}
-                            </span>
-                            <span className="shrink-0 text-[10px] text-muted">
-                              {timeAgo(n.createdAt, lang)}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block line-clamp-2 text-xs text-muted">
-                            {pick(lang, n.bodyEn, n.bodyTh)}
-                          </span>
-                          {/* only claim an email when one is really sent (lib/delivery) */}
-                          {EMAIL_DELIVERY && n.channel !== "IN_APP" ? (
-                            <span className="mt-1 inline-block rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted">
-                              {tt("also emailed", "ส่งอีเมลด้วย")}
-                            </span>
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          </div>
+          <NotificationList
+            items={items}
+            unread={unreadBy}
+            loaded={loaded}
+            onOpen={openNotification}
+            onReadAll={markAllRead}
+          />
         ) : null}
       </div>
 
@@ -288,28 +226,25 @@ export function Topbar() {
       <Modal
         open={Boolean(reading)}
         onClose={() => setReading(null)}
-        width="max-w-lg"
+        width={reading?.announcement ? "max-w-2xl" : "max-w-lg"}
         title={reading ? <ReadingTitle n={reading} /> : ""}
-        subtitle={reading ? formatWhen(reading.createdAt, lang) : undefined}
-        footer={
-          reading?.href ? (
-            <>
-              <Button variant="outline" onClick={() => setReading(null)}>
-                {tt("Close", "ปิด")}
-              </Button>
-              <Button
-                onClick={() => {
-                  const href = reading.href!;
-                  setReading(null);
-                  router.push(href);
-                }}
-              >
-                {(() => {
-                  const place = PLACES.find(([p]) => reading.href!.startsWith(p));
-                  return place ? tt(place[1], place[2]) : tt("Show me", "ไปดู");
-                })()}
-              </Button>
-            </>
+        subtitle={
+          reading?.announcement ? (
+            <span className="mt-2.5 flex flex-wrap items-center gap-2">
+              {reading.announcement.pinned ? (
+                <Pill tone="warn">
+                  <Pin size={11} className="mr-1" />
+                  {tt("Pinned", "ปักหมุด")}
+                </Pill>
+              ) : null}
+              <Pill tone="brand">
+                <Users size={11} className="mr-1" />
+                {audienceLabel(reading.announcement.audience, reading.announcement.audienceLabel, lang)}
+              </Pill>
+              <span className="text-[11px]">{formatWhen(reading.createdAt, lang)}</span>
+            </span>
+          ) : reading ? (
+            formatWhen(reading.createdAt, lang)
           ) : undefined
         }
       >

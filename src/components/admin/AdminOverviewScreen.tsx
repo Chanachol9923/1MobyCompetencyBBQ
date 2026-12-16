@@ -111,7 +111,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
       requires: PERMISSIONS.MANAGE_REWARDS,
     },
     {
-      href: "/announcements",
+      href: "/admin/announcement",
       label: t("nav.announcements"),
       hint: tt("Write, schedule, publish", "เขียน ตั้งเวลา เผยแพร่"),
       icon: Megaphone,

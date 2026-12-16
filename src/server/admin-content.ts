@@ -1425,7 +1425,7 @@ export async function remindEmployee(
         bodyTh: cycle
           ? `การประเมินตนเองรอบ ${cycle.nameTh} จะปิดวันที่ ${due}`
           : "การประเมินตนเองของคุณยังไม่เสร็จ กรุณาดำเนินการให้เรียบร้อย",
-        href: "/assessment",
+        href: "/assessment#self",
       },
     });
 
@@ -1437,7 +1437,7 @@ export async function remindEmployee(
       targetLabel: employee.name,
       detail: cycle?.nameEn ?? "No open cycle",
     });
-    revalidateContent("/announcements");
+    revalidateContent("/admin/announcement");
     return done(
       `Reminder sent to ${employee.name}.`,
       `ส่งการแจ้งเตือนถึง ${employee.name} แล้ว`,
@@ -1508,7 +1508,7 @@ export async function remindSupervisor(
       targetLabel: manager.name,
       detail: `${employee.name} · ${cycle?.nameEn ?? "No open cycle"}`,
     });
-    revalidateContent("/announcements");
+    revalidateContent("/admin/announcement");
     return done(
       `Reminder sent to ${manager.name}.`,
       `ส่งการแจ้งเตือนถึง ${manager.name} แล้ว`,
@@ -1581,7 +1581,7 @@ export async function remindEveryonePending(
           titleTh: "แจ้งเตือนการประเมินลูกน้อง",
           bodyEn: `${names.length} ${names.length === 1 ? "person is" : "people are"} still waiting for your ${cycle.nameEn} review (${names.join(", ")}). It closes on ${due}.`,
           bodyTh: `ยังมีลูกน้อง ${names.length} คนที่รอการประเมินรอบ ${cycle.nameTh} จากคุณ (${names.join(", ")}) จะปิดวันที่ ${due}`,
-          href: "/assessment",
+          href: "/assessment#reviews",
         })),
       });
 
@@ -1594,7 +1594,7 @@ export async function remindEveryonePending(
         targetLabel: cycle.nameEn,
         detail: `${byManager.size} supervisors, ${reviews} reviews`,
       });
-      revalidateContent("/announcements");
+      revalidateContent("/admin/announcement");
       return done(
         `Reminder sent to ${byManager.size} ${byManager.size === 1 ? "supervisor" : "supervisors"} (${reviews} pending ${reviews === 1 ? "review" : "reviews"}).`,
         `ส่งการแจ้งเตือนถึงหัวหน้า ${byManager.size} คนแล้ว (รอประเมิน ${reviews} คน)`,
@@ -1610,7 +1610,7 @@ export async function remindEveryonePending(
         titleTh: "แจ้งเตือนการประเมิน",
         bodyEn: `${cycle.nameEn} is still open for you. It closes on ${due}.`,
         bodyTh: `รอบ ${cycle.nameTh} ของคุณยังไม่เสร็จ จะปิดวันที่ ${due}`,
-        href: "/assessment",
+        href: "/assessment#self",
       })),
     });
 
@@ -1622,7 +1622,7 @@ export async function remindEveryonePending(
       targetLabel: cycle.nameEn,
       detail: `${pending.length} people, ${parsed.data.mode.toLowerCase()}`,
     });
-    revalidateContent("/announcements");
+    revalidateContent("/admin/announcement");
     return done(
       `Reminder sent to ${pending.length} ${pending.length === 1 ? "person" : "people"}.`,
       `ส่งการแจ้งเตือนถึงพนักงาน ${pending.length} คนแล้ว`,

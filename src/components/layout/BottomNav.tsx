@@ -50,7 +50,7 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   "/admin/audit": ScrollText,
   "/admin/problems": LifeBuoy,
   "/admin/users": UserCog,
-  "/announcements": Megaphone,
+  "/admin/announcement": Megaphone,
 };
 
 export function BottomNav() {
@@ -84,7 +84,7 @@ export function BottomNav() {
       case "/reward":
       case "/admin/reward":
         return tt("Reward", "รางวัล");
-      case "/announcements":
+      case "/admin/announcement":
         return tt("News", "ประกาศ");
       case "/badges":
       case "/admin/badges":

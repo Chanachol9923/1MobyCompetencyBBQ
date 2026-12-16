@@ -3,7 +3,7 @@ import { effectiveChannel } from "@/lib/delivery";
 import type { Audience, Channel, AnnouncementStatus } from "./types";
 
 /**
- * Presentation helpers shared by the feed, the reader and the admin composer.
+ * Presentation helpers shared by the bell and the admin composer.
  * Pure functions that take the active language, so they work in a client
  * component and in the server-rendered first paint without a context.
  */

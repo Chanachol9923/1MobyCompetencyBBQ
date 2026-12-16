@@ -46,7 +46,7 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
     db.course.findMany({
       where: { status: "PUBLISHED", level: { not: null }, competencyId: { not: null } },
       orderBy: [{ level: "asc" }, { titleEn: "asc" }],
-      select: { id: true, competencyId: true, level: true },
+      select: { id: true, slug: true, competencyId: true, level: true },
     }),
     db.courseAssignment.findMany({
       where: { employeeId: { in: ids } },
@@ -72,7 +72,7 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
 
   let added = 0;
   let removed = 0;
-  const notify: { employeeId: string; count: number }[] = [];
+  const notify: { employeeId: string; count: number; href: string }[] = [];
 
   for (const person of people) {
     const review = latestReview.get(person.id);
@@ -147,7 +147,12 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
     ]);
     added += create.length;
     removed += withdraw.length;
-    if (create.length) notify.push({ employeeId: person.id, count: create.length });
+    if (create.length) notify.push({
+      employeeId: person.id,
+      count: create.length,
+      // a single one is opened itself, several as the list they are in
+      href: create.length === 1 ? `/lms/${courseById.get(create[0]!.courseId)!.slug}` : "/lms#assigned",
+    });
   }
 
   // every assignment is also a goal in the plan, kept in step here
@@ -163,7 +168,7 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
         titleTh: "มีคอร์สที่ได้รับมอบหมายใหม่",
         bodyEn: `${n.count} course(s) from your assessment result, to close the gap to your position's expected level. Please finish within ${ASSIGNMENT_DUE_DAYS} days.`,
         bodyTh: `${n.count} คอร์สจากผลการประเมินของคุณ เพื่อปิดช่องว่างให้ถึงระดับที่ตำแหน่งของคุณคาดหวัง กรุณาเรียนให้จบภายใน ${ASSIGNMENT_DUE_DAYS} วัน`,
-        href: "/lms",
+        href: n.href,
       })),
     });
   }

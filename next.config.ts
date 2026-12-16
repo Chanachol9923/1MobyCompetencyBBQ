@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   redirects: async () => [
     { source: "/achievements", destination: "/badges", permanent: true },
     { source: "/admin/achievements", destination: "/admin/badges", permanent: true },
+    // announcements are read in the bell; old links and bookmarks land at home
+    { source: "/announcements/:path*", destination: "/", permanent: false },
   ],
   experimental: {
     // Keep pages the browser has just shown for a short while, so going back

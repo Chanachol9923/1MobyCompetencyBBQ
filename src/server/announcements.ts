@@ -17,11 +17,10 @@ import {
 import type {
   ActionResult,
   AdminAnnouncementRow,
-  AnnouncementCard,
-  AnnouncementFeed,
   AudienceOptions,
   Audience,
   NotificationFeed,
+  NotificationRow,
   NotificationRuleRow,
 } from "@/components/announcements/types";
 
@@ -158,167 +157,7 @@ const labelOf = (labels: Map<string, string>, row: Labelled) =>
     ? null
     : (labels.get(`${row.audience}:${row.audienceRef}`) ?? null);
 
-/* ----------------------------------------------------- employee feed (1) */
-
-const feedInput = z.object({
-  filter: z.enum(["all", "unread"]).default("all"),
-  q: z.string().trim().max(120).default(""),
-});
-
-export async function listMyAnnouncements(input: {
-  filter?: "all" | "unread";
-  q?: string;
-}): Promise<AnnouncementFeed> {
-  const viewer = await assertViewer();
-  await releaseDueAnnouncements();
-  const scope = await scopeFor(viewer);
-  const parsed = feedInput.safeParse(input ?? {});
-  const { filter, q } = parsed.success ? parsed.data : { filter: "all" as const, q: "" };
-
-  const base = visibleWhere(scope);
-  const search: Prisma.AnnouncementWhereInput = q
-    ? {
-        OR: [
-          { titleEn: { contains: q, mode: "insensitive" } },
-          { titleTh: { contains: q, mode: "insensitive" } },
-          { bodyEn: { contains: q, mode: "insensitive" } },
-          { bodyTh: { contains: q, mode: "insensitive" } },
-        ],
-      }
-    : {};
-  const unreadOnly: Prisma.AnnouncementWhereInput =
-    filter === "unread" && scope.employeeId
-      ? { reads: { none: { employeeId: scope.employeeId } } }
-      : {};
-
-  const [rows, totalCount, unreadCount] = await Promise.all([
-    db.announcement.findMany({
-      where: { AND: [base, search, unreadOnly] },
-      orderBy: [{ pinned: "desc" }, { publishedAt: "desc" }],
-      take: 100,
-      select: {
-        id: true,
-        titleEn: true,
-        titleTh: true,
-        bodyEn: true,
-        bodyTh: true,
-        audience: true,
-        audienceRef: true,
-        channel: true,
-        pinned: true,
-        publishedAt: true,
-        // one extra query for the whole page, not one per row
-        reads: {
-          where: { employeeId: scope.employeeId ?? "" },
-          select: { announcementId: true },
-        },
-      },
-    }),
-    db.announcement.count({ where: base }),
-    scope.employeeId
-      ? db.announcement.count({
-          where: { AND: [base, { reads: { none: { employeeId: scope.employeeId } } }] },
-        })
-      : 0,
-  ]);
-
-  const labels = await audienceLabels(rows);
-
-  return {
-    items: rows.map((row) => ({
-      id: row.id,
-      titleEn: row.titleEn,
-      titleTh: row.titleTh,
-      bodyEn: row.bodyEn,
-      bodyTh: row.bodyTh,
-      audience: row.audience,
-      audienceLabel: labelOf(labels, row),
-      channel: row.channel,
-      pinned: row.pinned,
-      publishedAt: row.publishedAt?.toISOString() ?? null,
-      read: scope.employeeId ? row.reads.length > 0 : true,
-    })),
-    unreadCount,
-    totalCount,
-  };
-}
-
-/** One announcement, but only if it was addressed to this viewer. */
-export async function getMyAnnouncement(id: string): Promise<AnnouncementCard | null> {
-  const viewer = await assertViewer();
-  const scope = await scopeFor(viewer);
-  if (typeof id !== "string" || !id) return null;
-
-  const row = await db.announcement.findFirst({
-    // the id comes from the URL, so it is checked against the audience filter
-    // rather than trusted
-    where: { AND: [{ id }, visibleWhere(scope)] },
-    select: {
-      id: true,
-      titleEn: true,
-      titleTh: true,
-      bodyEn: true,
-      bodyTh: true,
-      audience: true,
-      audienceRef: true,
-      channel: true,
-      pinned: true,
-      publishedAt: true,
-      reads: {
-        where: { employeeId: scope.employeeId ?? "" },
-        select: { announcementId: true },
-      },
-    },
-  });
-  if (!row) return null;
-
-  const labels = await audienceLabels([row]);
-  return {
-    id: row.id,
-    titleEn: row.titleEn,
-    titleTh: row.titleTh,
-    bodyEn: row.bodyEn,
-    bodyTh: row.bodyTh,
-    audience: row.audience,
-    audienceLabel: labelOf(labels, row),
-    channel: row.channel,
-    pinned: row.pinned,
-    publishedAt: row.publishedAt?.toISOString() ?? null,
-    read: scope.employeeId ? row.reads.length > 0 : true,
-  };
-}
-
-/** Records that this viewer opened an announcement. Idempotent. */
-export async function markAnnouncementRead(id: string): Promise<ActionResult> {
-  const viewer = await assertViewer();
-  const scope = await scopeFor(viewer);
-  if (typeof id !== "string" || !id) {
-    return { ok: false, errorEn: "Unknown announcement.", errorTh: "ไม่พบประกาศนี้" };
-  }
-  // an account with no staff record (HROD) can read the feed but has nowhere
-  // to hang a read receipt
-  if (!scope.employeeId) return { ok: true, data: null };
-
-  const visible = await db.announcement.findFirst({
-    where: { AND: [{ id }, visibleWhere(scope)] },
-    select: { id: true },
-  });
-  if (!visible) {
-    return { ok: false, errorEn: "Unknown announcement.", errorTh: "ไม่พบประกาศนี้" };
-  }
-
-  await db.announcementRead.upsert({
-    where: {
-      announcementId_employeeId: { announcementId: id, employeeId: scope.employeeId },
-    },
-    update: {},
-    create: { announcementId: id, employeeId: scope.employeeId },
-  });
-  revalidatePath("/announcements");
-  return { ok: true, data: null };
-}
-
-/* ------------------------------------------------------ notifications (3) */
+/* ------------------------------------------------------ notifications (1) */
 
 /**
  * A viewer's inbox: what was sent to their staff record and what was sent to
@@ -361,16 +200,93 @@ async function badgesIn(rows: { id: string; kind: string; titleEn: string; href:
   return found;
 }
 
-export async function listMyNotifications(): Promise<NotificationFeed> {
+/** An announcement's own id in the inbox, told apart from a notification's. */
+const ANNOUNCEMENT_ID = "announcement:";
+const announcementHref = (id: string) => `/announcements/${id}`;
+
+/**
+ * Announcements are read from their own table, not from the copy sent out when
+ * they were published: someone who joined later still gets them, an edit shows
+ * at once, and one taken back is gone. So the sent copies are left out here and
+ * only say when it arrived and whether it was opened.
+ */
+const notAnAnnouncement: Prisma.NotificationWhereInput = {
+  NOT: { kind: "ANNOUNCEMENT", href: { startsWith: announcementHref("") } },
+};
+
+async function myAnnouncements(viewer: Viewer): Promise<NotificationRow[]> {
+  const scope = await scopeFor(viewer);
+  const rows = await db.announcement.findMany({
+    where: visibleWhere(scope),
+    orderBy: { publishedAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      titleEn: true,
+      titleTh: true,
+      bodyEn: true,
+      bodyTh: true,
+      audience: true,
+      audienceRef: true,
+      channel: true,
+      pinned: true,
+      publishedAt: true,
+      reads: {
+        where: { employeeId: scope.employeeId ?? "" },
+        select: { announcementId: true },
+      },
+    },
+  });
+  if (!rows.length) return [];
+  const [labels, sent] = await Promise.all([
+    audienceLabels(rows),
+    db.notification.findMany({
+      where: {
+        ...myInbox(viewer),
+        kind: "ANNOUNCEMENT",
+        href: { in: rows.map((a) => announcementHref(a.id)) },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { href: true, readAt: true, createdAt: true },
+    }),
+  ]);
+  return rows.map((a) => {
+    const copies = sent.filter((n) => n.href === announcementHref(a.id));
+    const arrived = copies.at(-1)?.createdAt ?? a.publishedAt!;
+    return {
+      id: ANNOUNCEMENT_ID + a.id,
+      kind: "ANNOUNCEMENT",
+      channel: a.channel,
+      titleEn: a.titleEn,
+      titleTh: a.titleTh,
+      bodyEn: a.bodyEn,
+      bodyTh: a.bodyTh,
+      href: null,
+      badge: null,
+      certificate: false,
+      announcement: { audience: a.audience, audienceLabel: labelOf(labels, a), pinned: a.pinned },
+      // an account with no staff record has nowhere to keep a read receipt
+      read: !scope.employeeId || a.reads.length > 0 || copies.some((n) => n.readAt !== null),
+      createdAt: arrived.toISOString(),
+    };
+  });
+}
+
+/**
+ * The bell. The look taken every minute brings the latest 30; opening the list
+ * asks for `all`, so its categories can be filtered in the browser at once.
+ */
+export async function listMyNotifications({ all = false } = {}): Promise<NotificationFeed> {
   const viewer = await assertViewer();
   await releaseDueAnnouncements();
-  const mine = myInbox(viewer);
+  const mine: Prisma.NotificationWhereInput = { AND: [myInbox(viewer), notAnAnnouncement] };
+  const take = all ? 300 : 30;
 
-  const [rows, unreadCount] = await Promise.all([
+  const [rows, unreadRows, announcements] = await Promise.all([
     db.notification.findMany({
       where: mine,
       orderBy: { createdAt: "desc" },
-      take: 30,
+      take,
       select: {
         id: true,
         kind: true,
@@ -384,33 +300,59 @@ export async function listMyNotifications(): Promise<NotificationFeed> {
         createdAt: true,
       },
     }),
-    db.notification.count({ where: { ...mine, readAt: null } }),
+    db.notification.groupBy({
+      by: ["kind"],
+      where: { AND: [mine, { readAt: null }] },
+      _count: { _all: true },
+    }),
+    myAnnouncements(viewer),
   ]);
   const badges = await badgesIn(rows);
 
-  return {
-    items: rows.map((n) => ({
-      id: n.id,
-      kind: n.kind,
-      channel: n.channel,
-      titleEn: n.titleEn,
-      titleTh: n.titleTh,
-      bodyEn: n.bodyEn,
-      bodyTh: n.bodyTh,
-      href: n.href,
-      badge: badges.get(n.id) ?? null,
-      certificate: CERTIFICATE_TITLES.some((t) => n.titleEn.startsWith(t)),
-      read: n.readAt !== null,
-      createdAt: n.createdAt.toISOString(),
-    })),
-    unreadCount,
-  };
+  const unread: NotificationFeed["unread"] = {};
+  for (const g of unreadRows) unread[g.kind] = g._count._all;
+  const unreadNews = announcements.filter((a) => !a.read).length;
+  if (unreadNews) unread.ANNOUNCEMENT = (unread.ANNOUNCEMENT ?? 0) + unreadNews;
+
+  const items: NotificationRow[] = rows.map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    channel: n.channel,
+    titleEn: n.titleEn,
+    titleTh: n.titleTh,
+    bodyEn: n.bodyEn,
+    bodyTh: n.bodyTh,
+    href: n.href,
+    badge: badges.get(n.id) ?? null,
+    certificate: CERTIFICATE_TITLES.some((t) => n.titleEn.startsWith(t)),
+    announcement: null,
+    read: n.readAt !== null,
+    createdAt: n.createdAt.toISOString(),
+  }));
+  const merged = [...items, ...announcements].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { items: all ? merged : merged.slice(0, take), unread };
 }
+
+const UNKNOWN: ActionResult = {
+  ok: false,
+  errorEn: "Unknown notification.",
+  errorTh: "ไม่พบการแจ้งเตือนนี้",
+};
 
 export async function markNotificationRead(id: string): Promise<ActionResult> {
   const viewer = await assertViewer();
-  if (typeof id !== "string" || !id) {
-    return { ok: false, errorEn: "Unknown notification.", errorTh: "ไม่พบการแจ้งเตือนนี้" };
+  if (typeof id !== "string" || !id) return UNKNOWN;
+  if (id.startsWith(ANNOUNCEMENT_ID)) {
+    const announcementId = id.slice(ANNOUNCEMENT_ID.length);
+    const scope = await scopeFor(viewer);
+    // the id comes from the browser, so it is checked against the audience
+    const visible = await db.announcement.findFirst({
+      where: { AND: [{ id: announcementId }, visibleWhere(scope)] },
+      select: { id: true },
+    });
+    if (!visible) return UNKNOWN;
+    await receipt(viewer, scope.employeeId, [announcementId]);
+    return { ok: true, data: null };
   }
   // scoped to the viewer's inbox, so an id belonging to someone else updates nothing
   const res = await db.notification.updateMany({
@@ -421,8 +363,25 @@ export async function markNotificationRead(id: string): Promise<ActionResult> {
   return { ok: true, data: null };
 }
 
+/** Records that this viewer has read these announcements. Idempotent. */
+async function receipt(viewer: Viewer, employeeId: string | null, ids: string[]) {
+  if (!employeeId || !ids.length) return;
+  await db.announcementRead.createMany({
+    data: ids.map((announcementId) => ({ announcementId, employeeId })),
+    skipDuplicates: true,
+  });
+  await db.notification.updateMany({
+    where: { ...myInbox(viewer), readAt: null, href: { in: ids.map(announcementHref) } },
+    data: { readAt: new Date() },
+  });
+  revalidatePath("/admin/announcement");
+}
+
 export async function markAllNotificationsRead(): Promise<ActionResult> {
   const viewer = await assertViewer();
+  const unreadNews = (await myAnnouncements(viewer)).filter((a) => !a.read);
+  const scope = await scopeFor(viewer);
+  await receipt(viewer, scope.employeeId, unreadNews.map((a) => a.id.slice(ANNOUNCEMENT_ID.length)));
   // one statement for the whole inbox
   await db.notification.updateMany({
     where: { ...myInbox(viewer), readAt: null },
@@ -533,9 +492,8 @@ async function fanOut(a: Publishable): Promise<number> {
       titleTh: a.titleTh,
       bodyEn: excerpt(a.bodyEn),
       bodyTh: excerpt(a.bodyTh),
-      // notifications deep-link to the announcement, which is why the reader
-      // needs a linkable route
-      href: `/announcements/${a.id}`,
+      // which announcement this is the copy of; the inbox joins them by it
+      href: announcementHref(a.id),
     })),
   });
   return ids.length;
@@ -543,7 +501,7 @@ async function fanOut(a: Publishable): Promise<number> {
 
 /**
  * Scheduled announcements go out on their own. There is no background job:
- * whenever someone opens the feed, the bell or the manage screen, anything
+ * whenever someone's bell looks for news or the manage screen opens, anything
  * whose publish time has passed is published and its notifications sent. The
  * status flip is conditional, so two requests arriving together cannot both
  * win and notify everyone twice.
@@ -582,7 +540,7 @@ async function releaseDueAnnouncements(): Promise<void> {
 }
 
 function revalidateAnnouncements() {
-  revalidatePath("/announcements");
+  revalidatePath("/admin/announcement");
   // the bell lives in the shell
   revalidatePath("/", "layout");
 }
@@ -851,7 +809,7 @@ export async function publishAnnouncementNow(
   return { ok: true, data: { notified } };
 }
 
-/** Takes it back off the feed. Notifications already delivered stay put. */
+/** Takes it back: it is gone from everyone's notifications. */
 export async function unpublishAnnouncement(id: string): Promise<ActionResult> {
   const viewer = await assertPermission(PERMISSIONS.SEND_ANNOUNCEMENTS);
   if (typeof id !== "string" || !id) {
@@ -918,8 +876,8 @@ export async function deleteAnnouncement(id: string): Promise<ActionResult> {
   });
   if (!row) return invalid("Unknown announcement.", "ไม่พบประกาศนี้");
 
-  // reads cascade with the announcement; delivered notifications do not, they
-  // are a record of something that really was sent
+  // reads cascade with the announcement; the sent copies stay as a record, but
+  // the inbox shows an announcement only while it exists
   await db.announcement.delete({ where: { id } });
   await recordActivity({
     viewer,
