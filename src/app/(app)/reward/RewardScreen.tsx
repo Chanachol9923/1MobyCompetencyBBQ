@@ -105,8 +105,8 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
         </p>
         <p className="mt-2 text-xs text-white/75">
           {tt(
-            "Earn points by finishing courses, assessments and your development plan, then spend them below.",
-            "สะสมคะแนนจากการเรียนจบหลักสูตร การทำแบบประเมิน และแผนพัฒนา แล้วนำมาแลกของรางวัลด้านล่าง",
+            "Earn points in the ways listed on this page, then spend them on the rewards below.",
+            "สะสมคะแนนตามวิธีที่แสดงในหน้านี้ แล้วนำมาแลกของรางวัลด้านล่าง",
           )}
         </p>
       </div>

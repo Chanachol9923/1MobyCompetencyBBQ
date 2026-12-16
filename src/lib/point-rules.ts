@@ -34,5 +34,13 @@ export type PointRules = Record<PointRuleKey, number>;
 
 export const POINT_RULE_KEYS = Object.keys(DEFAULT_POINT_RULES) as PointRuleKey[];
 
+/**
+ * What can be switched off: every rule, and the points that badges hold. The
+ * self assessment pays through a badge of its own, so it has its own switch.
+ */
+export const POINT_SWITCHES = [...POINT_RULE_KEYS, "badge", "selfAssessment"] as const;
+export type PointSwitch = (typeof POINT_SWITCHES)[number];
+export type PointSwitches = Record<PointSwitch, boolean>;
+
 /** The most one rule may pay; the table has the same limit. */
 export const MAX_RULE_POINTS = 1000;

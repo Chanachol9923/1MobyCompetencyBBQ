@@ -715,6 +715,8 @@ model LearningPath {
   projectDeliverableEn String?
   projectDeliverableTh String?
   projectPoints        Int     @default(150)
+  /// switched off, the project pays nothing and keeps its amount
+  projectPointsOn      Boolean @default(true)
 
   steps        LearningPathStep[]
   certificates Certificate[]
@@ -840,6 +842,8 @@ model PointLedger {
 model PointRule {
   key       String   @id
   points    Int
+  /// switched off, it pays nothing and keeps its amount
+  active    Boolean  @default(true)
   updatedAt DateTime @default(now()) @updatedAt
 }
 

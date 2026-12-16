@@ -5,7 +5,7 @@ import type { BadgeCard, BadgeSourceValue, LiveCounters } from "@/app/(app)/badg
 import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone, type StreakState } from "@/lib/streak";
 import { getActiveCycle } from "@/server/competency";
 import { getFedDays } from "@/server/streaks";
-import { getPointRules } from "@/server/point-rules";
+import { getBadgePay, getPointRules } from "@/server/point-rules";
 import type { PointRules } from "@/lib/point-rules";
 
 /**
@@ -157,7 +157,7 @@ export async function settleBadges(employeeId: string): Promise<{
   track: Milestone[];
   awarded: AwardedBadge[];
 }> {
-  const cycle = await getActiveCycle();
+  const [cycle, pay] = await Promise.all([getActiveCycle(), getBadgePay()]);
   const [badges, held, counts, pathsAvailable] = await Promise.all([
     db.badge.findMany({
       where: { active: true },
@@ -195,7 +195,7 @@ export async function settleBadges(employeeId: string): Promise<{
     let mine = holdsNow(b, rows, cycle);
     let times = rows.length;
     if (!mine && current !== null && b.target !== null && current >= b.target && (cycle || !b.perCycle)) {
-      const given = await awardBadge(employeeId, b, b.perCycle ? cycle!.key : "");
+      const given = await awardBadge(employeeId, { ...b, points: pay(b) }, b.perCycle ? cycle!.key : "");
       if (given) awarded.push(given);
       mine = { cycleKey: b.perCycle ? cycle!.key : "", earnedAt: new Date() };
       times += 1;
@@ -208,7 +208,8 @@ export async function settleBadges(employeeId: string): Promise<{
       requirementEn: b.requirementEn,
       requirementTh: b.requirementTh,
       tone: b.tone,
-      points: b.points,
+      // what it pays today, which is what this person would get
+      points: pay(b),
       source,
       target: b.target,
       perCycle: b.perCycle,

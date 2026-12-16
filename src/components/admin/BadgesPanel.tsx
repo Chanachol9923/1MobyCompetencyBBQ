@@ -122,9 +122,12 @@ const NO_DEPARTMENT = "-";
  */
 export function BadgesPanel({
   data,
+  paying,
   onResult: setResult,
 }: {
   data: BadgeAdminData;
+  /** whether badges pay their points at the moment */
+  paying: { badge: boolean; selfAssessment: boolean };
   onResult: (r: ActionResult | null) => void;
 }) {
   const { t, tt, lang } = useT();
@@ -351,7 +354,16 @@ export function BadgesPanel({
                     <p className="text-[10px] uppercase tracking-wide text-muted">
                       {t("label.points")}
                     </p>
-                    <p className="text-sm font-bold text-brand">+ {b.points}</p>
+                    {(b.source === "assessments" ? paying.selfAssessment : paying.badge) ? (
+                      <p className="text-sm font-bold text-brand">+ {b.points}</p>
+                    ) : (
+                      <p
+                        className="text-sm font-bold text-muted line-through"
+                        title={tt("Switched off under How to earn points", "ปิดไว้ในแท็บแก้ไขวิธีได้คะแนน")}
+                      >
+                        + {b.points}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"

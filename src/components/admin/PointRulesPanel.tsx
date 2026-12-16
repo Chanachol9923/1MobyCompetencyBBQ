@@ -6,26 +6,47 @@ import { Button, Card, CardHeader } from "@/components/ui";
 import { EarnPoints, type EarnPointsData } from "@/components/reward/EarnPoints";
 import type { ActionResult } from "@/components/admin/admin-types";
 import { savePointRules } from "@/server/admin-content";
-import { MAX_RULE_POINTS, POINT_RULE_KEYS, type PointRuleKey, type PointRules } from "@/lib/point-rules";
+import { Toggle } from "@/components/admin/shared";
+import {
+  MAX_RULE_POINTS,
+  POINT_RULE_KEYS,
+  POINT_SWITCHES,
+  type PointRuleKey,
+  type PointRules,
+  type PointSwitches,
+} from "@/lib/point-rules";
+import { undoable } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type PointRulesData = {
+  /** the amounts as set, whether or not they are switched on */
   rules: PointRules;
-  paths: { id: string; titleEn: string; titleTh: string | null; points: number }[];
+  on: PointSwitches;
+  paths: { id: string; titleEn: string; titleTh: string | null; points: number; on: boolean }[];
   badges: EarnPointsData["badges"];
 };
 
 /** What the administrator typed and has not saved; kept by the screen so that
- *  changing tabs does not lose it. Empty text is a field being retyped. */
+ *  changing tabs does not lose it. Empty text is a field being retyped; a switch
+ *  is kept under `on:<key>`. */
 export type PointDraft = Record<string, string>;
 
 const pathKey = (id: string) => `path:${id}`;
+const onKey = (key: string) => `on:${key}`;
+const flag = (on: boolean) => (on ? "1" : "0");
 
-function savedOf(data: PointRulesData): Record<string, number> {
+/** Everything on the screen as the text it is compared with. */
+function savedOf(data: PointRulesData): Record<string, string> {
   return {
-    ...data.rules,
-    ...Object.fromEntries(data.paths.map((p) => [pathKey(p.id), p.points])),
+    ...Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, String(data.rules[k])])),
+    ...Object.fromEntries(POINT_SWITCHES.map((k) => [onKey(k), flag(data.on[k])])),
+    ...Object.fromEntries(
+      data.paths.flatMap((p) => [
+        [pathKey(p.id), String(p.points)],
+        [onKey(pathKey(p.id)), flag(p.on)],
+      ]),
+    ),
   };
 }
 
@@ -49,12 +70,15 @@ export function PointRulesPanel({
   const [error, setError] = useState<string | null>(null);
 
   const saved = savedOf(data);
-  const text = (key: string) => draft[key] ?? String(saved[key]);
+  const text = (key: string) => draft[key] ?? saved[key]!;
   const valid = (key: string) => /^\d+$/.test(text(key)) && Number(text(key)) <= MAX_RULE_POINTS;
   // a field being retyped previews as what is saved
-  const amount = (key: string) => (valid(key) ? Number(text(key)) : saved[key]!);
-  const changed = Object.keys(saved).filter((k) => text(k) !== String(saved[k]));
-  const broken = changed.some((k) => !valid(k));
+  const amount = (key: string) => (valid(key) ? Number(text(key)) : Number(saved[key]));
+  const isOn = (key: string) => text(onKey(key)) === "1";
+  /** what it would pay once saved */
+  const pays = (key: string) => (isOn(key) ? amount(key) : 0);
+  const changed = Object.keys(saved).filter((k) => text(k) !== saved[k]);
+  const broken = changed.some((k) => !k.startsWith("on:") && !valid(k));
 
   const set = (key: string, value: string) => {
     setError(null);
@@ -63,10 +87,20 @@ export function PointRulesPanel({
 
   const save = () =>
     startTransition(async () => {
-      const res = await savePointRules({
-        rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, amount(k)])) as PointRules,
-        paths: data.paths.map((p) => ({ id: p.id, points: amount(pathKey(p.id)) })),
-      });
+      const was = { rules: data.rules, on: data.on, paths: data.paths.map(({ id, points, on }) => ({ id, points, on })) };
+      const res = await undoable(
+        () =>
+          savePointRules({
+            rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, amount(k)])) as PointRules,
+            on: Object.fromEntries(POINT_SWITCHES.map((k) => [k, isOn(k)])) as PointSwitches,
+            paths: data.paths.map((p) => ({
+              id: p.id,
+              points: amount(pathKey(p.id)),
+              on: isOn(pathKey(p.id)),
+            })),
+          }),
+        () => savePointRules(was),
+      )();
       if (res.ok) {
         onDraft({});
         onResult(res);
@@ -75,31 +109,62 @@ export function PointRulesPanel({
       }
     });
 
-  const pathAmounts = data.paths.map((p) => amount(pathKey(p.id)));
+  const pathAmounts = data.paths.map((p) => pays(pathKey(p.id))).filter((n) => n > 0);
   const preview: EarnPointsData = {
-    rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, amount(k)])) as PointRules,
-    badges: data.badges,
-    paths: { min: Math.min(...pathAmounts, Infinity) || 0, max: Math.max(...pathAmounts, 0) },
+    rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, pays(k)])) as PointRules,
+    badges: {
+      ...(isOn("badge") ? data.badges : { min: 0, max: 0 }),
+      selfAssessment: isOn("selfAssessment") ? data.badges.selfAssessment : 0,
+    },
+    paths: pathAmounts.length
+      ? { min: Math.min(...pathAmounts), max: Math.max(...pathAmounts) }
+      : { min: 0, max: 0 },
   };
+
+  const toggle = (key: string, label: string) => (
+    <Toggle
+      checked={isOn(key)}
+      disabled={busy}
+      label={tt(`Pay points: ${label}`, `ให้คะแนน: ${label}`)}
+      onChange={(next) => set(onKey(key), flag(next))}
+    />
+  );
+  /** for points that are set elsewhere: only the switch, and what they come to */
+  const switchOnly = (key: string, label: string, sum: string) => (
+    <li key={key} className="flex items-center gap-3 py-2.5 max-lg:min-h-16">
+      {toggle(key, label)}
+      <span className={cn("min-w-0 flex-1 text-sm transition-colors", isOn(key) ? "text-ink" : "text-muted")}>{label}</span>
+      <span className={cn("shrink-0 text-sm font-medium tabular-nums", isOn(key) ? "text-ink" : "text-muted line-through")}>
+        {sum}
+      </span>
+    </li>
+  );
 
   const field = (key: string, label: string) => {
     const value = amount(key);
     const bad = !valid(key);
+    const on = isOn(key);
     return (
       <li key={key} className="flex items-center gap-3 py-2.5">
-        <label htmlFor={`points-${key}`} className="min-w-0 flex-1 text-sm text-ink">
+        {toggle(key, label)}
+        <label
+          htmlFor={`points-${key}`}
+          className={cn("min-w-0 flex-1 text-sm transition-colors", on ? "text-ink" : "text-muted")}
+        >
           {label}
         </label>
         <div
           className={cn(
-            "flex shrink-0 items-center overflow-hidden rounded-lg border bg-white transition-colors",
+            "flex shrink-0 items-center overflow-hidden rounded-lg border bg-white transition",
+            // the amount is kept for when it is switched on again
+            !on && "opacity-45",
             bad ? "border-coral" : draft[key] !== undefined && changed.includes(key) ? "border-brand" : "border-line",
           )}
         >
           <button
             type="button"
             aria-label={tt(`Less for: ${label}`, `ลดคะแนน: ${label}`)}
-            disabled={busy || value <= 0}
+            disabled={busy || !on || value <= 0}
             onClick={() => set(key, String(value - 1))}
             className="grid size-9 place-items-center text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-35 max-lg:size-11"
           >
@@ -109,7 +174,7 @@ export function PointRulesPanel({
             id={`points-${key}`}
             inputMode="numeric"
             value={text(key)}
-            disabled={busy}
+            disabled={busy || !on}
             aria-invalid={bad}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => set(key, e.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -118,7 +183,7 @@ export function PointRulesPanel({
           <button
             type="button"
             aria-label={tt(`More for: ${label}`, `เพิ่มคะแนน: ${label}`)}
-            disabled={busy || value >= MAX_RULE_POINTS}
+            disabled={busy || !on || value >= MAX_RULE_POINTS}
             onClick={() => set(key, String(value + 1))}
             className="grid size-9 place-items-center text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-35 max-lg:size-11"
           >
@@ -149,10 +214,10 @@ export function PointRulesPanel({
   return (
     <Card className="mt-5">
       <CardHeader
-        title={tt("How to earn points", "วิธีได้คะแนน")}
+        title={tt("Edit How to earn points", "แก้ไขวิธีได้คะแนน")}
         subtitle={tt(
-          "A change counts from the next award. Points people already have stay as they are. Set 0 to pay nothing.",
-          "ค่าใหม่มีผลกับคะแนนที่ได้หลังจากบันทึก คะแนนที่พนักงานมีอยู่แล้วไม่เปลี่ยน ใส่ 0 หากไม่ต้องการให้คะแนน",
+          "Switch each one on or off and set what it pays. Employees see only what is on. Points people already have stay as they are.",
+          "เปิดปิดและกำหนดคะแนนของแต่ละอย่างได้ พนักงานจะเห็นเฉพาะที่เปิดไว้ คะแนนที่มีอยู่แล้วไม่เปลี่ยน",
         )}
       />
       <div className="grid gap-x-12 gap-y-6 px-5 pb-5 lg:grid-cols-2">
@@ -174,10 +239,18 @@ export function PointRulesPanel({
         ) : null}
         <section>
           <h4 className={heading}>{tt("Badges", "เหรียญตรา")}</h4>
+          <ul className="mt-1 divide-y divide-line/70">
+            {switchOnly("selfAssessment", tt("Submit a self assessment", "ส่งแบบประเมินตนเอง"), String(data.badges.selfAssessment))}
+            {switchOnly(
+              "badge",
+              tt("Receive a badge", "ได้รับเหรียญตรา"),
+              data.badges.min < data.badges.max ? `${data.badges.min}–${data.badges.max}` : String(data.badges.max),
+            )}
+          </ul>
           <p className="mt-2.5 text-sm text-muted">
             {tt(
-              "Each badge has its own points, the self assessment one included. They are set where the badge is.",
-              "แต่ละเหรียญมีคะแนนของตัวเอง รวมถึงเหรียญจากการส่งแบบประเมินตนเอง ปรับได้ที่แท็บเหรียญตรา",
+              "Each badge has its own points, set where the badge is. Switched off, badges are still given, without points.",
+              "แต่ละเหรียญมีคะแนนของตัวเอง ปรับได้ที่แท็บเหรียญตรา เมื่อปิดไว้ พนักงานยังได้เหรียญ แต่ไม่ได้คะแนน",
             )}
           </p>
           <button

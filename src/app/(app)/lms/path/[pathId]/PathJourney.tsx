@@ -356,10 +356,15 @@ export function PathJourney({ path }: { path: PathView }) {
       </ol>
 
       <p className="mt-6 text-xs text-muted">
-        {tt(
-          `Completing the project awards ${path.projectPoints} points and a path certificate.`,
-          `เมื่อส่งโปรเจกต์สำเร็จ จะได้รับ ${path.projectPoints} คะแนน พร้อมใบรับรองเส้นทางการเรียนรู้`,
-        )}
+        {path.projectPoints > 0
+          ? tt(
+              `Completing the project awards ${path.projectPoints} points and a path certificate.`,
+              `เมื่อส่งโปรเจกต์สำเร็จ จะได้รับ ${path.projectPoints} คะแนน พร้อมใบรับรองเส้นทางการเรียนรู้`,
+            )
+          : tt(
+              "Completing the project earns a path certificate.",
+              "เมื่อส่งโปรเจกต์สำเร็จ จะได้รับใบรับรองเส้นทางการเรียนรู้",
+            )}
       </p>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   Flame,
   Flag,
   Lightbulb,
+  Milestone,
   Target,
   UserCheck,
 } from "lucide-react";
@@ -34,6 +35,8 @@ const range = ({ min, max }: PointRange) => (min < max ? `${min}–${max}` : Str
 export function EarnPoints({ data }: { data: EarnPointsData }) {
   const { tt } = useT();
   const { rules, badges, paths } = data;
+  const lumps = [rules.streak3, rules.streak14, rules.streak60, rules.streak180, rules.streakLong].filter((p) => p > 0);
+  const milestones = lumps.length ? { min: Math.min(...lumps), max: Math.max(...lumps) } : { min: 0, max: 0 };
   const rows = [
     { icon: BookOpen, points: String(rules.chapter), label: tt("Finish a course chapter", "เรียนจบ 1 บทในคอร์ส") },
     { icon: ClipboardList, points: String(rules.preTest), label: tt("Take a pre-test", "ทำแบบทดสอบก่อนเรียน") },
@@ -41,7 +44,8 @@ export function EarnPoints({ data }: { data: EarnPointsData }) {
     { icon: FileText, points: String(rules.document), label: tt("Read a document to the end", "อ่านเอกสารจนจบ") },
     { icon: Flag, points: range(paths), label: tt("Finish a training journey with its project", "ส่งโปรเจกต์จบเส้นทางการเรียนรู้") },
     { icon: Target, points: String(rules.idpGoal), label: tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ") },
-    { icon: Flame, points: String(rules.streakDay), label: tt("Feed the fire each day, and more at every milestone", "เติมไฟทุกวัน และรับก้อนใหญ่เมื่อถึงหมุดหมาย") },
+    { icon: Flame, points: String(rules.streakDay), label: tt("Feed the fire each day", "เติมไฟในแต่ละวัน") },
+    { icon: Milestone, points: range(milestones), label: tt("Keep the fire going to a milestone", "เติมไฟต่อเนื่องจนถึงหมุดหมาย") },
     { icon: UserCheck, points: String(badges.selfAssessment), label: tt("Submit your self assessment, every cycle", "ส่งแบบประเมินตนเอง ได้ทุกรอบ") },
     { icon: Award, points: range(badges), label: tt("Receive a badge, depending on the badge", "ได้รับเหรียญตรา ตามแต่ละเหรียญ") },
   ].filter((r) => r.points !== "0");
@@ -52,6 +56,11 @@ export function EarnPoints({ data }: { data: EarnPointsData }) {
         <Lightbulb size={18} className="shrink-0 text-amber" />
         {tt("How to earn points", "วิธีสะสมคะแนน")}
       </p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">
+          {tt("Nothing pays points at the moment.", "ช่วงนี้ยังไม่มีกิจกรรมที่ให้คะแนน")}
+        </p>
+      ) : null}
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map(({ icon: Icon, points, label }) => (
           <div key={label} className="flex items-center gap-3 rounded-lg border border-line/70 bg-white px-4 py-3">

@@ -70,8 +70,15 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
-import { getBadgePoints, getPointRules } from "@/server/point-rules";
-import { MAX_RULE_POINTS, POINT_RULE_KEYS, type PointRuleKey } from "@/lib/point-rules";
+import { getBadgePay, getBadgePoints, getPointSettings } from "@/server/point-rules";
+import {
+  MAX_RULE_POINTS,
+  POINT_RULE_KEYS,
+  POINT_SWITCHES,
+  type PointRuleKey,
+  type PointRules,
+  type PointSwitch,
+} from "@/lib/point-rules";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
@@ -201,12 +208,12 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
       where: { status: { not: "CANCELLED" } },
       _sum: { points: true },
     }),
-    getPointRules(),
+    getPointSettings(),
     getBadgePoints(),
     db.learningPath.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { titleEn: "asc" },
-      select: { id: true, titleEn: true, titleTh: true, projectPoints: true },
+      select: { id: true, titleEn: true, titleTh: true, projectPoints: true, projectPointsOn: true },
     }),
   ]);
 
@@ -241,9 +248,14 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
 
   return {
     earning: {
-      rules,
+      rules: rules.amounts,
+      on: rules.on,
       badges,
-      paths: paths.map(({ projectPoints, ...p }) => ({ ...p, points: projectPoints })),
+      paths: paths.map(({ projectPoints, projectPointsOn, ...p }) => ({
+        ...p,
+        points: projectPoints,
+        on: projectPointsOn,
+      })),
     },
     rewards: rows,
     queue: queueRows,
@@ -263,11 +275,20 @@ const pointRulesSchema = z.object({
   rules: z.object(
     Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, rulePoints])) as Record<PointRuleKey, typeof rulePoints>,
   ),
-  paths: z.array(z.object({ id: idSchema, points: rulePoints })).max(200),
+  on: z.object(
+    Object.fromEntries(POINT_SWITCHES.map((k) => [k, z.boolean()])) as Record<PointSwitch, z.ZodBoolean>,
+  ),
+  paths: z.array(z.object({ id: idSchema, points: rulePoints, on: z.boolean() })).max(200),
 });
 
+/** One change for the activity log: "chapter 10 → 12, off". */
+const told = (name: string, from: number, to: number, wasOn: boolean, isOn: boolean) =>
+  [from === to ? name : `${name} ${from} → ${to}`, wasOn === isOn ? null : isOn ? "on" : "off"]
+    .filter(Boolean)
+    .join(" ");
+
 /**
- * Sets what things pay. It counts from the next award on: the ledger is
+ * Sets what things pay and which of them pay at all. It counts from the next award on: the ledger is
  * append-only, so what people already earned keeps the amount it was paid at.
  */
 export async function savePointRules(input: z.input<typeof pointRulesSchema>): Promise<ActionResult> {
@@ -279,18 +300,21 @@ export async function savePointRules(input: z.input<typeof pointRulesSchema>): P
         `คะแนนทุกช่องต้องเป็นจำนวนเต็ม 0 ถึง ${MAX_RULE_POINTS}`,
       );
     }
-    const { rules, paths } = parsed.data;
+    const { rules, on, paths } = parsed.data;
     const [before, oldPaths] = await Promise.all([
-      getPointRules(),
+      getPointSettings(),
       db.learningPath.findMany({
         where: { id: { in: paths.map((p) => p.id) } },
-        select: { id: true, titleEn: true, projectPoints: true },
+        select: { id: true, titleEn: true, projectPoints: true, projectPointsOn: true },
       }),
     ]);
-    const changedRules = POINT_RULE_KEYS.filter((k) => rules[k] !== before[k]);
+    const amountOf = (from: PointRules, key: PointSwitch) => (from as Partial<Record<PointSwitch, number>>)[key] ?? 0;
+    const changedRules = POINT_SWITCHES.filter(
+      (k) => amountOf(rules, k) !== amountOf(before.amounts, k) || on[k] !== before.on[k],
+    );
     const changedPaths = oldPaths.flatMap((p) => {
-      const points = paths.find((x) => x.id === p.id)!.points;
-      return points === p.projectPoints ? [] : [{ ...p, points }];
+      const next = paths.find((x) => x.id === p.id)!;
+      return next.points === p.projectPoints && next.on === p.projectPointsOn ? [] : [{ ...p, next }];
     });
     if (!changedRules.length && !changedPaths.length) {
       return fail("Nothing to change.", "ไม่มีการเปลี่ยนแปลง");
@@ -300,12 +324,12 @@ export async function savePointRules(input: z.input<typeof pointRulesSchema>): P
       ...changedRules.map((key) =>
         db.pointRule.upsert({
           where: { key },
-          create: { key, points: rules[key] },
-          update: { points: rules[key] },
+          create: { key, points: amountOf(rules, key), active: on[key] },
+          update: { points: amountOf(rules, key), active: on[key] },
         }),
       ),
       ...changedPaths.map((p) =>
-        db.learningPath.update({ where: { id: p.id }, data: { projectPoints: p.points } }),
+        db.learningPath.update({ where: { id: p.id }, data: { projectPoints: p.next.points, projectPointsOn: p.next.on } }),
       ),
     ]);
     await recordActivity({
@@ -314,15 +338,19 @@ export async function savePointRules(input: z.input<typeof pointRulesSchema>): P
       targetType: "PointRule",
       targetLabel: "How to earn points",
       detail: [
-        ...changedRules.map((k) => `${k} ${before[k]} → ${rules[k]}`),
-        ...changedPaths.map((p) => `${p.titleEn} ${p.projectPoints} → ${p.points}`),
+        ...changedRules.map((k) =>
+          told(k, amountOf(before.amounts, k), amountOf(rules, k), before.on[k], on[k]),
+        ),
+        ...changedPaths.map((p) =>
+          told(p.titleEn, p.projectPoints, p.next.points, p.projectPointsOn, p.next.on),
+        ),
       ].join(", "),
     });
     // the amounts stand on many pages: the course, documents, badges, rewards
     revalidatePath("/", "layout");
     return done(
-      "Saved. The new amounts count from the next award.",
-      "บันทึกแล้ว คะแนนใหม่มีผลกับการได้คะแนนครั้งต่อไป",
+      "Saved. Employees see it right away, and it counts from the next award.",
+      "บันทึกแล้ว พนักงานเห็นตามนี้ทันที และมีผลกับการได้คะแนนครั้งต่อไป",
     );
   });
 }
@@ -1034,10 +1062,10 @@ export async function grantBadge(
     }
     const { badgeId, employeeId } = parsed.data;
 
-    const [badge, employee, rows, cycle] = await Promise.all([
+    const [found, employee, rows, cycle, pay] = await Promise.all([
       db.badge.findUnique({
         where: { id: badgeId },
-        select: { id: true, key: true, nameEn: true, nameTh: true, tone: true, points: true, perCycle: true },
+        select: { id: true, key: true, nameEn: true, nameTh: true, tone: true, points: true, source: true, perCycle: true },
       }),
       db.employee.findUnique({
         where: { id: employeeId },
@@ -1048,7 +1076,10 @@ export async function grantBadge(
         select: { cycleKey: true, earnedAt: true },
       }),
       getActiveCycle(),
+      getBadgePay(),
     ]);
+    // what it pays today: nothing while badge points are switched off
+    const badge = found && { ...found, points: pay(found) };
     if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
     if (!employee) return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
     if (badge.perCycle && !cycle) {

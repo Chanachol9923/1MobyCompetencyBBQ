@@ -16,7 +16,7 @@ import {
   type ReviewItem,
   type TestKind,
 } from "@/server/course-test";
-import { getPointRules } from "@/server/point-rules";
+import { getPointRules, projectPay } from "@/server/point-rules";
 import {
   PASS_MARK,
   POINT_REASON,
@@ -631,6 +631,7 @@ export async function submitPathProjectAction(
       status: true,
       projectTitleEn: true,
       projectPoints: true,
+      projectPointsOn: true,
       steps: {
         select: {
           courseId: true,
@@ -690,7 +691,7 @@ export async function submitPathProjectAction(
 
   const pointsAwarded = await awardOnce({
     employeeId,
-    delta: path.projectPoints,
+    delta: projectPay(path),
     reason: POINT_REASON.path,
     refType: POINT_REF.path,
     refId: path.id,

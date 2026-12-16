@@ -131,7 +131,9 @@ export function StreakCard({ streak, track, className }: { streak: StreakState; 
             <p className="text-balance text-xl font-bold leading-snug text-ink">
               {when}
               <span className={icy ? "text-[#2b8fd9]" : "text-[#e84a00]"}>
-                {nextName
+                {nextName && !nextPoints
+                  ? tt(`the ${nextName} badge`, `เหรียญ${nextName}`)
+                  : nextName
                   ? tt(`the ${nextName} badge and +${nextPoints} points`, `เหรียญ${nextName} และ +${nextPoints} คะแนน`)
                   : tt(`+${nextPoints} points`, `+${nextPoints} คะแนน`)}
               </span>

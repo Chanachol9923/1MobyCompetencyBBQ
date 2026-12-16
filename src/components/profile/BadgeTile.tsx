@@ -29,9 +29,11 @@ export function BadgeTile({ badge }: { badge: EarnedBadge }) {
       <p className="mt-3 text-sm font-bold text-ink">
         {pick(lang, badge.nameEn, badge.nameTh)}
       </p>
-      <p className="text-xs font-light text-muted">
-        {tt(`+${badge.points} points`, `+${badge.points} แต้ม`)}
-      </p>
+      {badge.points > 0 ? (
+        <p className="text-xs font-light text-muted">
+          {tt(`+${badge.points} points`, `+${badge.points} แต้ม`)}
+        </p>
+      ) : null}
     </div>
   );
 }

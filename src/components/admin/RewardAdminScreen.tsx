@@ -289,7 +289,7 @@ export function RewardAdminScreen({
           },
           { value: "badges" as const, label: tt("Badges", "เหรียญตรา") },
           { value: "certificates" as const, label: tt("Certificates", "ใบรับรอง") },
-          { value: "earning" as const, label: tt("How to earn points", "วิธีได้คะแนน") },
+          { value: "earning" as const, label: tt("Edit How to earn points", "แก้ไขวิธีได้คะแนน") },
         ]}
       />
 
@@ -330,7 +330,7 @@ export function RewardAdminScreen({
             onBadges={() => setTab("badges")}
           />
         ) : tab === "badges" ? (
-          <BadgesPanel data={badges} onResult={setResult} />
+          <BadgesPanel data={badges} paying={data.earning.on} onResult={setResult} />
         ) : tab === "certificates" ? (
           <CertificatesPanel certificates={certificates} />
         ) : tab === "catalogue" ? (

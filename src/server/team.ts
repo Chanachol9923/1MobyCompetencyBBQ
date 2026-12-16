@@ -3,6 +3,7 @@ import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getAssessedSets } from "@/server/assessed-competencies";
+import { getBadgePay } from "@/server/point-rules";
 import { isAssessmentGoal } from "@/server/course-assignment";
 import {
   getActiveCycle,
@@ -542,12 +543,16 @@ export async function getEngagement(employeeId: string) {
       select: {
         earnedAt: true,
         badge: {
-          select: { key: true, nameEn: true, nameTh: true, points: true, tone: true },
+          select: { key: true, nameEn: true, nameTh: true, points: true, source: true, tone: true },
         },
       },
     }),
   ]);
-  return { points: points._sum.delta ?? 0, badges };
+  const pay = await getBadgePay();
+  return {
+    points: points._sum.delta ?? 0,
+    badges: badges.map((b) => ({ ...b, badge: { ...b.badge, points: pay(b.badge) } })),
+  };
 }
 
 /* ------------------------------------------------------------- org filters */

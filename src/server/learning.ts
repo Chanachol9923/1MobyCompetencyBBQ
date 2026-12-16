@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCompetencyDictionary, getGoalRows, type GoalRow } from "@/server/team";
 import { getGapRows } from "@/server/competency";
+import { projectPay } from "@/server/point-rules";
 import type {
   ChapterKind,
   CourseCategory,
@@ -578,6 +579,7 @@ export const listPathViews = cache(
         projectDeliverableEn: true,
         projectDeliverableTh: true,
         projectPoints: true,
+        projectPointsOn: true,
         steps: {
           orderBy: { sortOrder: "asc" },
           select: {
@@ -686,7 +688,8 @@ export const listPathViews = cache(
         projectBriefTh: p.projectBriefTh,
         projectDeliverableEn: p.projectDeliverableEn,
         projectDeliverableTh: p.projectDeliverableTh,
-        projectPoints: p.projectPoints,
+        // what it pays today: 0 when an administrator switched it off
+        projectPoints: projectPay(p),
         steps,
         projectState,
         deliverable: completion?.deliverable ?? null,
