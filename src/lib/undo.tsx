@@ -33,7 +33,7 @@ import { useUi } from "@/lib/ui-state";
 export const HOLD_MS = 8000;
 const KEEP = 20;
 
-type Entry = { undo: () => void };
+type Entry = { undo: () => void; at: number };
 type Held = { timer: number; send: () => void };
 
 type UndoState = {
@@ -41,6 +41,8 @@ type UndoState = {
   report: (result: ActionResult) => void;
   /** say it is done now, do it in a moment; `id` is the thing it is done to */
   hold: (job: { id: string; saying: Bilingual; commit: () => Promise<ActionResult> }) => void;
+  /** when the latest action that can be taken back was done; 0 when there is none */
+  latestAt: () => number;
   /** things a held action is about to change, for lists to show as changed */
   held: ReadonlySet<string>;
 };
@@ -114,6 +116,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       const back = result.undo;
       if (!back) return notify(tt(result.message.en, result.message.th));
       const entry: Entry = {
+        at: Date.now(),
         undo: () => {
           if (!take(entry)) return;
           // one at a time, so two quick presses take back two things in order
@@ -141,6 +144,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       if (waiting.current.has(id)) return;
       const { notify, tt } = say.current;
       const entry: Entry = {
+        at: Date.now(),
         undo: () => {
           const job = waiting.current.get(id);
           if (!take(entry) || !job) return;
@@ -214,7 +218,8 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo(() => ({ report, hold, held }), [report, hold, held]);
+  const latestAt = useCallback(() => entries.current.at(-1)?.at ?? 0, []);
+  const value = useMemo(() => ({ report, hold, held, latestAt }), [report, hold, held, latestAt]);
   return <UndoContext.Provider value={value}>{children}</UndoContext.Provider>;
 }
 

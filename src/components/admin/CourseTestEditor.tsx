@@ -17,6 +17,7 @@ import {
 type Lang = "th" | "en";
 /** a question on the screen; the key keeps its row while others come and go */
 type Row = BankQuestion & { key: number };
+export type QuestionRow = Row;
 
 /** One paper asks at most this many; a bigger bank gives each test a different pick. */
 export const PAPER_SIZE = 10;
@@ -224,19 +225,11 @@ export function useQuestionBank(course: { id: string; title: string }) {
     return true;
   }
 
-  /** Back to what is saved. */
-  function reset() {
-    setRows(withKeys(JSON.parse(saved.current) as BankQuestion[]));
-    setOpenKey(null);
-    setError(null);
-    setNotice(null);
-  }
-
   return {
     title: course.title,
     rows, lang, setLang, openKey, setOpenKey, available, aiAvailable, error, notice, working,
     count, dirty, blocked, full, file, list,
-    update, append, remove, draft, bringIn, save, reset,
+    update, append, remove, draft, bringIn, save, restore: setRows,
   };
 }
 

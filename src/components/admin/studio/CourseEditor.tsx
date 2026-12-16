@@ -11,7 +11,9 @@ import {
   FileText,
   Info,
   ListVideo,
+  Redo2,
   TriangleAlert,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { Button, Card, Modal, Select } from "@/components/ui";
@@ -28,6 +30,8 @@ import { draftOf, hasThai, payloadOf, takeFiles, type CourseDraft } from "@/comp
 import { editHref, type CourseSection } from "@/components/admin/studio/sections";
 import { saveCourse, setCourseStatus } from "@/server/admin-content";
 import { discardUpload } from "@/server/learning-media";
+import { useCourseHistory } from "@/components/admin/studio/useCourseHistory";
+import { isUndoKey, undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
@@ -55,6 +59,7 @@ export function CourseEditor({
 }) {
   const { t, tt, lang } = useT();
   const { notify } = useUi();
+  const { report, latestAt } = useUndo();
   const router = useRouter();
 
   /* ---------------------------------------------------------- what is held */
@@ -62,7 +67,7 @@ export function CourseEditor({
   const [section, setSection] = useState<CourseSection>(asked);
   const [draft, setDraft] = useState<CourseDraft>(() => draftOf(course));
   const ready = data.prerequisitesReady;
-  /** the draft as it was last saved: what "unsaved" is measured against and what Undo returns to */
+  /** the draft as it was last saved: what "unsaved" is measured against */
   const [saved, setSaved] = useState<CourseDraft>(draft);
   const [busy, setBusy] = useState<"save" | "publish" | "status" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +86,8 @@ export function CourseEditor({
 
   /* --------------------------------------------------------------- uploads */
 
-  // files uploaded here and not saved yet: deleted again if they never are
+  // files uploaded here and not saved yet: deleted on leaving if they never are.
+  // Until then they stay, because undo can bring back what used them
   const fresh = useRef(new Set<string>());
   const session = useRef(0);
   const alive = useRef(false);
@@ -108,10 +114,25 @@ export function CourseEditor({
     setError(null);
     setDraft((d) => ({ ...d, chapters: fn(d.chapters) }));
   };
+  const history = useCourseHistory({
+    draft,
+    rows: bank.rows,
+    section,
+    restore: (snap, where) => {
+      setError(null);
+      setDraft(snap.draft);
+      bank.restore(snap.rows);
+      go(where);
+    },
+  });
   const uploader = useChapterUploader({
     session,
-    getChapters: () => draftRef.current.chapters,
-    update: updateChapters,
+    // a chapter that was undone while its file was on the way still gets it
+    getChapters: () => [...draftRef.current.chapters, ...history.chapters()],
+    update: (fn) => {
+      history.everywhere(fn);
+      updateChapters(fn);
+    },
     remember: (url) => fresh.current.add(url),
     forget,
   });
@@ -198,6 +219,15 @@ export function CourseEditor({
         ...d,
         chapters: d.chapters.map((ch) => ({ ...ch, id: idOf.get(ch.uid) ?? ch.id })),
       });
+      // what the save removed is gone from the server, files included, so there
+      // is nothing to go back to
+      const sentFiles = new Set([...sent.chapters.map((ch) => ch.media?.url), sent.cover]);
+      const sentIds = new Set(kept.map((ch) => ch.id));
+      const gone =
+        (isPicture(saved.cover) && !sentFiles.has(saved.cover)) ||
+        saved.chapters.some((ch) => !sentIds.has(ch.id) || (ch.media && !sentFiles.has(ch.media.url)));
+      if (gone) history.clear();
+      else history.everywhere((chs) => chs.map((ch) => ({ ...ch, id: idOf.get(ch.uid) ?? ch.id })));
       setDraft(withIds);
       setSaved(withIds(sent));
       for (const ch of kept) if (ch.media) fresh.current.delete(ch.media.url);
@@ -227,7 +257,11 @@ export function CourseEditor({
     }
     setBusy(status === "PUBLISHED" ? "publish" : "status");
     if (status === "PUBLISHED" && dirty && !(await saveAll())) return setBusy(null);
-    const res = await setCourseStatus({ courseId: course.id, status }).catch(() => null);
+    const was = course.status;
+    const res = await undoable(
+      () => setCourseStatus({ courseId: course.id, status }),
+      () => setCourseStatus({ courseId: course.id, status: was }),
+    )().catch(() => null);
     setBusy(null);
     if (!res?.ok) {
       setError(
@@ -237,17 +271,29 @@ export function CourseEditor({
       );
       return;
     }
-    notify(tt(res.message.en, res.message.th));
+    report(res);
     router.refresh();
   }
 
-  function undo() {
-    const kept = new Set(saved.chapters.map((ch) => ch.media?.url));
-    for (const ch of draft.chapters) if (!kept.has(ch.media?.url)) forget(ch.media?.url);
-    setDraft(saved);
-    if (bank.dirty) bank.reset();
-    setError(null);
-  }
+  // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) over the whole course, from inside a
+  // field too. Shorts and documents are saved one by one and have the undo every
+  // admin screen has, and so does publishing when it is the latest thing done.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    const again = (e.ctrlKey || e.metaKey) && !e.altKey && (e.shiftKey ? e.code === "KeyZ" : e.code === "KeyY");
+    if (!again && !isUndoKey(e)) return;
+    if (busy || section === "shorts" || section === "documents") return;
+    if (document.querySelector("[role=dialog]")) return;
+    if (again ? !history.canRedo : !history.canUndo || latestAt() > history.changedAt()) return;
+    e.preventDefault();
+    if (again) history.redo();
+    else history.undo();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   /* ------------------------------------------------------- what is missing */
 
@@ -353,9 +399,24 @@ export function CourseEditor({
             </p>
           </div>
           <div className="flex items-center gap-2 max-sm:w-full">
-            <Button variant="ghost" className="max-sm:hidden" disabled={locked || !dirty || uploading > 0} onClick={undo}>
-              {tt("Undo changes", "ยกเลิกการแก้ไข")}
-            </Button>
+            {(
+              [
+                [Undo2, tt("Undo", "เลิกทำ"), "Ctrl+Z", history.canUndo, history.undo],
+                [Redo2, tt("Redo", "ทำซ้ำ"), "Ctrl+Shift+Z", history.canRedo, history.redo],
+              ] as const
+            ).map(([Icon, name, key, can, run]) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={name}
+                title={`${name} (${key})`}
+                disabled={locked || !can}
+                onClick={run}
+                className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-[background-color,opacity,transform] hover:bg-surface active:scale-95 disabled:pointer-events-none disabled:opacity-30 max-lg:size-11"
+              >
+                <Icon size={18} />
+              </button>
+            ))}
             <Button
               variant={isDraft ? "outline" : "primary"}
               className="max-sm:flex-1"
@@ -509,7 +570,6 @@ export function CourseEditor({
                   chapters={draft.chapters}
                   update={updateChapters}
                   uploader={uploader}
-                  forget={forget}
                   takeIncoming={() => takeFiles(course.id)}
                 />
                 {draft.chapters.length ? (

@@ -253,13 +253,11 @@ export function ChapterEditor({
   chapters,
   update,
   uploader,
-  forget,
   takeIncoming,
 }: {
   chapters: ChapterDraft[];
   update: (fn: (chapters: ChapterDraft[]) => ChapterDraft[]) => void;
   uploader: ChapterUploader;
-  forget: (url: string | undefined) => void;
   /** hands over files dropped before the editor opened; empty the second time */
   takeIncoming?: () => File[];
 }) {
@@ -328,7 +326,6 @@ export function ChapterEditor({
   }
 
   function remove(ch: ChapterDraft) {
-    forget(ch.media?.url);
     update((chs) => chs.filter((c) => c.uid !== ch.uid));
   }
 
@@ -455,7 +452,6 @@ export function ChapterEditor({
               }
             }}
             onRemoveFile={() => {
-              forget(ch.media?.url);
               patch(ch.uid, { media: null });
             }}
             onRetry={uploader.canRetry(ch.uid) ? () => uploader.retry(ch.uid) : undefined}
