@@ -178,6 +178,13 @@ export function JourneyEditor({ data }: { data: JourneyEditorData }) {
     draft.finalPoints,
   );
 
+  // the way is climbed from the bottom, so that is where its preview opens
+  const previewBox = useRef<HTMLDivElement>(null);
+  const hasPreview = walk.length > 0;
+  useEffect(() => {
+    previewBox.current?.scrollTo(0, previewBox.current.scrollHeight);
+  }, [hasPreview]);
+
   // every stop in colour with its own icon, so it shows what the way is made of
   const preview = walk.map((s): PathStepView => {
     const c = byId.get(s.courseId)!;
@@ -514,7 +521,7 @@ export function JourneyEditor({ data }: { data: JourneyEditorData }) {
         {/* --------------------------------------------------- preview */}
         <aside className="min-w-0 xl:sticky xl:top-[148px] xl:self-start">
           <p className="mb-3 text-sm font-medium text-ink">{tt("What learners will see", "ผู้เรียนจะเห็นแบบนี้")}</p>
-          <div className="scroll-thin max-h-[640px] overflow-y-auto overscroll-contain rounded-3xl border border-line bg-white p-4 xl:max-h-[calc(100dvh-220px)]">
+          <div ref={previewBox} className="scroll-thin max-h-[640px] overflow-y-auto overscroll-contain rounded-3xl border border-line bg-white p-4 xl:max-h-[calc(100dvh-220px)]">
             {preview.length ? (
               <JourneyTrail
                 preview

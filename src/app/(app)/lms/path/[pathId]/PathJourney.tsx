@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Award, ArrowRight, Flag, Gem, Lock, Send, Users } from "lucide-react";
@@ -17,31 +17,10 @@ import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
 import { useViewer } from "@/lib/viewer";
+import { useFresh } from "@/components/learning/journey/useFresh";
 import { cn } from "@/lib/utils";
 import type { PathStepView, PathView } from "@/server/journeys";
 import { openChestAction, submitPathProjectAction, type LmsError } from "../../actions";
-
-/** Stops finished since this browser last showed the journey, in order. */
-function useFresh(path: PathView) {
-  const [fresh, setFresh] = useState<string[]>([]);
-  useEffect(() => {
-    const key = `1moby-journey:${path.id}`;
-    const done = path.steps.flatMap((s) => s.stops.filter((n) => n.state === "done").map((n) => n.id));
-    try {
-      const seen = localStorage.getItem(key);
-      if (seen) {
-        const had = new Set(seen.split(","));
-        // after a long absence only the last few play, so nobody waits for it
-        const now = done.filter((id) => !had.has(id)).slice(-8);
-        if (now.length) setFresh(now);
-      }
-      localStorage.setItem(key, done.join(",") || "-");
-    } catch {
-      // private window: nothing lights up, nothing is lost
-    }
-  }, [path]);
-  return fresh;
-}
 
 /**
  * A training journey: the winding way on the left, and beside it how far the
@@ -55,7 +34,7 @@ export function PathJourney({ path }: { path: PathView }) {
   const router = useRouter();
   const { notify } = useUi();
   const viewer = useViewer();
-  const fresh = useFresh(path);
+  const fresh = useFresh(path.id, path.steps);
   const counter = useRef<HTMLDivElement>(null);
   const counterSmall = useRef<HTMLSpanElement>(null);
   const [chest, setChest] = useState<PathStepView | null>(null);

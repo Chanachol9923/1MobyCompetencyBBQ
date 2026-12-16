@@ -23,18 +23,18 @@ import type { JourneyStop, PathStepView, PathView } from "@/server/journeys";
 import { ChestArt } from "./ChestArt";
 
 /** A colour per section, taken in turn: face, edge, and the pale one for stops still ahead. */
-const TONES = [
+const TONES: Tone[] = [
   { face: "#006bff", edge: "#004fc0", pale: "#dceaff", paleEdge: "#b9d4ff" },
   { face: "#008a11", edge: "#00660c", pale: "#d8f5db", paleEdge: "#b0e5b6" },
   { face: "#d4410e", edge: "#a52f06", pale: "#ffe4d9", paleEdge: "#ffc9b3" },
 ];
 const GREY = { face: "#e6e9ed", edge: "#cdd3da", pale: "#e6e9ed", paleEdge: "#cdd3da" };
-type Tone = (typeof TONES)[number];
+export type Tone = { face: string; edge: string; pale: string; paleEdge: string };
 
 /** How far each stop stands from the middle, so the way winds. */
 const WAVE = [0, 46, 70, 46, 0, -46, -70, -46];
 
-const ICON: Record<JourneyStop["kind"], LucideIcon> = {
+export const STOP_ICON: Record<JourneyStop["kind"], LucideIcon> = {
   PRE: ClipboardList,
   VIDEO: Play,
   PDF: FileText,
@@ -44,12 +44,14 @@ const ICON: Record<JourneyStop["kind"], LucideIcon> = {
 export type TrailFinal = Pick<PathView, "project" | "finalPoints" | "finalState">;
 
 /** The address of a stop: the very chapter, or the test. */
-const stopHref = (step: PathStepView, stop: JourneyStop) =>
+export const stopHref = (step: PathStepView, stop: JourneyStop) =>
   stop.kind === "PRE" || stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`;
 
 /**
- * The winding way of a journey. Each course is a section under a banner that
- * stays in sight, its chapters and tests are coins, and chests stand between.
+ * The winding way of a journey, climbed from the bottom of the page to the top
+ * (owner, 2026-12-17). Each course is a section over a banner that stays in
+ * sight, its chapters and tests are coins, and chests stand between. In the
+ * markup it runs from start to end, so a keyboard walks it the right way.
  *
  * `preview` is the administrator's: everything in colour and nothing to press.
  */
@@ -58,16 +60,15 @@ export function JourneyTrail({
   final,
   fresh,
   preview = false,
-  bannerTop = "top-[68px] lg:top-16",
   onChest,
   onFinish,
 }: {
   steps: PathStepView[];
+  /** what stands at the top: its project or certificate */
   final: TrailFinal;
   /** stops finished since the person last looked, in order: they light up one by one */
   fresh?: string[];
   preview?: boolean;
-  bannerTop?: string;
   onChest?: (step: PathStepView) => void;
   onFinish?: () => void;
 }) {
@@ -94,155 +95,173 @@ export function JourneyTrail({
 
   return (
     <div ref={root} className="relative isolate mx-auto w-full max-w-[560px]">
-      {steps.map((step, i) => {
-        const locked = !preview && step.state === "locked";
-        const tone = locked ? GREY : TONES[i % TONES.length]!;
-        const title = pick(lang, step.titleEn, step.titleTh);
-        const waiting = step.missing[0];
-        // the picture stands on the side the first stops bend away from
-        const bend = WAVE[(at + 1) % WAVE.length]! + WAVE[(at + 2) % WAVE.length]!;
-        return (
-          <section key={step.courseId} aria-label={title} className="relative pb-6">
-            <div
-              className={cn("sticky z-20 rounded-2xl transition-colors", !preview && bannerTop, locked ? "text-muted" : "text-white")}
-              style={{ background: tone.face, boxShadow: `0 5px 0 ${tone.edge}` }}
-            >
+      <div className="flex flex-col-reverse">
+        {steps.map((step, i) => {
+          const locked = !preview && step.state === "locked";
+          const tone = locked ? GREY : TONES[i % TONES.length]!;
+          const title = pick(lang, step.titleEn, step.titleTh);
+          const waiting = step.missing[0];
+          // the picture stands on the side the first stops bend away from
+          const chestStop = () => (
+            <ChestStop
+              key="chest"
+              x={place()}
+              step={step}
+              still={preview}
+              open={open === `chest:${step.courseId}`}
+              onPress={() =>
+                step.chest!.state === "ready"
+                  ? onChest?.(step)
+                  : setOpen((o) => (o === `chest:${step.courseId}` ? null : `chest:${step.courseId}`))
+              }
+            />
+          );
+          const chestBefore = (stop: JourneyStop) =>
+            stop.kind === "POST" && step.chest?.beforeTest ? chestStop() : null;
+          const bend = WAVE[(at + 1) % WAVE.length]! + WAVE[(at + 2) % WAVE.length]!;
+          return (
+            <section key={step.courseId} aria-label={title} className="relative flex flex-col-reverse pt-6">
+              <div
+                className={cn("z-20 rounded-2xl transition-colors", preview ? "relative" : "sticky bottom-6 max-lg:bottom-[92px]", locked ? "text-muted" : "text-white")}
+                style={{ background: tone.face, boxShadow: `0 5px 0 ${tone.edge}` }}
+              >
+                {/* a course that is finished flies its flag */}
+              {step.state === "complete" && !preview ? (
+                <svg viewBox="-6 -70 60 76" aria-hidden className="pointer-events-none absolute -top-[46px] right-3 h-[52px] w-[42px]">
+                  <path d="M0 2 V-62" stroke="#6b4d2a" strokeWidth="4.500" strokeLinecap="round" />
+                  <circle cx="0" cy="-64" r="4" fill="#ffd75e" />
+                  <path d="M2 -60 C16 -67 28 -53 50 -60 L43 -44 L50 -27 C28 -20 16 -34 2 -27 Z" fill="#ffc21a" />
+                  <path d="M2 -60 C6 -62 9 -62.500 12 -62 V-29 C9 -29.500 6 -29 2 -27 Z" fill="#e09a00" />
+                  <path d="M19 -44 l6 6 l11 -12" stroke="#5a3a00" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </svg>
+              ) : null}
               <div className="flex items-stretch">
-                <div className="min-w-0 flex-1 px-4 py-3 sm:px-5">
-                  <p className={cn("flex items-center gap-1.5 text-xs font-medium", locked ? "text-muted" : "text-white/85")}>
-                    {step.state === "complete" && !preview ? <Check size={13} strokeWidth={3} /> : locked ? <Lock size={12} /> : null}
-                    {tt(`Course ${i + 1} of ${steps.length}`, `คอร์สที่ ${i + 1} จาก ${steps.length}`)} · {t(categoryDictKey(step.category))}
-                  </p>
-                  <h2 className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{title}</h2>
-                </div>
-                {preview ? null : (
-                  <Link
-                    href={`/lms/${step.slug}`}
-                    aria-label={tt(`Open the course ${title}`, `เปิดคอร์ส ${title}`)}
-                    title={tt("Open the course", "เปิดหน้าคอร์ส")}
-                    className={cn(
-                      "grid w-14 shrink-0 place-items-center rounded-r-2xl border-l-2 transition-colors",
-                      locked ? "border-white hover:bg-white/50" : "border-black/10 hover:bg-white/15",
-                    )}
-                  >
-                    <BookOpen size={20} />
-                  </Link>
-                )}
-              </div>
-            </div>
-            {waiting && !preview && step.state === "locked" ? (
-              <p className="mt-4 rounded-xl bg-surface px-4 py-2.5 text-center text-sm text-muted">
-                {tt("First finish", "ต้องเรียนให้จบก่อน:")}{" "}
-                <Link href={`/lms/${waiting.slug}`} className="font-medium text-brand hover:underline">
-                  {pick(lang, waiting.titleEn, waiting.titleTh)}
-                </Link>
-              </p>
-            ) : null}
-
-            <ol className="relative flex flex-col items-center gap-5 pt-12">
-              {step.stops.map((stop) => {
-                const x = place();
-                const name =
-                  stop.kind === "PRE"
-                    ? tt("Pre-test", "แบบทดสอบก่อนเรียน")
-                    : stop.kind === "POST"
-                      ? tt("Post-test", "แบบทดสอบหลังเรียน")
-                      : pick(lang, stop.titleEn ?? "", stop.titleTh);
-                const what =
-                  stop.kind === "PRE"
-                    ? tt("See what you know already", "ดูว่ารู้อะไรอยู่แล้วบ้าง")
-                    : stop.kind === "POST"
-                      ? tt("Pass it for the certificate", "ผ่านแล้วได้ใบรับรอง")
-                      : [
-                          stop.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร"),
-                          stop.minutes ? tt(`${stop.minutes} min`, `${stop.minutes} นาที`) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ");
-                const lit = fresh?.indexOf(stop.id) ?? -1;
-                return (
-                  <Stop
-                    key={stop.id}
-                    id={stop.id}
-                    x={x}
-                    tone={tone}
-                    state={stop.state}
-                    icon={ICON[stop.kind]}
-                    name={name}
-                    open={open === stop.id}
-                    still={preview}
-                    litAfter={lit < 0 ? undefined : lit}
-                    bubble={
-                      stop.state !== "current" || preview ? null : began || stop.kind !== "PRE" ? tt("Continue", "เรียนต่อ") : tt("Start", "เริ่ม")
-                    }
-                    onPress={() => setOpen((o) => (o === stop.id ? null : stop.id))}
-                  >
-                    <p className="text-base font-bold leading-snug">{name}</p>
-                    <p className="mt-0.5 text-sm opacity-90">
-                      {stop.state === "locked"
-                        ? whyLocked(step, stop, i > 0, tt)
-                        : stop.state === "done"
-                          ? tt("Done. You can go over it again.", "เรียนแล้ว กลับไปทบทวนได้")
-                          : what}
+                  <div className="min-w-0 flex-1 px-4 py-3 sm:px-5">
+                    <p className={cn("flex items-center gap-1.5 text-xs font-medium", locked ? "text-muted" : "text-white/85")}>
+                      {step.state === "complete" && !preview ? <Check size={13} strokeWidth={3} /> : locked ? <Lock size={12} /> : null}
+                      {tt(`Course ${i + 1} of ${steps.length}`, `คอร์สที่ ${i + 1} จาก ${steps.length}`)} · {t(categoryDictKey(step.category))}
                     </p>
-                    {stop.state === "locked" ? null : (
-                      <Link
-                        href={stopHref(step, stop)}
-                        className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold transition-transform active:translate-y-0.5"
-                        style={{ color: tone.edge, boxShadow: "0 3px 0 rgb(0 0 0 / .18)" }}
-                      >
-                        {stop.state === "done"
-                          ? tt("Go over it", "ทบทวน")
-                          : `${stop.kind === "PRE" || stop.kind === "POST" ? tt("Take the test", "ทำแบบทดสอบ") : tt("Start", "เริ่มเรียน")}${stop.points ? `  +${stop.points}` : ""}`}
-                      </Link>
-                    )}
-                  </Stop>
-                );
-              })}
-
-              {step.chest ? (
-                <ChestStop
-                  x={place()}
-                  step={step}
-                  still={preview}
-                  open={open === `chest:${step.courseId}`}
-                  onPress={() =>
-                    step.chest!.state === "ready"
-                      ? onChest?.(step)
-                      : setOpen((o) => (o === `chest:${step.courseId}` ? null : `chest:${step.courseId}`))
-                  }
-                />
+                    <h2 className="line-clamp-2 text-base font-bold leading-snug sm:text-lg">{title}</h2>
+                  </div>
+                  {preview ? null : (
+                    <Link
+                      href={`/lms/${step.slug}`}
+                      aria-label={tt(`Open the course ${title}`, `เปิดคอร์ส ${title}`)}
+                      title={tt("Open the course", "เปิดหน้าคอร์ส")}
+                      className={cn(
+                        "grid w-14 shrink-0 place-items-center rounded-r-2xl border-l-2 transition-colors",
+                        locked ? "border-white hover:bg-white/50" : "border-black/10 hover:bg-white/15",
+                      )}
+                    >
+                      <BookOpen size={20} />
+                    </Link>
+                  )}
+                </div>
+              </div>
+              {waiting && !preview && step.state === "locked" ? (
+                <p className="mb-5 rounded-xl bg-surface px-4 py-2.5 text-center text-sm text-muted">
+                  {tt("First finish", "ต้องเรียนให้จบก่อน:")}{" "}
+                  <Link href={`/lms/${waiting.slug}`} className="font-medium text-brand hover:underline">
+                    {pick(lang, waiting.titleEn, waiting.titleTh)}
+                  </Link>
+                </p>
               ) : null}
 
-              {/* the course's own picture, on the side the way bends away from */}
-              <li
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute top-[150px] hidden w-[132px] min-[430px]:block",
-                  bend > 0 ? "left-0" : "right-0",
-                )}
-              >
-                <span
-                  className={cn(
-                    "animate-drift block aspect-video w-full rounded-xl border-4 border-white bg-gradient-to-br shadow-[0_6px_18px_rgb(16_24_40/.16)]",
-                    coverClass(step.cover),
-                    locked && "opacity-50 grayscale",
-                  )}
-                  style={coverPicture(step.cover)}
-                />
-              </li>
-            </ol>
-          </section>
-        );
-      })}
+              <ol className="relative flex flex-col-reverse items-center gap-5 pb-9 pt-14">
+                {step.stops.flatMap((stop) => {
+                  const chest = chestBefore(stop);
+                  const x = place();
+                  const name =
+                    stop.kind === "PRE"
+                      ? tt("Pre-test", "แบบทดสอบก่อนเรียน")
+                      : stop.kind === "POST"
+                        ? tt("Post-test", "แบบทดสอบหลังเรียน")
+                        : pick(lang, stop.titleEn ?? "", stop.titleTh);
+                  const what =
+                    stop.kind === "PRE"
+                      ? tt("See what you know already", "ดูว่ารู้อะไรอยู่แล้วบ้าง")
+                      : stop.kind === "POST"
+                        ? tt("Pass it for the certificate", "ผ่านแล้วได้ใบรับรอง")
+                        : [
+                            stop.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร"),
+                            stop.minutes ? tt(`${stop.minutes} min`, `${stop.minutes} นาที`) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ");
+                  const lit = fresh?.indexOf(stop.id) ?? -1;
+                  return [
+                    chest,
+                    <Stop
+                      key={stop.id}
+                      id={stop.id}
+                      x={x}
+                      tone={tone}
+                      state={stop.state}
+                      icon={STOP_ICON[stop.kind]}
+                      name={name}
+                      open={open === stop.id}
+                      still={preview}
+                      litAfter={lit < 0 ? undefined : lit}
+                      bubble={
+                        stop.state !== "current" || preview ? null : began || stop.kind !== "PRE" ? tt("Continue", "เรียนต่อ") : tt("Start", "เริ่ม")
+                      }
+                      onPress={() => setOpen((o) => (o === stop.id ? null : stop.id))}
+                    >
+                      <p className="text-base font-bold leading-snug">{name}</p>
+                      <p className="mt-0.5 text-sm opacity-90">
+                        {stop.state === "locked"
+                          ? whyLocked(step, stop, i > 0, tt)
+                          : stop.state === "done"
+                            ? tt("Done. You can go over it again.", "เรียนแล้ว กลับไปทบทวนได้")
+                            : what}
+                      </p>
+                      {stop.state === "locked" ? null : (
+                        <Link
+                          href={stopHref(step, stop)}
+                          className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold transition-transform active:translate-y-0.5"
+                          style={{ color: tone.edge, boxShadow: "0 3px 0 rgb(0 0 0 / .18)" }}
+                        >
+                          {stop.state === "done"
+                            ? tt("Go over it", "ทบทวน")
+                            : `${stop.kind === "PRE" || stop.kind === "POST" ? tt("Take the test", "ทำแบบทดสอบ") : tt("Start", "เริ่มเรียน")}${stop.points ? `  +${stop.points}` : ""}`}
+                        </Link>
+                      )}
+                    </Stop>,
+                  ];
+                })}
 
-      <FinalStop final={final} preview={preview} onPress={onFinish} />
+                {step.chest && !step.chest.beforeTest ? chestStop() : null}
+
+                {/* the course's own picture, on the side the way bends away from */}
+                <li
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute bottom-[140px] hidden w-[132px] min-[430px]:block",
+                    bend > 0 ? "left-0" : "right-0",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "animate-drift block aspect-video w-full rounded-xl border-4 border-white bg-gradient-to-br shadow-[0_6px_18px_rgb(16_24_40/.16)]",
+                      coverClass(step.cover),
+                      locked && "opacity-50 grayscale",
+                    )}
+                    style={coverPicture(step.cover)}
+                  />
+                </li>
+              </ol>
+            </section>
+          );
+        })}
+
+        <FinalStop final={final} preview={preview} onPress={onFinish} />
+      </div>
       {preview ? null : <ToCurrent root={root} />}
     </div>
   );
 }
 
-function whyLocked(step: PathStepView, stop: JourneyStop, hasBefore: boolean, tt: (en: string, th: string) => string) {
+export function whyLocked(step: PathStepView, stop: JourneyStop, hasBefore: boolean, tt: (en: string, th: string) => string) {
   if (step.state === "locked") {
     return step.missing.length || !hasBefore
       ? tt("Another course has to be finished first.", "ต้องเรียนคอร์สอื่นให้จบก่อน")
@@ -293,7 +312,8 @@ function Stop({
     <li
       data-stop
       data-current={state === "current" ? "" : undefined}
-      className={cn("relative", open && "z-30")}
+      // the next stop stands above it, so its bubble needs room and the front
+      className={cn("relative", bubble && "z-10 mt-8", open && "z-30")}
       style={{ transform: `translateX(${x}px)` }}
     >
       {state === "current" && !still ? (
@@ -358,7 +378,7 @@ function Popover({ x, width, top, color, children }: { x: number; width: number;
   return (
     <div
       ref={box}
-      className="animate-celebrate absolute z-30 scroll-mb-6 scroll-mt-40 rounded-2xl p-4 text-white shadow-[0_12px_30px_rgb(16_24_40/.22)]"
+      className="animate-celebrate absolute z-30 scroll-mb-32 scroll-mt-24 max-lg:scroll-mb-48 rounded-2xl p-4 text-white shadow-[0_12px_30px_rgb(16_24_40/.22)]"
       style={{
         top,
         width: POPOVER,
@@ -390,7 +410,7 @@ function ChestStop({
   const chest = step.chest!;
   const ready = chest.state === "ready" && !still;
   return (
-    <li data-stop data-current={ready ? "" : undefined} className={cn("relative py-1", ready && "mt-7", open && "z-30")} style={{ transform: `translateX(${x}px)` }}>
+    <li data-stop data-current={ready ? "" : undefined} className={cn("relative py-1", ready && "z-10 mt-9", open && "z-30")} style={{ transform: `translateX(${x}px)` }}>
       {ready ? <span aria-hidden className="journey-rays absolute left-1/2 top-1/2 size-[170px]" /> : null}
       <button
         type="button"
@@ -435,9 +455,11 @@ function ChestStop({
           <p className="mt-0.5 text-sm opacity-90">
             {chest.state === "opened"
               ? tt(`You got ${chest.points} points here.`, `ได้รับ ${chest.points} คะแนนจากหีบนี้แล้ว`)
-              : step.state === "complete"
+              : step.state === "complete" && !chest.beforeTest
                 ? tt("Pass the post-test of this course to open it.", "ผ่านแบบทดสอบหลังเรียนของคอร์สนี้ก่อน แล้วเปิดได้เลย")
-                : tt("Finish everything up to here to open it.", "เรียนให้ครบทุกจุดก่อนถึงหีบนี้ แล้วเปิดได้เลย")}
+                : chest.beforeTest
+                  ? tt("Finish every chapter of this course to open it.", "เรียนครบทุกบทของคอร์สนี้ แล้วเปิดได้เลย")
+                  : tt("Finish everything up to here to open it.", "เรียนให้ครบทุกจุดก่อนถึงหีบนี้ แล้วเปิดได้เลย")}
           </p>
         </Popover>
       ) : null}
@@ -455,7 +477,7 @@ function FinalStop({ final, preview, onPress }: { final: TrailFinal; preview: bo
     <div
       data-current={ready ? "" : undefined}
       className={cn(
-        "relative mt-2 overflow-hidden rounded-3xl border-2 px-6 pb-7 pt-9 text-center",
+        "relative mb-8 overflow-hidden rounded-3xl border-2 px-6 pb-7 pt-9 text-center",
         lit ? "border-[#ffdf8a] bg-[#fffaf0]" : "border-line bg-surface",
       )}
     >
@@ -526,7 +548,7 @@ function ToCurrent({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const r = target()?.getBoundingClientRect();
-      if (r && (r.bottom > window.innerHeight - 40 || r.top < 120)) target()!.scrollIntoView({ block: "center" });
+      if (r && (r.bottom > window.innerHeight - 130 || r.top < 120)) target()!.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,7 +574,7 @@ function ToCurrent({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
   }, []);
 
   return (
-    <div className="pointer-events-none sticky bottom-6 z-30 flex justify-end max-lg:bottom-24">
+    <div className="pointer-events-none sticky bottom-6 z-30 h-0 max-lg:bottom-[92px]">
       <button
         type="button"
         tabIndex={away ? undefined : -1}
@@ -561,7 +583,7 @@ function ToCurrent({ root }: { root: React.RefObject<HTMLDivElement | null> }) {
         title={tt("Back to where I am", "กลับไปจุดที่เรียนอยู่")}
         onClick={() => target()?.scrollIntoView({ block: "center", behavior: "smooth" })}
         className={cn(
-          "grid size-12 place-items-center rounded-2xl border-2 border-line bg-white text-brand shadow-[0_4px_0_var(--color-line)] transition duration-200",
+          "absolute bottom-24 right-0 grid size-12 place-items-center rounded-2xl border-2 border-line bg-white text-brand shadow-[0_4px_0_var(--color-line)] transition duration-200",
           away ? "pointer-events-auto" : "translate-y-3 opacity-0",
         )}
       >
