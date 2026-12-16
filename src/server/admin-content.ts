@@ -70,7 +70,7 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
-import { getBadgePay, getBadgePoints, getPointSettings } from "@/server/point-rules";
+import { getBadgePay, getBadgePoints, getChestPoints, getPointSettings } from "@/server/point-rules";
 import {
   MAX_RULE_POINTS,
   POINT_RULE_KEYS,
@@ -174,7 +174,7 @@ async function uniqueKey(
 export async function getRewardAdminData(): Promise<RewardAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_REWARDS);
 
-  const [rewards, byRewardStatus, queue, spentAgg, rules, badges, paths] = await Promise.all([
+  const [rewards, byRewardStatus, queue, spentAgg, rules, badges, paths, chests] = await Promise.all([
     db.reward.findMany({
       orderBy: [{ active: "desc" }, { points: "asc" }],
       select: {
@@ -216,6 +216,7 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
       orderBy: { titleEn: "asc" },
       select: { id: true, titleEn: true, titleTh: true, projectPoints: true, projectPointsOn: true },
     }),
+    getChestPoints(),
   ]);
 
   const redeemed = new Map<string, number>();
@@ -252,6 +253,7 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
       rules: rules.amounts,
       on: rules.on,
       badges,
+      chests,
       paths: paths.map(({ projectPoints, projectPointsOn, ...p }) => ({
         ...p,
         points: projectPoints,

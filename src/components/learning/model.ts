@@ -71,6 +71,7 @@ export const POINT_REASON = {
   preTest: "Took a course pre-test",
   postTest: "Passed a course post-test",
   path: "Completed a learning path",
+  chest: "Opened a chest on a training journey",
   document: "Read a document",
   idpGoal: "Completed a development goal",
 } as const;
@@ -88,6 +89,8 @@ export const POINT_REF = {
   preTest: "PreTest",
   postTest: "CourseCertificate",
   path: "LearningPath",
+  /** the journey and the course the chest stands after: `chestRef` */
+  chest: "PathChest",
   document: "Document",
   idpGoal: "IdpGoal",
 } as const;

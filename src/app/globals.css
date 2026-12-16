@@ -793,6 +793,83 @@ video::cue {
 }
 
 /* ---------------------------------------------------------------
+   Training journey
+   --------------------------------------------------------------- */
+/* a coin with a thick edge that goes down when it is pressed */
+.coin-press {
+  box-shadow: 0 8px 0 var(--edge);
+  transition: transform .09s ease-out, box-shadow .09s ease-out;
+}
+.coin-press:active {
+  transform: translateY(6px);
+  box-shadow: 0 2px 0 var(--edge);
+}
+[data-stop] > button:not(.coin-press) { box-shadow: 0 8px 0 var(--edge, transparent); }
+/* where the person is: a soft light that breathes */
+@keyframes beacon {
+  0% { opacity: .35; transform: scale(.82); }
+  70%, 100% { opacity: 0; transform: scale(1.42); }
+}
+.animate-beacon { animation: beacon 2.2s cubic-bezier(.2, .6, .3, 1) infinite; }
+@keyframes hop {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -6px); }
+}
+.animate-hop { animation: hop 1.5s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes drift {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(-1.5deg) translateY(-7px); }
+}
+.animate-drift { animation: drift 6s ease-in-out infinite; }
+/* a stop finished since the last visit takes on its colour */
+@keyframes coin-lit {
+  0% { filter: grayscale(1) brightness(1.7); transform: scale(1); }
+  45% { filter: grayscale(0) brightness(1.5); transform: scale(1.22) translateY(-6px); }
+  100% { filter: none; transform: none; }
+}
+.animate-coin-lit { animation: coin-lit .62s cubic-bezier(.3, 1.3, .5, 1) both; }
+/* a chest that can be opened asks for it now and then */
+@keyframes chest-call {
+  0%, 62%, 100% { transform: none; }
+  68% { transform: rotate(-5deg) scale(1.05); }
+  74% { transform: rotate(5deg) scale(1.07); }
+  80% { transform: rotate(-4deg) scale(1.05); }
+  86% { transform: rotate(3deg) scale(1.03); }
+}
+.animate-chest-call { animation: chest-call 2.6s ease-in-out infinite; }
+.journey-rays {
+  --ray: rgba(255, 199, 60, .38);
+  margin: 0;
+  pointer-events: none;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, var(--ray) 0deg 12deg, transparent 12deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 12%, transparent 68%);
+  animation: streak-spin 22s linear infinite;
+}
+/* opening it: it drops in, strains, and the light comes out */
+@keyframes chest-drop {
+  0% { transform: translateY(-62vh); }
+  58% { transform: translateY(0) scale(1.1, .86); }
+  74% { transform: translateY(-16px) scale(.97, 1.04); }
+  100% { transform: none; }
+}
+.animate-chest-drop { animation: chest-drop .72s cubic-bezier(.4, .1, .6, 1) both; }
+@keyframes chest-strain {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-4deg) scale(1.03, .97); }
+  40% { transform: rotate(4deg) scale(1.05, .95); }
+  60% { transform: rotate(-5deg) scale(1.06, .94); }
+  80% { transform: rotate(4deg) scale(1.04, .96); }
+}
+.animate-chest-strain { animation: chest-strain .42s linear infinite; }
+@keyframes chest-beam {
+  from { opacity: 0; transform: scale(.2); }
+  to { opacity: 1; transform: none; }
+}
+.animate-chest-beam { animation: chest-beam .6s cubic-bezier(.2, .8, .3, 1) both; }
+
+/* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.
    --------------------------------------------------------------- */

@@ -631,7 +631,8 @@ async function seedLearning() {
       await db.learningPathStep.upsert({
         where: { pathId_sortOrder: { pathId: path.id, sortOrder: i } },
         update: { courseId },
-        create: { pathId: path.id, courseId, sortOrder: i },
+        // a chest after the second and the fourth course, as 0028 does
+        create: { pathId: path.id, courseId, sortOrder: i, chestPoints: i === 1 || i === 3 ? 20 : 0 },
       });
     }
   }

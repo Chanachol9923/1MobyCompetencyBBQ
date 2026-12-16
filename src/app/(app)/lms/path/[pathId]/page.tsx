@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { requireEmployee } from "@/server/session";
-import { getPathView } from "@/server/learning";
+import { getPathView } from "@/server/journeys";
 import { MissingCard } from "../../MissingCard";
 import { PathJourney } from "./PathJourney";
 
 export const metadata: Metadata = { title: "Learning path" };
 
 /**
- * One learning path. The route parameter is `LearningPath.slug`.
+ * One training journey. The route parameter is `LearningPath.slug`.
  *
  * The steps come from `LearningPathStep` and unlock in order on real
  * completion — the state is recomputed from this person's chapter rows every

@@ -1,12 +1,10 @@
 import { getAssignments, type AssignedCourse } from "@/server/course-assignment";
 import { getCourseLocks, type CourseLock } from "@/server/course-prerequisites";
 import "server-only";
-import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCompetencyDictionary, getGoalRows, type GoalRow } from "@/server/team";
 import { getGapRows } from "@/server/competency";
-import { projectPay } from "@/server/point-rules";
 import {
   chapterKind,
   type ChapterKind,
@@ -14,7 +12,8 @@ import {
 } from "@/components/learning/model";
 
 /**
- * Everything `/idp`, `/lms`, `/lms/[courseId]` and `/lms/path/[pathId]` read.
+ * Everything `/idp`, `/lms` and `/lms/[courseId]` read. Training journeys are in
+ * `journeys.ts`.
  *
  * Three rules shape the file:
  *
@@ -502,222 +501,6 @@ export async function getPlayerView(
     })),
     lock: locks.get(course.id) ?? null,
   };
-}
-
-/* ------------------------------------------------------------ learning path */
-
-export type StepState = "locked" | "available" | "in-progress" | "complete";
-
-export type PathStepView = {
-  courseId: string;
-  slug: string;
-  titleEn: string;
-  titleTh: string | null;
-  descriptionEn: string | null;
-  descriptionTh: string | null;
-  category: CourseCategory;
-  hours: number;
-  chapterCount: number;
-  kinds: ChapterKind[];
-  progress: number;
-  state: StepState;
-};
-
-export type PathView = {
-  id: string;
-  slug: string;
-  titleEn: string;
-  titleTh: string | null;
-  descriptionEn: string | null;
-  descriptionTh: string | null;
-  targetLevel: string | null;
-  audience: string | null;
-  cover: string | null;
-  projectTitleEn: string | null;
-  projectTitleTh: string | null;
-  projectBriefEn: string | null;
-  projectBriefTh: string | null;
-  projectDeliverableEn: string | null;
-  projectDeliverableTh: string | null;
-  projectPoints: number;
-  steps: PathStepView[];
-  projectState: StepState;
-  /** what this person submitted, once the project step is done */
-  deliverable: string | null;
-  certificate: PlayerCertificate | null;
-  done: number;
-  total: number;
-  percent: number;
-  complete: boolean;
-};
-
-/**
- * Every published path with this person's real position in it.
- *
- * A step unlocks only when the one before it is genuinely complete — the
- * unlock is recomputed from `ChapterProgress` on every read rather than stored,
- * so it cannot drift from what the learner actually finished. Five queries for
- * every path on the screen, not one per step.
- */
-export const listPathViews = cache(
-  async (employeeId: string): Promise<PathView[]> => {
-    const paths = await db.learningPath.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { titleEn: "asc" },
-      select: {
-        id: true,
-        slug: true,
-        titleEn: true,
-        titleTh: true,
-        descriptionEn: true,
-        descriptionTh: true,
-        targetLevel: true,
-        audience: true,
-        cover: true,
-        projectTitleEn: true,
-        projectTitleTh: true,
-        projectBriefEn: true,
-        projectBriefTh: true,
-        projectDeliverableEn: true,
-        projectDeliverableTh: true,
-        projectPoints: true,
-        projectPointsOn: true,
-        steps: {
-          orderBy: { sortOrder: "asc" },
-          select: {
-            courseId: true,
-            course: {
-              select: {
-                id: true,
-                slug: true,
-                titleEn: true,
-                titleTh: true,
-                descriptionEn: true,
-                descriptionTh: true,
-                category: true,
-                hours: true,
-                chapters: { select: { kind: true } },
-              },
-            },
-          },
-        },
-      },
-    });
-    if (paths.length === 0) return [];
-
-    const courseIds = [
-      ...new Set(paths.flatMap((p) => p.steps.map((s) => s.courseId))),
-    ];
-    const pathIds = paths.map((p) => p.id);
-
-    const [enrolments, completions, certificates] = await Promise.all([
-      enrollmentsFor(employeeId, courseIds),
-      db.pathCompletion.findMany({
-        where: { employeeId, pathId: { in: pathIds } },
-        select: { pathId: true, deliverable: true },
-      }),
-      db.certificate.findMany({
-        where: { employeeId, pathId: { in: pathIds } },
-        select: { id: true, code: true, score: true, issuedAt: true, pathId: true },
-      }),
-    ]);
-    const completionBy = new Map(completions.map((c) => [c.pathId, c]));
-    const certificateBy = new Map(
-      certificates.map((c) => [c.pathId as string, c]),
-    );
-
-    return paths.map((p) => {
-      let previousComplete = true;
-      const steps: PathStepView[] = p.steps.map((s) => {
-        const total = s.course.chapters.length;
-        const enrolment = enrolments.get(s.courseId);
-        const progress = enrolment
-          ? courseProgress(enrolment.done, total, enrolment.completedAt)
-          : 0;
-        const complete = progress >= 100;
-        const unlocked = previousComplete;
-        const state: StepState = complete
-          ? "complete"
-          : !unlocked
-            ? "locked"
-            : progress > 0
-              ? "in-progress"
-              : "available";
-        previousComplete = complete;
-        return {
-          courseId: s.course.id,
-          slug: s.course.slug,
-          titleEn: s.course.titleEn,
-          titleTh: s.course.titleTh,
-          descriptionEn: s.course.descriptionEn,
-          descriptionTh: s.course.descriptionTh,
-          category: s.course.category,
-          hours: s.course.hours,
-          chapterCount: total,
-          kinds: KIND_ORDER.filter((k) =>
-            s.course.chapters.some((ch) => chapterKind(ch.kind) === k),
-          ),
-          progress,
-          state,
-        };
-      });
-
-      const completion = completionBy.get(p.id);
-      const projectState: StepState = completion
-        ? "complete"
-        : previousComplete
-          ? "available"
-          : "locked";
-      const total = steps.length + 1;
-      const done =
-        steps.filter((s) => s.state === "complete").length +
-        (completion ? 1 : 0);
-      const certificate = certificateBy.get(p.id);
-
-      return {
-        id: p.id,
-        slug: p.slug,
-        titleEn: p.titleEn,
-        titleTh: p.titleTh,
-        descriptionEn: p.descriptionEn,
-        descriptionTh: p.descriptionTh,
-        targetLevel: p.targetLevel,
-        audience: p.audience,
-        cover: p.cover,
-        projectTitleEn: p.projectTitleEn,
-        projectTitleTh: p.projectTitleTh,
-        projectBriefEn: p.projectBriefEn,
-        projectBriefTh: p.projectBriefTh,
-        projectDeliverableEn: p.projectDeliverableEn,
-        projectDeliverableTh: p.projectDeliverableTh,
-        // what it pays today: 0 when an administrator switched it off
-        projectPoints: projectPay(p),
-        steps,
-        projectState,
-        deliverable: completion?.deliverable ?? null,
-        certificate: certificate
-          ? {
-              id: certificate.id,
-              code: certificate.code,
-              score: certificate.score,
-              issuedAt: certificate.issuedAt.toISOString(),
-            }
-          : null,
-        done,
-        total,
-        percent: total ? Math.round((done / total) * 100) : 0,
-        complete: total > 0 && done === total,
-      };
-    });
-  },
-);
-
-export async function getPathView(
-  employeeId: string,
-  slug: string,
-): Promise<PathView | null> {
-  const paths = await listPathViews(employeeId);
-  return paths.find((p) => p.slug === slug) ?? null;
 }
 
 /* ---------------------------------------------------------------- the plan */

@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clapperboard, History, Route, Search, Target } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Clapperboard, Flag, History, Route, Search, Target, Trophy } from "lucide-react";
 import { HistoryView } from "./HistoryView";
 import { ShortsButton, ShortsGrid } from "./MediaViews";
 import {
-  Button,
   Card,
   EmptyState,
   Input,
@@ -15,13 +14,15 @@ import {
   Progress,
   Tabs,
 } from "@/components/ui";
+import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { CourseCard } from "@/components/learning/CourseCard";
 import {
   CHAPTER_KINDS,
   CHAPTER_KIND_LABEL,
   COURSE_CATEGORIES,
-  FALLBACK_COVER,
   categoryDictKey,
+  coverClass,
+  coverPicture,
   pick,
   type ChapterKind,
   type CourseCategory,
@@ -30,11 +31,8 @@ import type { HistoryItem } from "@/components/learning/history-types";
 import type { ShortCard } from "@/components/learning/media-types";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type {
-  CatalogueCourse,
-  CatalogueStats,
-  PathView,
-} from "@/server/learning";
+import type { PathView } from "@/server/journeys";
+import type { CatalogueCourse, CatalogueStats } from "@/server/learning";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
 export type CatalogueQuery = {
@@ -353,6 +351,14 @@ function TabLabel({
 
 /* --------------------------------------------------------------- journeys */
 
+const DOT = {
+  complete: "bg-success text-white",
+  "in-progress": "bg-brand text-white ring-4 ring-brand/20",
+  available: "bg-brand text-white ring-4 ring-brand/20",
+  locked: "bg-[#e6e9ed] text-[#a3acb7]",
+} as const;
+
+/** One card per journey: the way in small, and the next thing to do on it. */
 function JourneyList({ paths }: { paths: PathView[] }) {
   const { tt, lang } = useT();
 
@@ -360,10 +366,10 @@ function JourneyList({ paths }: { paths: PathView[] }) {
     return (
       <Card>
         <EmptyState
-          title={tt("No learning paths yet", "ยังไม่มีเส้นทางการเรียนรู้")}
+          title={tt("No training journeys yet", "ยังไม่มีเส้นทางการฝึกอบรม")}
           hint={tt(
-            "A learning path bundles several courses and a final project.",
-            "เส้นทางการเรียนรู้คือชุดหลักสูตรหลายวิชาพร้อมโปรเจกต์ปิดท้าย",
+            "A journey is several courses in order, with points to collect on the way.",
+            "เส้นทางคือคอร์สหลายคอร์สเรียงต่อกัน มีคะแนนให้เก็บระหว่างทาง",
           )}
         />
       </Card>
@@ -374,126 +380,88 @@ function JourneyList({ paths }: { paths: PathView[] }) {
     <div className="grid gap-5 lg:grid-cols-2">
       {paths.map((path) => {
         const title = pick(lang, path.titleEn, path.titleTh);
-        const description = path.descriptionEn
-          ? pick(lang, path.descriptionEn, path.descriptionTh)
-          : null;
-
+        const description = path.descriptionEn ? pick(lang, path.descriptionEn, path.descriptionTh) : null;
+        const ready = path.steps.some((s) => s.chest?.state === "ready");
+        const next = path.steps.find((s) => s.stops.some((n) => n.state === "current"));
+        // a course from outside the journey that has to be finished first
+        const blocked = next ? undefined : path.steps.find((s) => s.missing.length && s.state === "locked")?.missing[0];
+        const begun = path.steps.some((s) => s.state === "in-progress" || s.state === "complete");
         return (
-          <Card key={path.id} className="flex flex-col overflow-hidden">
-            <div
-              className={cn(
-                "h-2 w-full bg-gradient-to-r",
-                path.cover ?? FALLBACK_COVER,
-              )}
-            />
-            <div className="flex min-w-0 flex-1 flex-col p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-brand">
-                    <Route size={13} />{" "}
-                    {tt("Learning path", "เส้นทางการเรียนรู้")}
+          <Link
+            key={path.id}
+            href={`/lms/path/${path.slug}`}
+            className="group flex flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_10px_28px_rgb(16_24_40/.10)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            <span
+              className={cn("flex min-h-[112px] flex-col justify-end bg-gradient-to-br p-5 text-white", coverClass(path.cover))}
+              style={coverPicture(path.cover)}
+            >
+              <span className="text-lg font-bold leading-snug [text-shadow:0_1px_8px_rgb(0_0_0/.35)]">{title}</span>
+              <span className="mt-0.5 text-sm text-white/90">
+                {tt(`${path.steps.length} courses`, `${path.steps.length} คอร์ส`)}
+                {path.project ? tt(" and a project", " และโปรเจกต์ 1 ชิ้น") : ""}
+              </span>
+            </span>
+            <span className="flex flex-1 flex-col p-5">
+              {description ? <span className="line-clamp-2 text-sm leading-relaxed text-muted">{description}</span> : null}
+
+              {/* the way in small: courses, the chests between them, the end */}
+              <span aria-hidden className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-3">
+                {path.steps.map((s, i) => (
+                  <span key={s.courseId} className="flex items-center gap-1.5">
+                    {i ? <i className={cn("h-1 w-3 rounded-full", s.state === "locked" ? "bg-line" : "bg-success")} /> : null}
+                    <span className={cn("grid size-7 place-items-center rounded-full text-xs font-bold", DOT[s.state])}>
+                      {s.state === "complete" ? <Check size={14} strokeWidth={3.4} /> : i + 1}
+                    </span>
+                    {s.chest ? (
+                      <ChestArt
+                        open={s.chest.state === "opened"}
+                        dull={s.chest.state === "locked"}
+                        className={cn("w-7", s.chest.state === "ready" && "animate-chest-call")}
+                      />
+                    ) : null}
                   </span>
-                  <h3 className="mt-1 text-lg font-bold leading-snug text-ink">
-                    {title}
-                  </h3>
-                </div>
-                {path.targetLevel ? (
-                  <Pill tone={path.complete ? "success" : "brand"}>
-                    {path.targetLevel}
-                  </Pill>
-                ) : null}
-              </div>
-
-              {description ? (
-                <p className="mt-2 text-xs text-muted">{description}</p>
-              ) : null}
-
-              <p className="mt-3 text-xs font-medium text-ink">
-                {tt(
-                  `${path.steps.length} courses + 1 final project`,
-                  `${path.steps.length} หลักสูตร + 1 โปรเจกต์`,
-                )}
-              </p>
-
-              <ul className="mt-2 space-y-1">
-                {path.steps.map((s) => (
-                  <li
-                    key={s.courseId}
-                    className="flex items-center gap-2 text-xs"
-                  >
-                    <span
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        s.state === "complete" && "bg-success",
-                        s.state === "in-progress" && "bg-amber",
-                        s.state === "available" && "bg-brand",
-                        s.state === "locked" && "bg-line-2",
-                      )}
-                    />
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate",
-                        s.state === "locked" ? "text-line-2" : "text-muted",
-                      )}
-                    >
-                      {pick(lang, s.titleEn, s.titleTh)}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-line-2">
-                      {s.progress}%
-                    </span>
-                  </li>
                 ))}
-                <li className="flex items-center gap-2 text-xs">
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      path.projectState === "complete" && "bg-success",
-                      path.projectState === "available" && "bg-brand",
-                      path.projectState === "locked" && "bg-line-2",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate",
-                      path.projectState === "locked"
-                        ? "text-line-2"
-                        : "text-muted",
-                    )}
-                  >
-                    {path.projectTitleEn
-                      ? pick(lang, path.projectTitleEn, path.projectTitleTh)
-                      : tt("Final project", "โปรเจกต์สุดท้าย")}
-                  </span>
-                </li>
-              </ul>
-
-              <div className="mt-4">
-                <div className="mb-1 flex justify-between text-[11px] text-muted">
-                  <span>
-                    {path.done} / {path.total} {tt("steps", "ขั้นตอน")}
-                  </span>
-                  <span className="font-medium text-ink">{path.percent}%</span>
-                </div>
-                <Progress
-                  value={path.percent}
-                  tone={path.complete ? "success" : "brand"}
-                />
-              </div>
-
-              <div className="mt-4 flex-1" />
-              <Link href={`/lms/path/${path.slug}`} className="block">
-                <Button
-                  className="w-full"
-                  variant={path.complete ? "outline" : "primary"}
+                <i className={cn("h-1 w-3 rounded-full", path.finalState === "locked" ? "bg-line" : "bg-success")} />
+                <span
+                  className={cn(
+                    "grid size-8 place-items-center rounded-full",
+                    path.finalState === "locked" ? DOT.locked : "bg-[#ffb81f] text-white",
+                  )}
                 >
-                  {path.complete
-                    ? tt("Review journey", "ทบทวนเส้นทาง")
-                    : tt("Open journey", "เปิดเส้นทางการเรียนรู้")}
-                  <ArrowRight size={16} />
-                </Button>
-              </Link>
-            </div>
-          </Card>
+                  {path.project && !path.complete ? <Flag size={15} /> : <Trophy size={15} />}
+                </span>
+              </span>
+
+              <span className="mt-auto flex items-end justify-between gap-4 pt-5">
+                <span className="min-w-0 text-sm">
+                  {path.complete ? (
+                    <b className="text-[#00800f]">{tt("Finished", "เรียนจบแล้ว")}</b>
+                  ) : ready ? (
+                    <b className="text-[#a35b00]">{tt("A chest is waiting for you", "มีหีบรอให้เปิด")}</b>
+                  ) : next || blocked ? (
+                    <>
+                      <span className="block text-xs text-muted">{next ? tt("Next", "ต่อไป") : tt("First finish", "ต้องเรียนก่อน")}</span>
+                      <span className="line-clamp-1 font-medium text-ink">
+                        {pick(lang, (next ?? blocked)!.titleEn, (next ?? blocked)!.titleTh)}
+                      </span>
+                    </>
+                  ) : (
+                    <b className="text-ink">{tt("Only the end is left", "เหลือแค่ปลายทาง")}</b>
+                  )}
+                  {path.ahead && !path.complete ? (
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {tt(`${path.ahead} points to collect`, `เก็บได้อีก ${path.ahead} คะแนน`)}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-brand">
+                  {path.complete ? tt("Look back", "ดูเส้นทาง") : begun ? tt("Continue", "ไปต่อ") : tt("Start", "เริ่มเส้นทาง")}
+                  <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </span>
+            </span>
+          </Link>
         );
       })}
     </div>

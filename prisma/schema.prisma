@@ -728,6 +728,8 @@ model LearningPathStep {
   pathId    String
   courseId  String
   sortOrder Int
+  /// the chest that stands after this course; 0 when there is none
+  chestPoints Int @default(0)
 
   path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
   course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)

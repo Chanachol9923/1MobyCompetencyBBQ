@@ -24,6 +24,8 @@ export type PointRulesData = {
   rules: PointRules;
   on: PointSwitches;
   paths: { id: string; titleEn: string; titleTh: string | null; points: number; on: boolean }[];
+  /** what the chests on journeys hold, set on each journey */
+  chests: { min: number; max: number };
   badges: EarnPointsData["badges"];
 };
 
@@ -116,6 +118,7 @@ export function PointRulesPanel({
       ...(isOn("badge") ? data.badges : { min: 0, max: 0 }),
       selfAssessment: isOn("selfAssessment") ? data.badges.selfAssessment : 0,
     },
+    chests: data.chests,
     paths: pathAmounts.length
       ? { min: Math.min(...pathAmounts), max: Math.max(...pathAmounts) }
       : { min: 0, max: 0 },

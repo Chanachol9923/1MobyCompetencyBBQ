@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertEmployee, recordActivity } from "@/server/session";
 import { courseProgress } from "@/server/learning";
+import { chestRef, getPathView } from "@/server/journeys";
 import { settleBadgesQuietly, type AwardedBadge } from "@/server/badges";
 import { unmetPrerequisites } from "@/server/course-prerequisites";
 import {
@@ -585,11 +586,12 @@ export async function recordTestAction(
   };
 }
 
-/* -------------------------------------------------------- learning journey */
+/* -------------------------------------------------------- training journey */
 
 const projectSchema = z.object({
   slug: z.string().trim().min(1).max(200),
-  deliverable: z.string().trim().min(10).max(4000),
+  /** empty for a journey that ends without a project */
+  deliverable: z.string().trim().max(4000),
 });
 
 export type PathProjectResult = {
@@ -601,11 +603,9 @@ export type PathProjectResult = {
 };
 
 /**
- * The final project closes a learning path.
- *
- * The unlock is re-checked here rather than trusted from the client: the step
- * only opens when every course in the path is genuinely complete, which is the
- * same chapter-completion rule the rest of the LMS reads.
+ * Closes a training journey: the final project, or just the certificate when it
+ * has none. Every course is checked again here rather than trusted from the
+ * client, by the same reading the screen is drawn from.
  */
 export async function submitPathProjectAction(
   input: z.infer<typeof projectSchema>,
@@ -622,43 +622,16 @@ export async function submitPathProjectAction(
   }
   const employeeId = viewer.employeeId;
 
-  const path = await db.learningPath.findUnique({
-    where: { slug },
-    select: {
-      id: true,
-      titleEn: true,
-      titleTh: true,
-      status: true,
-      projectTitleEn: true,
-      projectPoints: true,
-      projectPointsOn: true,
-      steps: {
-        select: {
-          courseId: true,
-          course: { select: { _count: { select: { chapters: true } } } },
-        },
-      },
-    },
-  });
-  if (!path || path.status !== "PUBLISHED") return fail("not_found");
-
-  const courseIds = path.steps.map((s) => s.courseId);
-  const enrolments = await db.enrollment.findMany({
-    where: { employeeId, courseId: { in: courseIds } },
-    select: {
-      courseId: true,
-      completedAt: true,
-      _count: { select: { chapters: true } },
-    },
-  });
-  const byCourse = new Map(enrolments.map((e) => [e.courseId, e]));
-  const everyStepDone = path.steps.every((s) => {
-    const e = byCourse.get(s.courseId);
-    if (!e) return false;
-    const total = s.course._count.chapters;
-    return courseProgress(e._count.chapters, total, e.completedAt) >= 100;
-  });
-  if (!everyStepDone) return fail("not_complete");
+  const [view, path] = await Promise.all([
+    getPathView(employeeId, slug),
+    db.learningPath.findUnique({
+      where: { slug },
+      select: { id: true, titleEn: true, titleTh: true, projectTitleEn: true, projectPoints: true, projectPointsOn: true },
+    }),
+  ]);
+  if (!view || !path) return fail("not_found");
+  if (path.projectTitleEn && deliverable.length < 10) return fail("invalid");
+  if (view.finalState === "locked") return fail("not_complete");
 
   const existing = await db.pathCompletion.findUnique({
     where: { pathId_employeeId: { pathId: path.id, employeeId } },
@@ -667,8 +640,8 @@ export async function submitPathProjectAction(
 
   await db.pathCompletion.upsert({
     where: { pathId_employeeId: { pathId: path.id, employeeId } },
-    update: { deliverable },
-    create: { pathId: path.id, employeeId, deliverable },
+    update: { deliverable: deliverable || null },
+    create: { pathId: path.id, employeeId, deliverable: deliverable || null },
   });
 
   let certificate = await db.certificate.findFirst({
@@ -706,8 +679,8 @@ export async function submitPathProjectAction(
         channel: "BOTH",
         titleEn: `Learning path complete — ${path.titleEn}`,
         titleTh: `จบเส้นทางการเรียนรู้ — ${path.titleTh ?? path.titleEn}`,
-        bodyEn: `Your final project was submitted and certificate ${certificate.code} has been issued.`,
-        bodyTh: `ระบบได้รับโปรเจกต์สุดท้ายของคุณแล้ว และออกใบรับรองเลขที่ ${certificate.code} ให้เรียบร้อย`,
+        bodyEn: `${path.projectTitleEn ? "Your final project was submitted and certificate" : "Certificate"} ${certificate.code} has been issued.`,
+        bodyTh: `${path.projectTitleEn ? "ระบบได้รับโปรเจกต์สุดท้ายของคุณแล้ว และ" : "ระบบ"}ออกใบรับรองเลขที่ ${certificate.code} ให้เรียบร้อย`,
         href: `/badges?certificate=${certificate.id}#certificates`,
       },
     });
@@ -715,9 +688,11 @@ export async function submitPathProjectAction(
 
   await recordActivity({
     viewer,
-    action: existing
-      ? "Updated learning path project"
-      : "Submitted learning path project",
+    action: !path.projectTitleEn
+      ? "Completed learning path"
+      : existing
+        ? "Updated learning path project"
+        : "Submitted learning path project",
     targetType: "LearningPath",
     targetId: path.id,
     targetLabel: path.titleEn,
@@ -735,4 +710,54 @@ export async function submitPathProjectAction(
       firstSubmission: !existing,
     },
   };
+}
+
+const chestSchema = z.object({
+  slug: z.string().trim().min(1).max(200),
+  courseId: z.string().trim().min(1).max(200),
+});
+
+/** Opens the chest after a course of a journey; it pays once, for good. */
+export async function openChestAction(input: z.infer<typeof chestSchema>): Promise<LmsResult<{ points: number }>> {
+  const parsed = chestSchema.safeParse(input);
+  if (!parsed.success) return fail("invalid");
+
+  let viewer;
+  try {
+    viewer = await assertEmployee();
+  } catch {
+    return fail("not_authorised");
+  }
+  const path = await getPathView(viewer.employeeId, parsed.data.slug);
+  const chest = path?.steps.find((s) => s.courseId === parsed.data.courseId)?.chest;
+  if (!path || !chest) return fail("not_found");
+  if (chest.state === "locked") return fail("not_complete");
+
+  const points =
+    chest.state === "opened"
+      ? 0
+      : await awardOnce({
+          employeeId: viewer.employeeId,
+          delta: chest.points,
+          reason: POINT_REASON.chest,
+          refType: POINT_REF.chest,
+          refId: chestRef(path.id, parsed.data.courseId),
+        }).catch((err: { code?: string }) => {
+          // opened in another tab at the same moment
+          if (err?.code === "P2002") return 0;
+          throw err;
+        });
+  if (points) {
+    await recordActivity({
+      viewer,
+      action: "Opened journey chest",
+      targetType: "LearningPath",
+      targetId: path.id,
+      targetLabel: path.titleEn,
+      detail: `+${points}`,
+    });
+  }
+  revalidatePath(`/lms/path/${path.slug}`);
+  revalidateLearning();
+  return { ok: true, data: { points } };
 }

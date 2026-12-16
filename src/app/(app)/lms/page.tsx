@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireEmployee } from "@/server/session";
-import { getCatalogue, listPathViews } from "@/server/learning";
+import { listPathViews } from "@/server/journeys";
+import { getCatalogue } from "@/server/learning";
 import { getCourseRelevance, orderOf } from "@/server/learning-relevance";
 import { getLearningHistory } from "@/server/learning-history";
 import { getShortsFeed } from "@/server/learning-media";

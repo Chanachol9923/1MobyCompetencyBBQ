@@ -65,9 +65,18 @@ export async function getBadgePoints() {
   };
 }
 
+/** What the chests on the journeys learners can see hold. */
+export async function getChestPoints() {
+  const chests = await db.learningPathStep.findMany({
+    where: { chestPoints: { gt: 0 }, path: { status: "PUBLISHED" } },
+    select: { chestPoints: true },
+  });
+  return range(chests.map((c) => c.chestPoints));
+}
+
 /** Everything the "how to earn points" list shows. */
 export async function getEarnPoints(): Promise<EarnPointsData> {
-  const [rules, { on }, badges, paths] = await Promise.all([
+  const [rules, { on }, badges, paths, chests] = await Promise.all([
     getPointRules(),
     getPointSettings(),
     getBadgePoints(),
@@ -75,6 +84,7 @@ export async function getEarnPoints(): Promise<EarnPointsData> {
       where: { status: "PUBLISHED" },
       select: { projectPoints: true, projectPointsOn: true },
     }),
+    getChestPoints(),
   ]);
   return {
     rules,
@@ -83,5 +93,6 @@ export async function getEarnPoints(): Promise<EarnPointsData> {
       selfAssessment: on.selfAssessment ? badges.selfAssessment : 0,
     },
     paths: range(paths.map(projectPay)),
+    chests,
   };
 }
