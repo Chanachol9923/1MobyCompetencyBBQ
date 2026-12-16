@@ -343,11 +343,13 @@ function Prize({ event, shown }: { event: FedFire; shown: boolean }) {
   return (
     <div className="mx-auto mt-5 max-w-lg">
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <span {...pop(0)}>
-          <span className={cn(chip, "bg-white/15 text-white")}>
-            +{prize.dayPoints} {tt("point today", "คะแนนวันนี้")}
+        {prize.dayPoints > 0 ? (
+          <span {...pop(0)}>
+            <span className={cn(chip, "bg-white/15 text-white")}>
+              +{prize.dayPoints} {tt(prize.dayPoints === 1 ? "point today" : "points today", "คะแนนวันนี้")}
+            </span>
           </span>
-        </span>
+        ) : null}
         {prize.milestones.map((m, i) => (
           <span key={m.day} {...pop(1 + i)}>
             <span className={cn(chip, "bg-[#fff3a6] text-[#8a2f00]")}>

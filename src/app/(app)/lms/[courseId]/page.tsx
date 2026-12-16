@@ -6,6 +6,7 @@ import {
   getPlayerView,
 } from "@/server/learning";
 import { getCourseDocuments, getShortsFeed } from "@/server/learning-media";
+import { getPointRules } from "@/server/point-rules";
 import { MissingCard } from "../MissingCard";
 import { PlayerView } from "./PlayerView";
 
@@ -41,5 +42,12 @@ export default async function CoursePlayerPage({
   if (!view) return <MissingCard kind="course" />;
   if (!view.lock?.locked) await ensureEnrollment(viewer.employeeId, view.courseId);
 
-  return <PlayerView view={view} shorts={shorts} documents={documents} />;
+  return (
+    <PlayerView
+      view={view}
+      shorts={shorts}
+      documents={documents}
+      postTestPoints={(await getPointRules()).postTest}
+    />
+  );
 }

@@ -69,6 +69,8 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
+import { getBadgePoints, getPointRules } from "@/server/point-rules";
+import { MAX_RULE_POINTS, POINT_RULE_KEYS, type PointRuleKey } from "@/lib/point-rules";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
@@ -163,7 +165,7 @@ async function uniqueKey(
 export async function getRewardAdminData(): Promise<RewardAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_REWARDS);
 
-  const [rewards, byRewardStatus, queue, spentAgg] = await Promise.all([
+  const [rewards, byRewardStatus, queue, spentAgg, rules, badges, paths] = await Promise.all([
     db.reward.findMany({
       orderBy: [{ active: "desc" }, { points: "asc" }],
       select: {
@@ -198,6 +200,13 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
       where: { status: { not: "CANCELLED" } },
       _sum: { points: true },
     }),
+    getPointRules(),
+    getBadgePoints(),
+    db.learningPath.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: { titleEn: "asc" },
+      select: { id: true, titleEn: true, titleTh: true, projectPoints: true },
+    }),
   ]);
 
   const redeemed = new Map<string, number>();
@@ -230,6 +239,11 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
   }));
 
   return {
+    earning: {
+      rules,
+      badges,
+      paths: paths.map(({ projectPoints, ...p }) => ({ ...p, points: projectPoints })),
+    },
     rewards: rows,
     queue: queueRows,
     counts: {
@@ -241,6 +255,75 @@ export async function getRewardAdminData(): Promise<RewardAdminData> {
       pointsSpent: spentAgg._sum.points ?? 0,
     },
   };
+}
+
+const rulePoints = z.number().int().min(0).max(MAX_RULE_POINTS);
+const pointRulesSchema = z.object({
+  rules: z.object(
+    Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, rulePoints])) as Record<PointRuleKey, typeof rulePoints>,
+  ),
+  paths: z.array(z.object({ id: idSchema, points: rulePoints })).max(200),
+});
+
+/**
+ * Sets what things pay. It counts from the next award on: the ledger is
+ * append-only, so what people already earned keeps the amount it was paid at.
+ */
+export async function savePointRules(input: z.input<typeof pointRulesSchema>): Promise<ActionResult> {
+  return guarded(PERMISSIONS.MANAGE_REWARDS, async (viewer) => {
+    const parsed = pointRulesSchema.safeParse(input);
+    if (!parsed.success) {
+      return fail(
+        `Every amount must be a whole number from 0 to ${MAX_RULE_POINTS}.`,
+        `คะแนนทุกช่องต้องเป็นจำนวนเต็ม 0 ถึง ${MAX_RULE_POINTS}`,
+      );
+    }
+    const { rules, paths } = parsed.data;
+    const [before, oldPaths] = await Promise.all([
+      getPointRules(),
+      db.learningPath.findMany({
+        where: { id: { in: paths.map((p) => p.id) } },
+        select: { id: true, titleEn: true, projectPoints: true },
+      }),
+    ]);
+    const changedRules = POINT_RULE_KEYS.filter((k) => rules[k] !== before[k]);
+    const changedPaths = oldPaths.flatMap((p) => {
+      const points = paths.find((x) => x.id === p.id)!.points;
+      return points === p.projectPoints ? [] : [{ ...p, points }];
+    });
+    if (!changedRules.length && !changedPaths.length) {
+      return fail("Nothing to change.", "ไม่มีการเปลี่ยนแปลง");
+    }
+
+    await db.$transaction([
+      ...changedRules.map((key) =>
+        db.pointRule.upsert({
+          where: { key },
+          create: { key, points: rules[key] },
+          update: { points: rules[key] },
+        }),
+      ),
+      ...changedPaths.map((p) =>
+        db.learningPath.update({ where: { id: p.id }, data: { projectPoints: p.points } }),
+      ),
+    ]);
+    await recordActivity({
+      viewer,
+      action: "Changed how points are earned",
+      targetType: "PointRule",
+      targetLabel: "How to earn points",
+      detail: [
+        ...changedRules.map((k) => `${k} ${before[k]} → ${rules[k]}`),
+        ...changedPaths.map((p) => `${p.titleEn} ${p.projectPoints} → ${p.points}`),
+      ].join(", "),
+    });
+    // the amounts stand on many pages: the course, documents, badges, rewards
+    revalidatePath("/", "layout");
+    return done(
+      "Saved. The new amounts count from the next award.",
+      "บันทึกแล้ว คะแนนใหม่มีผลกับการได้คะแนนครั้งต่อไป",
+    );
+  });
 }
 
 const rewardFields = z.object({

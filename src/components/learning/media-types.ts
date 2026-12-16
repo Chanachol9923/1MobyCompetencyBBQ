@@ -78,6 +78,8 @@ export type MediaAdminData = {
   documents: AdminDocumentRow[];
   competencies: MediaOption[];
   courses: MediaOption[];
+  /** what reading a document to the end pays */
+  documentPoints: number;
 };
 
 export type MediaResult =

@@ -23,6 +23,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getEarnPoints } from "@/server/point-rules";
 import { PERMISSIONS, can } from "@/lib/permissions";
 import {
   NotAuthorised,
@@ -82,7 +83,7 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
   const viewer = await assertParticipant();
   const employeeId = viewer.employeeId;
 
-  const [balance, spentAgg, rewards, history, paying] = await Promise.all([
+  const [balance, spentAgg, rewards, history, earn] = await Promise.all([
     getPointsBalance(employeeId),
     db.redemption.aggregate({
       where: { employeeId, status: { not: "CANCELLED" } },
@@ -115,10 +116,7 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
         reward: { select: { nameEn: true, nameTh: true } },
       },
     }),
-    db.badge.findMany({
-      where: { active: true, points: { gt: 0 } },
-      select: { points: true, source: true },
-    }),
+    getEarnPoints(),
   ]);
 
   const spent = spentAgg._sum.points ?? 0;
@@ -130,11 +128,7 @@ export async function getRewardScreenData(): Promise<RewardScreenData> {
     // ever earned is what they still hold plus what they have spent
     totalEarned: balance + spent,
     redeemedCount: spentAgg._count,
-    badgePoints: {
-      min: Math.min(...paying.map((b) => b.points), Infinity) || 0,
-      max: Math.max(...paying.map((b) => b.points), 0),
-      selfAssessment: Math.max(...paying.filter((b) => b.source === "assessments").map((b) => b.points), 0),
-    },
+    earn,
     rewards,
     history: history.map((r) => ({
       id: r.id,

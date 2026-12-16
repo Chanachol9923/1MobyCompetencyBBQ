@@ -34,6 +34,7 @@ import { DEFAULT_ROLES, PERMISSION_CATALOGUE } from "../src/lib/permissions";
 import { currentCycle } from "../src/data/cycle";
 import { hashPassword } from "../src/lib/password";
 import { suggestLoginId } from "../src/lib/login-id";
+import { DEFAULT_POINT_RULES } from "../src/lib/point-rules";
 import { sslFor } from "../src/lib/db-ssl";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
@@ -735,6 +736,12 @@ async function seedEngagement() {
       },
     });
   }
+
+  // only what is missing: the amounts are an administrator's to change
+  await db.pointRule.createMany({
+    data: Object.entries(DEFAULT_POINT_RULES).map(([key, points]) => ({ key, points })),
+    skipDuplicates: true,
+  });
 
   for (const r of REWARDS) {
     await db.reward.upsert({

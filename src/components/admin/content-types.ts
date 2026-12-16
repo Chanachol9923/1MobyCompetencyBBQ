@@ -9,6 +9,7 @@
  * the client chooses with `useT()`.
  */
 
+import type { PointRulesData } from "@/components/admin/PointRulesPanel";
 import type { ActionResult, Bilingual } from "@/components/admin/admin-types";
 import type { GroupTally } from "@/components/profile/gap";
 
@@ -53,6 +54,8 @@ export type RedemptionQueueRow = {
 };
 
 export type RewardAdminData = {
+  /** what pays points, for the "how to earn points" tab */
+  earning: PointRulesData;
   rewards: AdminRewardRow[];
   queue: RedemptionQueueRow[];
   counts: {

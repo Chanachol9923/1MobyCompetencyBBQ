@@ -1,3 +1,4 @@
+import type { EarnPointsData } from "@/components/reward/EarnPoints";
 /**
  * View models for `/reward`.
  *
@@ -48,8 +49,8 @@ export type RewardScreenData = {
   redeemedCount: number;
   rewards: RewardCard[];
   history: RedemptionRow[];
-  /** what badges pay today, for the "how to earn points" list */
-  badgePoints: { min: number; max: number; selfAssessment: number };
+  /** what everything pays today, for the "how to earn points" list */
+  earn: EarnPointsData;
 };
 
 /** What a successful redemption tells the screen, so it can show the new balance. */

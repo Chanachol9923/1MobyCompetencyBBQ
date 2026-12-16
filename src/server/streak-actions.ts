@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getViewer } from "@/server/session";
 import { getFedDays } from "@/server/streaks";
+import { getPointRules } from "@/server/point-rules";
 import { settleBadges, type AwardedBadge } from "@/server/badges";
 import {
-  STREAK_DAY_POINTS,
   checkInKind,
   dayNumber,
   dayToDate,
@@ -39,33 +39,39 @@ export async function checkInStreak(): Promise<FedFire | null> {
     return { kind: null, before, after: streakFromDays(fed, today), prize: null, badges: [] };
   }
 
+  const rules = await getPointRules();
+
   // the day and its point are one write; the primary key makes a second tab
   // racing us fail instead of feeding, or paying, twice
   const inserted = await db
     .$transaction([
       db.loginDay.create({ data: { employeeId, day: dayToDate(today) } }),
-      db.pointLedger.create({
-        data: {
-          employeeId,
-          delta: STREAK_DAY_POINTS,
-          reason: "Fed the learning fire",
-          refType: "StreakDay",
-          refId: String(today),
-        },
-      }),
+      ...(rules.streakDay > 0
+        ? [
+            db.pointLedger.create({
+              data: {
+                employeeId,
+                delta: rules.streakDay,
+                reason: "Fed the learning fire",
+                refType: "StreakDay",
+                refId: String(today),
+              },
+            }),
+          ]
+        : []),
     ])
     .then(() => true)
     .catch(() => false);
   const after = streakFromDays([...fed, today], today);
   if (!inserted) return { kind: null, before, after, prize: null, badges: [] };
 
-  let prize: StreakPrize = { dayPoints: STREAK_DAY_POINTS, milestones: [], next: null };
+  let prize: StreakPrize = { dayPoints: rules.streakDay, milestones: [], next: null };
   let badges: AwardedBadge[] = [];
   try {
     // a thaw adds its repair days at once, so one day can pass a milestone
     // without landing on it
     const from = before.startDay === after.startDay ? before.days : 0;
-    const reached = pointMilestones(after.days).filter((m) => m.day > from && m.day <= after.days);
+    const reached = pointMilestones(after.days, rules).filter((m) => m.day > from && m.day <= after.days);
     if (reached.length) {
       // keyed on the run, so a new fire earns them again but this one never does
       await db.pointLedger.createMany({

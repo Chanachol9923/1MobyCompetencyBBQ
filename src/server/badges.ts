@@ -5,6 +5,8 @@ import type { BadgeCard, BadgeSourceValue, LiveCounters } from "@/app/(app)/badg
 import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone, type StreakState } from "@/lib/streak";
 import { getActiveCycle } from "@/server/competency";
 import { getFedDays } from "@/server/streaks";
+import { getPointRules } from "@/server/point-rules";
+import type { PointRules } from "@/lib/point-rules";
 
 /**
  * Badges: what each one asks for, how far a person is, and handing one over.
@@ -237,7 +239,7 @@ export async function settleBadges(employeeId: string): Promise<{
       pathsAvailable,
     },
     streak: counts.streak,
-    track: streakTrack(counts.streak.days, cards),
+    track: streakTrack(counts.streak.days, cards, await getPointRules()),
     awarded,
   };
 }
@@ -264,8 +266,8 @@ export async function settleBadgesQuietly(employeeId: string): Promise<AwardedBa
 }
 
 /** The point milestones and the streak badges as one line of stops. */
-function streakTrack(days: number, cards: BadgeCard[]): Milestone[] {
-  const stops: Milestone[] = pointMilestones(days).map((m) => ({
+function streakTrack(days: number, cards: BadgeCard[], rules: PointRules): Milestone[] {
+  const stops: Milestone[] = pointMilestones(days, rules).map((m) => ({
     ...m,
     badge: null,
     done: days >= m.day,

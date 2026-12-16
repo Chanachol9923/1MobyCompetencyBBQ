@@ -59,24 +59,6 @@ export const categoryDictKey = (c: CourseCategory) =>
 /** Pass mark for the post-test, in percent. */
 export const PASS_MARK = 70;
 
-/**
- * Points the LMS flows award, written to the ledger once each. A course of
- * three chapters is worth 55: the chapters, the pre-test and the post-test.
- * Shorts earn nothing — they are for browsing, not for scrolling after points.
- */
-export const LMS_POINTS = {
-  /** finishing one chapter of a course */
-  chapter: 10,
-  /** taking the pre-test, whatever the score */
-  preTest: 5,
-  /** passing the post-test, awarded with the certificate */
-  postTest: 20,
-  /** reading a document to the last page */
-  document: 10,
-  /** a development goal in the IDP reaching 100%, once per goal */
-  idpGoal: 20,
-} as const;
-
 /** Reasons written on the point ledger, so an award can be recognised again. */
 export const POINT_REASON = {
   chapter: "Completed a course chapter",

@@ -2,22 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import {
-  Award,
-  BookOpen,
-  CheckCircle2,
-  ClipboardList,
   Coffee,
   CupSoda,
-  Flame,
   Gem,
   Gift,
-  Lightbulb,
   Search,
   Shirt,
   ShoppingCart,
   Star,
-  Target,
-  UserCheck,
 } from "lucide-react";
 import {
   AnimatedNumber,
@@ -32,8 +24,7 @@ import {
 } from "@/components/ui";
 import { ResultBanner } from "@/components/admin/rbac-shared";
 import { redeemReward } from "@/server/engagement";
-import { LMS_POINTS } from "@/components/learning/model";
-import { STREAK_DAY_POINTS } from "@/lib/streak";
+import { EarnPoints } from "@/components/reward/EarnPoints";
 import { useT } from "@/lib/i18n";
 import { cn, formatNumber } from "@/lib/utils";
 import type {
@@ -43,20 +34,6 @@ import type {
   RewardScreenData,
 } from "./types";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
-
-/** What earns points. The amounts are the ones the server pays. */
-function pointRules(badge: RewardScreenData["badgePoints"]) {
-  const range = badge.min < badge.max ? `${badge.min}–${badge.max}` : String(badge.max);
-  return [
-    { icon: BookOpen, points: LMS_POINTS.chapter, en: "Finish a course chapter", th: "เรียนจบ 1 บทในคอร์ส" },
-    { icon: ClipboardList, points: LMS_POINTS.preTest, en: "Take a pre-test", th: "ทำแบบทดสอบก่อนเรียน" },
-    { icon: CheckCircle2, points: LMS_POINTS.postTest, en: "Pass a post-test", th: "ผ่านแบบทดสอบหลังเรียน" },
-    { icon: Flame, points: STREAK_DAY_POINTS, en: "Feed the fire each day, and more at every milestone", th: "เติมไฟทุกวัน และรับก้อนใหญ่เมื่อถึงหมุดหมาย" },
-    { icon: UserCheck, points: badge.selfAssessment, en: "Submit your self assessment, every cycle", th: "ส่งแบบประเมินตนเอง ได้ทุกรอบ" },
-    { icon: Award, points: range, en: "Receive a badge, depending on the badge", th: "ได้รับเหรียญตรา ตามแต่ละเหรียญ" },
-    { icon: Target, points: LMS_POINTS.idpGoal, en: "Complete a development goal (IDP)", th: "ทำเป้าหมายในแผนพัฒนาสำเร็จ" },
-  ].filter((r) => r.points && r.points !== "0");
-}
 
 const REWARD_ICON: Record<string, typeof Coffee> = {
   voucher: Coffee,
@@ -156,32 +133,8 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
       </div>
 
       {/* ------------------------------------------------------- point rules */}
-      <div className="mt-5 rounded-xl bg-brand-tint/60 p-5">
-        <p className="flex items-center gap-2 text-base font-medium text-ink">
-          <Lightbulb size={18} className="shrink-0 text-amber" />
-          {tt("How to earn points", "วิธีสะสมคะแนน")}
-        </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {pointRules(data.badgePoints).map((rule) => {
-            const Icon = rule.icon;
-            return (
-              <div
-                key={rule.en}
-                className="flex items-center gap-3 rounded-lg border border-line/70 bg-white px-4 py-3"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand">
-                  <Icon size={18} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink">+{rule.points}</p>
-                  <p className="text-xs text-muted">
-                    {tt(rule.en, rule.th)}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <div className="mt-5">
+        <EarnPoints data={data.earn} />
       </div>
 
       {/* ------------------------------------------------------------- tabs */}

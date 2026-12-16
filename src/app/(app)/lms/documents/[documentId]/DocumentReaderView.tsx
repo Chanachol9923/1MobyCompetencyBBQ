@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Sparkles } from "lucide-react";
 import { Card, Pill, Progress } from "@/components/ui";
 import { PdfReader } from "@/components/learning/PdfReader";
-import { LMS_POINTS, pick } from "@/components/learning/model";
+import { pick } from "@/components/learning/model";
 import { formatBytes, type DocumentCard } from "@/components/learning/media-types";
 import { saveDocumentPage } from "@/server/learning-media";
 import { useT } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import { useUi } from "@/lib/ui-state";
  * coming back opens where you left off; reaching the last page finishes the
  * document and pays its points once.
  */
-export function DocumentReaderView({ doc }: { doc: DocumentCard }) {
+export function DocumentReaderView({ doc, points }: { doc: DocumentCard; /** paid on the last page */ points: number }) {
   const { tt, lang } = useT();
   const { notify } = useUi();
   const [page, setPage] = useState(doc.lastPage);
@@ -122,15 +122,15 @@ export function DocumentReaderView({ doc }: { doc: DocumentCard }) {
                 <CheckCircle2 size={14} />
                 {tt("You read this to the end.", "คุณอ่านเอกสารนี้จนจบแล้ว")}
               </p>
-            ) : (
+            ) : points > 0 ? (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
                 <Sparkles size={14} className="text-amber" />
                 {tt(
-                  `Reach the last page to earn ${LMS_POINTS.document} points.`,
-                  `อ่านถึงหน้าสุดท้ายเพื่อรับ ${LMS_POINTS.document} คะแนน`,
+                  `Reach the last page to earn ${points} points.`,
+                  `อ่านถึงหน้าสุดท้ายเพื่อรับ ${points} คะแนน`,
                 )}
               </p>
-            )}
+            ) : null}
 
             {description ? (
               <p className="mt-4 border-t border-line/70 pt-4 text-sm leading-relaxed text-muted">

@@ -34,7 +34,6 @@ import { formatDuration, type DocumentCard, type ShortCard } from "@/components/
 import type { TestVariant } from "@/components/learning/testEngine";
 import {
   FALLBACK_COVER,
-  LMS_POINTS,
   PASS_MARK,
   categoryDictKey,
   pick,
@@ -51,14 +50,20 @@ import {
   type TestOutcome,
   type LmsError,
 } from "../actions";
-import { SEEK_EVENT, type SeekRequest } from "@/components/learning/lesson-seek";
+import { SEEK_EVENT, seekTo, type SeekRequest } from "@/components/learning/lesson-seek";
 
-type PlayerProps = { view: PlayerData; shorts: ShortCard[]; documents: DocumentCard[] };
+type PlayerProps = {
+  view: PlayerData;
+  shorts: ShortCard[];
+  documents: DocumentCard[];
+  /** what passing the post-test pays */
+  postTestPoints: number;
+};
 
-export function PlayerView({ view, shorts, documents }: PlayerProps) {
+export function PlayerView(props: PlayerProps) {
   return (
     <Suspense fallback={<PlayerFallback />}>
-      <Player view={view} shorts={shorts} documents={documents} />
+      <Player {...props} />
     </Suspense>
   );
 }
@@ -82,7 +87,7 @@ function PlayerFallback() {
  * agree within one round trip rather than diverging the way a `localStorage`
  * copy used to.
  */
-function Player({ view, shorts, documents }: PlayerProps) {
+function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
   const { t, tt, lang } = useT();
   const router = useRouter();
   const search = useSearchParams();
@@ -739,8 +744,8 @@ function Player({ view, shorts, documents }: PlayerProps) {
               <p className="mt-1 max-w-[62ch] text-xs text-muted">
                 {allDone
                   ? tt(
-                      `Finish with the post-test. Score ${PASS_MARK}% or more and the system issues your certificate automatically and awards ${LMS_POINTS.postTest} points.`,
-                      `ปิดท้ายด้วยแบบทดสอบหลังเรียน หากได้ ${PASS_MARK}% ขึ้นไป ระบบจะออกใบรับรองให้อัตโนมัติพร้อมมอบ ${LMS_POINTS.postTest} คะแนน`,
+                      `Finish with the post-test. Score ${PASS_MARK}% or more and the system issues your certificate automatically${postTestPoints ? ` and awards ${postTestPoints} points` : ""}.`,
+                      `ปิดท้ายด้วยแบบทดสอบหลังเรียน หากได้ ${PASS_MARK}% ขึ้นไป ระบบจะออกใบรับรองให้อัตโนมัติ${postTestPoints ? `พร้อมมอบ ${postTestPoints} คะแนน` : ""}`,
                     )
                   : tt(
                       "The post-test unlocks once every chapter is complete.",

@@ -55,6 +55,7 @@ import {
   setRewardActive,
   updateReward,
 } from "@/server/admin-content";
+import { PointRulesPanel, type PointDraft } from "@/components/admin/PointRulesPanel";
 import { useT } from "@/lib/i18n";
 import { formatNumber } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
@@ -133,7 +134,8 @@ function stockTone(stock: number, active: boolean) {
  */
 export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
   const { t, tt, lang } = useT();
-  const [tab, setTab] = useState<"catalogue" | "queue">("catalogue");
+  const [tab, setTab] = useState<"catalogue" | "queue" | "earning">("catalogue");
+  const [pointDraft, setPointDraft] = useState<PointDraft>({});
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [open, setOpen] = useState(false);
@@ -229,8 +231,8 @@ export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
       <PageHeading
         title={tt("Manage rewards", "จัดการของรางวัล")}
         subtitle={tt(
-          "The catalogue employees redeem against, and the queue of what they have claimed.",
-          "รายการของรางวัลที่พนักงานใช้คะแนนแลก และคิวรายการที่รอส่งมอบ",
+          "The catalogue employees redeem against, the queue of what they have claimed, and what earns points.",
+          "รายการของรางวัลที่พนักงานใช้คะแนนแลก คิวรายการที่รอส่งมอบ และวิธีได้คะแนน",
         )}
       />
 
@@ -281,12 +283,15 @@ export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
                 `คิวรอส่งมอบ (${counts.preparing})`,
               ),
             },
+            { value: "earning", label: tt("How to earn points", "วิธีได้คะแนน") },
           ]}
         />
       </div>
 
       <SmoothPanel swapKey={tab}>
-        {tab === "catalogue" ? (
+        {tab === "earning" ? (
+          <PointRulesPanel data={data.earning} draft={pointDraft} onDraft={setPointDraft} onResult={setResult} />
+        ) : tab === "catalogue" ? (
           <Card className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5">
               <h3 className="text-lg font-bold text-ink">

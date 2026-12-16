@@ -16,8 +16,8 @@ import {
   type ReviewItem,
   type TestKind,
 } from "@/server/course-test";
+import { getPointRules } from "@/server/point-rules";
 import {
-  LMS_POINTS,
   PASS_MARK,
   POINT_REASON,
   POINT_REF,
@@ -109,6 +109,8 @@ async function awardOnce(input: {
   refType: string;
   refId: string;
 }): Promise<number> {
+  // set to pay nothing: no line on the ledger either
+  if (input.delta <= 0) return 0;
   const existing = await db.pointLedger.findFirst({
     where: {
       employeeId: input.employeeId,
@@ -222,7 +224,7 @@ export async function completeChapterAction(
   let pointsAwarded = fresh.count
     ? await awardOnce({
         employeeId,
-        delta: LMS_POINTS.chapter,
+        delta: (await getPointRules()).chapter,
         reason: POINT_REASON.chapter,
         refType: POINT_REF.chapter,
         refId: chapterId,
@@ -261,7 +263,7 @@ export async function completeChapterAction(
       for (const g of linked) {
         pointsAwarded += await awardOnce({
           employeeId,
-          delta: LMS_POINTS.idpGoal,
+          delta: (await getPointRules()).idpGoal,
           reason: POINT_REASON.idpGoal,
           refType: POINT_REF.idpGoal,
           refId: g.id,
@@ -499,7 +501,7 @@ export async function recordTestAction(
   if (kind === "PRE") {
     pointsAwarded = await awardOnce({
       employeeId,
-      delta: LMS_POINTS.preTest,
+      delta: (await getPointRules()).preTest,
       reason: POINT_REASON.preTest,
       refType: POINT_REF.preTest,
       refId: course.id,
@@ -531,7 +533,7 @@ export async function recordTestAction(
 
       pointsAwarded = await awardOnce({
         employeeId,
-        delta: LMS_POINTS.postTest,
+        delta: (await getPointRules()).postTest,
         reason: POINT_REASON.postTest,
         refType: POINT_REF.postTest,
         refId: course.id,

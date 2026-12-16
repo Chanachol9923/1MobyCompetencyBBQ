@@ -33,7 +33,7 @@ import {
   type PickedFile,
 } from "@/components/admin/media-upload";
 import { countPdfPages } from "@/components/learning/PdfReader";
-import { LMS_POINTS, MEDIA_LIMITS } from "@/components/learning/model";
+import { MEDIA_LIMITS } from "@/components/learning/model";
 import {
   formatBytes,
   formatDuration,
@@ -930,8 +930,8 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
         onClose={close}
         title={draft.id ? tt("Edit document", "แก้ไขเอกสาร") : tt("Upload document", "อัปโหลดเอกสาร")}
         subtitle={tt(
-          `Employees read it in the app and earn ${LMS_POINTS.document} points for reaching the last page.`,
-          `พนักงานอ่านได้ในแอป และได้ ${LMS_POINTS.document} คะแนนเมื่ออ่านถึงหน้าสุดท้าย`,
+          `Employees read it in the app and earn ${data.documentPoints} points for reaching the last page.`,
+          `พนักงานอ่านได้ในแอป และได้ ${data.documentPoints} คะแนนเมื่ออ่านถึงหน้าสุดท้าย`,
         )}
         width="max-w-2xl"
         footer={

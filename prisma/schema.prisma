@@ -835,6 +835,14 @@ model PointLedger {
   @@index([employeeId, createdAt])
 }
 
+/// What each thing pays (src/lib/point-rules.ts), set by an administrator under
+/// Manage rewards. Points already on the ledger keep the amount they were paid.
+model PointRule {
+  key       String   @id
+  points    Int
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
 /// One row per day an employee opened the system (Bangkok calendar day). The
 /// streak fire on /achievements is counted from these; see src/lib/streak.ts.
 model LoginDay {

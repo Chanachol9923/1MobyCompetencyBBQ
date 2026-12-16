@@ -15,6 +15,8 @@
  * Days are whole Bangkok calendar days, numbered from the Unix epoch.
  */
 
+import type { PointRuleKey, PointRules } from "@/lib/point-rules";
+
 export const FREEZE_DAYS = 3;
 
 const DAY_MS = 86_400_000;
@@ -183,29 +185,29 @@ export function checkInKind(before: StreakState, after: StreakState): CheckInKin
 
 /* --------------------------------------------------------------- rewards */
 
-/** Every day the fire is fed. */
-export const STREAK_DAY_POINTS = 1;
-
 /**
  * The point rewards along a run. Badges sit between them (7, 30, 100 and 365
  * days): those are rows an administrator owns, `Badge.source = "streak"`. They
  * come close together at first and then further apart, each worth more.
  */
-const POINT_MILESTONES: [day: number, points: number][] = [
-  [3, 5],
-  [14, 30],
-  [60, 80],
-  [180, 150],
+const POINT_MILESTONES: [day: number, rule: PointRuleKey][] = [
+  [3, "streak3"],
+  [14, "streak14"],
+  [60, "streak60"],
+  [180, "streak180"],
 ];
 /** Past the first year there is one every hundred days, for as long as it burns. */
-const LONG_RUN = { from: 500, every: 100, points: 100 };
+const LONG_RUN = { from: 500, every: 100 };
 
-/** The point milestones up to a day, always including the next one after it. */
-export function pointMilestones(days: number): { day: number; points: number }[] {
-  const out = POINT_MILESTONES.map(([day, points]) => ({ day, points }));
+/**
+ * The point milestones up to a day, always including the next one after it. One
+ * set to pay nothing is not a milestone.
+ */
+export function pointMilestones(days: number, rules: PointRules): { day: number; points: number }[] {
+  const out = POINT_MILESTONES.map(([day, rule]) => ({ day, points: rules[rule] }));
   for (let day = LONG_RUN.from; ; day += LONG_RUN.every) {
-    out.push({ day, points: LONG_RUN.points });
-    if (day > days) return out;
+    out.push({ day, points: rules.streakLong });
+    if (day > days) return out.filter((m) => m.points > 0);
   }
 }
 

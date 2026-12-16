@@ -12,6 +12,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getPointRules } from "@/server/point-rules";
 import { db } from "@/lib/db";
 import { getCourseRelevance, orderOf } from "@/server/learning-relevance";
 import { BLOB_URL, removeBlobs } from "@/server/blob";
@@ -24,7 +25,6 @@ import {
   type Viewer,
 } from "@/server/session";
 import {
-  LMS_POINTS,
   MEDIA_LIMITS,
   POINT_REASON,
   POINT_REF,
@@ -69,6 +69,7 @@ async function guarded(run: (viewer: Viewer) => Promise<MediaResult>): Promise<M
 
 /** Award once — the partial unique index makes a racing second award fail. */
 async function awardOnce(employeeId: string, refType: string, refId: string, delta: number, reason: string) {
+  if (delta <= 0) return 0;
   try {
     await db.pointLedger.create({ data: { employeeId, delta, reason, refType, refId } });
     return delta;
@@ -315,7 +316,7 @@ export async function saveDocumentPage(
     viewer.employeeId,
     POINT_REF.document,
     doc.id,
-    LMS_POINTS.document,
+    (await getPointRules()).document,
     POINT_REASON.document,
   );
   revalidatePath("/lms/documents");
@@ -419,6 +420,7 @@ export async function getMediaAdminData(): Promise<MediaAdminData> {
     ),
     competencies,
     courses: courses.map((c) => ({ id: c.id, nameEn: c.titleEn, nameTh: c.titleTh })),
+    documentPoints: (await getPointRules()).document,
   };
 }
 
