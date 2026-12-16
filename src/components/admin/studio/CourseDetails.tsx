@@ -173,9 +173,21 @@ export function CourseDetails({
         <Input
           aria-label={tt("Words for the subtitles", "คำศัพท์สำหรับซับไตเติล")}
           value={draft.glossary}
-          placeholder="code review, merge conflict, Jira"
+          aria-describedby="glossary-example"
           onChange={(e) => onChange({ glossary: e.target.value })}
         />
+        {/* stays in sight while typing, which a placeholder would not */}
+        <dl
+          id="glossary-example"
+          className="mt-3 grid gap-x-4 gap-y-1.5 rounded-lg bg-surface px-4 py-3 text-sm sm:grid-cols-[auto_1fr] [&_dd]:text-ink [&_dt]:text-muted"
+        >
+          <dt>{tt("For example, type", "ตัวอย่างที่พิมพ์")}</dt>
+          <dd className="font-medium">code review, merge conflict, Jira, 1Moby</dd>
+          <dt>{tt("The AI heard", "AI ฟังได้ว่า")}</dt>
+          <dd>“ก่อนทำ<span className="text-accent line-through">โค้ดรีวิล</span> เปิดงานใน<span className="text-accent line-through">จีร่า</span>ก่อน”</dd>
+          <dt>{tt("The subtitle says", "ซับไตเติลที่ได้")}</dt>
+          <dd>“ก่อนทำ <b className="text-success">code review</b> เปิดงานใน <b className="text-success">Jira</b> ก่อน”</dd>
+        </dl>
       </Group>
     </div>
   );
