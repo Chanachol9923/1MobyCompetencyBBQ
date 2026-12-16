@@ -20,6 +20,57 @@ import {
 } from "recharts";
 import type { DonutSlice, RadarDatum } from "./index";
 
+const LINE = 14;
+
+/** Break a name into lines of about `max` letters. Thai has no spaces, so the words come from the browser. */
+function wrapName(name: string, max: number) {
+  const letters = (s: string) => s.replace(/\p{M}/gu, "").length;
+  const words =
+    "Segmenter" in Intl
+      ? Array.from(new Intl.Segmenter("th", { granularity: "word" }).segment(name), (w) => w.segment)
+      : name.split(/(?<= )/);
+  const lines = [""];
+  for (const word of words) {
+    const at = lines.length - 1;
+    if (lines[at] && letters((lines[at] + word).trimEnd()) > max) lines.push(word.trimStart());
+    else lines[at] += word;
+  }
+  const full = lines.map((l) => l.trim()).filter(Boolean);
+  return full.length > 3 ? [...full.slice(0, 2), `${full[2]}…`] : full;
+}
+
+/** A competency's name at the end of its spoke, wrapped to the room there is beside the chart. */
+function SpokeName({
+  x,
+  y,
+  cx,
+  cy,
+  textAnchor,
+  payload,
+}: {
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+  textAnchor: "start" | "middle" | "end";
+  payload: { value: string };
+}) {
+  const room = textAnchor === "middle" ? cx * 1.3 : textAnchor === "end" ? x : cx * 2 - x;
+  const lines = wrapName(payload.value, Math.max(6, Math.floor(room / 6.4)));
+  // above the chart the lines grow upwards, below it downwards, beside it both ways
+  const way = Math.hypot(x - cx, y - cy) ? (y - cy) / Math.hypot(x - cx, y - cy) : 0;
+  const first = y + 4 + way * 4 - ((lines.length - 1) * LINE * (1 - way)) / 2;
+  return (
+    <text textAnchor={textAnchor} fill="#697077" fontSize={11}>
+      {lines.map((line, i) => (
+        <tspan key={i} x={x} y={first + i * LINE}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 export default function CompetencyRadarChart({
   data,
   height = 260,
@@ -30,11 +81,11 @@ export default function CompetencyRadarChart({
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={data} outerRadius="72%">
+        <RadarChart data={data} outerRadius={height < 260 ? "62%" : "72%"}>
           <PolarGrid stroke="#dde1e6" />
           <PolarAngleAxis
             dataKey="skill"
-            tick={{ fill: "#697077", fontSize: 11 }}
+            tick={(props) => <SpokeName key={props.index} {...props} />}
           />
           <PolarRadiusAxis domain={[0, 4]} tick={false} axisLine={false} />
           <Radar
