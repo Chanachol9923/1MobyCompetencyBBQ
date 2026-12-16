@@ -37,7 +37,7 @@ export default async function AppLayout({
     employeeName: viewer.employeeName,
     jobRoleName: viewer.jobRoleName,
     level: viewer.level,
-    featuredBadge: viewer.featuredBadge,
+    pins: viewer.pins,
     reportCount: viewer.reportIds.length,
     openProblems: can(viewer.permissions, PERMISSIONS.MANAGE_PROBLEMS)
       ? await db.problemReport.count({ where: { status: "OPEN" } })

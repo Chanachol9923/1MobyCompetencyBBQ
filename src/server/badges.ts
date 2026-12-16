@@ -156,7 +156,7 @@ export async function settleBadges(employeeId: string): Promise<{
   awarded: AwardedBadge[];
 }> {
   const cycle = await getActiveCycle();
-  const [badges, held, person, counts, pathsAvailable] = await Promise.all([
+  const [badges, held, counts, pathsAvailable] = await Promise.all([
     db.badge.findMany({
       where: { active: true },
       orderBy: [{ points: "desc" }, { nameEn: "asc" }],
@@ -179,7 +179,6 @@ export async function settleBadges(employeeId: string): Promise<{
       orderBy: { earnedAt: "desc" },
       select: { badgeId: true, earnedAt: true, cycleKey: true },
     }),
-    db.employee.findUnique({ where: { id: employeeId }, select: { featuredBadgeId: true } }),
     countersFor(employeeId, cycle),
     db.learningPath.count({ where: { status: "PUBLISHED" } }),
   ]);
@@ -214,7 +213,6 @@ export async function settleBadges(employeeId: string): Promise<{
       earned: mine !== null,
       earnedAt: mine?.earnedAt.toISOString() ?? null,
       times,
-      pinned: b.id === person?.featuredBadgeId,
       current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
     });
   }

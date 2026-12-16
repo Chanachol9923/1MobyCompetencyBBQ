@@ -386,7 +386,7 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
       employeeId: row.employeeId,
       name: row.name,
       position: row.position,
-      badge: row.badge,
+      badges: row.badges,
       points: row.points,
       isViewer: row.employeeId === employeeId,
       streak: s.days,
@@ -436,13 +436,13 @@ export async function getBadgesScreenData(): Promise<BadgesScreenData> {
   };
 }
 
-const pinSchema = z.object({ badgeId: z.string().min(1).max(64).nullable() });
+const pinSchema = z.object({ badgeIds: z.array(z.string().min(1).max(64).nullable()).length(3) });
 
 /**
- * Pin one earned badge beside the viewer's own name, or take it off with null.
- * The browser only names the badge: whether it is earned is worked out here.
+ * Set the three places beside the viewer's own name, all at once; null leaves
+ * one empty. The browser only names badges: what is earned is worked out here.
  */
-export async function setFeaturedBadge(
+export async function setBadgePins(
   input: z.input<typeof pinSchema>,
 ): Promise<{ ok: true; message: Bilingual } | { ok: false; error: Bilingual }> {
   let viewer: Viewer & { employeeId: string };
@@ -463,27 +463,33 @@ export async function setFeaturedBadge(
 
   const parsed = pinSchema.safeParse(input);
   if (!parsed.success) return fail("Pick a badge to pin.", "กรุณาเลือกเหรียญตรา");
-  const { badgeId } = parsed.data;
-
-  let message = msg("Badge taken off your profile.", "เอาเหรียญตราออกจากโปรไฟล์แล้ว");
-  if (badgeId) {
-    const { badges } = await settleBadges(viewer.employeeId);
-    const badge = badges.find((b) => b.id === badgeId);
-    if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
-    // earned once is enough: last cycle's badge is still theirs to wear
-    if (badge.times === 0) {
-      return fail("You have not earned that badge yet.", "คุณยังไม่ได้รับเหรียญตรานี้");
-    }
-    message = msg(
-      `"${badge.nameEn}" now shows beside your name.`,
-      `แปะ "${badge.nameTh ?? badge.nameEn}" ข้างชื่อของคุณแล้ว`,
-    );
+  const { badgeIds } = parsed.data;
+  const wanted = badgeIds.filter((id) => id !== null);
+  if (new Set(wanted).size !== wanted.length) {
+    return fail("A badge can only be pinned once.", "แปะเหรียญเดียวกันซ้ำไม่ได้");
   }
 
-  await db.employee.update({
-    where: { id: viewer.employeeId },
-    data: { featuredBadgeId: badgeId },
-  });
+  if (wanted.length) {
+    const { badges } = await settleBadges(viewer.employeeId);
+    for (const id of wanted) {
+      const badge = badges.find((b) => b.id === id);
+      if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
+      // earned once is enough: last cycle's badge is still theirs to wear
+      if (badge.times === 0) {
+        return fail("You have not earned that badge yet.", "คุณยังไม่ได้รับเหรียญตรานี้");
+      }
+    }
+  }
+
+  await db.$transaction([
+    db.badgePin.deleteMany({ where: { employeeId: viewer.employeeId } }),
+    db.badgePin.createMany({
+      data: badgeIds.flatMap((badgeId, i) =>
+        badgeId ? [{ employeeId: viewer.employeeId, slot: i + 1, badgeId }] : [],
+      ),
+    }),
+  ]);
+  const message = msg("Your badges are saved.", "บันทึกเหรียญตราของคุณแล้ว");
   // the menu shows it on every page
   revalidatePath("/", "layout");
   return { ok: true, message };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Crown,
@@ -18,12 +18,12 @@ import {
   Pill,
   Progress,
 } from "@/components/ui";
-import { BadgeMedal, badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
+import { badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
 import { Certificate } from "@/components/learning/Certificate";
 import { useT } from "@/lib/i18n";
 import { usePointedOut } from "@/lib/point-out";
 import { cn, formatNumber, initials } from "@/lib/utils";
-import { setFeaturedBadge } from "@/server/engagement";
+import { BadgeMedals, BadgeSlots, useBadgePins } from "@/components/profile/BadgePins";
 import type { BadgeCard, BadgesScreenData, LeaderRow } from "./types";
 import type { StreakPhase } from "@/lib/streak";
 import { StreakFlame } from "@/components/streak/StreakFlame";
@@ -61,14 +61,12 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
     canPin,
     counters,
   } = data;
-  const [pinning, startPin] = useTransition();
-  const [pinError, setPinError] = useState<{ en: string; th: string } | null>(null);
-  const pin = (badgeId: string | null) =>
-    startPin(async () => {
-      const result = await setFeaturedBadge({ badgeId });
-      setPinError(result.ok ? null : result.error);
-    });
-  const pinned = badges.find((b) => b.pinned) ?? null;
+  const { pins, save } = useBadgePins(badges);
+  const togglePin = (key: string) => {
+    const at = pins.includes(key) ? pins.indexOf(key) : pins.indexOf(null);
+    if (at >= 0) save(pins.map((p, i) => (i === at ? (p === key ? null : key) : p)));
+  };
+  const pinnedCount = pins.filter(Boolean).length;
 
   // the profile links straight to the collection, the learning history to the certificates; the page streams in, so the
   // browser's own jump to the anchor has already missed it
@@ -183,31 +181,14 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
 
         <Card className="p-5">
           {canPin ? (
-            <div className="mb-4 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface px-4 py-3">
-              {pinned ? (
-                <BadgeMedal badge={pinned} size={32} />
-              ) : (
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-line-2 text-muted">
-                  <Pin size={14} />
-                </span>
-              )}
-              <p className="min-w-0 flex-1 text-sm text-ink">
-                {pinned ? (
-                  <>
-                    <b>{lang === "th" ? (pinned.nameTh ?? pinned.nameEn) : pinned.nameEn}</b>{" "}
-                    {tt("shows beside your name", "แสดงข้างชื่อของคุณอยู่")}
-                  </>
-                ) : badges.some((b) => b.times > 0) ? (
-                  tt("Pin a badge you earned and it shows beside your name on your profile and the leaderboard.", "เลือกเหรียญที่ได้รับแล้วมาแปะ 1 เหรียญ เหรียญจะแสดงข้างชื่อคุณในโปรไฟล์และตารางอันดับ")
-                ) : (
-                  tt("Earn your first badge to pin it beside your name.", "เมื่อได้รับเหรียญแรก คุณจะนำมาแปะข้างชื่อได้")
-                )}
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-surface px-4 py-3">
+              <BadgeSlots choices={badges} pins={pins} onSave={save} size={48} />
+              <p className="min-w-[200px] flex-1 text-sm text-ink">
+                <b>{tt(`${pinnedCount} of 3 pinned`, `แปะแล้ว ${pinnedCount} จาก 3`)}</b>{" "}
+                {badges.some((b) => b.times > 0)
+                  ? tt("They show beside your name on your profile, the leaderboard and the podium.", "แสดงข้างชื่อคุณในโปรไฟล์ ตารางอันดับ และโพเดียม")
+                  : tt("Earn your first badge to pin it beside your name.", "เมื่อได้รับเหรียญแรก คุณจะนำมาแปะข้างชื่อได้")}
               </p>
-              {pinError ? (
-                <p role="alert" className="w-full text-xs font-medium text-accent">
-                  {tt(pinError.en, pinError.th)}
-                </p>
-              ) : null}
             </div>
           ) : null}
           <p className="mb-4 text-xs text-muted">
@@ -217,7 +198,13 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
           </p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-5 lg:grid-cols-4">
             {visibleBadges.map((b) => (
-              <BadgeTile key={b.id} badge={b} onPin={canPin ? pin : undefined} busy={pinning} />
+              <BadgeTile
+                key={b.id}
+                badge={b}
+                pinned={pins.includes(b.key)}
+                full={!pins.includes(null)}
+                onPin={canPin ? () => togglePin(b.key) : undefined}
+              />
             ))}
           </div>
 
@@ -314,13 +301,16 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
 
 function BadgeTile({
   badge: b,
+  pinned,
+  full,
   onPin,
-  busy,
 }: {
   badge: BadgeCard;
-  /** absent for someone who cannot pin; null takes the badge off */
-  onPin?: (badgeId: string | null) => void;
-  busy: boolean;
+  pinned: boolean;
+  /** all three places are taken */
+  full: boolean;
+  /** absent for someone who cannot pin; takes a pinned one off */
+  onPin?: () => void;
 }) {
   const { t, tt, lang } = useT();
   const Icon = badgeIcon(b.key);
@@ -405,21 +395,25 @@ function BadgeTile({
         <div className="mt-auto flex justify-center pt-3">
         <button
           type="button"
-          aria-pressed={b.pinned}
+          aria-pressed={pinned}
           // one that is pinned can always come off
-          disabled={busy || (!b.times && !b.pinned)}
-          onClick={() => onPin(b.pinned ? null : b.id)}
+          disabled={!pinned && (!b.times || full)}
+          onClick={onPin}
           className={cn(
             "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors max-lg:min-h-11",
-            b.pinned
+            pinned
               ? "border-brand bg-brand text-white hover:bg-brand-dark"
-              : b.times
+              : b.times && !full
                 ? "border-brand text-brand hover:bg-brand-tint"
                 : "cursor-not-allowed border-line bg-surface text-muted",
           )}
         >
-          {b.times || b.pinned ? <Pin size={13} /> : <Lock size={12} />}
-          {b.pinned ? tt("Pinned · take off", "แปะอยู่ · เอาออก") : tt("Pin to profile", "แปะที่โปรไฟล์")}
+          {b.times || pinned ? <Pin size={13} /> : <Lock size={12} />}
+          {pinned
+            ? tt("Pinned · take off", "แปะอยู่ · เอาออก")
+            : b.times && full
+              ? tt("All 3 places taken", "แปะครบ 3 แล้ว")
+              : tt("Pin to profile", "แปะที่โปรไฟล์")}
         </button>
         </div>
       ) : null}
@@ -465,11 +459,13 @@ function LeaderRowItem({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-bold text-ink">{row.name}</span>
-          {row.badge ? <BadgeMedal badge={row.badge} size={20} className="ring-1" /> : null}
+          <BadgeMedals badges={row.badges} size={22} className="max-sm:hidden" />
         </span>
         {row.position ? (
           <span className="block truncate text-[10px] text-muted">{row.position}</span>
         ) : null}
+        {/* on a phone the name needs its whole line */}
+        <BadgeMedals badges={row.badges} size={20} className="mt-1 sm:hidden" />
       </span>
       {/* on a phone the highlighted row says it, and the name needs the room */}
       {row.isViewer ? (

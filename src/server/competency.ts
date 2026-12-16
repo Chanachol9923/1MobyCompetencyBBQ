@@ -3,7 +3,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { cyclePhase, STATUS_OF_PHASE } from "@/lib/cycle-phase";
 import { getAssessedSet } from "@/server/assessed-competencies";
-import { pinnedBadge } from "@/server/session";
+import { PIN_SELECT, pinsOf } from "@/server/session";
 
 /**
  * The gap engine, reading from Postgres.
@@ -239,9 +239,7 @@ export async function getPointsLeaderboard(limit = 10, since?: Date) {
       id: true,
       name: true,
       position: { select: { name: true } },
-      featuredBadge: {
-        select: { key: true, nameEn: true, nameTh: true, tone: true, active: true },
-      },
+      badgePins: PIN_SELECT,
     },
   });
   const byId = new Map(employees.map((e) => [e.id, e]));
@@ -250,7 +248,7 @@ export async function getPointsLeaderboard(limit = 10, since?: Date) {
     employeeId: g.employeeId,
     name: byId.get(g.employeeId)?.name ?? "—",
     position: byId.get(g.employeeId)?.position?.name ?? null,
-    badge: pinnedBadge(byId.get(g.employeeId)?.featuredBadge),
+    badges: pinsOf(byId.get(g.employeeId)?.badgePins).filter((b) => b !== null),
     points: g._sum.delta ?? 0,
   }));
 }

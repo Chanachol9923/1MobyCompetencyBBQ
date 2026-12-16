@@ -34,7 +34,7 @@ export default async function DashboardPage() {
     viewer.reportIds.length > 0;
 
   // one parallel batch: the viewer's own numbers and, for a manager, the team
-  const [rows, summary, goals, engagement, { streak, track }, courseByCompetency, members, matrix] =
+  const [rows, summary, goals, engagement, { streak, track, badges: allBadges }, courseByCompetency, members, matrix] =
     await Promise.all([
       getNamedGapRows(viewer.employeeId),
       getPersonSummary(viewer.employeeId),
@@ -64,6 +64,11 @@ export default async function DashboardPage() {
       track={track}
       goals={goals}
       points={engagement.points}
+      choices={
+        viewer.roleKey !== "admin" && can(viewer.permissions, PERMISSIONS.REDEEM_REWARDS)
+          ? allBadges.map(({ id, key, nameEn, nameTh, tone, times }) => ({ id, key, nameEn, nameTh, tone, times }))
+          : null
+      }
       badges={engagement.badges.map((b) => ({
         key: b.badge.key,
         nameEn: b.badge.nameEn,

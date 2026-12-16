@@ -28,20 +28,34 @@ export type Viewer = {
   jobRoleName: string | null;
   /** career level of the job role, e.g. "Level 3: Supervise" */
   level: string | null;
-  /** the badge they pinned beside their name */
-  featuredBadge: PinnedBadge | null;
+  /** the three places beside their name; null where nothing is pinned */
+  pins: (PinnedBadge | null)[];
   /** ids this viewer directly manages */
   reportIds: string[];
   /** set while an administrator's request to set a new password is open */
   resetPendingUntil: string | null;
 };
 
-/** A badge an administrator has since switched off is not shown anywhere. */
-export function pinnedBadge(
-  badge: (PinnedBadge & { active: boolean }) | null | undefined,
-): PinnedBadge | null {
-  if (!badge?.active) return null;
-  return { key: badge.key, nameEn: badge.nameEn, nameTh: badge.nameTh, tone: badge.tone };
+/** What has to be read of `Employee.badgePins` to draw them. */
+export const PIN_SELECT = {
+  select: {
+    slot: true,
+    badge: { select: { key: true, nameEn: true, nameTh: true, tone: true, active: true } },
+  },
+} as const;
+
+/**
+ * The three places, filled where something is pinned. A badge an administrator
+ * has since switched off is not shown anywhere.
+ */
+export function pinsOf(
+  rows: { slot: number; badge: PinnedBadge & { active: boolean } }[] | undefined,
+): (PinnedBadge | null)[] {
+  return [1, 2, 3].map((slot) => {
+    const badge = rows?.find((r) => r.slot === slot)?.badge;
+    if (!badge?.active) return null;
+    return { key: badge.key, nameEn: badge.nameEn, nameTh: badge.nameTh, tone: badge.tone };
+  });
 }
 
 /** Cached per request, so ten components asking costs one query. */
@@ -77,9 +91,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
           id: true,
           name: true,
           jobRole: { select: { name: true, level: true } },
-          featuredBadge: {
-            select: { key: true, nameEn: true, nameTh: true, tone: true, active: true },
-          },
+          badgePins: PIN_SELECT,
           reports: { select: { id: true } },
         },
       },
@@ -111,7 +123,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     employeeName: user.employee?.name ?? null,
     jobRoleName: user.employee?.jobRole.name ?? null,
     level: user.employee?.jobRole.level ?? null,
-    featuredBadge: pinnedBadge(user.employee?.featuredBadge),
+    pins: pinsOf(user.employee?.badgePins),
     reportIds: user.employee?.reports.map((r) => r.id) ?? [],
     resetPendingUntil: user.accessTokens[0]?.expiresAt.toISOString() ?? null,
   };

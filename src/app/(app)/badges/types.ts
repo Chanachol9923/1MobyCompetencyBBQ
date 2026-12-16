@@ -22,8 +22,8 @@ export type LeaderRow = {
   employeeId: string;
   name: string;
   position: string | null;
-  /** the badge they pinned beside their name */
-  badge: PinnedBadge | null;
+  /** the badges they pinned beside their name, three at most */
+  badges: PinnedBadge[];
   points: number;
   isViewer: boolean;
   /** login streak (src/lib/streak.ts): days in the run, and its state */
@@ -69,8 +69,6 @@ export type BadgeCard = {
   earnedAt: string | null;
   /** the live counter behind this badge, null when the badge is manual */
   current: number | null;
-  /** this is the one shown beside the viewer's name */
-  pinned: boolean;
 };
 
 /** The four counters the badges derive from, shown to explain the progress. */

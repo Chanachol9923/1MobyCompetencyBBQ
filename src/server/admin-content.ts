@@ -1018,10 +1018,7 @@ export async function revokeBadge(
       });
       // a badge they no longer hold cannot stay pinned beside their name
       if (lastOne) {
-        await tx.employee.updateMany({
-          where: { id: employee.id, featuredBadgeId: badge.id },
-          data: { featuredBadgeId: null },
-        });
+        await tx.badgePin.deleteMany({ where: { employeeId: employee.id, badgeId: badge.id } });
       }
       if (points > 0) {
         // a compensating entry, because the ledger is never rewritten

@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Medal, User } from "lucide-react";
+import { BarChart3, User } from "lucide-react";
 import { Button, Card, Progress } from "@/components/ui";
-import { BadgeMedal } from "@/components/profile/BadgeMedal";
+import { BadgeSlots, useBadgePins, type PinChoice } from "@/components/profile/BadgePins";
 import { BadgeTile, type EarnedBadge } from "@/components/profile/BadgeTile";
 import { CompetencyPanel } from "@/components/profile/CompetencyPanel";
 import {
@@ -23,9 +22,6 @@ import {
   type GapRow,
 } from "@/components/profile/gap";
 import { useT } from "@/lib/i18n";
-import { useViewer } from "@/lib/viewer";
-import { PERMISSIONS, can } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
 import { StreakCard } from "@/components/streak/StreakCard";
 import type { Milestone, StreakState } from "@/lib/streak";
 
@@ -66,6 +62,7 @@ export function DashboardView({
   goals,
   points,
   badges,
+  choices,
   courses,
   team,
   teamCompetencies,
@@ -79,6 +76,8 @@ export function DashboardView({
   goals: DashboardGoal[];
   points: number;
   badges: EarnedBadge[];
+  /** what can be pinned beside the name; null for someone who cannot pin */
+  choices: PinChoice[] | null;
   courses: CourseHint[];
   team: TeamHeatRow[];
   teamCompetencies: GroupedCompetency[];
@@ -115,11 +114,11 @@ export function DashboardView({
     <div className="pb-12">
       {/* -------------------------------------------------------- hero banner */}
       <section className="bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_42%,#006bff_100%)] px-6 pb-16 pt-8 lg:px-10">
-        <div className="mx-auto flex max-w-[1200px] items-center gap-4">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-4">
           <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/20 text-white lg:size-16">
             <User size={32} />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 max-sm:min-w-[60%]">
             <h1 className="truncate text-2xl font-medium text-white lg:text-4xl">
               {name}
             </h1>
@@ -127,8 +126,8 @@ export function DashboardView({
               {position}
               {level ? ` (${lv(level)})` : ""}
             </p>
-            <PinnedBadgeChip />
           </div>
+          {choices ? <MyBadges choices={choices} /> : null}
         </div>
       </section>
 
@@ -271,32 +270,8 @@ export function DashboardView({
   );
 }
 
-/** The badge pinned to this profile, or the way to pin one. Opens the collection. */
-function PinnedBadgeChip() {
-  const viewer = useViewer();
-  const { tt, lang } = useT();
-  if (viewer.roleKey === "admin" || !can(viewer.permissions, PERMISSIONS.REDEEM_REWARDS)) {
-    return null;
-  }
-  const badge = viewer.featuredBadge;
-  return (
-    <Link
-      href="/badges#badges"
-      className={cn(
-        "mt-2 inline-flex max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-xs font-semibold text-white transition-colors focus-visible:outline-white",
-        badge
-          ? "bg-white/15 hover:bg-white/25"
-          : "border border-dashed border-white/50 hover:bg-white/15",
-      )}
-    >
-      {badge ? (
-        <BadgeMedal badge={badge} size={22} className="ring-1" />
-      ) : (
-        <Medal size={16} className="ml-1" />
-      )}
-      <span className="truncate">
-        {badge ? pick(lang, badge.nameEn, badge.nameTh) : tt("Pin a badge", "แปะเหรียญตรา")}
-      </span>
-    </Link>
-  );
+/** The three badges beside the name, changed right here. */
+function MyBadges({ choices }: { choices: PinChoice[] }) {
+  const { pins, save } = useBadgePins(choices);
+  return <BadgeSlots choices={choices} pins={pins} onSave={save} size={56} onDark className="max-sm:pl-[72px]" />;
 }

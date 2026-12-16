@@ -25,7 +25,8 @@ export type ClientViewer = {
   employeeName: string | null;
   jobRoleName: string | null;
   level: string | null;
-  featuredBadge: PinnedBadge | null;
+  /** the three places beside their name; null where nothing is pinned */
+  pins: (PinnedBadge | null)[];
   reportCount: number;
   /** unclaimed problem reports, for the menu badge; 0 for anyone who can't handle them */
   openProblems: number;

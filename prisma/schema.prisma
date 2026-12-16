@@ -236,7 +236,8 @@ model Employee {
   manager   Employee?  @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
   reports   Employee[] @relation("Reports")
 
-  /// the badge this person pinned beside their name, one at most
+  badgePins BadgePin[]
+  /// the single pin from before `BadgePin`; nothing reads it, to be dropped later
   featuredBadgeId String?
   featuredBadge   Badge?  @relation("FeaturedBadge", fields: [featuredBadgeId], references: [id], onDelete: SetNull)
 
@@ -786,6 +787,22 @@ model Badge {
 
   holders    EmployeeBadge[]
   featuredBy Employee[]      @relation("FeaturedBadge")
+  pins       BadgePin[]
+}
+
+/// Up to three badges a person shows beside their name, each in its own place
+/// (slot 1 to 3, kept by a CHECK). One badge takes one place.
+model BadgePin {
+  employeeId String
+  slot       Int
+  badgeId    String
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  badge    Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, slot])
+  @@unique([employeeId, badgeId])
+  @@index([badgeId])
 }
 
 model EmployeeBadge {

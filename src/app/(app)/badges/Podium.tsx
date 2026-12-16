@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Award, BookOpenCheck, Flame, Trophy, User } from "lucide-react";
-import { BadgeMedal } from "@/components/profile/BadgeMedal";
+import { BadgeMedals } from "@/components/profile/BadgePins";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn, formatNumber } from "@/lib/utils";
@@ -244,10 +244,15 @@ function Pedestal({
         {rank === 1 ? <span key={metric} aria-hidden className="animate-podium-sheen" /> : null}
         <Swap swapKey={entry?.employeeId ?? "nobody"} kind="person" delay={delay}>
           <span className={cn("flex flex-col items-center gap-2", !entry && "opacity-50")}>
-            <span className="relative grid size-12 place-items-center rounded-full bg-white/25 sm:size-16">
+            {/* room under the picture for the medals, taken whether there are any or not */}
+            <span className="relative mb-1.5 grid size-12 place-items-center rounded-full bg-white/25 sm:size-16">
               <User size={30} className="text-white" fill="currentColor" />
-              {entry?.badge ? (
-                <BadgeMedal badge={entry.badge} size={26} className="absolute -bottom-1 -right-1.5" />
+              {entry ? (
+                <BadgeMedals
+                  badges={entry.badges}
+                  size={22}
+                  className="absolute -bottom-2.5 left-1/2 -translate-x-1/2"
+                />
               ) : null}
             </span>
             <span className="w-full truncate text-center text-[11px] font-bold text-white sm:text-sm">
