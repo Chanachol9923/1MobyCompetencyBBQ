@@ -1,100 +1,154 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, Loader2, Maximize2 } from "lucide-react";
+import { Button, Modal } from "@/components/ui";
+import {
+  SHEET,
+  downloadCertificate,
+  drawCertificate,
+  type CertificateData,
+} from "@/components/learning/certificate-art";
 import { useT } from "@/lib/i18n";
+import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 
-/**
- * CSS-drawn certificate sheet — a blue-bordered page with the 1MOBY mark,
- * the recipient's name and a gold seal. No images, no downloads.
- */
-export function Certificate({
-  recipient,
-  subject,
-  kind,
-  date,
-  score,
-  onDownload,
+/** The sheet itself, sharp at whatever width it is given. */
+export function CertificateSheet({
+  data,
+  seal = true,
+  className,
 }: {
-  recipient: string;
-  subject: string;
-  kind: string;
-  date: string;
-  /** post-test result, when the certificate came from a course */
-  score?: number;
-  onDownload: () => void;
+  data: CertificateData;
+  seal?: boolean;
+  className?: string;
 }) {
   const { tt } = useT();
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { recipient, subject, kind, code, issuedAt, score, lang } = data;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let drawn = 0;
+    const draw = () => {
+      // layout width, not the width a running animation shows
+      const width = el.offsetWidth;
+      if (!width || Math.abs(width - drawn) < 2) return;
+      drawn = width;
+      const scale = (width * Math.min(3, window.devicePixelRatio || 1)) / SHEET.w;
+      void drawCertificate(el, { recipient, subject, kind, code, issuedAt, score, lang }, scale, { seal });
+    };
+    draw();
+    const watch = new ResizeObserver(draw);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [recipient, subject, kind, code, issuedAt, score, lang, seal]);
 
   return (
-    <figure className="w-[280px] shrink-0 sm:w-[320px]">
-      <div className="relative aspect-[1.42/1] overflow-hidden rounded-lg border-2 border-brand bg-white p-4 shadow-[0_2px_10px_rgba(16,24,40,.08)]">
-        <div className="pointer-events-none absolute inset-2 rounded border border-brand/25" />
+    <canvas
+      ref={ref}
+      role="img"
+      aria-label={tt(`Certificate: ${subject}, ${recipient}`, `ใบรับรอง ${subject} ของ ${recipient}`)}
+      style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}
+      className={cn("block w-full rounded-lg bg-white", className)}
+    />
+  );
+}
 
-        <div className="relative flex h-full flex-col">
-          <div className="flex items-start justify-between">
-            <span className="text-[11px] font-bold tracking-[.12em] text-brand">
-              1MOBY
-            </span>
-            <span className="text-[7px] uppercase tracking-wider text-line-2">
-              {kind}
-            </span>
-          </div>
+/** Downloads one certificate as a PDF. */
+export function DownloadCertificate({
+  data,
+  size = "md",
+  variant = "primary",
+  className,
+}: {
+  data: CertificateData;
+  size?: "sm" | "md";
+  variant?: "primary" | "outline";
+  className?: string;
+}) {
+  const { tt } = useT();
+  const { notify } = useUi();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size={size}
+      variant={variant}
+      className={className}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await downloadCertificate(data);
+        } catch {
+          notify(tt("The certificate could not be made. Please try again.", "สร้างไฟล์ใบรับรองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), "error");
+        }
+        setBusy(false);
+      }}
+    >
+      {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+      {tt("Download", "ดาวน์โหลด")}
+    </Button>
+  );
+}
 
-          <div className="mt-2 text-center">
-            <p className="text-[7px] uppercase tracking-[.3em] text-muted">
-              {tt("Certificate", "ใบรับรอง")}
-            </p>
-            <p className="text-[6px] uppercase tracking-[.22em] text-line-2">
-              {tt("of achievement", "ผลสัมฤทธิ์การเรียนรู้")}
-            </p>
-            <p className="mt-2 text-[6px] uppercase tracking-[.18em] text-muted">
-              {tt("This certifies that", "ขอรับรองว่า")}
-            </p>
-            <p className="mt-1 truncate text-lg font-bold tracking-tight text-brand">
-              {recipient}
-            </p>
-            <p className="mx-auto mt-1 line-clamp-2 max-w-[85%] text-[8px] leading-snug text-muted">
-              {tt(
-                `has successfully completed ${subject} and is recognised for sustained progress.`,
-                `ได้สำเร็จการเรียนรู้ในหลักสูตร ${subject} และได้รับการยกย่องในความก้าวหน้าอย่างต่อเนื่อง`,
-              )}
-            </p>
-            {score !== undefined ? (
-              <p className="mt-1 text-[8px] font-bold text-ink">
-                {tt("Score", "คะแนน")}: {score}%
-              </p>
-            ) : null}
-          </div>
-
-          <div className="mt-auto flex items-end justify-between">
-            <span className="text-[7px] text-muted">{date}</span>
-            <span
-              className={cn(
-                "grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#faa21b] to-[#f7d488]",
-                "text-[6px] font-bold text-white shadow-inner ring-2 ring-amber/40",
-              )}
-              aria-hidden
-            >
-              SEAL
-            </span>
-            <span className="w-14 border-t border-line pt-0.5 text-center text-[6px] text-line-2">
-              {tt("Signature", "ลายเซ็น")}
-            </span>
-          </div>
-        </div>
+/** The certificate at full size. */
+export function CertificateViewer({
+  data,
+  open,
+  onClose,
+}: {
+  data: CertificateData;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { tt } = useT();
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width="max-w-5xl"
+      title={data.subject}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {tt("Close", "ปิด")}
+          </Button>
+          <DownloadCertificate data={data} />
+        </>
+      }
+    >
+      {/* never taller than the window: the whole sheet is seen at once */}
+      <div className="mx-auto w-full max-w-[max(280px,calc((100dvh-18rem)*1.41))]">
+        <CertificateSheet data={data} className="border border-line shadow-[0_10px_34px_rgba(16,24,40,.14)]" />
       </div>
+    </Modal>
+  );
+}
 
-      <figcaption className="mt-2 flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-xs font-medium text-ink">{subject}</span>
-        <button
-          type="button"
-          onClick={onDownload}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:border-brand hover:text-brand"
-        >
-          <Download size={12} /> {tt("Download", "ดาวน์โหลด")}
-        </button>
+/** A certificate on the shelf: press it to see it whole. */
+export function Certificate({ data }: { data: CertificateData }) {
+  const { tt } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <figure className="w-[280px] shrink-0 sm:w-[340px]">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={tt(`View the certificate for ${data.subject}`, `ดูใบรับรอง ${data.subject} ขนาดเต็ม`)}
+        className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg shadow-[0_2px_10px_rgba(16,24,40,.10)] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(16,24,40,.16)]"
+      >
+        <CertificateSheet data={data} />
+        <span className="absolute bottom-2 right-2 grid size-8 place-items-center rounded-full bg-ink/70 text-white opacity-80 transition-opacity group-hover:opacity-100">
+          <Maximize2 size={14} />
+        </span>
+      </button>
+      <figcaption className="mt-2.5 flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-xs font-medium text-ink">{data.subject}</span>
+        <DownloadCertificate data={data} size="sm" variant="outline" className="shrink-0" />
       </figcaption>
+      <CertificateViewer data={data} open={open} onClose={() => setOpen(false)} />
     </figure>
   );
 }

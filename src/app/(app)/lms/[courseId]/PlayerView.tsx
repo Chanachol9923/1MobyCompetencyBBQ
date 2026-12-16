@@ -17,6 +17,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button, Card, IconSwap, PageHeading, Pill, Progress } from "@/components/ui";
+import { CertificateViewer } from "@/components/learning/Certificate";
+import { CertificateScene } from "@/components/learning/CertificateScene";
+import type { CertificateData } from "@/components/learning/certificate-art";
 import { AiStudyPanel } from "@/components/learning/AiStudyPanel";
 import {
   ChapterContent,
@@ -40,6 +43,7 @@ import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
 import { useJustBecame } from "@/lib/motion";
 import { useUi } from "@/lib/ui-state";
+import { useViewer } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import type { PlayerView as PlayerData } from "@/server/learning";
 import {
@@ -210,6 +214,22 @@ function Player({ view, shorts, documents }: PlayerProps) {
     [isDone, pending, view.slug, courseTitle, tt, router],
   );
 
+  /* ------------------------------------------------------ the certificate */
+
+  const viewer = useViewer();
+  /** one that was earned just now, shown with the scene */
+  const [award, setAward] = useState<CertificateData | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const certificateOf = (c: { code: string; score: number | null; issuedAt: string }): CertificateData => ({
+    recipient: viewer.employeeName ?? viewer.name,
+    subject: courseTitle,
+    kind: "COURSE",
+    code: c.code,
+    issuedAt: c.issuedAt,
+    score: c.score,
+    lang,
+  });
+
   /* ------------------------------------------------------------ the tests */
 
   /** The server has graded and recorded the paper; say what it means. */
@@ -231,6 +251,11 @@ function Player({ view, shorts, documents }: PlayerProps) {
         ),
       );
     } else if (data.certificateIssued) {
+      // the score lands in the test window first, then the certificate takes over
+      window.setTimeout(
+        () => setAward(certificateOf({ code: data.certificateCode ?? "", score, issuedAt: new Date().toISOString() })),
+        1300,
+      );
       setMessage(
         tt(
           `Passed ${score}% — certificate ${data.certificateCode} issued${data.pointsAwarded ? `, +${data.pointsAwarded} points` : ""}`,
@@ -735,16 +760,23 @@ function Player({ view, shorts, documents }: PlayerProps) {
                   : tt("Take post-test", "ทำแบบทดสอบหลังเรียน")}
               </Button>
               {view.certificate ? (
-                <Link href="/badges">
-                  <Button variant="outline">
+                <>
+                  <Button variant="outline" onClick={() => setViewing(true)}>
                     <Award size={16} /> {tt("View certificate", "ดูใบรับรอง")}
                   </Button>
-                </Link>
+                  <CertificateViewer
+                    data={certificateOf(view.certificate)}
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                  />
+                </>
               ) : null}
             </div>
           </div>
         </Card>
       </section>
+
+      {award ? <CertificateScene data={award} onClose={() => setAward(null)} /> : null}
 
       {/* --------------------------------------------------------- ask AI */}
       <div className="mt-8 lg:mt-10">

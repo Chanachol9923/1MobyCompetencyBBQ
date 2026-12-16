@@ -259,16 +259,15 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
             {shownCertificates.map((c) => (
               <div key={c.id} id={`certificate-${c.id}`}>
                 <Certificate
-                  recipient={c.holderName}
-                  subject={lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn}
-                  score={c.score ?? undefined}
-                  kind={
-                    c.kind === "PATH"
-                      ? tt("Learning path", "เส้นทางการเรียนรู้")
-                      : tt("Course completion", "สำเร็จหลักสูตร")
-                  }
-                  date={c.issuedAt.slice(0, 10)}
-                  onDownload={() => window.print()}
+                  data={{
+                    recipient: c.holderName,
+                    subject: lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn,
+                    kind: c.kind,
+                    code: c.code,
+                    issuedAt: c.issuedAt,
+                    score: c.score,
+                    lang,
+                  }}
                 />
               </div>
             ))}

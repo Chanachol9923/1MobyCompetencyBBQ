@@ -22,6 +22,9 @@ import {
   Progress,
   Textarea,
 } from "@/components/ui";
+import { CertificateViewer } from "@/components/learning/Certificate";
+import { CertificateScene } from "@/components/learning/CertificateScene";
+import type { CertificateData } from "@/components/learning/certificate-art";
 import { KindBadge } from "@/components/learning/ChapterContent";
 import {
   FALLBACK_COVER,
@@ -32,6 +35,7 @@ import {
 import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
+import { useViewer } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import type { PathStepView, PathView, StepState } from "@/server/learning";
 import { submitPathProjectAction, type LmsError } from "../../actions";
@@ -102,6 +106,20 @@ export function PathJourney({ path }: { path: PathView }) {
       ),
     })[code];
 
+  const viewer = useViewer();
+  /** one that was earned just now, shown with the scene */
+  const [award, setAward] = useState<CertificateData | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const certificateOf = (c: { code: string; score: number | null; issuedAt: string }): CertificateData => ({
+    recipient: viewer.employeeName ?? viewer.name,
+    subject: pick(lang, path.titleEn, path.titleTh),
+    kind: "PATH",
+    code: c.code,
+    issuedAt: c.issuedAt,
+    score: c.score,
+    lang,
+  });
+
   const submitProject = () => {
     setError(null);
     startTransition(async () => {
@@ -114,6 +132,9 @@ export function PathJourney({ path }: { path: PathView }) {
         return;
       }
       setNote("");
+      setAward(
+        certificateOf({ code: result.data.certificateCode ?? "", score: null, issuedAt: new Date().toISOString() }),
+      );
       setMessage(
         tt(
           `Learning path complete — certificate ${result.data.certificateCode} issued${result.data.pointsAwarded ? `, +${result.data.pointsAwarded} points` : ""}`,
@@ -144,6 +165,7 @@ export function PathJourney({ path }: { path: PathView }) {
 
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
+      {award ? <CertificateScene data={award} onClose={() => setAward(null)} /> : null}
       <Link
         href="/lms?view=journey"
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
@@ -279,12 +301,18 @@ export function PathJourney({ path }: { path: PathView }) {
                       {path.deliverable}
                     </p>
                   ) : null}
-                  <Link href="/badges" className="mt-3 inline-block">
-                    <Button variant="outline" size="sm">
-                      <Award size={14} />{" "}
-                      {tt("View certificate", "ดูใบรับรอง")}
-                    </Button>
-                  </Link>
+                  {path.certificate ? (
+                    <>
+                      <Button variant="outline" size="sm" className="mt-3" onClick={() => setViewing(true)}>
+                        <Award size={14} /> {tt("View certificate", "ดูใบรับรอง")}
+                      </Button>
+                      <CertificateViewer
+                        data={certificateOf(path.certificate)}
+                        open={viewing}
+                        onClose={() => setViewing(false)}
+                      />
+                    </>
+                  ) : null}
                 </div>
               ) : path.projectState === "locked" ? (
                 <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted">

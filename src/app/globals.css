@@ -603,6 +603,86 @@ video::cue {
   to { transform: scaleX(1); }
 }
 
+/* ---- a certificate is earned (CertificateScene) ---- */
+
+@keyframes cert-orb {
+  from { transform: scale(0); opacity: 0; }
+  70% { opacity: 1; }
+  to { transform: scale(1.5); opacity: 1; }
+}
+.animate-cert-orb {
+  background: radial-gradient(circle, #fff 0%, #ffe9b0 28%, rgb(250 162 27 / .55) 52%, transparent 72%);
+  animation: cert-orb 1.15s cubic-bezier(.6, 0, .8, .4) both;
+}
+
+@keyframes cert-flash {
+  from { transform: scale(.2); opacity: 1; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+.animate-cert-flash {
+  background: radial-gradient(circle, #fff 0%, rgb(255 225 150 / .8) 34%, transparent 70%);
+  animation: cert-flash .9s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+@keyframes cert-ring {
+  from { transform: scale(.2); opacity: .9; }
+  to { transform: scale(3); opacity: 0; }
+}
+.animate-cert-ring {
+  border: 3px solid #ffd166;
+  animation: cert-ring 1.3s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+@keyframes cert-rays-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cert-rays-turn {
+  to { rotate: 360deg; }
+}
+.animate-cert-rays {
+  background: repeating-conic-gradient(rgb(255 214 120 / .16) 0deg 7deg, transparent 7deg 20deg);
+  mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / .5) 26%, transparent 56%);
+  animation: cert-rays-in 1.2s ease-out both, cert-rays-turn 90s linear infinite;
+}
+
+/* the sheet turns over as it comes forward, and settles without a bounce */
+@keyframes cert-turn {
+  from { transform: translateY(8%) scale(.12) rotateX(24deg) rotateY(-540deg); }
+  to { transform: none; }
+}
+.animate-cert-turn {
+  animation: cert-turn 1.5s cubic-bezier(.16, .9, .24, 1) both;
+}
+
+@keyframes seal-stamp {
+  from { transform: scale(3.4) rotate(-26deg); opacity: 0; }
+  55% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+.animate-seal-stamp {
+  animation: seal-stamp .34s cubic-bezier(.6, 0, .9, .5) both;
+}
+
+/* the sheet gives a little under the stamp */
+@keyframes cert-thud {
+  0%, 62% { transform: none; }
+  74% { transform: scale(.982) rotate(.25deg); }
+  100% { transform: none; }
+}
+.animate-cert-thud {
+  animation: cert-thud .62s ease-out both;
+}
+
+@keyframes cert-shine {
+  from { transform: translateX(-120%) skewX(-18deg); }
+  to { transform: translateX(420%) skewX(-18deg); }
+}
+.animate-cert-shine {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent);
+  animation: cert-shine 1.3s cubic-bezier(.4, 0, .3, 1) .1s both;
+}
+
 /* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.
