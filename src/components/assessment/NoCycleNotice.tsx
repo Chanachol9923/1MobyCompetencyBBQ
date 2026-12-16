@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Button, Card, PageHeading } from "@/components/ui";
+import { Card, PageHeading } from "@/components/ui";
+import { BackButton } from "@/components/ui/BackLink";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -24,11 +24,7 @@ export function NoCycleNotice({ showLink = true }: { showLink?: boolean }) {
           )}
         </p>
         {showLink ? (
-          <Link href="/assessment">
-            <Button className="mt-2">
-              {tt("Back to assessment hub", "กลับไปหน้าการประเมิน")}
-            </Button>
-          </Link>
+          <BackButton href="/assessment" className="mt-2" />
         ) : null}
       </Card>
     </div>
@@ -54,11 +50,7 @@ export function NotAssessedNotice({ name }: { name: string }) {
             `บทบาทสายอาชีพของ ${name} ไม่ได้ถูกประเมินสมรรถนะใด`,
           )}
         </p>
-        <Link href="/assessment">
-          <Button className="mt-2">
-            {tt("Back to assessment hub", "กลับไปหน้าการประเมิน")}
-          </Button>
-        </Link>
+        <BackButton href="/assessment" className="mt-2" />
       </Card>
     </div>
   );

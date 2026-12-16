@@ -657,7 +657,7 @@ export function ReportsView({
       <div className="mt-6 flex flex-wrap gap-3">
         {scopes.includes("me") ? (
           <Button variant="outline" onClick={() => router.push("/dashboard")}>
-            {tt("Back to dashboard", "กลับสู่แดชบอร์ด")}
+            {tt("Open dashboard", "เปิดแดชบอร์ด")}
           </Button>
         ) : null}
         {canSeeTeam && !inTeamProfile ? (

@@ -6,6 +6,7 @@ import { Topbar } from "@/components/layout/Topbar";
 import { MobileNavProvider } from "@/components/layout/mobile-nav";
 import { NavProgress } from "@/components/layout/NavProgress";
 import { StableHeight } from "@/components/layout/StableHeight";
+import { BackTrail } from "@/components/ui/BackLink";
 import { StreakCheckIn } from "@/components/streak/StreakCheckIn";
 
 /** The chrome around every signed-in page. Identity comes from ViewerProvider. */
@@ -15,6 +16,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Suspense>
         <NavProgress />
       </Suspense>
+      <BackTrail />
       {/* the day's first page feeds the streak fire and plays it */}
       <StreakCheckIn />
       <div className="flex min-h-screen bg-white">

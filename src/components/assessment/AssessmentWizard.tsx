@@ -11,6 +11,7 @@ import {
   Send,
 } from "lucide-react";
 import { Button, Card, IconSwap, Modal, PageHeading, Pill } from "@/components/ui";
+import { BackLink } from "@/components/ui/BackLink";
 import { useT } from "@/lib/i18n";
 import { CompetencyRatingCard } from "./CompetencyRatingCard";
 import { ResultStep } from "./ResultStep";
@@ -178,12 +179,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
       right={
         <div className="flex items-center gap-2">
           <Pill tone="brand">{pick(lang, cycle.nameEn, cycle.nameTh)}</Pill>
-          <Link href="/assessment">
-            <Button variant="outline" size="sm">
-              <ArrowLeft size={15} />
-              {tt("Assessment hub", "หน้าการประเมิน")}
-            </Button>
-          </Link>
+          <BackLink href="/assessment" />
         </div>
       }
     />

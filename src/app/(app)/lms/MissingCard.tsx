@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Button, Card, EmptyState, PageHeading } from "@/components/ui";
+import { Card, EmptyState, PageHeading } from "@/components/ui";
+import { BackButton } from "@/components/ui/BackLink";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -38,11 +38,7 @@ export function MissingCard({ kind }: { kind: "course" | "path" | "document" }) 
           }
         />
         <div className="grid place-items-center pb-8">
-          <Link href="/lms">
-            <Button variant="outline">
-              {tt("Back to courses", "กลับไปหน้าหลักสูตร")}
-            </Button>
-          </Link>
+          <BackButton href="/lms" />
         </div>
       </Card>
     </div>

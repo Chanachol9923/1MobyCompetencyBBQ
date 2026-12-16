@@ -20,6 +20,7 @@ import { pick } from "@/components/learning/model";
 import type { ShortCard } from "@/components/learning/media-types";
 import { recordShortProgress, setShortLike } from "@/server/learning-media";
 import { IconSwap } from "@/components/ui";
+import { BackLink } from "@/components/ui/BackLink";
 import { useT } from "@/lib/i18n";
 import { rubberBand } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -135,16 +136,15 @@ export function ShortsFeed({
         <EndSlide index={shorts.length} course={course} />
       </div>
 
-      {/* back to the learning hub */}
-      <Link
+      {/* back to wherever the feed was opened from */}
+      <BackLink
+        bare
         href={course ? `/lms/${course.slug}` : "/lms?view=shorts"}
         className="absolute left-3 top-3 z-20 inline-flex max-w-[70%] items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-xs font-medium text-white backdrop-blur transition hover:bg-black/60 lg:left-5 lg:top-5"
       >
         <ArrowLeft size={15} className="shrink-0" />
-        <span className="truncate">
-          {course ? pick(lang, course.titleEn, course.titleTh) : tt("Learning", "การเรียนรู้")}
-        </span>
-      </Link>
+        <span className="truncate">{tt("Back", "ย้อนกลับ")}</span>
+      </BackLink>
 
       {/* up / down on a desktop */}
       <div className="absolute right-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
