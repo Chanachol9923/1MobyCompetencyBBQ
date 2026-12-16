@@ -19,7 +19,14 @@ export type Bilingual = { en: string; th: string };
 
 /** What a server action hands back. Expected failures are values, not throws. */
 export type ActionResult =
-  | { ok: true; message: Bilingual }
+  | {
+      ok: true;
+      message: Bilingual;
+      /** what was just created, so it can be taken back */
+      id?: string;
+      /** added in the browser by `undoable`; the server never sends it */
+      undo?: () => Promise<ActionResult>;
+    }
   | { ok: false; error: Bilingual };
 
 /* ------------------------------------------------------------------ users */

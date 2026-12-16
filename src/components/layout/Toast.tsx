@@ -45,7 +45,7 @@ export function Toast() {
     >
       <div
         className={cn(
-          "pointer-events-auto flex w-full max-w-lg items-start gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl",
+          "pointer-events-auto relative flex w-full max-w-lg items-start gap-3 overflow-hidden rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl",
           error ? "bg-accent" : "bg-ink",
           leaving ? "animate-toast-out" : "animate-toast-in",
         )}
@@ -66,6 +66,16 @@ export function Toast() {
           </span>
         )}
         <span className="min-w-0 flex-1 leading-relaxed">{shown.message}</span>
+        {shown.undo ? (
+          <button
+            type="button"
+            onClick={shown.undo}
+            className="-my-1.5 flex h-9 shrink-0 items-center gap-2 rounded-md px-2.5 font-bold text-white underline decoration-white/40 underline-offset-4 transition-colors hover:bg-white/15 max-lg:h-11"
+          >
+            {tt("Undo", "เลิกทำ")}
+            <kbd className="font-sans text-xs font-medium text-white/60 no-underline max-lg:hidden">Ctrl+Z</kbd>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={dismissToast}
@@ -74,6 +84,15 @@ export function Toast() {
         >
           <X size={15} />
         </button>
+        {/* the line runs out when the action is really sent */}
+        {shown.holdMs && !leaving ? (
+          <span
+            key={`hold-${shown.id}`}
+            aria-hidden
+            className="animate-hold absolute inset-x-0 bottom-0 h-0.5 origin-left bg-white/60"
+            style={{ animationDuration: `${shown.holdMs}ms` }}
+          />
+        ) : null}
       </div>
     </div>
   );

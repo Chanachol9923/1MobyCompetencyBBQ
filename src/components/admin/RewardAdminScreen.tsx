@@ -61,6 +61,8 @@ import {
   updateReward,
 } from "@/server/admin-content";
 import { PointRulesPanel, type PointDraft } from "@/components/admin/PointRulesPanel";
+import { cn } from "@/lib/utils";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { formatNumber } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
@@ -180,6 +182,8 @@ export function RewardAdminScreen({
 
   const pendingQueue = queue.filter((r) => r.status === "PREPARING");
 
+  const { hold, held } = useUndo();
+
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => setResult(await fn()));
   }
@@ -236,10 +240,22 @@ export function RewardAdminScreen({
       image: preset.key,
     };
     const target = editing;
-    runForm(() =>
+    runForm(
       target
-        ? updateReward({ ...payload, rewardId: target.id })
-        : createReward(payload),
+        ? undoable(
+            () => updateReward({ ...payload, rewardId: target.id }),
+            () =>
+              updateReward({
+                rewardId: target.id,
+                nameEn: target.nameEn,
+                nameTh: target.nameTh ?? "",
+                points: target.points,
+                stock: target.stock,
+                tone: target.tone ?? "",
+                image: target.image ?? "",
+              }),
+          )
+        : undoable(() => createReward(payload), (rewardId) => deleteReward({ rewardId })),
     );
   }
 
@@ -350,7 +366,7 @@ export function RewardAdminScreen({
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((r) => {
+                  {visible.filter((r) => !held.has(r.id)).map((r) => {
                     const status = stockTone(r.stock, r.active);
                     return (
                       <tr key={r.id} className="border-b border-line/60 last:border-0">
@@ -380,7 +396,12 @@ export function RewardAdminScreen({
                                 `ลดคงเหลือ ${r.nameEn}`,
                               )}
                               onClick={() =>
-                                run(() => adjustRewardStock({ rewardId: r.id, delta: -1 }))
+                                run(
+                                  undoable(
+                                    () => adjustRewardStock({ rewardId: r.id, delta: -1 }),
+                                    () => adjustRewardStock({ rewardId: r.id, delta: 1 }),
+                                  ),
+                                )
                               }
                             >
                               <Minus size={14} />
@@ -393,7 +414,12 @@ export function RewardAdminScreen({
                                 `เพิ่มคงเหลือ ${r.nameEn}`,
                               )}
                               onClick={() =>
-                                run(() => adjustRewardStock({ rewardId: r.id, delta: 1 }))
+                                run(
+                                  undoable(
+                                    () => adjustRewardStock({ rewardId: r.id, delta: 1 }),
+                                    () => adjustRewardStock({ rewardId: r.id, delta: -1 }),
+                                  ),
+                                )
                               }
                             >
                               <Plus size={14} />
@@ -432,8 +458,11 @@ export function RewardAdminScreen({
                                   : tt(`List ${r.nameEn}`, `แสดง ${r.nameEn}`)
                               }
                               onClick={() =>
-                                run(() =>
-                                  setRewardActive({ rewardId: r.id, active: !r.active }),
+                                run(
+                                  undoable(
+                                    () => setRewardActive({ rewardId: r.id, active: !r.active }),
+                                    () => setRewardActive({ rewardId: r.id, active: r.active }),
+                                  ),
                                 )
                               }
                             >
@@ -500,7 +529,13 @@ export function RewardAdminScreen({
                 </thead>
                 <tbody>
                   {queue.map((r) => (
-                    <tr key={r.id} className="border-b border-line/60 last:border-0">
+                    <tr
+                      key={r.id}
+                      className={cn(
+                        "border-b border-line/60 transition-opacity last:border-0",
+                        held.has(r.id) && "pointer-events-none opacity-50",
+                      )}
+                    >
                       <Td>
                         <span className="block font-bold">{r.employeeName}</span>
                         <span className="block text-[10px] text-muted">
@@ -541,11 +576,11 @@ export function RewardAdminScreen({
                                 size="sm"
                                 disabled={busy}
                                 onClick={() =>
-                                  run(() =>
-                                    setRedemptionStatus({
-                                      redemptionId: r.id,
-                                      status: "DELIVERED",
-                                    }),
+                                  run(
+                                    undoable(
+                                      () => setRedemptionStatus({ redemptionId: r.id, status: "DELIVERED" }),
+                                      () => setRedemptionStatus({ redemptionId: r.id, status: "PREPARING" }),
+                                    ),
                                   )
                                 }
                               >
@@ -705,7 +740,15 @@ export function RewardAdminScreen({
               onClick={() => {
                 const target = confirmDelete;
                 setConfirmDelete(null);
-                if (target) run(() => deleteReward({ rewardId: target.id }));
+                if (target)
+                  hold({
+                    id: target.id,
+                    saying: {
+                      en: `"${target.nameEn}" deleted.`,
+                      th: `ลบ "${target.nameTh ?? target.nameEn}" แล้ว`,
+                    },
+                    commit: () => deleteReward({ rewardId: target.id }),
+                  });
               }}
             >
               {t("action.delete")}
@@ -742,10 +785,17 @@ export function RewardAdminScreen({
               onClick={() => {
                 const id = confirmCancel;
                 setConfirmCancel(null);
+                const name = cancelTarget?.employeeName ?? "";
+                // held: the refund goes on a ledger that is never rewritten
                 if (id)
-                  run(() =>
-                    setRedemptionStatus({ redemptionId: id, status: "CANCELLED" }),
-                  );
+                  hold({
+                    id,
+                    saying: {
+                      en: `Cancelled. ${name} gets the points back.`,
+                      th: `ยกเลิกแล้ว ${name} จะได้รับคะแนนคืน`,
+                    },
+                    commit: () => setRedemptionStatus({ redemptionId: id, status: "CANCELLED" }),
+                  });
               }}
             >
               {tt("Cancel and refund", "ยกเลิกและคืนคะแนน")}

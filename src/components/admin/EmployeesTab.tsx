@@ -22,6 +22,7 @@ import {
   setEmployeeActive,
   updateEmployee,
 } from "@/server/admin-content";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { canSupervise } from "@/lib/org-rules";
 import { cn } from "@/lib/utils";
@@ -199,6 +200,8 @@ export function EmployeesTab({
     [divisions, draft.departmentId],
   );
 
+  const { hold, held } = useUndo();
+
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => onResult(await fn()));
   }
@@ -235,7 +238,10 @@ export function EmployeesTab({
     setFormError(null);
     startTransition(async () => {
       const res = target
-        ? await updateEmployee({ ...payload, employeeId: target.id })
+        ? await undoable(
+            () => updateEmployee({ ...payload, employeeId: target.id }),
+            () => updateEmployee({ ...fromRow(target), employeeId: target.id }),
+          )()
         : await createEmployee(payload);
       if (res.ok) {
         setMode("closed");
@@ -329,6 +335,7 @@ export function EmployeesTab({
                 className={cn(
                   "border-b border-line/60 transition-colors last:border-0 hover:bg-surface/40",
                   !p.active && "opacity-60",
+                  held.has(p.id) && "pointer-events-none opacity-50",
                 )}
               >
                 <Td>
@@ -415,7 +422,12 @@ export function EmployeesTab({
                       onClick={() =>
                         p.active
                           ? setConfirm(p)
-                          : run(() => setEmployeeActive({ employeeId: p.id, active: true }))
+                          : run(
+                              undoable(
+                                () => setEmployeeActive({ employeeId: p.id, active: true }),
+                                () => setEmployeeActive({ employeeId: p.id, active: false }),
+                              ),
+                            )
                       }
                     >
                       {p.active ? <PowerOff size={14} /> : <Power size={14} />}
@@ -738,7 +750,13 @@ export function EmployeesTab({
                 const target = confirm;
                 setConfirm(null);
                 if (target)
-                  run(() => setEmployeeActive({ employeeId: target.id, active: false }));
+                  // held, because it also suspends the login and its links, which
+                  // switching the record back on does not restore
+                  hold({
+                    id: target.id,
+                    saying: { en: `${target.name} is deactivated.`, th: `ปิดใช้งาน ${target.name} แล้ว` },
+                    commit: () => setEmployeeActive({ employeeId: target.id, active: false }),
+                  });
               }}
             >
               {tt("Deactivate", "ปิดใช้งาน")}

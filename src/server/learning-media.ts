@@ -45,7 +45,11 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 
 const msg = (en: string, th: string) => ({ en, th });
 const fail = (en: string, th: string): MediaResult => ({ ok: false, error: msg(en, th) });
-const done = (en: string, th: string): MediaResult => ({ ok: true, message: msg(en, th) });
+const done = (en: string, th: string, id?: string): MediaResult => ({
+  ok: true,
+  message: msg(en, th),
+  ...(id ? { id } : {}),
+});
 
 function revalidateMedia() {
   revalidatePath("/lms");
@@ -520,8 +524,8 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
     });
     revalidateMedia();
     return d.publish
-      ? done(`"${d.titleEn}" is live in Shorts.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ใน Shorts แล้ว`)
-      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`);
+      ? done(`"${d.titleEn}" is live in Shorts.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ใน Shorts แล้ว`, row.id)
+      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`, row.id);
   });
 }
 
@@ -652,8 +656,8 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
     });
     revalidateMedia();
     return d.publish
-      ? done(`"${d.titleEn}" is live in its course.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ในหลักสูตรแล้ว`)
-      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`);
+      ? done(`"${d.titleEn}" is live in its course.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ในหลักสูตรแล้ว`, row.id)
+      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`, row.id);
   });
 }
 

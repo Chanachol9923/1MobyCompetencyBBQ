@@ -3,6 +3,7 @@
  * Kept out of the "use server" module, which may only export async functions.
  */
 
+import type { ActionResult } from "@/components/admin/admin-types";
 import type { CompetencyGroupValue } from "@/components/admin/content-types";
 
 export type Bilingual = { en: string; th: string };
@@ -84,9 +85,7 @@ export type MediaAdminData = {
   documentPoints: number;
 };
 
-export type MediaResult =
-  | { ok: true; message: Bilingual }
-  | { ok: false; error: Bilingual };
+export type MediaResult = ActionResult;
 
 /** 1.4 MB, 820 KB — for file sizes in lists and upload forms. */
 export function formatBytes(bytes: number): string {

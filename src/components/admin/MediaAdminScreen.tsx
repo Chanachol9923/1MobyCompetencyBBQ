@@ -48,6 +48,7 @@ import {
   setDocumentPublished,
   setShortPublished,
 } from "@/server/learning-media";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { TranscriptBadge, useTranscriptStates } from "@/components/admin/TranscriptControls";
@@ -208,9 +209,15 @@ const fromShort = (s: AdminShortRow): ShortDraft => ({
   courseId: s.courseId ?? "",
 });
 
+const deleted = (x: { titleEn: string; titleTh: string | null }) => ({
+  en: `"${x.titleEn}" deleted.`,
+  th: `ลบ "${x.titleTh ?? x.titleEn}" แล้ว`,
+});
+
 /** Upload, tag and publish the Reels-style shorts. */
 export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
+  const { hold, held } = useUndo();
   const ed = useEditor();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ShortDraft>(() => emptyShort(course));
@@ -219,7 +226,9 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
   const meta = useRef<{ durationSec: number; landscape: boolean; poster: Blob | null } | null>(null);
   const posterInput = useRef<HTMLInputElement>(null);
 
-  const shorts = useMemo(() => data.shorts.filter((s) => s.courseId === course.id), [data.shorts, course.id]);
+  const shorts = useMemo(() => data.shorts.filter((s) => s.courseId === course.id && !held.has(s.id)),
+    [data.shorts, course.id, held],
+  );
   const { states: subtitles, refresh: refreshSubtitles } = useTranscriptStates(shorts.map((s) => s.videoUrl));
   const title = (s: { titleEn: string; titleTh: string | null }) =>
     lang === "th" ? (s.titleTh ?? s.titleEn) : s.titleEn;
@@ -277,7 +286,31 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
     };
     ed.setFormError(null);
     ed.startTransition(async () => {
-      const res = await saveShort(payload);
+      const was = data.shorts.find((s) => s.id === payload.id);
+      const res = await undoable(
+        () => saveShort(payload),
+        (id) =>
+          was
+            ? saveShort({
+                id: was.id,
+                titleEn: was.titleEn,
+                titleTh: was.titleTh ?? "",
+                captionEn: was.captionEn ?? "",
+                captionTh: was.captionTh ?? "",
+                videoUrl: was.videoUrl,
+                posterUrl: was.posterUrl,
+                videoBytes: was.videoBytes,
+                durationSec: was.durationSec,
+                competencyId: was.competencyId ?? "",
+                courseId: was.courseId ?? "",
+                publish: was.status === "PUBLISHED",
+              })
+            : deleteShort({ id }),
+      )();
+      // a file that was replaced is gone for good, so there is no way back
+      if (res.ok && was && (was.videoUrl !== payload.videoUrl || was.posterUrl !== payload.posterUrl)) {
+        delete res.undo;
+      }
       if (res.ok) {
         ed.keepAll();
         setOpen(false);
@@ -375,7 +408,12 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                             : tt("Publish", "เผยแพร่")
                         }
                         onClick={() =>
-                          run(() => setShortPublished({ id: s.id, publish: s.status !== "PUBLISHED" }))
+                          run(
+                              undoable(
+                                () => setShortPublished({ id: s.id, publish: s.status !== "PUBLISHED" }),
+                                () => setShortPublished({ id: s.id, publish: s.status === "PUBLISHED" }),
+                              ),
+                            )
                         }
                       >
                         <IconSwap on={s.status === "PUBLISHED"} whenOn={<EyeOff size={14} />} whenOff={<Eye size={14} />} />
@@ -578,7 +616,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
         onConfirm={() => {
           const target = confirm;
           setConfirm(null);
-          if (target) run(() => deleteShort({ id: target.id }));
+          if (target) hold({ id: target.id, saying: deleted(target), commit: () => deleteShort({ id: target.id }) });
         }}
       />
     </div>
@@ -626,6 +664,7 @@ const fromDoc = (d: AdminDocumentRow): DocDraft => ({
 /** Upload and publish PDF handbooks, guides and slide decks. */
 export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
+  const { hold, held } = useUndo();
   const ed = useEditor();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DocDraft>(() => emptyDoc(course));
@@ -633,8 +672,8 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
   const pagesRead = useRef(0);
 
   const documents = useMemo(
-    () => data.documents.filter((d) => d.courseId === course.id),
-    [data.documents, course.id],
+    () => data.documents.filter((d) => d.courseId === course.id && !held.has(d.id)),
+    [data.documents, course.id, held],
   );
   const title = (d: { titleEn: string; titleTh: string | null }) =>
     lang === "th" ? (d.titleTh ?? d.titleEn) : d.titleEn;
@@ -675,7 +714,28 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
     };
     ed.setFormError(null);
     ed.startTransition(async () => {
-      const res = await saveDocument(payload);
+      const was = data.documents.find((d) => d.id === payload.id);
+      const res = await undoable(
+        () => saveDocument(payload),
+        (id) =>
+          was
+            ? saveDocument({
+                id: was.id,
+                titleEn: was.titleEn,
+                titleTh: was.titleTh ?? "",
+                descriptionEn: was.descriptionEn ?? "",
+                descriptionTh: was.descriptionTh ?? "",
+                fileUrl: was.fileUrl,
+                fileBytes: was.fileBytes,
+                pages: was.pages,
+                competencyId: was.competencyId ?? "",
+                courseId: was.courseId ?? "",
+                publish: was.status === "PUBLISHED",
+              })
+            : deleteDocument({ id }),
+      )();
+      // a file that was replaced is gone for good, so there is no way back
+      if (res.ok && was && was.fileUrl !== payload.fileUrl) delete res.undo;
       if (res.ok) {
         ed.keepAll();
         setOpen(false);
@@ -778,8 +838,11 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
                             : tt("Publish", "เผยแพร่")
                         }
                         onClick={() =>
-                          run(() =>
-                            setDocumentPublished({ id: d.id, publish: d.status !== "PUBLISHED" }),
+                          run(
+                            undoable(
+                              () => setDocumentPublished({ id: d.id, publish: d.status !== "PUBLISHED" }),
+                              () => setDocumentPublished({ id: d.id, publish: d.status === "PUBLISHED" }),
+                            ),
                           )
                         }
                       >
@@ -926,7 +989,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
         onConfirm={() => {
           const target = confirm;
           setConfirm(null);
-          if (target) run(() => deleteDocument({ id: target.id }));
+          if (target) hold({ id: target.id, saying: deleted(target), commit: () => deleteDocument({ id: target.id }) });
         }}
       />
     </div>

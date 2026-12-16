@@ -33,8 +33,9 @@ import {
 import { Locked, Step } from "@/components/ui/steps";
 import { IconAction, Note, SearchInput } from "@/components/admin/shared";
 import { EMAIL_DELIVERY, effectiveChannel } from "@/lib/delivery";
+import type { ActionResult as Outcome } from "@/components/admin/admin-types";
+import { useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
-import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import {
   createAnnouncement,
@@ -103,7 +104,20 @@ const emptyDraft = (): Draft => ({
   publishAt: "",
 });
 
-type Feedback = { tone: "ok" | "error"; en: string; th: string } | null;
+type Feedback = {
+  tone: "ok" | "error";
+  en: string;
+  th: string;
+  undo?: () => Promise<Outcome>;
+} | null;
+
+/** An announcement action's answer in the shape the rest of admin speaks. */
+const plain = async (action: Promise<ActionResult<unknown>>): Promise<Outcome> => {
+  const r = await action;
+  return r.ok
+    ? { ok: true, message: { en: "", th: "" } }
+    : { ok: false, error: { en: r.errorEn, th: r.errorTh } };
+};
 
 export function AnnouncementAdmin({
   rows,
@@ -127,14 +141,15 @@ export function AnnouncementAdmin({
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [confirm, setConfirm] = useState<AdminAnnouncementRow | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const { notify } = useUi();
+  const { report, hold, held } = useUndo();
 
   // outside the dialog, results go to the app-wide toast like every other screen
   useEffect(() => {
     if (!feedback || open) return;
-    notify(lang === "th" ? feedback.th : feedback.en, feedback.tone === "ok" ? "success" : "error");
+    const { tone, en, th, undo } = feedback;
+    report(tone === "ok" ? { ok: true, message: { en, th }, undo } : { ok: false, error: { en, th } });
     setFeedback(null);
-  }, [feedback, open, lang, notify]);
+  }, [feedback, open, report]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -165,6 +180,7 @@ export function AnnouncementAdmin({
     action: () => Promise<ActionResult<T>>,
     success: { en: string; th: string },
     after?: () => void,
+    back?: (data: T) => Promise<ActionResult<unknown>>,
   ) {
     setFeedback(null);
     startTransition(async () => {
@@ -173,7 +189,11 @@ export function AnnouncementAdmin({
         setFeedback({ tone: "error", en: res.errorEn, th: res.errorTh });
         return;
       }
-      setFeedback({ tone: "ok", ...success });
+      setFeedback({
+        tone: "ok",
+        ...success,
+        undo: back ? () => plain(back(res.data)) : undefined,
+      });
       after?.();
       router.refresh();
     });
@@ -248,6 +268,7 @@ export function AnnouncementAdmin({
 
     const body = payload();
     const editing = draft.id;
+    const was = rows.find((r) => r.id === editing);
     run(
       () =>
         editing
@@ -263,7 +284,29 @@ export function AnnouncementAdmin({
             th: "บันทึกเป็นฉบับร่างที่ตั้งเวลาไว้ ยังไม่ได้แจ้งเตือนใคร",
           },
       () => setOpen(false),
+      (saved) => (was ? restore(was) : deleteAnnouncement(saved.id)),
     );
+  }
+
+  /** Back to how a row was, out of everyone's bell first if it was not in it. */
+  async function restore(row: AdminAnnouncementRow): Promise<ActionResult<unknown>> {
+    if (row.status !== "PUBLISHED") {
+      // refused when it never went out, which is just as well
+      await unpublishAnnouncement(row.id);
+    }
+    return updateAnnouncement({
+      id: row.id,
+      titleEn: row.titleEn,
+      titleTh: row.titleTh,
+      bodyEn: row.bodyEn,
+      bodyTh: row.bodyTh,
+      audience: row.audience,
+      audienceRef: row.audienceRef,
+      channel: row.channel,
+      pinned: row.pinned,
+      publishAt: toLocalInput(row.publishAt) || null,
+      publishNow: row.status === "PUBLISHED",
+    });
   }
 
   /* ----------------------------------------------------------------- copy */
@@ -371,7 +414,10 @@ export function AnnouncementAdmin({
             return (
               <li
                 key={row.id}
-                className="flex flex-wrap items-start gap-4 border-b border-line/60 p-5 last:border-0"
+                className={cn(
+                  "flex flex-wrap items-start gap-4 border-b border-line/60 p-5 transition-opacity last:border-0",
+                  held.has(row.id) && "pointer-events-none opacity-50",
+                )}
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand">
                   <Megaphone size={18} />
@@ -422,9 +468,14 @@ export function AnnouncementAdmin({
                       size="sm"
                       disabled={pending}
                       onClick={() =>
-                        run(() => unpublishAnnouncement(row.id), {
-                          en: "Taken back. It is gone from everyone's notifications.",
-                          th: "ยกเลิกแล้ว ประกาศหายไปจากการแจ้งเตือนของทุกคน",
+                        // held, because publishing it again would notify everyone again
+                        hold({
+                          id: row.id,
+                          saying: {
+                            en: "Taken back from everyone's notifications.",
+                            th: "ยกเลิกแล้ว ประกาศหายไปจากการแจ้งเตือนของทุกคน",
+                          },
+                          commit: () => plain(unpublishAnnouncement(row.id)),
                         })
                       }
                     >
@@ -440,7 +491,7 @@ export function AnnouncementAdmin({
                         run(() => publishAnnouncementNow(row.id), {
                           en: "Published — the audience has been notified.",
                           th: "เผยแพร่แล้ว — ส่งการแจ้งเตือนถึงกลุ่มผู้รับเรียบร้อย",
-                        })
+                        }, undefined, () => restore(row))
                       }
                     >
                       <Send size={13} className="text-brand" />
@@ -459,7 +510,7 @@ export function AnnouncementAdmin({
                       run(() => setAnnouncementPinned(row.id, !row.pinned), {
                         en: row.pinned ? "Unpinned." : "Pinned to the top of the announcements.",
                         th: row.pinned ? "เลิกปักหมุดแล้ว" : "ปักหมุดไว้บนสุดของหมวดประกาศแล้ว",
-                      })
+                      }, undefined, () => setAnnouncementPinned(row.id, row.pinned))
                     }
                   >
                     {row.pinned ? <PinOff size={14} /> : <Pin size={14} />}
@@ -836,11 +887,12 @@ export function AnnouncementAdmin({
               onClick={() => {
                 const row = confirm;
                 if (!row) return;
-                run(
-                  () => deleteAnnouncement(row.id),
-                  { en: "Announcement deleted.", th: "ลบประกาศแล้ว" },
-                  () => setConfirm(null),
-                );
+                setConfirm(null);
+                hold({
+                  id: row.id,
+                  saying: { en: "Announcement deleted.", th: "ลบประกาศแล้ว" },
+                  commit: () => plain(deleteAnnouncement(row.id)),
+                });
               }}
             >
               {t("action.delete")}

@@ -51,6 +51,7 @@ import {
 } from "@/server/admin-content";
 import { PERMISSIONS } from "@/lib/permissions";
 import { usePermission } from "@/lib/viewer";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIso, type CyclePhase } from "@/lib/cycle-phase";
@@ -172,6 +173,8 @@ export function AssessmentAdminScreen({
     );
   }, [employees, query]);
 
+  const { hold, held } = useUndo();
+
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => setResult(await fn()));
   }
@@ -186,13 +189,27 @@ export function AssessmentAdminScreen({
 
   function submitCycle(d: CycleDraft, onDone?: () => void) {
     startTransition(async () => {
-      const res = await saveCycle({
-        cycleId: d.cycleId,
-        nameEn: d.nameEn,
-        nameTh: d.nameTh,
-        startsAt: d.startsAt,
-        endsAt: d.endsAt,
-      });
+      const was = cycles.find((c) => c.id === d.cycleId);
+      const res = await undoable(
+        () =>
+          saveCycle({
+            cycleId: d.cycleId,
+            nameEn: d.nameEn,
+            nameTh: d.nameTh,
+            startsAt: d.startsAt,
+            endsAt: d.endsAt,
+          }),
+        (cycleId) =>
+          was
+            ? saveCycle({
+                cycleId: was.id,
+                nameEn: was.nameEn,
+                nameTh: was.nameTh,
+                startsAt: was.startsAt,
+                endsAt: was.endsAt,
+              })
+            : deleteCycle({ cycleId }),
+      )();
       setResult(res);
       if (res.ok) {
         onDone?.();
@@ -204,11 +221,13 @@ export function AssessmentAdminScreen({
   function removeCycle() {
     if (!selected) return;
     setConfirmDelete(false);
-    startTransition(async () => {
-      const res = await deleteCycle({ cycleId: selected.id });
-      setResult(res);
-      if (res.ok) router.replace("/admin/assessment");
+    const { id: cycleId, nameEn, nameTh } = selected;
+    hold({
+      id: cycleId,
+      saying: { en: `"${nameEn}" deleted.`, th: `ลบรอบ "${nameTh}" แล้ว` },
+      commit: () => deleteCycle({ cycleId }),
     });
+    router.replace("/admin/assessment");
   }
 
   function requestCellChange(
@@ -238,11 +257,9 @@ export function AssessmentAdminScreen({
     setPending(null);
     if (!cell) return;
     startTransition(async () => {
-      const res = await setExpectedLevel({
-        jobRoleId: cell.jobRoleId,
-        competencyId: cell.competency.id,
-        level: cell.to,
-      });
+      const set = (level: number | null) =>
+        setExpectedLevel({ jobRoleId: cell.jobRoleId, competencyId: cell.competency.id, level });
+      const res = await undoable(() => set(cell.to), () => set(cell.from))();
       setResult(res);
     });
   }
@@ -301,7 +318,7 @@ export function AssessmentAdminScreen({
           <Card className="overflow-hidden p-0">
             {cycles.length ? (
               <ul className="divide-y divide-line">
-                {cycles.map((c) => {
+                {cycles.filter((c) => !held.has(c.id)).map((c) => {
                   const active = c.id === selected?.id;
                   return (
                     <li key={c.id}>

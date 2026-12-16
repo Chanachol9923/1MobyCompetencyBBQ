@@ -25,6 +25,7 @@ import {
   reopenProblem,
   resolveProblem,
 } from "@/server/problems";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { formatDateTimeLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -120,6 +121,9 @@ export function Claimers({ claims, size = 28 }: { claims: ProblemClaimRow[]; siz
   );
 }
 
+const claim = (id: string) => undoable(() => claimProblem({ id }), () => releaseProblem({ id }));
+const release = (id: string) => undoable(() => releaseProblem({ id }), () => claimProblem({ id }));
+
 /* ----------------------------------------------------------------- screen */
 
 export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
@@ -127,6 +131,7 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const { held } = useUndo();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<ProblemResult | null>(null);
@@ -208,7 +213,13 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
             {visible.map((p) => {
               const claimed = mine(p);
               return (
-                <li key={p.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition hover:bg-surface/50">
+                <li
+                  key={p.id}
+                  className={cn(
+                    "relative flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition hover:bg-surface/50",
+                    held.has(p.id) && "pointer-events-none opacity-50",
+                  )}
+                >
                   <span
                     aria-hidden
                     className={cn(
@@ -241,11 +252,11 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
                   <div className="flex gap-2">
                     {p.status !== "FIXED" ? (
                       claimed ? (
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => releaseProblem({ id: p.id }))}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(release(p.id))}>
                           <Release size={14} /> {tt("Release", "ถอนตัว")}
                         </Button>
                       ) : (
-                        <Button size="sm" disabled={busy} onClick={() => run(() => claimProblem({ id: p.id }))}>
+                        <Button size="sm" disabled={busy} onClick={() => run(claim(p.id))}>
                           <Hand size={14} /> {tt("Claim", "รับเรื่อง")}
                         </Button>
                       )
@@ -306,6 +317,7 @@ function ProblemDetail({
   run: (fn: () => Promise<ProblemResult>) => void;
 }) {
   const { tt, lang } = useT();
+  const { hold } = useUndo();
   const [fixing, setFixing] = useState(false);
   const [note, setNote] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -358,7 +370,12 @@ function ProblemDetail({
                   return;
                 }
                 saved.current = true;
-                run(() => resolveProblem({ id: p.id, note, images }));
+                // both held: the reporter is told at once, and reopening deletes the pictures
+                hold({
+                  id: p.id,
+                  saying: { en: `#${p.number} marked fixed.`, th: `แจ้งว่าแก้ไขเรื่อง #${p.number} แล้ว` },
+                  commit: () => resolveProblem({ id: p.id, note, images }),
+                });
                 setFixing(false);
               }}
             >
@@ -368,15 +385,21 @@ function ProblemDetail({
         ) : (
           <>
             {p.status === "FIXED" ? (
-              <Button variant="outline" disabled={busy} onClick={() => run(() => reopenProblem({ id: p.id }))}>
+              <Button variant="outline" disabled={busy} onClick={() =>
+                  hold({
+                    id: p.id,
+                    saying: { en: `#${p.number} is open again.`, th: `เปิดเรื่อง #${p.number} อีกครั้งแล้ว` },
+                    commit: () => reopenProblem({ id: p.id }),
+                  })
+                }>
                 <RotateCcw size={14} /> {tt("Reopen", "เปิดเรื่องใหม่")}
               </Button>
             ) : claimed ? (
-              <Button variant="outline" disabled={busy} onClick={() => run(() => releaseProblem({ id: p.id }))}>
+              <Button variant="outline" disabled={busy} onClick={() => run(release(p.id))}>
                 <Release size={14} /> {tt("Release", "ถอนตัว")}
               </Button>
             ) : (
-              <Button variant="outline" disabled={busy} onClick={() => run(() => claimProblem({ id: p.id }))}>
+              <Button variant="outline" disabled={busy} onClick={() => run(claim(p.id))}>
                 <Hand size={14} /> {tt("Claim", "รับเรื่อง")}
               </Button>
             )}

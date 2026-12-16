@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { Clock3 } from "lucide-react";
-import { useUi } from "@/lib/ui-state";
+import { useUndo } from "@/lib/undo";
 import { Pill } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -21,14 +21,10 @@ export function ResultBanner({
   result: ActionResult | null;
   onDismiss: () => void;
 }) {
-  const { tt } = useT();
-  const { notify } = useUi();
+  const { report } = useUndo();
   useEffect(() => {
     if (!result) return;
-    notify(
-      result.ok ? tt(result.message.en, result.message.th) : tt(result.error.en, result.error.th),
-      result.ok ? "success" : "error",
-    );
+    report(result);
     onDismiss();
     // a new result object is the trigger; the language at that moment is used
     // eslint-disable-next-line react-hooks/exhaustive-deps

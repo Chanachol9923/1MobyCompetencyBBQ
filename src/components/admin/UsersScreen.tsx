@@ -72,6 +72,7 @@ import {
   unlockAccount,
 } from "@/server/admin-users";
 import { isValidLoginId, normaliseLoginId } from "@/lib/login-id";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -267,7 +268,9 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
                       onChange={(e) => {
                         const roleId = e.target.value;
                         if (!roleId || roleId === u.roleId) return;
-                        run(u.id, () => setUserRole({ userId: u.id, roleId }));
+                        const was = u.roleId;
+                        const change = () => setUserRole({ userId: u.id, roleId });
+                        run(u.id, was ? undoable(change, () => setUserRole({ userId: u.id, roleId: was })) : change);
                       }}
                     >
                       {!u.roleId ? <option value="">{tt("No role", "ยังไม่มีบทบาท")}</option> : null}
@@ -439,11 +442,13 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
           onConfirm={() => {
             const u = confirm.user;
             setConfirm(null);
-            run(u.id, () =>
-              setUserStatus({
-                userId: u.id,
-                status: confirm.kind === "suspend" ? "SUSPENDED" : "ACTIVE",
-              }),
+            const suspend = confirm.kind === "suspend";
+            run(
+              u.id,
+              undoable(
+                () => setUserStatus({ userId: u.id, status: suspend ? "SUSPENDED" : "ACTIVE" }),
+                () => setUserStatus({ userId: u.id, status: suspend ? "ACTIVE" : "SUSPENDED" }),
+              ),
             );
           }}
         />
@@ -1110,7 +1115,11 @@ function ManageModal({
                 size="sm"
                 variant="ghost"
                 disabled={busy || user.isSelf}
-                onClick={() => onRun(() => unlinkUser({ userId: user.id }))}
+                onClick={() => {
+                  const employeeId = user.employeeId;
+                  const unlink = () => unlinkUser({ userId: user.id });
+                  onRun(employeeId ? undoable(unlink, () => linkEmployee({ userId: user.id, employeeId })) : unlink);
+                }}
               >
                 <Link2Off size={14} />
                 {tt("Unlink", "ยกเลิกการเชื่อม")}
@@ -1165,7 +1174,12 @@ function LinkEmployeeModal({
             disabled={!picked || pending}
             onClick={() =>
               startTransition(async () => {
-                onResult(await linkEmployee({ userId: user.id, employeeId: picked }));
+                onResult(
+                  await undoable(
+                    () => linkEmployee({ userId: user.id, employeeId: picked }),
+                    () => unlinkUser({ userId: user.id }),
+                  )(),
+                );
               })
             }
           >

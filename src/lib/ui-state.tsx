@@ -29,15 +29,29 @@ function writeLangCookie(lang: Lang) {
 }
 
 export type ToastTone = "success" | "error";
-export type ToastMessage = { id: number; message: string; tone: ToastTone };
+export type ToastMessage = {
+  id: number;
+  message: string;
+  tone: ToastTone;
+  /** takes back what the message is about; shown as a button */
+  undo?: () => void;
+  /** how long the action waits before it can no longer be taken back */
+  holdMs?: number;
+};
 
 type UiState = {
   lang: Lang;
   setLang: (lang: Lang) => void;
   toast: ToastMessage | null;
   /** success toasts leave on their own; errors stay longer and can be closed */
-  notify: (message: string, tone?: ToastTone) => void;
+  notify: (
+    message: string,
+    tone?: ToastTone,
+    extra?: Pick<ToastMessage, "undo" | "holdMs">,
+  ) => void;
   dismissToast: () => void;
+  /** a toast that offers to undo goes when its page does */
+  dropUndoToast: () => void;
 };
 
 const UiContext = createContext<UiState | null>(null);
@@ -78,20 +92,21 @@ export function UiProvider({
     document.documentElement.lang = next;
   }, []);
 
-  const notify = useCallback((message: string, tone: ToastTone = "success") => {
+  const notify = useCallback<UiState["notify"]>((message, tone = "success", extra) => {
     const id = Date.now() + Math.random();
-    setToast({ id, message, tone });
+    setToast({ id, message, tone, ...extra });
     window.setTimeout(
       () => setToast((current) => (current?.id === id ? null : current)),
-      tone === "error" ? 7000 : 3500,
+      extra?.holdMs ?? (extra?.undo ? 8000 : tone === "error" ? 7000 : 3500),
     );
   }, []);
 
   const dismissToast = useCallback(() => setToast(null), []);
+  const dropUndoToast = useCallback(() => setToast((t) => (t?.undo ? null : t)), []);
 
   const value = useMemo(
-    () => ({ lang, setLang, toast, notify, dismissToast }),
-    [lang, setLang, toast, notify, dismissToast],
+    () => ({ lang, setLang, toast, notify, dismissToast, dropUndoToast }),
+    [lang, setLang, toast, notify, dismissToast, dropUndoToast],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

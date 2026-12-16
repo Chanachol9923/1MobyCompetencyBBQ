@@ -105,9 +105,10 @@ const fail = (en: string, th: string): { ok: false; error: Bilingual } => ({
   ok: false,
   error: msg(en, th),
 });
-const done = (en: string, th: string): ActionResult => ({
+const done = (en: string, th: string, id?: string): ActionResult => ({
   ok: true,
   message: msg(en, th),
+  ...(id ? { id } : {}),
 });
 
 /**
@@ -381,6 +382,7 @@ export async function createReward(
     return done(
       `"${d.nameEn}" added to the rewards — ${d.points} points, ${d.stock} in stock.`,
       `เพิ่ม "${d.nameTh || d.nameEn}" เข้ารายการแล้ว — ${d.points} คะแนน คงเหลือ ${d.stock} ชิ้น`,
+      reward.id,
     );
   });
 }
@@ -581,7 +583,7 @@ export async function deleteReward(
 
 const redemptionStatusSchema = z.object({
   redemptionId: idSchema,
-  status: z.enum(["DELIVERED", "CANCELLED"]),
+  status: z.enum(["DELIVERED", "CANCELLED", "PREPARING"]),
 });
 
 /**
@@ -614,6 +616,27 @@ export async function setRedemptionStatus(
     });
     if (!redemption) {
       return fail("That request no longer exists.", "ไม่พบคำขอนี้แล้ว");
+    }
+    // the only way back: a delivery ticked by mistake. Nothing else was touched
+    // when it was ticked, so nothing else has to be put right.
+    if (status === "PREPARING") {
+      if (redemption.status !== "DELIVERED") {
+        return fail("Only a delivered request can go back to the queue.", "ย้อนกลับเข้าคิวได้เฉพาะรายการที่ส่งมอบแล้ว");
+      }
+      await db.redemption.update({ where: { id: redemption.id }, data: { status: "PREPARING" } });
+      await recordActivity({
+        viewer,
+        action: "Took back a delivery mark",
+        targetType: "redemption",
+        targetId: redemption.id,
+        targetLabel: redemption.reward.nameEn,
+        detail: redemption.employee.name,
+      });
+      revalidateContent();
+      return done(
+        `"${redemption.reward.nameEn}" for ${redemption.employee.name} is waiting again.`,
+        `"${redemption.reward.nameTh ?? redemption.reward.nameEn}" ของ ${redemption.employee.name} กลับไปรอส่งมอบ`,
+      );
     }
     if (redemption.status !== "PREPARING") {
       return fail(
@@ -867,6 +890,7 @@ export async function createBadge(
       d.source === "manual"
         ? `สร้างเหรียญตรา "${d.nameTh || d.nameEn}" แล้ว มอบให้พนักงานได้จากรายชื่อผู้ถือครอง`
         : `สร้างเหรียญตรา "${d.nameTh || d.nameEn}" แล้ว จะปลดล็อกอัตโนมัติเมื่อถึง ${targetFor(d.source, d.target)} รายการ`,
+      badge.id,
     );
   });
 }
@@ -2363,6 +2387,7 @@ export async function saveOrgUnit(
       }
     }
 
+    let savedId = id;
     if (entity === "department") {
       const clash = await db.department.findFirst({
         where: { name: { equals: name, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) },
@@ -2381,7 +2406,7 @@ export async function saveOrgUnit(
         viewer,
         action: id ? "Renamed department" : "Created department",
         targetType: "department",
-        targetId: row.id,
+        targetId: (savedId = row.id),
         targetLabel: name,
       });
     } else if (entity === "division") {
@@ -2409,7 +2434,7 @@ export async function saveOrgUnit(
         viewer,
         action: id ? "Updated division" : "Created division",
         targetType: "division",
-        targetId: row.id,
+        targetId: (savedId = row.id),
         targetLabel: name,
       });
     } else {
@@ -2460,7 +2485,7 @@ export async function saveOrgUnit(
         viewer,
         action: id ? "Updated position" : "Created position",
         targetType: "position",
-        targetId: row.id,
+        targetId: (savedId = row.id),
         targetLabel: name,
       });
     }
@@ -2468,7 +2493,7 @@ export async function saveOrgUnit(
     revalidateContent();
     return id
       ? done(`${noun.en} "${name}" updated.`, `อัปเดต${noun.th} "${name}" แล้ว`)
-      : done(`${noun.en} "${name}" created.`, `สร้าง${noun.th} "${name}" แล้ว`);
+      : done(`${noun.en} "${name}" created.`, `สร้าง${noun.th} "${name}" แล้ว`, savedId);
   });
 }
 
@@ -2641,6 +2666,7 @@ export async function createJobRole(
     return done(
       `"${d.name}" created. It is assessed on nothing until you set its expected levels on the Assessment screen.`,
       `สร้างบทบาท "${d.name}" แล้ว จะยังไม่ถูกประเมินสมรรถนะใดจนกว่าจะกำหนดระดับที่คาดหวังในหน้าจัดการการประเมิน`,
+      role.id,
     );
   });
 }
@@ -3535,6 +3561,7 @@ export async function saveCycle(
     return done(
       `"${d.nameEn}" created — it opens on ${d.startsAt}.`,
       `สร้างรอบ "${d.nameTh}" แล้ว — เริ่ม ${d.startsAt}`,
+      created.id,
     );
   });
 }

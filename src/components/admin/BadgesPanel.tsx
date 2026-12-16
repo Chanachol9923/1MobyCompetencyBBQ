@@ -47,6 +47,7 @@ import {
   setBadgeActive,
   updateBadge,
 } from "@/server/admin-content";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -171,6 +172,8 @@ export function BadgesPanel({
     return employees.filter((e) => !taken.has(e.id)).sort(byName);
   }, [employees, holdersRow, cycleKey]);
 
+  const { hold, held } = useUndo();
+
   function run(fn: () => Promise<ActionResult>) {
     startTransition(async () => setResult(await fn()));
   }
@@ -234,8 +237,25 @@ export function BadgesPanel({
       perCycle: draft.perCycle,
     };
     const target = editing;
-    runForm(() =>
-      target ? updateBadge({ ...payload, badgeId: target.id }) : createBadge(payload),
+    runForm(
+      target
+        ? undoable(
+            () => updateBadge({ ...payload, badgeId: target.id }),
+            () =>
+              updateBadge({
+                badgeId: target.id,
+                nameEn: target.nameEn,
+                nameTh: target.nameTh ?? "",
+                requirementEn: target.requirementEn ?? "",
+                requirementTh: target.requirementTh ?? "",
+                points: target.points,
+                tone: target.tone ?? "",
+                source: target.source as SourceKey,
+                target: target.target ?? undefined,
+                perCycle: target.perCycle,
+              }),
+          )
+        : undoable(() => createBadge(payload), (badgeId) => deleteBadge({ badgeId })),
     );
   }
 
@@ -274,7 +294,7 @@ export function BadgesPanel({
         </div>
 
         <div className="grid gap-4 border-t border-line/70 p-5 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((b) => {
+          {visible.filter((b) => !held.has(b.id)).map((b) => {
             const Icon = BADGE_ICON[b.source] ?? Trophy;
             return (
               <div
@@ -354,7 +374,12 @@ export function BadgesPanel({
                       disabled={busy}
                       label={`${tt("Toggle", "สลับ")} ${b.nameEn}`}
                       onChange={(next) =>
-                        run(() => setBadgeActive({ badgeId: b.id, active: next }))
+                        run(
+                          undoable(
+                            () => setBadgeActive({ badgeId: b.id, active: next }),
+                            () => setBadgeActive({ badgeId: b.id, active: !next }),
+                          ),
+                        )
                       }
                     />
                     <IconAction
@@ -625,7 +650,12 @@ export function BadgesPanel({
                   onClick={() => {
                     const employeeId = grantTo;
                     setGrantTo("");
-                    run(() => grantBadge({ badgeId: holdersRow.id, employeeId }));
+                    run(
+                      undoable(
+                        () => grantBadge({ badgeId: holdersRow.id, employeeId }),
+                        () => revokeBadge({ badgeId: holdersRow.id, employeeId }),
+                      ),
+                    );
                   }}
                 >
                   <UserPlus size={15} />
@@ -646,7 +676,10 @@ export function BadgesPanel({
                 {holdersRow.holders.map((h) => (
                   <li
                     key={`${h.employeeId}:${h.cycleKey}`}
-                    className="flex items-center gap-3 py-2.5 text-sm"
+                    className={cn(
+                      "flex items-center gap-3 py-2.5 text-sm transition-opacity",
+                      held.has(`${holdersRow.id}:${h.employeeId}`) && "pointer-events-none opacity-50",
+                    )}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-ink">
@@ -665,12 +698,14 @@ export function BadgesPanel({
                         `ถอนเหรียญจาก ${h.name}`,
                       )}
                       onClick={() =>
-                        run(() =>
-                          revokeBadge({
-                            badgeId: holdersRow.id,
-                            employeeId: h.employeeId,
-                          }),
-                        )
+                        hold({
+                          id: `${holdersRow.id}:${h.employeeId}`,
+                          saying: {
+                            en: `"${holdersRow.nameEn}" withdrawn from ${h.name}.`,
+                            th: `ถอน "${holdersRow.nameTh ?? holdersRow.nameEn}" จาก ${h.name} แล้ว`,
+                          },
+                          commit: () => revokeBadge({ badgeId: holdersRow.id, employeeId: h.employeeId }),
+                        })
                       }
                     >
                       <UserMinus size={14} />
@@ -704,7 +739,15 @@ export function BadgesPanel({
               onClick={() => {
                 const target = confirmDelete;
                 setConfirmDelete(null);
-                if (target) run(() => deleteBadge({ badgeId: target.id }));
+                if (target)
+                  hold({
+                    id: target.id,
+                    saying: {
+                      en: `"${target.nameEn}" deleted.`,
+                      th: `ลบ "${target.nameTh ?? target.nameEn}" แล้ว`,
+                    },
+                    commit: () => deleteBadge({ badgeId: target.id }),
+                  });
               }}
             >
               {t("action.delete")}

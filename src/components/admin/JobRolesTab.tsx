@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/shared";
 import type { ActionResult, JobRoleRow } from "@/components/admin/content-types";
 import { createJobRole, deleteJobRole, updateJobRole } from "@/server/admin-content";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 
 type Draft = {
@@ -56,9 +57,7 @@ export function JobRolesTab({
     return rows.filter((r) => `${r.name} ${r.level} ${r.key}`.toLowerCase().includes(q));
   }, [rows, query]);
 
-  function run(fn: () => Promise<ActionResult>) {
-    startTransition(async () => onResult(await fn()));
-  }
+  const { hold, held } = useUndo();
 
   // a form stays open until its save succeeds, so a refusal never costs the
   // administrator what they typed
@@ -102,8 +101,19 @@ export function JobRolesTab({
   function save() {
     const payload = { ...draft };
     const target = editing;
-    runForm(() =>
-      target ? updateJobRole({ ...payload, jobRoleId: target.id }) : createJobRole(payload),
+    runForm(
+      target
+        ? undoable(
+            () => updateJobRole({ ...payload, jobRoleId: target.id }),
+            () =>
+              updateJobRole({
+                jobRoleId: target.id,
+                name: target.name,
+                level: target.level,
+                levelRank: target.levelRank,
+              }),
+          )
+        : undoable(() => createJobRole(payload), (jobRoleId) => deleteJobRole({ jobRoleId })),
     );
   }
 
@@ -162,7 +172,7 @@ export function JobRolesTab({
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
+            {visible.filter((r) => !held.has(r.id)).map((r) => (
               <tr key={r.id} className="border-b border-line/60 last:border-0">
                 <Td className="font-bold">{r.name}</Td>
                 <Td className="whitespace-nowrap text-muted">{lv(r.level)}</Td>
@@ -287,7 +297,12 @@ export function JobRolesTab({
               onClick={() => {
                 const target = confirm;
                 setConfirm(null);
-                if (target) run(() => deleteJobRole({ jobRoleId: target.id }));
+                if (target)
+                  hold({
+                    id: target.id,
+                    saying: { en: `"${target.name}" deleted.`, th: `ลบ "${target.name}" แล้ว` },
+                    commit: () => deleteJobRole({ jobRoleId: target.id }),
+                  });
               }}
             >
               {t("action.delete")}

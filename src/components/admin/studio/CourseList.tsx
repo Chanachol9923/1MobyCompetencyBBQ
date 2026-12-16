@@ -26,6 +26,7 @@ import { CreateCourse } from "@/components/admin/studio/CreateCourse";
 import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/components/admin/studio/sections";
 import { deleteCourse, setCourseStatus } from "@/server/admin-content";
 import { moveToCourse } from "@/server/learning-media";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,16 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   const [busy, startTransition] = useTransition();
 
   const pick = (en: string, th: string | null) => (lang === "th" ? (th ?? en) : en);
-  const run = (fn: () => Promise<ActionResult>) => startTransition(async () => setResult(await fn()));
+  const { hold, held } = useUndo();
+  const setStatus = (c: AdminCourseRow, status: AdminCourseRow["status"]) =>
+    startTransition(async () =>
+      setResult(
+        await undoable(
+          () => setCourseStatus({ courseId: c.id, status }),
+          () => setCourseStatus({ courseId: c.id, status: c.status }),
+        )(),
+      ),
+    );
 
   const filesOf = useMemo(() => {
     const map = new Map<string, { shorts: number; documents: number }>();
@@ -180,7 +190,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
               </tr>
             </thead>
             <tbody>
-              {visible.map((c) => {
+              {visible.filter((c) => !held.has(c.id)).map((c) => {
                 const files = filesOf.get(c.id) ?? { shorts: 0, documents: 0 };
                 const name = pick(c.titleEn, c.titleTh);
                 const live = c.status === "PUBLISHED";
@@ -247,7 +257,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                           disabled={busy}
                           aria-label={live ? tt(`Unpublish ${name}`, `ยกเลิกการเผยแพร่ ${name}`) : tt(`Publish ${name}`, `เผยแพร่ ${name}`)}
                           title={live ? tt("Unpublish", "ยกเลิกการเผยแพร่") : tt("Publish", "เผยแพร่")}
-                          onClick={() => run(() => setCourseStatus({ courseId: c.id, status: live ? "DRAFT" : "PUBLISHED" }))}
+                          onClick={() => setStatus(c, live ? "DRAFT" : "PUBLISHED")}
                         >
                           <IconSwap on={live} whenOn={<EyeOff size={14} />} whenOff={<Eye size={14} />} />
                         </IconAction>
@@ -255,7 +265,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                           disabled={busy || c.status === "ARCHIVED"}
                           aria-label={tt(`Archive ${name}`, `เก็บ ${name} เข้าคลัง`)}
                           title={tt("Archive", "เก็บเข้าคลัง")}
-                          onClick={() => run(() => setCourseStatus({ courseId: c.id, status: "ARCHIVED" }))}
+                          onClick={() => setStatus(c, "ARCHIVED")}
                         >
                           <Archive size={14} />
                         </IconAction>
@@ -308,7 +318,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 onClick={() => {
                   const target = confirm;
                   setConfirm(null);
-                  run(() => setCourseStatus({ courseId: target.id, status: "ARCHIVED" }));
+                  setStatus(target, "ARCHIVED");
                 }}
               >
                 {confirm.status === "ARCHIVED" ? tt("Already archived", "อยู่ในคลังแล้ว") : tt("Archive instead", "เก็บเข้าคลังแทน")}
@@ -320,7 +330,15 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 onClick={() => {
                   const target = confirm;
                   setConfirm(null);
-                  if (target) run(() => deleteCourse({ courseId: target.id }));
+                  if (target)
+                    hold({
+                      id: target.id,
+                      saying: {
+                        en: `"${target.titleEn}" deleted.`,
+                        th: `ลบ "${target.titleTh ?? target.titleEn}" แล้ว`,
+                      },
+                      commit: () => deleteCourse({ courseId: target.id }),
+                    });
                 }}
               >
                 {t("action.delete")}

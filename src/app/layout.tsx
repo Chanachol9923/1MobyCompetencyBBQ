@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { UiProvider } from "@/lib/ui-state";
+import { UndoProvider } from "@/lib/undo";
 import { LANG_COOKIE } from "@/lib/lang-cookie";
 import { Toast } from "@/components/layout/Toast";
 
@@ -32,7 +33,7 @@ export default async function RootLayout({
     <html lang={lang} className={geologica.variable}>
       <body className="min-h-screen bg-white antialiased">
         <UiProvider initialLang={lang}>
-          {children}
+          <UndoProvider>{children}</UndoProvider>
           <Toast />
         </UiProvider>
       </body>

@@ -14,6 +14,7 @@ import {
   previewPositionFunctionalSet,
   setPositionFunctionalSet,
 } from "@/server/functional-sets";
+import { undoable } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -90,7 +91,12 @@ export function PositionFunctionalModal({
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await setPositionFunctionalSet(payload());
+      const positionId = position?.id ?? "";
+      const was = functional.sets[positionId] ?? null;
+      const res = await undoable(
+        () => setPositionFunctionalSet(payload()),
+        () => setPositionFunctionalSet({ positionId, competencyIds: was }),
+      )();
       if (res.ok) {
         onClose();
         onResult(res);

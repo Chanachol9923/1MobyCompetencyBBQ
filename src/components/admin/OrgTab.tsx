@@ -20,6 +20,7 @@ import type {
 } from "@/components/admin/content-types";
 import { PositionFunctionalModal } from "@/components/admin/PositionFunctionalModal";
 import { deleteOrgUnit, saveOrgUnit } from "@/server/admin-content";
+import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -86,9 +87,7 @@ export function OrgTab({
     });
   }, [rows, query, filter, hasParent]);
 
-  function run(fn: () => Promise<ActionResult>) {
-    startTransition(async () => onResult(await fn()));
-  }
+  const { hold, held } = useUndo();
 
   // a form stays open until its save succeeds, so a refusal never costs the
   // administrator what they typed
@@ -133,7 +132,22 @@ export function OrgTab({
       parentId: hasParent ? parentId : "",
       jobRoleId: entity === "position" ? jobRoleId : "",
     };
-    runForm(() => saveOrgUnit(payload));
+    const was = editing;
+    runForm(
+      undoable(
+        () => saveOrgUnit(payload),
+        (id) =>
+          was
+            ? saveOrgUnit({
+                entity,
+                id: was.id,
+                name: was.name,
+                parentId: was.parentId ?? "",
+                jobRoleId: was.jobRoleId ?? "",
+              })
+            : deleteOrgUnit({ entity, id }),
+      ),
+    );
   }
 
   function exportList() {
@@ -203,7 +217,7 @@ export function OrgTab({
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
+            {visible.filter((r) => !held.has(r.id)).map((r) => (
               <tr key={r.id} className="border-b border-line/60 last:border-0">
                 <Td className="font-bold">{r.name}</Td>
                 <Td className="text-muted">
@@ -389,7 +403,12 @@ export function OrgTab({
               onClick={() => {
                 const target = confirm;
                 setConfirm(null);
-                if (target) run(() => deleteOrgUnit({ entity, id: target.id }));
+                if (target)
+                  hold({
+                    id: target.id,
+                    saying: { en: `"${target.name}" deleted.`, th: `ลบ "${target.name}" แล้ว` },
+                    commit: () => deleteOrgUnit({ entity, id: target.id }),
+                  });
               }}
             >
               {t("action.delete")}
