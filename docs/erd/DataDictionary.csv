@@ -73,7 +73,7 @@ Employee,userId,Reference to User,TEXT,,N,FK -> User UNIQUE
 Employee,jobRoleId,Reference to JobRole,TEXT,,Y,FK -> JobRole
 Employee,departmentId,Reference to Department,TEXT,,N,FK -> Department
 Employee,divisionId,Reference to Division,TEXT,,N,FK -> Division
-Employee,featuredBadgeId,The badge this person pinned beside their name,TEXT,,N,FK -> Badge
+Employee,featuredBadgeId,The single pin from before BadgePin; no longer read,TEXT,,N,FK -> Badge
 Employee,positionId,Reference to Position,TEXT,,N,FK -> Position
 Employee,managerId,Reference to Employee,TEXT,,N,FK -> Employee
 Employee,createdAt,When the row was created (default now()),TIMESTAMP,,Y,
@@ -266,6 +266,9 @@ Badge,source,"courses | certificates | assessments | paths | streak | manual (de
 Badge,target,Target,INTEGER,,N,
 Badge,perCycle,Earned again in every assessment cycle (default false: kept for good),BOOLEAN,,Y,
 Badge,active,Whether the record is active (default true),BOOLEAN,,Y,
+BadgePin,employeeId,Reference to Employee,TEXT,,Y,PK FK -> Employee
+BadgePin,slot,Place beside the name (1 to 3),INTEGER,,Y,PK
+BadgePin,badgeId,Reference to Badge; one badge takes one place,TEXT,,Y,FK -> Badge
 EmployeeBadge,employeeId,Reference to Employee,TEXT,,Y,PK FK -> Employee
 EmployeeBadge,badgeId,Reference to Badge,TEXT,,Y,PK FK -> Badge
 EmployeeBadge,cycleKey,"Key of the cycle it was earned in; empty for a permanent badge (default """")",TEXT,,Y,PK

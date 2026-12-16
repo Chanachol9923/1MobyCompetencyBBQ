@@ -1,11 +1,11 @@
-# Handoff: current status (updated 2026-12-15)
+# Handoff: current status (updated 2026-12-16)
 
 Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief → system).
 
 ## Overall status
 
-- **Migrations 0001–0022 have been applied to production.**
-- **Pending:** `0023_badge_cycles_and_points` runs before its code is pushed. `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns and runs only after the code without weights is live, with its own approval.
+- **Migrations 0001–0023 have been applied to production.**
+- **Pending:** `0025_badge_pins` only adds a table; it runs before its code is pushed. `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns and runs only after the code without weights is live, with its own approval.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
 
@@ -16,7 +16,9 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 | Points, badges and the learning fire:<br>• badges permanent or per cycle<br>• daily point and milestones<br>• podium and streak card | `src/server/badges.ts`, `streak-actions.ts`, `src/lib/streak.ts`, `src/app/(app)/badges/`, migration 0023 |
 | Learning history tab (the Documents tab is gone) | `src/app/(app)/lms/HistoryView.tsx`, `src/server/learning-history.ts` |
 | Big Shorts button above the assigned courses (the small auto-playing window is gone) | `ShortsButton` in `src/app/(app)/lms/MediaViews.tsx` |
-| Announcements and notifications open as cards | `AnnouncementFeed.tsx`, `Topbar.tsx` |
+| Three pinned badges, chosen on the dashboard | `src/components/profile/BadgePins.tsx`, `setBadgePins`, migration 0025 |
+| Reports as a tab of Team Profile | `src/app/(app)/team-profile/`, `src/app/(app)/reports/ReportScreen.tsx` |
+| Announcements in the bell, filtered by category; a notification goes to its exact spot | `NotificationList.tsx`, `Topbar.tsx`, `src/lib/point-out.ts`, `src/server/announcements.ts` |
 | Motion/UX pass:<br>• pulse on success<br>• expand in place<br>• icon cross-fade<br>• rubber-band<br>• skeleton/spinner<br>• lesson buttons within reach | `src/lib/motion.ts`, `src/components/ui/index.tsx` (IconSwap, Expand), `globals.css` |
 | IDP:<br>• Core/Functional/Managerial tabs, one row per assessed competency<br>• status text when a row has no goal<br>• the height does not jump when switching tabs<br>• resume card shows the latest course's cover | `src/app/(app)/idp/IdpView.tsx` |
 | Employees cannot add/edit/delete goals; the system creates them from assigned courses | `src/server/course-assignment.ts` (`syncAssignedGoals`) |

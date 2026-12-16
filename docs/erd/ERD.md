@@ -56,6 +56,8 @@ erDiagram
     Course |o--o{ Certificate : "courseId"
     LearningPath |o--o{ Certificate : "pathId"
     Employee ||--o{ EmployeeBadge : "employeeId"
+    Employee ||--o{ BadgePin : "employeeId"
+    Badge ||--o{ BadgePin : "badgeId"
     Badge ||--o{ EmployeeBadge : "badgeId"
     Employee ||--o{ PointLedger : "employeeId"
     Employee ||--o{ Redemption : "employeeId"
@@ -413,6 +415,11 @@ erDiagram
         Int target
         Boolean perCycle
         Boolean active
+    }
+    BadgePin {
+        String employeeId PK,FK
+        Int slot PK
+        String badgeId FK
     }
     EmployeeBadge {
         String employeeId PK,FK

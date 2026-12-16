@@ -205,7 +205,7 @@ more at its milestones) and badges. An administrator sets each badge's points an
 earned once or again in every assessment cycle. The leaderboard ranks points *earned* in the current assessment cycle and starts over with the next; spending them
 on a reward (or getting them back when a redemption is cancelled) changes the balance, never the rank.
 
-**Announcements** — a feed everyone can read, addressed to everyone or narrowed to a department,
+**Announcements** — read in the notification bell, addressed to everyone or narrowed to a department,
 division, career role or one person, with read receipts. Publishing fans out notifications.
 
 **Administration** — account provisioning and activation links, roles and permissions, the competency framework and
