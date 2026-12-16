@@ -51,7 +51,7 @@ function revalidateMedia() {
   revalidatePath("/lms");
   revalidatePath("/lms/shorts");
   revalidatePath("/lms/documents");
-  revalidatePath("/admin/lms");
+  revalidatePath("/admin/lms", "layout");
 }
 
 /** Only files from our own Blob store may be saved against a record. */
@@ -361,11 +361,12 @@ export async function getMediaAdminData(): Promise<MediaAdminData> {
           _count: { select: { reads: true } },
         },
       }),
-      db.competency.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, nameEn: true, nameTh: true } }),
+      db.competency.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, nameEn: true, nameTh: true, group: true } }),
       db.course.findMany({
-        where: { status: "PUBLISHED" },
+        // a draft may be given its files before it is published
+        where: { status: { not: "ARCHIVED" } },
         orderBy: { titleEn: "asc" },
-        select: { id: true, titleEn: true, titleTh: true },
+        select: { id: true, titleEn: true, titleTh: true, category: true, competencyId: true },
       }),
       db.shortView.groupBy({ by: ["shortId"], where: { liked: true }, _count: { _all: true } }),
       db.shortView.groupBy({ by: ["shortId"], where: { completedAt: { not: null } }, _count: { _all: true } }),
@@ -419,7 +420,13 @@ export async function getMediaAdminData(): Promise<MediaAdminData> {
       }),
     ),
     competencies,
-    courses: courses.map((c) => ({ id: c.id, nameEn: c.titleEn, nameTh: c.titleTh })),
+    courses: courses.map((c) => ({
+      id: c.id,
+      nameEn: c.titleEn,
+      nameTh: c.titleTh,
+      category: c.category,
+      competencyId: c.competencyId,
+    })),
     documentPoints: (await getPointRules()).document,
   };
 }
@@ -710,17 +717,56 @@ export async function deleteDocument(input: z.input<typeof idSchema>): Promise<M
   });
 }
 
+const moveSchema = z.object({
+  kind: z.enum(["short", "document"]),
+  id: z.string().min(1).max(64),
+  courseId: z.string().min(1).max(64),
+});
+
+/** Puts a short or a document that has no course yet into one. */
+export async function moveToCourse(input: z.input<typeof moveSchema>): Promise<MediaResult> {
+  const viewer = await assertPermission(PERMISSIONS.MANAGE_LMS);
+  const parsed = moveSchema.safeParse(input);
+  const course = parsed.success
+    ? await db.course.findUnique({ where: { id: parsed.data.courseId }, select: { titleEn: true, titleTh: true } })
+    : null;
+  if (!parsed.success || !course) {
+    return { ok: false, error: { en: "That course no longer exists.", th: "ไม่พบหลักสูตรนี้แล้ว" } };
+  }
+  const { kind, id, courseId } = parsed.data;
+  const moved =
+    kind === "short"
+      ? await db.shortVideo.updateMany({ where: { id }, data: { courseId } })
+      : await db.learningDocument.updateMany({ where: { id }, data: { courseId } });
+  if (!moved.count) {
+    return { ok: false, error: { en: "That file no longer exists.", th: "ไม่พบไฟล์นี้แล้ว" } };
+  }
+  await recordActivity({
+    viewer,
+    action: kind === "short" ? "Moved short to a course" : "Moved document to a course",
+    targetType: kind === "short" ? "ShortVideo" : "LearningDocument",
+    targetId: id,
+    targetLabel: course.titleEn,
+  });
+  revalidateMedia();
+  return {
+    ok: true,
+    message: { en: `Moved into ${course.titleEn}.`, th: `ย้ายเข้า ${course.titleTh ?? course.titleEn} แล้ว` },
+  };
+}
+
 /** A chapter file that was replaced or removed in the course editor. */
 export async function discardUpload(input: { url: string }): Promise<void> {
   await assertPermission(PERMISSIONS.MANAGE_LMS);
   const parsed = blobUrl.safeParse(input?.url);
   if (!parsed.success) return;
   // only delete it if nothing points at it any more
-  const [chapters, shorts, posters, docs] = await Promise.all([
+  const [chapters, shorts, posters, docs, covers] = await Promise.all([
     db.chapter.count({ where: { mediaUrl: parsed.data } }),
     db.shortVideo.count({ where: { videoUrl: parsed.data } }),
     db.shortVideo.count({ where: { posterUrl: parsed.data } }),
     db.learningDocument.count({ where: { fileUrl: parsed.data } }),
+    db.course.count({ where: { cover: parsed.data } }),
   ]);
-  if (chapters + shorts + posters + docs === 0) await removeBlobs([parsed.data]);
+  if (chapters + shorts + posters + docs + covers === 0) await removeBlobs([parsed.data]);
 }

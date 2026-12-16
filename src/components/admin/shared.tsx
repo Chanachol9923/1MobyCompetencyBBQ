@@ -1,8 +1,9 @@
 "use client";
 
 import { Info, Search } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { AnimatedNumber, Card, Input, ResponsiveTable } from "@/components/ui";
+import { coverPicture } from "@/components/learning/model";
 import { cn } from "@/lib/utils";
 import { formatDateTimeTz, isoDateTz } from "@/lib/datetime";
 
@@ -257,8 +258,10 @@ export function CountTile({
   );
 }
 
-/** Turns the tailwind gradient class strings in the seed data into a style. */
-export function coverStyle(cover: string) {
+/** A cover as a style: the picture, or the gradient behind the class names. */
+export function coverStyle(cover: string): CSSProperties {
+  const picture = coverPicture(cover);
+  if (picture) return picture;
   const hexes = cover.match(/#[0-9a-fA-F]{3,8}/g) ?? ["#006bff", "#0b1b3f"];
   const from = hexes[0]!;
   const to = hexes[hexes.length - 1]!;

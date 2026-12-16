@@ -101,3 +101,17 @@ export type MediaKind = keyof Pick<typeof MEDIA_LIMITS, "video" | "pdf" | "image
 
 /** Courses seeded before covers existed still render a gradient. */
 export const FALLBACK_COVER = "from-[#006bff] to-[#0b1b3f]";
+
+/** A course cover is a gradient (two class names) or the address of a picture. */
+export const isPicture = (cover: string | null | undefined): cover is string =>
+  Boolean(cover?.startsWith("https://"));
+
+/** The gradient, for `bg-gradient-to-*`; a picture leaves the house one behind it. */
+export const coverClass = (cover: string | null | undefined) =>
+  !cover || isPicture(cover) ? FALLBACK_COVER : cover;
+
+/** The picture, when there is one, for the places large enough to show it. */
+export const coverPicture = (cover: string | null | undefined) =>
+  isPicture(cover)
+    ? { backgroundImage: `url(${JSON.stringify(cover)})`, backgroundSize: "cover", backgroundPosition: "center" }
+    : undefined;

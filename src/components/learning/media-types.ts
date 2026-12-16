@@ -3,6 +3,8 @@
  * Kept out of the "use server" module, which may only export async functions.
  */
 
+import type { CompetencyGroupValue } from "@/components/admin/content-types";
+
 export type Bilingual = { en: string; th: string };
 
 export type MediaRef = { nameEn: string; nameTh: string | null };
@@ -76,8 +78,8 @@ export type MediaOption = { id: string; nameEn: string; nameTh: string | null };
 export type MediaAdminData = {
   shorts: AdminShortRow[];
   documents: AdminDocumentRow[];
-  competencies: MediaOption[];
-  courses: MediaOption[];
+  competencies: (MediaOption & { group: CompetencyGroupValue })[];
+  courses: (MediaOption & { category: CompetencyGroupValue; competencyId: string | null })[];
   /** what reading a document to the end pays */
   documentPoints: number;
 };

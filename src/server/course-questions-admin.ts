@@ -179,7 +179,7 @@ export async function saveCourseQuestionBank(
     detail: `${questions.length} questions`,
   });
   revalidatePath(`/lms/${course.slug}`);
-  revalidatePath("/admin/lms");
+  revalidatePath("/admin/lms", "layout");
   return { ok: true, data: { count: questions.length } };
 }
 

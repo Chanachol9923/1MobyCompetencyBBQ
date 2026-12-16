@@ -114,10 +114,10 @@ const done = (en: string, th: string): ActionResult => ({
  * Guard + run. A permission failure comes back as a value so the screen can say
  * so in place; anything unexpected still throws to the error boundary.
  */
-async function guarded(
+async function guarded<T extends ActionResult = ActionResult>(
   permission: (typeof PERMISSIONS)[keyof typeof PERMISSIONS],
-  run: (viewer: Viewer) => Promise<ActionResult>,
-): Promise<ActionResult> {
+  run: (viewer: Viewer) => Promise<T | Extract<ActionResult, { ok: false }>>,
+): Promise<T | Extract<ActionResult, { ok: false }>> {
   try {
     const viewer = await assertPermission(permission);
     return await run(viewer);
@@ -2846,7 +2846,14 @@ const courseFields = z.object({
     .optional()
     .default("")
     .transform((v) => (v === "" ? null : v)),
-  cover: z.string().trim().max(120).optional().default(""),
+  /** one of the gradients, or a picture uploaded for the course */
+  cover: z
+    .string()
+    .trim()
+    .max(600)
+    .refine((c) => !c || BLOB_URL.test(c) || /^from-\[#[0-9a-fA-F]{3,8}\] to-\[#[0-9a-fA-F]{3,8}\]$/.test(c))
+    .optional()
+    .default(""),
   /** comma- or line-separated words the subtitles should spell this way */
   glossary: z
     .string()
@@ -2871,6 +2878,14 @@ const saveCourseSchema = courseFields.extend({
   courseId: z.string().max(64).optional().default(""),
 });
 
+/**
+ * Saving also says which course it was and the ids of its chapters in order, so
+ * an editor that stays open saves the same chapters again instead of new ones.
+ */
+export type SavedCourse =
+  | { ok: true; message: Bilingual; courseId: string; chapterIds: string[] }
+  | Extract<ActionResult, { ok: false }>;
+
 const BAD_COURSE = fail(
   "A course needs a title and a category.",
   "หลักสูตรต้องมีชื่อและหมวดหมู่",
@@ -2888,8 +2903,8 @@ const BAD_COURSE = fail(
  */
 export async function saveCourse(
   input: z.input<typeof saveCourseSchema>,
-): Promise<ActionResult> {
-  return guarded(PERMISSIONS.MANAGE_LMS, async (viewer) => {
+): Promise<SavedCourse> {
+  return guarded<Extract<SavedCourse, { ok: true }>>(PERMISSIONS.MANAGE_LMS, async (viewer) => {
     const parsed = saveCourseSchema.safeParse(input);
     if (!parsed.success) return BAD_COURSE;
     const { courseId, chapters, prerequisites, ...d } = parsed.data;
@@ -2907,7 +2922,7 @@ export async function saveCourse(
     const existing = courseId
       ? await db.course.findUnique({
           where: { id: courseId },
-          select: { id: true, titleEn: true, status: true, glossary: true },
+          select: { id: true, titleEn: true, status: true, glossary: true, cover: true },
         })
       : null;
     if (courseId && !existing) {
@@ -2953,8 +2968,9 @@ export async function saveCourse(
         })
       : [];
 
-    const id = await db.$transaction(async (tx) => {
+    const { id, chapterIds } = await db.$transaction(async (tx) => {
       let target = existing?.id ?? "";
+      const chapterIds: string[] = [];
       if (target) {
         await tx.course.update({ where: { id: target }, data });
       } else {
@@ -2999,12 +3015,14 @@ export async function saveCourse(
         };
         if (ch.id) {
           await tx.chapter.update({ where: { id: ch.id }, data: body });
+          chapterIds.push(ch.id);
         } else {
-          await tx.chapter.create({ data: { ...body, courseId: target } });
+          const added = await tx.chapter.create({ data: { ...body, courseId: target }, select: { id: true } });
+          chapterIds.push(added.id);
         }
       }
 
-      return target;
+      return { id: target, chapterIds };
     });
     if (prerequisites) await writePrerequisites(id, prerequisites);
 
@@ -3028,6 +3046,8 @@ export async function saveCourse(
       await kickTranscription();
     }
     await removeBlobs(before.map((b) => b.mediaUrl).filter((u): u is string => !!u && !kept.has(u)));
+    // likewise the old cover picture; `removeBlobs` passes over a gradient
+    if (existing?.cover && existing.cover !== d.cover) await removeBlobs([existing.cover]);
     // its level, competency or status may have moved what is assigned to whom
     await syncCourseAssignments().catch((err) => console.error("course assignment failed", err));
 
@@ -3040,15 +3060,17 @@ export async function saveCourse(
       detail: `${chapters.length} chapter(s), ${d.hours}h`,
     });
     revalidateContent("/lms");
-    return existing
-      ? done(
-          `"${d.titleEn}" updated — ${chapters.length} chapter(s).`,
-          `อัปเดต "${d.titleTh || d.titleEn}" แล้ว — ${chapters.length} บทเรียน`,
-        )
-      : done(
-          `"${d.titleEn}" created as a draft. Publish it when the syllabus is ready.`,
-          `สร้าง "${d.titleTh || d.titleEn}" เป็นฉบับร่างแล้ว กดเผยแพร่เมื่อเนื้อหาพร้อม`,
-        );
+    return {
+      ok: true,
+      courseId: id,
+      chapterIds,
+      message: existing
+        ? msg(`"${d.titleEn}" is saved.`, `บันทึก "${d.titleTh || d.titleEn}" แล้ว`)
+        : msg(
+            `"${d.titleEn}" created as a draft. Publish it when the syllabus is ready.`,
+            `สร้าง "${d.titleTh || d.titleEn}" เป็นฉบับร่างแล้ว กดเผยแพร่เมื่อเนื้อหาพร้อม`,
+          ),
+    };
   });
 }
 
@@ -3141,6 +3163,7 @@ export async function deleteCourse(
         id: true,
         titleEn: true,
         titleTh: true,
+        cover: true,
         _count: {
           select: {
             enrollments: true,
@@ -3148,6 +3171,8 @@ export async function deleteCourse(
             pathSteps: true,
             idpGoals: true,
             chapters: true,
+            shorts: true,
+            documents: true,
           },
         },
       },
@@ -3155,12 +3180,15 @@ export async function deleteCourse(
     if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
 
     const c = course._count;
-    if (c.enrollments || c.certificates || c.pathSteps || c.idpGoals) {
+    if (c.enrollments || c.certificates || c.pathSteps || c.idpGoals || c.shorts || c.documents) {
       const parts = [
         c.enrollments ? `${c.enrollments} enrolment(s)` : null,
         c.certificates ? `${c.certificates} certificate(s)` : null,
         c.pathSteps ? `${c.pathSteps} learning-path step(s)` : null,
         c.idpGoals ? `${c.idpGoals} development goal(s)` : null,
+        // a short or a document always belongs to a course, so it cannot be left behind
+        c.shorts ? `${c.shorts} short(s)` : null,
+        c.documents ? `${c.documents} document(s)` : null,
       ].filter(Boolean);
       return fail(
         `"${course.titleEn}" still has ${parts.join(", ")}. Archive it instead — deleting it would take that with it.`,
@@ -3173,7 +3201,7 @@ export async function deleteCourse(
       select: { mediaUrl: true },
     });
     await db.course.delete({ where: { id: course.id } });
-    await removeBlobs(files.map((f) => f.mediaUrl));
+    await removeBlobs([...files.map((f) => f.mediaUrl), course.cover]);
     await recordActivity({
       viewer,
       action: "Deleted course",

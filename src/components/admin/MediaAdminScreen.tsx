@@ -2,28 +2,23 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
-  CheckCircle2,
-  Clapperboard,
   ExternalLink,
   Eye,
   EyeOff,
   FileText,
-  Heart,
   ImagePlus,
   Pencil,
   Plus,
   Trash2,
-  Users,
 } from "lucide-react";
 import { Button, Card, Field, IconSwap, Input, Modal, Pill, Select, Textarea } from "@/components/ui";
 import {
-  CountTile,
   IconAction,
-  SearchInput,
   TableWrap,
   Td,
   Th,
 } from "@/components/admin/shared";
+import { CourseCascade } from "@/components/admin/CourseCascade";
 import { ResultBanner } from "@/components/admin/rbac-shared";
 import {
   FileField,
@@ -118,54 +113,56 @@ function FormError({ message }: { message: string | null }) {
   );
 }
 
-function TagFields({
-  competencies,
-  courses,
-  competencyId,
-  courseId,
-  onCompetency,
-  onCourse,
+/**
+ * Which course a file is in. Almost always the one that is open, so that is
+ * all it says until somebody wants to move the file elsewhere.
+ */
+function CourseHomeField({
+  data,
+  draft,
+  home,
+  onChange,
 }: {
-  competencies: MediaOption[];
-  courses: MediaOption[];
-  competencyId: string;
-  courseId: string;
-  onCompetency: (id: string) => void;
-  onCourse: (id: string) => void;
+  data: MediaAdminData;
+  draft: { courseId: string };
+  home: CourseHome;
+  onChange: (patch: { courseId: string; competencyId: string }) => void;
 }) {
-  const { tt, lang } = useT();
-  const name = (o: MediaOption) => (lang === "th" ? (o.nameTh ?? o.nameEn) : o.nameEn);
+  const { tt } = useT();
+  const [moving, setMoving] = useState(false);
   return (
-    <>
-      <Field
-        label={tt("Competency", "สมรรถนะ")}
-        hint={tt("Shown as a tag, and used to group related learning.", "แสดงเป็นแท็ก และใช้จัดกลุ่มเนื้อหาที่เกี่ยวข้อง")}
-      >
-        <Select value={competencyId} onChange={(e) => onCompetency(e.target.value)}>
-          <option value="">{tt("None", "ไม่ระบุ")}</option>
-          {competencies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {name(c)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        label={`${tt("Course", "หลักสูตร")} *`}
-        hint={tt("Learners find it inside this course.", "ผู้เรียนจะเห็นอยู่ในหลักสูตรที่เลือก")}
-      >
-        <Select value={courseId} onChange={(e) => onCourse(e.target.value)}>
-          <option value="">{tt("Choose a course", "เลือกหลักสูตร")}</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {name(c)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    </>
+    <fieldset className="rounded-xl border border-line p-4 sm:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted">
+          {tt("In the course", "อยู่ในคอร์ส")}{" "}
+          <b className="text-ink">{home.title}</b>
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setMoving((m) => !m);
+            onChange({ courseId: home.id, competencyId: home.competencyId ?? "" });
+          }}
+        >
+          {moving ? tt("Keep it here", "ไว้ที่คอร์สนี้") : tt("Move to another course", "ย้ายไปคอร์สอื่น")}
+        </Button>
+      </div>
+      {moving ? (
+        <div className="mt-3 border-t border-line pt-4">
+          <CourseCascade
+            data={data}
+            value={draft.courseId === home.id ? "" : draft.courseId}
+            onChange={(courseId, competencyId) => onChange({ courseId, competencyId })}
+          />
+        </div>
+      ) : null}
+    </fieldset>
   );
 }
+
+/** The course a list belongs to: new files start in it, with its competency. */
+export type CourseHome = { id: string; title: string; competencyId: string | null };
 
 /* ================================================================ shorts */
 
@@ -183,7 +180,7 @@ type ShortDraft = {
   courseId: string;
 };
 
-const emptyShort = (): ShortDraft => ({
+const emptyShort = (home: CourseHome): ShortDraft => ({
   id: "",
   titleEn: "",
   titleTh: "",
@@ -193,8 +190,8 @@ const emptyShort = (): ShortDraft => ({
   durationSec: 0,
   landscape: false,
   posterUrl: null,
-  competencyId: "",
-  courseId: "",
+  competencyId: home.competencyId ?? "",
+  courseId: home.id,
 });
 
 const fromShort = (s: AdminShortRow): ShortDraft => ({
@@ -212,43 +209,25 @@ const fromShort = (s: AdminShortRow): ShortDraft => ({
 });
 
 /** Upload, tag and publish the Reels-style shorts. */
-export function ShortsAdmin({ data }: { data: MediaAdminData }) {
+export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
   const ed = useEditor();
-  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ShortDraft>(emptyShort);
+  const [draft, setDraft] = useState<ShortDraft>(() => emptyShort(course));
   const [confirm, setConfirm] = useState<AdminShortRow | null>(null);
   const [posterBusy, setPosterBusy] = useState(false);
   const meta = useRef<{ durationSec: number; landscape: boolean; poster: Blob | null } | null>(null);
   const posterInput = useRef<HTMLInputElement>(null);
 
-  const { shorts } = data;
+  const shorts = useMemo(() => data.shorts.filter((s) => s.courseId === course.id), [data.shorts, course.id]);
   const { states: subtitles, refresh: refreshSubtitles } = useTranscriptStates(shorts.map((s) => s.videoUrl));
   const title = (s: { titleEn: string; titleTh: string | null }) =>
     lang === "th" ? (s.titleTh ?? s.titleEn) : s.titleEn;
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q
-      ? shorts.filter((s) => `${s.titleEn} ${s.titleTh ?? ""}`.toLowerCase().includes(q))
-      : shorts;
-  }, [shorts, query]);
-
-  const totals = useMemo(
-    () => ({
-      published: shorts.filter((s) => s.status === "PUBLISHED").length,
-      views: shorts.reduce((a, s) => a + s.views, 0),
-      completions: shorts.reduce((a, s) => a + s.completions, 0),
-      likes: shorts.reduce((a, s) => a + s.likes, 0),
-    }),
-    [shorts],
-  );
-
   const set = <K extends keyof ShortDraft>(k: K, v: ShortDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
   function openEditor(row?: AdminShortRow) {
-    setDraft(row ? fromShort(row) : emptyShort());
+    setDraft(row ? fromShort(row) : emptyShort(course));
     ed.setFormError(null);
     setOpen(true);
   }
@@ -316,44 +295,25 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
     <div>
       <ResultBanner result={ed.result} onDismiss={() => ed.setResult(null)} />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <CountTile
-          value={totals.published}
-          label={tt(`Live (of ${shorts.length})`, `เผยแพร่อยู่ (จาก ${shorts.length})`)}
-          tone="success"
-          icon={<Clapperboard size={20} />}
-        />
-        <CountTile value={totals.views} label={tt("People reached", "จำนวนผู้ชม")} icon={<Users size={20} />} />
-        <CountTile
-          value={totals.completions}
-          label={tt("Watched to the end", "ดูจนจบ")}
-          tone="ink"
-          icon={<CheckCircle2 size={20} />}
-        />
-        <CountTile value={totals.likes} label={tt("Likes", "ถูกใจ")} tone="amber" icon={<Heart size={20} />} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="max-w-[52ch] text-sm leading-relaxed text-muted">
+          {tt(
+            "Vertical clips of up to 3 minutes. They play in the Shorts feed and beside this course's chapters.",
+            "คลิปแนวตั้งไม่เกิน 3 นาที แสดงในฟีด Shorts และข้างบทเรียนของคอร์สนี้",
+          )}
+        </p>
+        <Button size="sm" onClick={() => openEditor()}>
+          <Plus size={15} />
+          {tt("Upload short", "อัปโหลดคลิปสั้น")}
+        </Button>
       </div>
 
-      <Card className="mt-5">
-        <div className="flex flex-wrap items-center gap-3 p-5">
-          <h3 className="text-lg font-bold text-ink">Shorts</h3>
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder={tt("Search shorts...", "ค้นหาคลิปสั้น...")}
-            className="w-full sm:w-60"
-          />
-          <Button className="ml-auto" size="sm" onClick={() => openEditor()}>
-            <Plus size={15} />
-            {tt("Upload short", "อัปโหลดคลิปสั้น")}
-          </Button>
-        </div>
-
+      <Card className="mt-4 overflow-hidden">
         <TableWrap>
-          <table className="w-full min-w-[860px] border-collapse xl:min-w-0">
+          <table className="w-full min-w-[640px] border-collapse xl:min-w-0">
             <thead>
               <tr className="border-y border-line/70 bg-surface/60">
                 <Th>{tt("Short", "คลิปสั้น")}</Th>
-                <Th>{tt("Competency", "สมรรถนะ")}</Th>
                 <Th>{tt("Viewers", "ผู้ชม")}</Th>
                 <Th>{tt("Watched to end", "ดูจนจบ")}</Th>
                 <Th>{tt("Likes", "ถูกใจ")}</Th>
@@ -362,7 +322,7 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
               </tr>
             </thead>
             <tbody>
-              {visible.map((s) => (
+              {shorts.map((s) => (
                 <tr key={s.id} className="border-b border-line/60 last:border-0">
                   <Td>
                     <div className="flex items-center gap-3">
@@ -386,13 +346,6 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
                         </span>
                       </span>
                     </div>
-                  </Td>
-                  <Td className="text-muted">
-                    {s.competency
-                      ? lang === "th"
-                        ? (s.competency.nameTh ?? s.competency.nameEn)
-                        : s.competency.nameEn
-                      : "—"}
                   </Td>
                   <Td className="text-muted">{s.views}</Td>
                   <Td className="text-muted">
@@ -445,15 +398,13 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
                   </Td>
                 </tr>
               ))}
-              {visible.length === 0 ? (
+              {shorts.length === 0 ? (
                 <tr>
-                  <Td colSpan={7} className="py-10 text-center text-muted">
-                    {shorts.length
-                      ? t("admin.noMatch")
-                      : tt(
-                          "No shorts yet. Upload a vertical video of up to 3 minutes to start the feed.",
-                          "ยังไม่มีคลิปสั้น อัปโหลดวิดีโอแนวตั้งความยาวไม่เกิน 3 นาทีเพื่อเริ่มฟีด",
-                        )}
+                  <Td colSpan={6} className="py-10 text-center text-muted">
+                    {tt(
+                          "No shorts yet. Upload a vertical video of up to 3 minutes.",
+                          "ยังไม่มีคลิปสั้น อัปโหลดวิดีโอแนวตั้งความยาวไม่เกิน 3 นาทีได้เลย",
+                    )}
                   </Td>
                 </tr>
               ) : null}
@@ -609,14 +560,7 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
                 onChange={(e) => set("captionTh", e.target.value)}
               />
             </Field>
-            <TagFields
-              competencies={data.competencies}
-              courses={data.courses}
-              competencyId={draft.competencyId}
-              courseId={draft.courseId}
-              onCompetency={(id) => set("competencyId", id)}
-              onCourse={(id) => set("courseId", id)}
-            />
+            <CourseHomeField key={draft.id || "new"} data={data} draft={draft} home={course} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} />
           </div>
         </div>
       </Modal>
@@ -655,7 +599,7 @@ type DocDraft = {
   courseId: string;
 };
 
-const emptyDoc = (): DocDraft => ({
+const emptyDoc = (home: CourseHome): DocDraft => ({
   id: "",
   titleEn: "",
   titleTh: "",
@@ -663,8 +607,8 @@ const emptyDoc = (): DocDraft => ({
   descriptionTh: "",
   file: null,
   pages: 0,
-  competencyId: "",
-  courseId: "",
+  competencyId: home.competencyId ?? "",
+  courseId: home.id,
 });
 
 const fromDoc = (d: AdminDocumentRow): DocDraft => ({
@@ -680,40 +624,25 @@ const fromDoc = (d: AdminDocumentRow): DocDraft => ({
 });
 
 /** Upload and publish PDF handbooks, guides and slide decks. */
-export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
+export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
   const ed = useEditor();
-  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<DocDraft>(emptyDoc);
+  const [draft, setDraft] = useState<DocDraft>(() => emptyDoc(course));
   const [confirm, setConfirm] = useState<AdminDocumentRow | null>(null);
   const pagesRead = useRef(0);
 
-  const { documents } = data;
+  const documents = useMemo(
+    () => data.documents.filter((d) => d.courseId === course.id),
+    [data.documents, course.id],
+  );
   const title = (d: { titleEn: string; titleTh: string | null }) =>
     lang === "th" ? (d.titleTh ?? d.titleEn) : d.titleEn;
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q
-      ? documents.filter((d) => `${d.titleEn} ${d.titleTh ?? ""}`.toLowerCase().includes(q))
-      : documents;
-  }, [documents, query]);
-
-  const totals = useMemo(
-    () => ({
-      published: documents.filter((d) => d.status === "PUBLISHED").length,
-      readers: documents.reduce((a, d) => a + d.readers, 0),
-      completions: documents.reduce((a, d) => a + d.completions, 0),
-      pages: documents.reduce((a, d) => a + d.pages, 0),
-    }),
-    [documents],
-  );
-
   const set = <K extends keyof DocDraft>(k: K, v: DocDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
   function openEditor(row?: AdminDocumentRow) {
-    setDraft(row ? fromDoc(row) : emptyDoc());
+    setDraft(row ? fromDoc(row) : emptyDoc(course));
     ed.setFormError(null);
     setOpen(true);
   }
@@ -764,45 +693,25 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
     <div>
       <ResultBanner result={ed.result} onDismiss={() => ed.setResult(null)} />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <CountTile
-          value={totals.published}
-          label={tt(`Live (of ${documents.length})`, `เผยแพร่อยู่ (จาก ${documents.length})`)}
-          tone="success"
-          icon={<FileText size={20} />}
-        />
-        <CountTile value={totals.readers} label={tt("Readers", "ผู้อ่าน")} icon={<Users size={20} />} />
-        <CountTile
-          value={totals.completions}
-          label={tt("Read to the end", "อ่านจนจบ")}
-          tone="ink"
-          icon={<CheckCircle2 size={20} />}
-        />
-        <CountTile value={totals.pages} label={tt("Pages in the library", "จำนวนหน้าในคลัง")} tone="amber" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="max-w-[52ch] text-sm leading-relaxed text-muted">
+          {tt(
+            "PDFs to read alongside the chapters: a handbook, a checklist, slides. The study assistant reads them too.",
+            "ไฟล์ PDF อ่านประกอบบทเรียน เช่น คู่มือ เช็กลิสต์ สไลด์ ผู้ช่วย AI จะอ่านไว้ใช้ตอบคำถามด้วย",
+          )}
+        </p>
+        <Button size="sm" onClick={() => openEditor()}>
+          <Plus size={15} />
+          {tt("Upload PDF", "อัปโหลด PDF")}
+        </Button>
       </div>
 
-      <Card className="mt-5">
-        <div className="flex flex-wrap items-center gap-3 p-5">
-          <h3 className="text-lg font-bold text-ink">{tt("Documents", "เอกสาร")}</h3>
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder={tt("Search documents...", "ค้นหาเอกสาร...")}
-            className="w-full sm:w-60"
-          />
-          <Button className="ml-auto" size="sm" onClick={() => openEditor()}>
-            <Plus size={15} />
-            {tt("Upload PDF", "อัปโหลด PDF")}
-          </Button>
-        </div>
-
+      <Card className="mt-4 overflow-hidden">
         <TableWrap>
-          <table className="w-full min-w-[860px] border-collapse xl:min-w-0">
+          <table className="w-full min-w-[640px] border-collapse xl:min-w-0">
             <thead>
               <tr className="border-y border-line/70 bg-surface/60">
                 <Th>{tt("Document", "เอกสาร")}</Th>
-                <Th>{tt("Competency", "สมรรถนะ")}</Th>
-                <Th>{tt("Course", "หลักสูตร")}</Th>
                 <Th>{tt("Readers", "ผู้อ่าน")}</Th>
                 <Th>{tt("Read to end", "อ่านจนจบ")}</Th>
                 <Th>{t("label.status")}</Th>
@@ -810,7 +719,7 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
               </tr>
             </thead>
             <tbody>
-              {visible.map((d) => (
+              {documents.map((d) => (
                 <tr key={d.id} className="border-b border-line/60 last:border-0">
                   <Td>
                     <div className="flex items-center gap-3">
@@ -838,20 +747,6 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
                         </span>
                       </span>
                     </div>
-                  </Td>
-                  <Td className="text-muted">
-                    {d.competency
-                      ? lang === "th"
-                        ? (d.competency.nameTh ?? d.competency.nameEn)
-                        : d.competency.nameEn
-                      : "—"}
-                  </Td>
-                  <Td className={d.course ? "text-muted" : "text-accent"}>
-                    {d.course
-                      ? lang === "th"
-                        ? (d.course.titleTh ?? d.course.titleEn)
-                        : d.course.titleEn
-                      : tt("Choose a course", "ยังไม่ได้เลือกหลักสูตร")}
                   </Td>
                   <Td className="text-muted">{d.readers}</Td>
                   <Td className="text-muted">{d.completions}</Td>
@@ -908,15 +803,13 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
                   </Td>
                 </tr>
               ))}
-              {visible.length === 0 ? (
+              {documents.length === 0 ? (
                 <tr>
-                  <Td colSpan={7} className="py-10 text-center text-muted">
-                    {documents.length
-                      ? t("admin.noMatch")
-                      : tt(
+                  <Td colSpan={5} className="py-10 text-center text-muted">
+                    {tt(
                           "No documents yet. Upload a handbook, guide or slide deck as a PDF.",
                           "ยังไม่มีเอกสาร อัปโหลดคู่มือ เอกสารแนะนำ หรือสไลด์เป็นไฟล์ PDF",
-                        )}
+                    )}
                   </Td>
                 </tr>
               ) : null}
@@ -1016,14 +909,7 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
               onChange={(e) => set("descriptionTh", e.target.value)}
             />
           </Field>
-          <TagFields
-            competencies={data.competencies}
-            courses={data.courses}
-            competencyId={draft.competencyId}
-            courseId={draft.courseId}
-            onCompetency={(id) => set("competencyId", id)}
-            onCourse={(id) => set("courseId", id)}
-          />
+          <CourseHomeField key={draft.id || "new"} data={data} draft={draft} home={course} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} />
         </div>
       </Modal>
 

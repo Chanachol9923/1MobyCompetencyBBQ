@@ -33,7 +33,7 @@ import {
 import { formatDuration, type DocumentCard, type ShortCard } from "@/components/learning/media-types";
 import type { TestVariant } from "@/components/learning/testEngine";
 import {
-  FALLBACK_COVER,
+  coverClass,
   PASS_MARK,
   categoryDictKey,
   pick,
@@ -333,7 +333,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         {backLink}
         <PageHeading title={t("nav.lms")} />
         <Card className="overflow-hidden">
-          <div className={cn("h-2 w-full bg-gradient-to-r", view.cover ?? FALLBACK_COVER)} />
+          <div className={cn("h-2 w-full bg-gradient-to-r", coverClass(view.cover))} />
           <div className="p-6 lg:p-8">
             <span className="grid size-12 place-items-center rounded-xl bg-surface text-muted">
               <Lock size={24} />
@@ -405,7 +405,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
           <div
             className={cn(
               "h-2 w-full bg-gradient-to-r",
-              view.cover ?? FALLBACK_COVER,
+              coverClass(view.cover),
             )}
           />
           <div className="p-6 lg:p-8">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, Copy, FileDown, FileUp, Plus, Sparkles, Trash2, X } from "lucide-react";
-import { Button, Expand, Field, Input, Modal, Pill, Tabs, Textarea } from "@/components/ui";
+import { Button, Expand, Field, Input, Pill, Tabs, Textarea } from "@/components/ui";
 import { IconAction } from "@/components/admin/shared";
 import { downloadQuestionSheet, readQuestionSheet } from "@/components/admin/question-sheet";
 import { useT } from "@/lib/i18n";
@@ -13,14 +13,13 @@ import {
   saveCourseQuestionBank,
   type BankQuestion,
 } from "@/server/course-questions-admin";
-import type { ActionResult } from "@/components/admin/content-types";
 
 type Lang = "th" | "en";
 /** a question on the screen; the key keeps its row while others come and go */
 type Row = BankQuestion & { key: number };
 
 /** One paper asks at most this many; a bigger bank gives each test a different pick. */
-const PAPER_SIZE = 10;
+export const PAPER_SIZE = 10;
 const MAX_QUESTIONS = 50;
 
 const blankQuestion = (): BankQuestion => ({
@@ -53,23 +52,11 @@ const untranslated = (q: BankQuestion, lang: Lang) =>
   q.options.some((o) => (o.en.trim() || o.th.trim()) && !o[lang].trim());
 
 /**
- * "แบบทดสอบ" — the pre/post-test bank of one course.
- *
- * The bank is a list to look down: each row says the question, its right answer
- * and whether something is missing, and opens in place to be edited, one
- * language at a time. Questions come from the keyboard, an Excel sheet or a
- * draft by the AI; all three land in the list first and nothing is saved until
- * Save. An empty bank keeps the paper generated from the chapters.
+ * The pre/post-test bank of one course: what is typed, what is saved and how to
+ * save it. It is held by the course editor, so moving between its sections
+ * loses nothing and one Save covers the questions too.
  */
-export function CourseTestEditor({
-  course,
-  onClose,
-  onSaved,
-}: {
-  course: { id: string; title: string };
-  onClose: () => void;
-  onSaved: (result: ActionResult) => void;
-}) {
+export function useQuestionBank(course: { id: string; title: string }) {
   const { tt, lang: viewerLang } = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [lang, setLang] = useState<Lang>(viewerLang === "th" ? "th" : "en");
@@ -79,7 +66,6 @@ export function CourseTestEditor({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [working, setWorking] = useState<"ai" | "save" | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const [, startTransition] = useTransition();
   const saved = useRef("[]");
   const nextKey = useRef(1);
@@ -159,7 +145,7 @@ export function CourseTestEditor({
       append(taken, false);
       setNotice(
         tt(
-          `${taken.length} drafted questions were added to the list. Check every one, then save.`,
+          `${taken.length} drafted questions were added to the list. Check every one, then save the course.`,
           `เพิ่มข้อสอบที่ AI ร่างให้ ${taken.length} ข้อแล้ว กรุณาตรวจทุกข้อก่อนบันทึก`,
         ),
       );
@@ -207,8 +193,9 @@ export function CourseTestEditor({
         ? tt("it needs at least two options", "ต้องมีตัวเลือกอย่างน้อยสองตัวเลือก")
         : tt("the option marked as right is empty", "ตัวเลือกที่เลือกเป็นข้อถูกยังว่างอยู่");
 
-  function save() {
-    if (!rows) return;
+  /** Saves the bank; false when it could not, with the reason shown in the list. */
+  async function save(): Promise<boolean> {
+    if (!rows) return false;
     setError(null);
     const bad = rows.findIndex((r) => problemOf(r));
     if (bad >= 0) {
@@ -216,69 +203,61 @@ export function CourseTestEditor({
       setError(`${tt(`Question ${bad + 1}`, `ข้อ ${bad + 1}`)}: ${problemText(problemOf(row)!)}`);
       setOpenKey(row.key);
       show(row.key);
-      return;
+      return false;
     }
     setWorking("save");
-    startTransition(async () => {
-      const res = await saveCourseQuestionBank({
-        courseId: course.id,
-        questions: plain(rows).map(tidy),
-      }).catch(() => null);
-      setWorking(null);
-      if (!res?.ok) {
-        setError(
-          res
-            ? tt(res.error.en, res.error.th)
-            : tt("Could not save. Please try again.", "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
-        );
-        return;
-      }
-      onSaved({
-        ok: true,
-        message: {
-          en: `Saved ${res.data.count} test questions for ${course.title}.`,
-          th: `บันทึกข้อสอบ ${res.data.count} ข้อของ ${course.title} แล้ว`,
-        },
-      });
-    });
+    const res = await saveCourseQuestionBank({
+      courseId: course.id,
+      questions: plain(rows).map(tidy),
+    }).catch(() => null);
+    setWorking(null);
+    if (!res?.ok) {
+      setError(
+        res
+          ? tt(res.error.en, res.error.th)
+          : tt("Could not save. Please try again.", "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+      );
+      return false;
+    }
+    saved.current = JSON.stringify(plain(rows));
+    setNotice(null);
+    return true;
   }
 
-  const close = () => (dirty ? setLeaving(true) : onClose());
+  /** Back to what is saved. */
+  function reset() {
+    setRows(withKeys(JSON.parse(saved.current) as BankQuestion[]));
+    setOpenKey(null);
+    setError(null);
+    setNotice(null);
+  }
+
+  return {
+    title: course.title,
+    rows, lang, setLang, openKey, setOpenKey, available, aiAvailable, error, notice, working,
+    count, dirty, blocked, full, file, list,
+    update, append, remove, draft, bringIn, save, reset,
+  };
+}
+
+export type QuestionBank = ReturnType<typeof useQuestionBank>;
+
+/**
+ * The bank as a list to look down: each row says the question, its right answer
+ * and whether something is missing, and opens in place to be edited, one
+ * language at a time. Questions come from the keyboard, an Excel sheet or a
+ * draft by the AI; all three land in the list first and nothing is kept until
+ * the course is saved. An empty bank keeps the paper made from the chapters.
+ */
+export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
+  const { tt } = useT();
+  const {
+    rows, lang, setLang, openKey, setOpenKey, available, aiAvailable, error, notice, working,
+    count, blocked, full, file, list, update, append, remove, draft, bringIn,
+  } = bank;
 
   return (
-    <Modal
-      open
-      onClose={close}
-      width="max-w-3xl"
-      fixedHeight
-      title={`${tt("Pre/post-test", "แบบทดสอบก่อน/หลังเรียน")} · ${course.title}`}
-      subtitle={tt(
-        `Both tests draw up to ${PAPER_SIZE} questions from this list, in a different order.`,
-        `แบบทดสอบก่อนและหลังเรียนสุ่มจากรายการนี้ครั้งละไม่เกิน ${PAPER_SIZE} ข้อ และสลับลำดับต่างกัน`,
-      )}
-      footer={
-        leaving ? (
-          <>
-            <p className="mr-auto self-center text-sm text-ink">
-              {tt("Leave without saving your changes?", "ออกโดยไม่บันทึกสิ่งที่แก้ไขไว้ใช่ไหม")}
-            </p>
-            <Button variant="outline" onClick={onClose}>
-              {tt("Leave", "ออก")}
-            </Button>
-            <Button onClick={() => setLeaving(false)}>{tt("Keep editing", "แก้ไขต่อ")}</Button>
-          </>
-        ) : (
-          <>
-            <Button variant="outline" onClick={close}>
-              {dirty ? tt("Cancel", "ยกเลิก") : tt("Close", "ปิด")}
-            </Button>
-            <Button onClick={save} disabled={blocked || !dirty}>
-              {working === "save" ? tt("Saving…", "กำลังบันทึก…") : tt("Save questions", "บันทึกข้อสอบ")}
-            </Button>
-          </>
-        )
-      }
-    >
+    <div>
       {/* the ways to get questions in, always in the same place */}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={blocked || full} onClick={() => append([blankQuestion()], true)}>
@@ -304,7 +283,7 @@ export function CourseTestEditor({
           variant="ghost"
           disabled={rows === null}
           onClick={() =>
-            void downloadQuestionSheet(`test-${course.title}`.replace(/[\\/:*?"<>|]+/g, " "), plain(rows ?? []))
+            void downloadQuestionSheet(`test-${bank.title}`.replace(/[\\/:*?"<>|]+/g, " "), plain(rows ?? []))
           }
         >
           <FileDown size={14} />
@@ -548,6 +527,6 @@ export function CourseTestEditor({
           )}
         </p>
       ) : null}
-    </Modal>
+    </div>
   );
 }

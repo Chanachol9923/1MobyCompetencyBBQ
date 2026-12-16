@@ -8,7 +8,7 @@ import { formatDateLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { KindBadge } from "./ChapterContent";
 import {
-  FALLBACK_COVER,
+  coverClass, coverPicture,
   categoryDictKey,
   pick,
   type CourseCategory,
@@ -47,10 +47,11 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
         aria-label={tt(`Open ${course.titleEn}`, `เปิดหลักสูตร ${title}`)}
         className={cn(
           "relative grid h-32 place-items-center bg-gradient-to-br text-white/90 transition-transform hover:scale-[1.01]",
-          course.cover ?? FALLBACK_COVER,
+          coverClass(course.cover),
         )}
+        style={coverPicture(course.cover)}
       >
-        {firstMissing ? <Lock size={36} strokeWidth={1.5} /> : <PlayCircle size={40} strokeWidth={1.5} />}
+        {firstMissing ? <Lock size={36} strokeWidth={1.5} className="drop-shadow-md" /> : <PlayCircle size={40} strokeWidth={1.5} className="drop-shadow-md" />}
         {done ? (
           <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-success">
             {tt("Completed", "เรียนจบแล้ว")}

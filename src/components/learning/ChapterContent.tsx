@@ -18,7 +18,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   CHAPTER_KIND_LABEL,
-  FALLBACK_COVER,
+  coverClass,
   pick,
   type ChapterKind,
 } from "./model";
@@ -358,7 +358,7 @@ function VideoPanel({ course, chapter, index, complete, onComplete }: PanelProps
       <div
         className={cn(
           "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-30",
-          course.cover ?? FALLBACK_COVER,
+          coverClass(course.cover),
         )}
       />
       <button
@@ -443,7 +443,7 @@ function PdfPanel({ course, chapter, index, complete, onComplete }: PanelProps) 
       <div
         className={cn(
           "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-25",
-          course.cover ?? FALLBACK_COVER,
+          coverClass(course.cover),
         )}
       />
 
@@ -564,7 +564,7 @@ function ArticlePanel({ course, chapter, index, complete, onComplete }: PanelPro
       <div
         className={cn(
           "h-2 w-full bg-gradient-to-r",
-          course.cover ?? FALLBACK_COVER,
+          coverClass(course.cover),
         )}
       />
       <div className="p-5 lg:p-6">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Award, BookOpen, CheckCircle2, Clapperboard, Route } from "lucide-react";
 import { Button, Card, EmptyState, Progress, Tabs } from "@/components/ui";
-import { FALLBACK_COVER, PASS_MARK, pick } from "@/components/learning/model";
+import { coverClass, coverPicture, isPicture, PASS_MARK, pick } from "@/components/learning/model";
 import type { HistoryItem } from "@/components/learning/history-types";
 import { formatDateLocale } from "@/lib/datetime";
 import { useT } from "@/lib/i18n";
@@ -113,13 +113,14 @@ function HistoryRow({ item }: { item: HistoryItem }) {
         <span
           className={cn(
             "relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-br text-white",
-            item.cover ?? FALLBACK_COVER,
+            coverClass(item.cover),
           )}
+          style={coverPicture(item.cover)}
         >
           {item.poster ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-          ) : (
+          ) : isPicture(item.cover) ? null : (
             <Icon size={19} />
           )}
         </span>

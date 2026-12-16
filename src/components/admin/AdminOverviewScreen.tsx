@@ -505,7 +505,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                         {entry.targetLabel ? (
                           <span className="block truncate text-[11px] text-ink/80">{entry.targetLabel}</span>
                         ) : null}
-                        <span className="block text-[10px] text-line-2">{timeAgo(entry.createdAt, lang)}</span>
+                        <span suppressHydrationWarning className="block text-[10px] text-line-2">{timeAgo(entry.createdAt, lang)}</span>
                       </span>
                     </li>
                   </Fragment>

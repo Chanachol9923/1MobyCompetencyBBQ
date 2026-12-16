@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -244,7 +244,7 @@ export type ChapterUploader = ReturnType<typeof useChapterUploader>;
 /* ----------------------------------------------------------------- editor */
 
 /**
- * Step 2 of the course editor. Uploading is the main way in: drop a batch of
+ * The chapters of a course. Uploading is the main way in: drop a batch of
  * videos and PDFs and each becomes a chapter, named after its file, with its
  * length or page count already filled in. Chapters are compact rows that open
  * for the details; an article is written here directly.
@@ -254,11 +254,14 @@ export function ChapterEditor({
   update,
   uploader,
   forget,
+  takeIncoming,
 }: {
   chapters: ChapterDraft[];
   update: (fn: (chapters: ChapterDraft[]) => ChapterDraft[]) => void;
   uploader: ChapterUploader;
   forget: (url: string | undefined) => void;
+  /** hands over files dropped before the editor opened; empty the second time */
+  takeIncoming?: () => File[];
 }) {
   const { tt } = useT();
   const bulkInput = useRef<HTMLInputElement>(null);
@@ -300,6 +303,13 @@ export function ChapterEditor({
     update((chs) => [...chs.filter((c) => !isBlankChapter(c)), ...added]);
     added.forEach((ch, i) => uploader.start(ch.uid, good[i]!));
   }
+
+  // after the first paint, so React's double run in development finds none left
+  useEffect(() => {
+    const files = takeIncoming?.();
+    if (files?.length) addFiles(files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function addManual(kind: ChapterKindValue) {
     const ch = newChapter(kind);

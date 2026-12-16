@@ -24,7 +24,7 @@ import {
   Tabs,
 } from "@/components/ui";
 import {
-  FALLBACK_COVER,
+  coverClass, coverPicture,
   categoryDictKey,
   pick,
   type CourseCategory,
@@ -560,10 +560,11 @@ function ResumeCard({ resume }: { resume: ResumeCourse }) {
           aria-label={tt(`Open ${resume.titleEn}`, `เปิดหลักสูตร ${title}`)}
           className={cn(
             "grid h-32 place-items-center bg-gradient-to-br text-white/90 transition-opacity hover:opacity-95 sm:h-full sm:min-h-44",
-            resume.cover ?? FALLBACK_COVER,
+            coverClass(resume.cover),
           )}
+          style={coverPicture(resume.cover)}
         >
-          <PlayCircle size={44} strokeWidth={1.5} />
+          <PlayCircle size={44} strokeWidth={1.5} className="drop-shadow-md" />
         </Link>
         <div className="flex min-w-0 flex-col p-5">
           <p className="text-xs font-medium text-muted">
