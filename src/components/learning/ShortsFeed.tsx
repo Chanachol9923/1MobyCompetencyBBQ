@@ -115,7 +115,7 @@ export function ShortsFeed({
   }, [active, goTo]);
 
   return (
-    <div className="relative -mb-16 h-[calc(100dvh-56px)] bg-[#0b0b10] max-lg:h-[calc(100dvh-60px-56px-env(safe-area-inset-bottom))]">
+    <div className="relative -mb-16 h-[calc(100dvh-56px)] bg-[#303030] max-lg:h-[calc(100dvh-60px-56px-env(safe-area-inset-bottom))]">
       <div
         ref={scroller}
         className="h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
