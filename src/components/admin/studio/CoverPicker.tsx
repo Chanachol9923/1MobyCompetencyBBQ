@@ -34,7 +34,7 @@ const jpeg = (c: HTMLCanvasElement) =>
   new Promise<Blob | null>((done) => c.toBlob(done, "image/jpeg", 0.86));
 
 /**
- * The course's cover: a picture of one's own, a frame out of one of its videos
+ * The cover of a course or a journey: a picture of one's own, a frame out of one of its videos
  * (as YouTube Studio offers for a thumbnail), or one of the plain colours.
  */
 export function CoverPicker({
@@ -44,7 +44,8 @@ export function CoverPicker({
   remember,
 }: {
   value: string;
-  clips: Clip[];
+  /** left out where there are no clips at all, as on a journey */
+  clips?: Clip[];
   onChange: (cover: string) => void;
   /** an uploaded picture, to be cleaned up if the course is never saved with it */
   remember: (url: string) => void;
@@ -121,13 +122,15 @@ export function CoverPicker({
           {busy ? <Loader2 size={16} className="animate-spin" /> : <ImageUp size={16} />}
           {busy ? tt("Uploading…", "กำลังอัปโหลด…") : tt("Upload a picture", "อัปโหลดรูป")}
         </Button>
-        <Button variant="secondary" disabled={busy || !clips.length} onClick={() => setFraming(true)}>
-          <Film size={16} />
-          {tt("Take it from a clip", "เลือกจากในคลิป")}
-        </Button>
+        {clips ? (
+          <Button variant="secondary" disabled={busy || !clips.length} onClick={() => setFraming(true)}>
+            <Film size={16} />
+            {tt("Take it from a clip", "เลือกจากในคลิป")}
+          </Button>
+        ) : null}
       </div>
       <p className="mt-2 text-xs text-muted">
-        {clips.length
+        {!clips || clips.length
           ? tt("Wide pictures (16:9) fit best. The rest is cropped from the middle.", "รูปแนวนอนสัดส่วน 16:9 พอดีที่สุด ส่วนที่เกินจะถูกตัดโดยยึดกลางภาพ")
           : tt("Add a video to this course to take a frame from it.", "เพิ่มวิดีโอในคอร์สนี้ก่อน จึงจะเลือกภาพจากคลิปได้")}
       </p>
@@ -166,7 +169,7 @@ export function CoverPicker({
         })}
       </div>
 
-      {framing ? <FramePicker clips={clips} onClose={() => setFraming(false)} onPick={keep} /> : null}
+      {framing && clips ? <FramePicker clips={clips} onClose={() => setFraming(false)} onPick={keep} /> : null}
     </div>
   );
 }

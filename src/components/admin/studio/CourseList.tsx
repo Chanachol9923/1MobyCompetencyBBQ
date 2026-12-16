@@ -23,6 +23,7 @@ import { ResultBanner } from "@/components/admin/rbac-shared";
 import type { ActionResult, AdminCourseRow, LmsAdminData } from "@/components/admin/content-types";
 import type { MediaAdminData } from "@/components/learning/media-types";
 import { CreateCourse } from "@/components/admin/studio/CreateCourse";
+import { LearningTabs } from "@/components/admin/studio/LearningTabs";
 import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/components/admin/studio/sections";
 import { deleteCourse, setCourseStatus } from "@/server/admin-content";
 import { moveToCourse } from "@/server/learning-media";
@@ -93,6 +94,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
 
   return (
     <div className="mx-auto max-w-[1280px] p-6 lg:p-10">
+      <LearningTabs on="courses" />
       <div className="flex flex-wrap items-start justify-between gap-4 max-sm:mb-5 max-sm:gap-0">
         <PageHeading
           title={tt("Manage learning", "จัดการการเรียนรู้")}

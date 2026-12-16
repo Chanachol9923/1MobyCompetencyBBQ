@@ -15,8 +15,8 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { Button, Card, Modal, Select } from "@/components/ui";
-import { BackLink, useGoBack } from "@/components/ui/BackLink";
+import { Button, Card, Select } from "@/components/ui";
+import { BackLink } from "@/components/ui/BackLink";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 import { ChapterEditor, isBlankChapter, useChapterUploader, type ChapterDraft } from "@/components/admin/ChapterEditor";
 import { PAPER_SIZE, QuestionBankPanel, useQuestionBank } from "@/components/admin/CourseTestEditor";
@@ -30,6 +30,7 @@ import { draftOf, hasThai, payloadOf, takeFiles, type CourseDraft } from "@/comp
 import { editHref, type CourseSection } from "@/components/admin/studio/sections";
 import { saveCourse, setCourseStatus } from "@/server/admin-content";
 import { discardUpload } from "@/server/learning-media";
+import { LeaveGuard } from "@/components/admin/studio/LeaveGuard";
 import { useCourseHistory } from "@/components/admin/studio/useCourseHistory";
 import { isUndoKey, undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
@@ -157,29 +158,7 @@ export function CourseEditor({
     if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.clientWidth) / 2 });
   }, [section]);
 
-  // leaving with something unsaved asks first, whichever link is pressed
-  const [leavingTo, setLeavingTo] = useState<{ href: string; back: boolean } | null>(null);
-  const goBack = useGoBack();
   const unsaved = dirty || uploading > 0;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    const catchLink = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const a = (e.target as Element | null)?.closest?.("a[href]");
-      if (!(a instanceof HTMLAnchorElement) || a.target === "_blank" || a.origin !== window.location.origin) return;
-      if (a.pathname === window.location.pathname) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setLeavingTo({ href: a.pathname + a.search + a.hash, back: a.hasAttribute("data-back") });
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", catchLink, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", catchLink, true);
-    };
-  }, [unsaved]);
 
   /* ---------------------------------------------------------------- saving */
 
@@ -601,34 +580,14 @@ export function CourseEditor({
         </div>
       </div>
 
-      <Modal
-        open={leavingTo !== null}
-        onClose={() => setLeavingTo(null)}
-        title={tt("Leave without saving?", "ออกโดยไม่บันทึกใช่ไหม")}
-        width="max-w-md"
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                const to = leavingTo;
-                setLeavingTo(null);
-                if (to?.back) goBack(to.href);
-                else if (to) router.push(to.href);
-              }}
-            >
-              {tt("Leave without saving", "ออกโดยไม่บันทึก")}
-            </Button>
-            <Button onClick={() => setLeavingTo(null)}>{tt("Keep editing", "แก้ไขต่อ")}</Button>
-          </>
-        }
-      >
-        <p className="text-sm leading-relaxed text-muted">
-          {uploading
+      <LeaveGuard
+        active={unsaved}
+        says={
+          uploading
             ? tt("Files are still uploading. Leaving stops them.", "ยังอัปโหลดไฟล์ไม่เสร็จ ถ้าออกตอนนี้การอัปโหลดจะหยุด")
-            : tt("What you changed in this course will be lost.", "สิ่งที่แก้ไขไว้ในคอร์สนี้จะหายไป")}
-        </p>
-      </Modal>
+            : tt("What you changed in this course will be lost.", "สิ่งที่แก้ไขไว้ในคอร์สนี้จะหายไป")
+        }
+      />
     </div>
   );
 }

@@ -765,12 +765,13 @@ export async function discardUpload(input: { url: string }): Promise<void> {
   const parsed = blobUrl.safeParse(input?.url);
   if (!parsed.success) return;
   // only delete it if nothing points at it any more
-  const [chapters, shorts, posters, docs, covers] = await Promise.all([
+  const [chapters, shorts, posters, docs, covers, journeys] = await Promise.all([
     db.chapter.count({ where: { mediaUrl: parsed.data } }),
     db.shortVideo.count({ where: { videoUrl: parsed.data } }),
     db.shortVideo.count({ where: { posterUrl: parsed.data } }),
     db.learningDocument.count({ where: { fileUrl: parsed.data } }),
     db.course.count({ where: { cover: parsed.data } }),
+    db.learningPath.count({ where: { cover: parsed.data } }),
   ]);
-  if (chapters + shorts + posters + docs + covers === 0) await removeBlobs([parsed.data]);
+  if (chapters + shorts + posters + docs + covers + journeys === 0) await removeBlobs([parsed.data]);
 }
