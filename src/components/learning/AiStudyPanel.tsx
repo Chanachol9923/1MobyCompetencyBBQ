@@ -1,12 +1,32 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, FileText, Info, PlayCircle, RotateCcw, Send, Sparkles, XCircle } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  FileText,
+  Info,
+  ListChecks,
+  PenLine,
+  Play,
+  PlayCircle,
+  RotateCcw,
+  ScrollText,
+  Search,
+  Sparkles,
+  Trophy,
+  XCircle,
+} from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { pick } from "./model";
-import { seekTo } from "./lesson-seek";
+import { placesOf, readAnswer, type AnswerSource } from "./answer";
+import { chatLangOf, type ChatLang } from "./chat-lang";
+import { clock, type LessonPlace, type Whereabouts } from "./lesson-place";
+import type { DocumentCard } from "./media-types";
 import type { PlayerChapter, PlayerView } from "@/server/learning";
 
 /** The assistant only ever reads the chapter rows it was handed. */
@@ -21,8 +41,10 @@ type QuizQuestion = {
   answerIndex: number;
   /** why the answer is right (AI quizzes) */
   explain?: string;
-  /** where in the chapter video the answer is */
+  /** where in the chapter the answer is, and the line that says it */
   sec?: number | null;
+  page?: number | null;
+  quote?: string | null;
 };
 
 type AiMessage =
@@ -35,6 +57,8 @@ type AiMessage =
       kind: "quiz";
       text: string;
       questions: QuizQuestion[];
+      /** the chapter it is about, which may not be the open one any more */
+      chapterId: string;
       /** being written by the AI */
       loading?: boolean;
     }
@@ -47,28 +71,6 @@ type AiMessage =
       sources: AnswerSource[];
       streaming: boolean;
     };
-
-/** A passage the answer may cite as [S1], [S2]... */
-type AnswerSource = {
-  id: string;
-  chapterId: string;
-  chapterNo: number;
-  chapterTitle: string;
-  /** seconds into the chapter video; null for the chapter's written text */
-  sec: number | null;
-  /** the page, when the source is a PDF */
-  page?: number | null;
-  /** a document from the library, when the source is one */
-  documentId?: string | null;
-  /** a course studied earlier, when the source is from there */
-  courseSlug?: string | null;
-  courseTitle?: string | null;
-};
-
-/** What the assistant writes first when the course does not cover the question. */
-const OUTSIDE = "[[OUTSIDE]]";
-/** ...and when it is about something this learner has not reached. */
-const LATER = "[[LATER]]";
 
 let seq = 0;
 const nextId = () => `m${++seq}`;
@@ -161,18 +163,65 @@ function buildQuiz(course: Course, chapter: Chapter, lang: Lang): QuizQuestion[]
 
 /* ------------------------------------------------------------------ panel */
 
+export type AiPanelHandle = { ask: (question: string) => void };
+
+/**
+ * The study assistant, beside the lesson. The panel fills the height it is
+ * given and never grows: only the conversation scrolls. It follows what is
+ * being written while the reader is at the end, and stays put the moment they
+ * scroll up, with a button back to the latest.
+ */
 export function AiStudyPanel({
   course,
   chapter,
+  document: openDoc,
+  here,
+  onGo,
+  handle,
 }: {
   course: Course;
   chapter: Chapter;
+  /** the document of the course that is open instead of the chapter */
+  document: DocumentCard | null;
+  here: RefObject<Whereabouts>;
+  /** show a cited place */
+  onGo: (place: LessonPlace) => void;
+  handle?: Ref<AiPanelHandle>;
 }) {
-  const { tt, lang } = useT();
+  const { tt, lang: menuLang } = useT();
+  /** the language the learner types in, which the assistant keeps to */
+  const [chatLang, setChatLang] = useState<ChatLang | null>(null);
+  const lang: ChatLang = chatLang ?? menuLang;
+  const say = (en: string, th: string) => (lang === "th" ? th : en);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  /* ---- staying at the latest message */
+  const following = useRef(true);
+  const [away, setAway] = useState(false);
+  const toEnd = useCallback((smooth: boolean) => {
+    const el = listRef.current;
+    if (!el) return;
+    following.current = true;
+    setAway(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }, []);
+  useEffect(() => {
+    const inner = innerRef.current;
+    const el = listRef.current;
+    if (!inner || !el) return;
+    // at once, never gliding: a glide restarted by every new word is what makes a chat jump about
+    const ro = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(inner);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const chapterNo = useMemo(
     () => course.chapters.findIndex((c) => c.id === chapter.id) + 1,
@@ -183,18 +232,15 @@ export function AiStudyPanel({
   const chSummary = summaryOf(chapter, lang);
   const chBullets = bulletsOf(chapter, lang);
   const labels = {
-    quiz: tt("Quick quiz", "แบบทดสอบสั้น"),
-    summarize: tt("Summarize", "สรุปเนื้อหา"),
-    askMe: tt("Ask me", "ถามได้เลย"),
+    quiz: say("Quick quiz", "แบบทดสอบสั้น"),
+    summarize: say("Summarize", "สรุปเนื้อหา"),
   };
 
-  const push = (...msgs: AiMessage[]) =>
+  const push = (...msgs: AiMessage[]) => {
+    // what the learner sends is always brought into view; a reply only while they follow
+    if (msgs.some((m) => m.role === "user")) following.current = true;
     setMessages((prev) => [...prev, ...msgs]);
-
-  const scrollDown = () =>
-    window.requestAnimationFrame(() => {
-      listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-    });
+  };
 
   /** questions already asked, so "another set" asks new ones */
   const asked = useRef<string[]>([]);
@@ -203,15 +249,14 @@ export function AiStudyPanel({
   const quickQuiz = async () => {
     if (quizBusy) return;
     const id = nextId();
-    const intro = tt(
+    const intro = say(
       `Three questions on chapter ${chapterNo} — ${chTitle}. Pick an answer to check it.`,
       `คำถามสามข้อจากบทที่ ${chapterNo} — ${chTitle} เลือกคำตอบเพื่อตรวจได้ทันที`,
     );
     push(
       { id: nextId(), role: "user", kind: "text", text: labels.quiz },
-      { id, role: "ai", kind: "quiz", text: intro, questions: [], loading: true },
+      { id, role: "ai", kind: "quiz", text: intro, questions: [], chapterId: chapter.id, loading: true },
     );
-    scrollDown();
     setQuizBusy(true);
     const settle = (patch: Partial<Extract<AiMessage, { kind: "quiz" }>> | null, error?: string) =>
       setMessages((prev) =>
@@ -220,20 +265,20 @@ export function AiStudyPanel({
             ? m
             : patch
               ? ({ ...m, ...patch, loading: false } as AiMessage)
-              : { id, role: "ai", kind: "text", text: error ?? tt("Something went wrong.", "เกิดข้อผิดพลาด") },
+              : { id, role: "ai", kind: "text", text: error ?? say("Something went wrong.", "เกิดข้อผิดพลาด") },
         ),
       );
     try {
       const res = await fetch("/api/learn/quiz", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ courseId: course.courseId, chapterId: chapter.id, lang, avoid: asked.current.slice(-12) }),
+        body: JSON.stringify({ courseId: course.courseId, chapterId: chapter.id, lang, pageLang: menuLang, avoid: asked.current.slice(-12) }),
       });
       if (res.status === 503) {
         // the assistant is not switched on: a quiz from the chapter's own points
         const questions = buildQuiz(course, chapter, lang);
         if (questions.length) settle({ questions });
-        else settle(null, tt("This chapter has no quiz yet.", "บทนี้ยังไม่มีแบบทดสอบ"));
+        else settle(null, say("This chapter has no quiz yet.", "บทนี้ยังไม่มีแบบทดสอบ"));
         return;
       }
       const data = (await res.json().catch(() => ({}))) as {
@@ -249,66 +294,27 @@ export function AiStudyPanel({
       if (typeof data.remaining === "number") setRemaining(data.remaining);
       settle({ questions: data.questions });
     } catch {
-      settle(null, tt("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง"));
+      settle(null, say("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง"));
     } finally {
       setQuizBusy(false);
-      scrollDown();
     }
   };
 
   const summarize = () => {
-    const t = chapter.transcript;
-    const aiSummary = t ? (lang === "th" ? (t.summaryTh ?? t.summaryEn) : (t.summaryEn ?? t.summaryTh)) : null;
-    if (t && aiSummary) {
-      const points =
-        lang === "th" && t.keyPointsTh.length ? t.keyPointsTh : t.keyPointsEn.length ? t.keyPointsEn : t.keyPointsTh;
-      push(
-        { id: nextId(), role: "user", kind: "text", text: labels.summarize },
-        {
-          id: nextId(),
-          role: "ai",
-          kind: "bullets",
-          text: tt(`Summary of the video in chapter ${chapterNo}: ${aiSummary}`, `สรุปจากวิดีโอบทที่ ${chapterNo}: ${aiSummary}`),
-          bullets: points,
-        },
+    const t = openDoc ? null : chapter.transcript;
+    const summary = t ? (lang === "th" ? t.summaryTh : t.summaryEn) : null;
+    if (!t || !summary) {
+      // nothing written ahead of time: the assistant reads it now
+      void ask(
+        openDoc
+          ? say("Summarize this document", "สรุปเอกสารนี้ให้หน่อย")
+          : say("Summarize this chapter", "สรุปบทนี้ให้หน่อย"),
       );
       return;
     }
     push(
       { id: nextId(), role: "user", kind: "text", text: labels.summarize },
-      {
-        id: nextId(),
-        role: "ai",
-        kind: "bullets",
-        text: tt(
-          `Chapter ${chapterNo} — ${chTitle}: ${chSummary}`,
-          `บทที่ ${chapterNo} — ${chTitle}: ${chSummary}`,
-        ),
-        bullets: chBullets,
-      },
-    );
-  };
-
-  const askMe = () => {
-    push(
-      { id: nextId(), role: "user", kind: "text", text: labels.askMe },
-      {
-        id: nextId(),
-        role: "ai",
-        kind: "bullets",
-        text: tt(
-          `Ask me anything about "${chTitle}". I answer from the chapter's behavioural indicators — for example:`,
-          `ถามอะไรก็ได้เกี่ยวกับ "${chTitle}" ฉันตอบจากตัวชี้วัดพฤติกรรมของบทนี้ เช่น`,
-        ),
-        bullets: chBullets
-          .slice(0, 2)
-          .map((b) =>
-            tt(
-              `What does "${b.replace(/\.$/, "")}" look like day to day?`,
-              `"${b.replace(/\.$/, "")}" ในการทำงานประจำวันหน้าตาเป็นอย่างไร`,
-            ),
-          ),
-      },
+      { id: nextId(), role: "ai", kind: "bullets", text: summary, bullets: lang === "th" ? t.keyPointsTh : t.keyPointsEn },
     );
   };
 
@@ -325,19 +331,34 @@ export function AiStudyPanel({
       .map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.text }));
     const id = nextId();
     setBusy(true);
+    // the reply has its place from the first moment; what happens fills it in
+    push({ id, role: "ai", kind: "answer", text: "", sources: [], streaming: true });
+    const instead = (text: string) =>
+      setMessages((prev) => prev.map((m) => (m.id === id ? { id, role: "ai", kind: "text", text } : m)));
     try {
       const res = await fetch("/api/learn/ask", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ courseId: course.courseId, chapterId: chapter.id, question, lang, history }),
+        body: JSON.stringify({
+          courseId: course.courseId,
+          chapterId: chapter.id,
+          documentId: openDoc?.id,
+          ...here.current,
+          question,
+          lang: menuLang,
+          chatLang: lang,
+          history,
+        }),
       });
-      if (res.status === 503) return false;
+      if (res.status === 503) {
+        setMessages((prev) => prev.filter((m) => m.id !== id));
+        return false;
+      }
       if (!res.ok || !res.body) {
         const msg = await res.text().catch(() => "");
-        push({ id, role: "ai", kind: "text", text: msg || tt("Something went wrong.", "เกิดข้อผิดพลาด") });
+        instead(msg || say("Something went wrong.", "เกิดข้อผิดพลาด"));
         return true;
       }
-      push({ id, role: "ai", kind: "answer", text: "", sources: [], streaming: true });
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -354,9 +375,11 @@ export function AiStudyPanel({
             const meta = JSON.parse(buffer.slice(0, nl)) as {
               sources: AnswerSource[];
               remaining: number;
+              lang: ChatLang;
             };
             update(id, { sources: meta.sources });
             setRemaining(meta.remaining);
+            setChatLang(meta.lang);
           } catch {
             /* no sources: the answer still shows */
           }
@@ -366,12 +389,11 @@ export function AiStudyPanel({
         answer += buffer;
         buffer = "";
         update(id, { text: answer });
-        scrollDown();
       }
       update(id, { streaming: false });
       return true;
     } catch {
-      push({ id, role: "ai", kind: "text", text: tt("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง") });
+      instead(say("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง"));
       return true;
     } finally {
       setBusy(false);
@@ -380,150 +402,166 @@ export function AiStudyPanel({
 
   /** questions about this chapter, offered when a question falls outside the course */
   const followUps = chBullets.slice(0, 2).map((b) =>
-    tt(`What does "${b.replace(/[.。]$/, "")}" mean in practice?`, `"${b.replace(/[.。]$/, "")}" ในทางปฏิบัติคืออะไร`),
+    say(`What does "${b.replace(/[.。]$/, "")}" mean in practice?`, `"${b.replace(/[.。]$/, "")}" ในทางปฏิบัติคืออะไร`),
   );
 
   const send = () => {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (text.length < 2 || busy) return;
     setDraft("");
     void ask(text);
   };
 
   const ask = async (text: string) => {
     if (busy) return;
+    setChatLang(chatLangOf(text, lang));
     push({ id: nextId(), role: "user", kind: "text", text });
-    scrollDown();
     if (await askAi(text)) return;
 
     // the assistant is not switched on: answer from the chapter's own points
     const hit = bestBullet(text, chBullets);
-    if (hit) {
-      push({
-        id: nextId(),
-        role: "ai",
-        kind: "bullets",
-        text: tt(
-          `Chapter ${chapterNo} of ${courseTitleOf(course, lang)} covers that directly:`,
-          `บทที่ ${chapterNo} ของ ${courseTitleOf(course, lang)} พูดถึงเรื่องนี้โดยตรง`,
-        ),
-        bullets: [hit],
-      });
-    } else {
-      push({
-        id: nextId(),
-        role: "ai",
-        kind: "bullets",
-        text: tt(
-          `I could not match that to this chapter. Here is what "${chTitle}" does cover — ${chSummary}`,
-          `ฉันจับคู่คำถามนี้กับบทเรียนไม่ได้ สิ่งที่ "${chTitle}" ครอบคลุมคือ — ${chSummary}`,
-        ),
-        bullets: chBullets,
-      });
-    }
-    window.requestAnimationFrame(() => {
-      listRef.current?.scrollTo({
-        top: listRef.current.scrollHeight,
-        behavior: "smooth",
-      });
+    push({
+      id: nextId(),
+      role: "ai",
+      kind: "bullets",
+      text: hit
+        ? say(`Chapter ${chapterNo} covers that directly:`, `บทที่ ${chapterNo} พูดถึงเรื่องนี้โดยตรง`)
+        : say(`That isn't in this chapter. Here is what it covers: ${chSummary}`, `เรื่องนี้ไม่อยู่ในบทนี้ สิ่งที่บทนี้พูดถึงคือ ${chSummary}`),
+      bullets: hit ? [hit] : chBullets,
     });
   };
 
+  const askNow = useRef(ask);
+  askNow.current = ask;
+  useImperativeHandle(handle, () => ({ ask: (q) => void askNow.current(q) }), []);
+
+  // the box is as tall as what is typed, up to four lines; the conversation gives up the room
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+  }, [draft]);
+
+  const quick =
+    "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50 max-lg:min-h-11";
+
   return (
-    <section className="rounded-2xl bg-surface p-5 lg:p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-full bg-amber text-white">
-          <Sparkles size={18} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink">{tt("Ask AI", "ถาม AI")}</h2>
-          <p className="text-xs text-muted">
-            {tt(
-              "Answers come from this course's videos and text, with links to the exact moment. AI can make mistakes.",
-              "ตอบจากวิดีโอและเนื้อหาของคอร์สนี้ พร้อมลิงก์ไปยังช่วงเวลาที่พูดถึง — AI อาจผิดพลาดได้",
+    <section aria-label={tt("Ask AI", "ถาม AI")} className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-white">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={listRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            following.current = atEnd;
+            setAway(!atEnd);
+          }}
+          aria-live="polite"
+          className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable]"
+        >
+          <div ref={innerRef} className="space-y-4 p-4">
+            {messages.length === 0 ? (
+              <div className="pt-4">
+                <span className="grid size-10 place-items-center rounded-full bg-amber text-white">
+                  <Sparkles size={19} />
+                </span>
+                <h2 className="mt-3 text-lg font-bold text-ink">{tt("Ask about this lesson", "ถามเรื่องที่กำลังเรียนได้เลย")}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  {tt(
+                    "Answers come from this course's videos and documents, each with a link to the exact spot. AI can make mistakes.",
+                    "ตอบจากวิดีโอและเอกสารของคอร์สนี้ พร้อมลิงก์ไปยังจุดที่พูดถึง AI อาจผิดพลาดได้",
+                  )}
+                </p>
+                <div className="mt-4 space-y-2">
+                  {followUps.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => void ask(q)}
+                      className="block w-full rounded-xl border border-line px-3.5 py-2.5 text-left text-sm text-ink transition-colors hover:border-brand hover:bg-brand-tint"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((m, i) => (
+                <MessageBubble
+                  last={i === messages.length - 1}
+                  key={m.id}
+                  message={m}
+                  lang={lang}
+                  onGo={onGo}
+                  onAnotherQuiz={quizBusy ? undefined : () => void quickQuiz()}
+                  suggestions={followUps}
+                  onAsk={busy ? undefined : (q) => void ask(q)}
+                />
+              ))
             )}
-            {remaining !== null ? (
-              <span className="ml-1 text-line-2">
-                · {tt(`${remaining} questions left today`, `เหลือ ${remaining} คำถามวันนี้`)}
-              </span>
-            ) : null}
-          </p>
+          </div>
         </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => void quickQuiz()}
-          disabled={quizBusy}
-          className="rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-white transition hover:brightness-95 active:scale-[.98] disabled:opacity-60"
+          onClick={() => toEnd(true)}
+          inert={!away}
+          className={cn(
+            "absolute bottom-3 left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-3.5 text-xs font-bold text-white shadow-lg transition-[opacity,transform] duration-200",
+            away ? "opacity-100" : "translate-y-2 opacity-0",
+          )}
         >
-          {labels.quiz}
-        </button>
-        <button
-          type="button"
-          onClick={summarize}
-          className="rounded-full bg-amber px-4 py-1.5 text-sm font-bold text-white transition hover:brightness-95 active:scale-[.98]"
-        >
-          {labels.summarize}
-        </button>
-        <button
-          type="button"
-          onClick={askMe}
-          className="rounded-full bg-brand px-4 py-1.5 text-sm font-bold text-white transition hover:bg-brand-dark active:scale-[.98]"
-        >
-          {labels.askMe}
+          <ArrowDown size={14} /> {tt("Latest", "ล่าสุด")}
         </button>
       </div>
 
-      <div
-        ref={listRef}
-        className="scroll-thin mt-4 max-h-[420px] min-h-[160px] space-y-3 overflow-y-auto pr-1"
-      >
-        {messages.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">
-            {tt(
-              `Pick a quick action or type a question about chapter ${chapterNo}.`,
-              `เลือกปุ่มลัด หรือพิมพ์คำถามเกี่ยวกับบทที่ ${chapterNo}`,
+      <div className="shrink-0 border-t border-line p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={summarize} disabled={busy} className={quick}>
+            <ScrollText size={15} className="text-amber" /> {tt("Summarize", "สรุปเนื้อหา")}
+          </button>
+          <button type="button" onClick={() => void quickQuiz()} disabled={quizBusy} className={quick}>
+            <ListChecks size={15} className="text-accent" /> {tt("Quick quiz", "แบบทดสอบสั้น")}
+          </button>
+          {remaining !== null ? (
+            <span className="ml-auto text-xs tabular-nums text-muted">{tt(`${remaining} left today`, `เหลือ ${remaining} ครั้งวันนี้`)}</span>
+          ) : null}
+        </div>
+        <form
+          className="mt-2.5 flex items-end gap-1.5 rounded-2xl border border-line bg-white p-1.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={draft}
+            maxLength={800}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            placeholder={tt("Type a question…", "พิมพ์คำถาม…")}
+            aria-label={tt("Ask the study assistant", "ถามผู้ช่วยการเรียนรู้")}
+            className="scroll-thin min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-base leading-6 text-ink outline-none placeholder:text-muted-2"
+          />
+          <button
+            type="submit"
+            aria-label={tt("Send", "ส่ง")}
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-xl transition-colors max-lg:size-11",
+              draft.trim().length > 1 && !busy ? "bg-brand text-white hover:bg-brand-dark" : "bg-surface text-muted-2",
             )}
-          </p>
-        ) : (
-          messages.map((m) => (
-            <MessageBubble
-              key={m.id}
-              message={m}
-              chapterId={chapter.id}
-              onAnotherQuiz={quizBusy ? undefined : () => void quickQuiz()}
-              suggestions={followUps}
-              onAsk={busy ? undefined : (q) => void ask(q)}
-            />
-          ))
-        )}
+          >
+            <ArrowUp size={18} />
+          </button>
+        </form>
       </div>
-
-      <form
-        className="mt-4 flex items-center gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={tt(`Ask about "${chTitle}"…`, `ถามเกี่ยวกับ "${chTitle}"…`)}
-          aria-label={tt("Ask the study assistant", "ถามผู้ช่วยการเรียนรู้")}
-          className="h-11 w-full rounded-full border border-line bg-white px-4 text-sm text-ink outline-none placeholder:text-line-2 focus:border-brand focus:ring-2 focus:ring-brand/20"
-        />
-        <button
-          type="submit"
-          disabled={!draft.trim() || busy}
-          aria-label={tt("Send", "ส่ง")}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-amber text-white transition hover:brightness-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Send size={18} />
-        </button>
-      </form>
     </section>
   );
 }
@@ -532,21 +570,26 @@ export function AiStudyPanel({
 
 function MessageBubble({
   message,
-  chapterId,
+  last,
+  lang,
+  onGo,
   onAnotherQuiz,
   suggestions,
   onAsk,
 }: {
   message: AiMessage;
-  chapterId: string;
+  /** the latest one: only there are ways to go on offered */
+  last: boolean;
+  lang: ChatLang;
+  onGo: (place: LessonPlace) => void;
   onAnotherQuiz?: () => void;
   suggestions: string[];
   onAsk?: (question: string) => void;
 }) {
   if (message.role === "user") {
     return (
-      <div className="flex justify-end">
-        <p className="max-w-[80%] rounded-2xl rounded-br-sm bg-brand px-4 py-2 text-sm text-white">
+      <div className="animate-chat-in flex origin-bottom-right justify-end">
+        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-brand px-4 py-2 text-sm text-white">
           {message.text}
         </p>
       </div>
@@ -554,25 +597,34 @@ function MessageBubble({
   }
 
   return (
-    <div className="flex justify-start">
-      <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3">
+    <div className="animate-chat-in flex justify-start">
+      <div className="min-w-0 max-w-full flex-1">
         {message.kind === "answer" ? (
-          <AnswerText message={message} suggestions={suggestions} onAsk={onAsk} />
+          <AnswerText message={message} last={last} lang={lang} onGo={onGo} suggestions={suggestions} onAsk={onAsk} />
         ) : (
           <p className="text-sm text-ink">{message.text}</p>
         )}
         {message.kind === "bullets" ? (
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-light text-muted">
+          <ol className="mt-3 space-y-2">
             {message.bullets.map((b, i) => (
-              <li key={i}>{b}</li>
+              <li
+                key={i}
+                className="animate-chat-in flex gap-2.5 text-sm leading-relaxed text-ink"
+                style={{ animationDelay: `${Math.min(i, 8) * 70}ms` }}
+              >
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand-tint text-[11px] font-bold tabular-nums text-brand">
+                  {i + 1}
+                </span>
+                <span className="min-w-0">{b}</span>
+              </li>
             ))}
-          </ul>
+          </ol>
         ) : null}
         {message.kind === "quiz" ? (
           message.loading ? (
             <Writing />
           ) : (
-            <Quiz questions={message.questions} chapterId={chapterId} onAnother={onAnotherQuiz} />
+            <Quiz questions={message.questions} chapterId={message.chapterId} onGo={onGo} onAnother={onAnotherQuiz} />
           )
         ) : null}
       </div>
@@ -580,25 +632,91 @@ function MessageBubble({
   );
 }
 
+/** Three dots that breathe while something is on its way. */
+function Dots({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("inline-flex items-center gap-1", className)}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="animate-think size-1.5 rounded-full bg-current" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </span>
+  );
+}
+
 function Writing() {
   const { tt } = useT();
   return (
-    <p className="mt-2 flex items-center gap-1.5 py-1 text-sm text-muted">
-      <span className="size-1.5 animate-bounce rounded-full bg-accent [animation-delay:-0.2s]" />
-      <span className="size-1.5 animate-bounce rounded-full bg-accent [animation-delay:-0.1s]" />
-      <span className="size-1.5 animate-bounce rounded-full bg-accent" />
-      <span className="ml-1">{tt("Writing questions from this chapter…", "กำลังออกข้อสอบจากเนื้อหาบทนี้…")}</span>
-    </p>
+    <div className="mt-3 space-y-2.5">
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Dots className="text-accent" /> {tt("Writing questions from this chapter", "กำลังออกข้อสอบจากเนื้อหาบทนี้")}
+      </p>
+      <div aria-hidden className="space-y-2 rounded-xl border border-line p-3">
+        <div className="skeleton h-4 w-4/5 rounded" />
+        <div className="skeleton h-9 rounded-lg" />
+        <div className="skeleton h-9 rounded-lg" />
+        <div className="skeleton h-9 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the assistant is doing before its first word: finding the passages,
+ * then writing from the ones it found, which are named as soon as they are known.
+ */
+function Thinking({ sources, lang }: { sources: AnswerSource[]; lang: ChatLang }) {
+  const say = (en: string, th: string) => (lang === "th" ? th : en);
+  const places = [...new Map(sources.map((s) => [s.documentId ?? s.chapterId, s])).values()];
+  const found = sources.length > 0;
+  const step = "flex items-center gap-2.5 text-sm transition-colors duration-300";
+  return (
+    <div role="status" className="space-y-2 py-1">
+      <p className={cn(step, found ? "text-muted" : "font-medium text-ink")}>
+        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full", found ? "bg-success/15 text-success" : "text-brand")}>
+          {found ? <Check size={13} strokeWidth={3} className="animate-pop" /> : <Search size={15} className="animate-look" />}
+        </span>
+        {found
+          ? say(`Found it in ${places.length} ${places.length === 1 ? "place" : "places"}`, `เจอเนื้อหาที่เกี่ยวข้องใน ${places.length} แหล่ง`)
+          : say("Looking through the videos and documents", "กำลังค้นในวิดีโอและเอกสารของคอร์ส")}
+      </p>
+      {found ? (
+        <>
+          <ul className="flex flex-wrap gap-1.5 pl-[30px]">
+            {places.slice(0, 4).map((s, i) => {
+              const Icon = s.documentId || s.sec === null ? FileText : PlayCircle;
+              return (
+                <li
+                  key={s.documentId ?? s.chapterId}
+                  className="animate-chat-in inline-flex max-w-full items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs text-muted"
+                  style={{ animationDelay: `${i * 80}ms` }}
+                >
+                  <Icon size={12} className="shrink-0 text-brand" />
+                  <span className="max-w-[12rem] truncate">{s.title}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={cn(step, "animate-chat-in font-medium text-ink")}>
+            <span className="grid size-5 shrink-0 place-items-center text-brand">
+              <PenLine size={14} />
+            </span>
+            {say("Writing the answer", "กำลังเรียบเรียงคำตอบ")} <Dots className="text-brand" />
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
 
 function Quiz({
   questions,
   chapterId,
+  onGo,
   onAnother,
 }: {
   questions: QuizQuestion[];
   chapterId: string;
+  onGo: (place: LessonPlace) => void;
   onAnother?: () => void;
 }) {
   const { tt } = useT();
@@ -609,6 +727,19 @@ function Quiz({
 
   return (
     <div className="mt-3 space-y-3">
+      <div aria-hidden className="flex gap-1.5">
+        {questions.map((q, i) => (
+          <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+            <span
+              className={cn(
+                "block h-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)]",
+                picks[i] === q.answerIndex ? "bg-success" : "bg-accent",
+              )}
+              style={{ transform: `scaleX(${picks[i] === null ? 0 : 1})` }}
+            />
+          </span>
+        ))}
+      </div>
       {questions.map((q, i) => (
         <QuizItem
           key={i}
@@ -616,11 +747,27 @@ function Quiz({
           question={q}
           picked={picks[i] ?? null}
           chapterId={chapterId}
+          onGo={onGo}
           onPick={(o) => setPicks((p) => p.map((x, k) => (k === i && x === null ? o : x)))}
         />
       ))}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <p className={cn("text-sm", done ? "font-bold text-ink" : "text-muted")}>
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-3 rounded-xl transition-colors duration-300",
+          done ? (score === questions.length ? "bg-success/10 p-3" : "bg-brand-tint p-3") : "px-1",
+        )}
+      >
+        {done ? (
+          <span
+            className={cn(
+              "animate-celebrate grid size-11 shrink-0 place-items-center rounded-full text-white",
+              score === questions.length ? "bg-success" : "bg-brand",
+            )}
+          >
+            {score === questions.length ? <Trophy size={20} /> : <b className="text-sm tabular-nums">{score}/{questions.length}</b>}
+          </span>
+        ) : null}
+        <p className={cn("min-w-0 flex-1 text-sm", done ? "font-bold text-ink" : "text-muted")}>
           {done
             ? score === questions.length
               ? tt(`All ${score} right — well done!`, `ถูกครบ ${score} ข้อ เยี่ยมมาก!`)
@@ -646,21 +793,22 @@ function QuizItem({
   question,
   picked,
   chapterId,
+  onGo,
   onPick,
 }: {
   index: number;
   question: QuizQuestion;
   picked: number | null;
   chapterId: string;
+  onGo: (place: LessonPlace) => void;
   onPick: (option: number) => void;
 }) {
   const { tt } = useT();
   const answered = picked !== null;
   const right = picked === question.answerIndex;
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
   return (
-    <div className="rounded-lg border border-line bg-surface/60 p-3">
+    <div className="rounded-xl border border-line p-3">
       <p className="text-sm font-medium text-ink">
         {index}. {question.stem}
       </p>
@@ -675,7 +823,7 @@ function QuizItem({
               disabled={answered}
               onClick={() => onPick(i)}
               className={cn(
-                "flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                "flex min-h-10 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-[color,background-color,border-color,opacity] duration-200",
                 isAnswer && "border-success bg-success/10 text-ink",
                 isWrongPick && "border-accent bg-accent/10 text-ink",
                 !isAnswer && !isWrongPick && answered && "border-line bg-white text-muted opacity-70",
@@ -684,14 +832,14 @@ function QuizItem({
             >
               <span className="shrink-0 font-bold">{String.fromCharCode(65 + i)}.</span>
               <span className="min-w-0 flex-1">{o}</span>
-              {isAnswer ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" /> : null}
+              {isAnswer ? <CheckCircle2 size={16} className="animate-pop mt-0.5 shrink-0 text-success" /> : null}
               {isWrongPick ? <XCircle size={16} className="mt-0.5 shrink-0 text-accent" /> : null}
             </button>
           );
         })}
       </div>
       {answered ? (
-        <div className="mt-2 text-xs leading-relaxed">
+        <div className="animate-chat-in mt-2.5 text-[13px] leading-relaxed">
           <p className={cn("font-bold", right ? "text-success" : "text-accent")}>
             {right
               ? tt("Correct!", "ถูกต้อง!")
@@ -701,13 +849,18 @@ function QuizItem({
                 )}
           </p>
           {question.explain ? <p className="mt-0.5 text-muted">{question.explain}</p> : null}
-          {question.sec != null ? (
+          {question.quote || question.sec != null ? (
             <button
               type="button"
-              onClick={() => seekTo(chapterId, question.sec!)}
-              className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-bold text-brand transition hover:bg-brand hover:text-white"
+              onClick={() => onGo({ chapterId, sec: question.sec, page: question.page, quote: question.quote })}
+              className="mt-1.5 inline-flex min-h-7 items-center gap-1 rounded-full bg-brand-tint px-2.5 text-xs font-bold text-brand transition-colors hover:bg-brand hover:text-white max-lg:min-h-11"
             >
-              <PlayCircle size={12} /> {tt(`Rewatch at ${clock(question.sec)}`, `ดูช่วงนี้อีกครั้ง ${clock(question.sec)}`)}
+              {question.sec != null ? <PlayCircle size={13} /> : <FileText size={13} />}
+              {question.sec != null
+                ? tt(`Rewatch at ${clock(question.sec)}`, `ดูช่วงนี้อีกครั้ง ${clock(question.sec)}`)
+                : question.page != null
+                  ? tt(`Read it on page ${question.page}`, `อ่านที่หน้า ${question.page}`)
+                  : tt("Show me where", "ดูว่าอยู่ตรงไหน")}
             </button>
           ) : null}
         </div>
@@ -735,115 +888,211 @@ function withBold(text: string) {
   );
 }
 
-/** The answer as it streams, with each [S2] turned into a jump to its source. */
+/** The answer as it streams, with each citation turned into a link to its spot. */
 function AnswerText({
   message,
+  last,
+  lang,
+  onGo,
   suggestions,
   onAsk,
 }: {
   message: Extract<AiMessage, { kind: "answer" }>;
+  last: boolean;
+  lang: ChatLang;
+  onGo: (place: LessonPlace) => void;
   suggestions: string[];
   onAsk?: (question: string) => void;
 }) {
-  const { tt } = useT();
-  const byId = new Map(message.sources.map((s) => [s.id, s]));
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  const say = (en: string, th: string) => (lang === "th" ? th : en);
+  const byId = useMemo(() => new Map(message.sources.map((s) => [s.id, s])), [message.sources]);
+  const { outside: said, later, parts } = readAnswer(message.text, message.streaming);
+  // an answer that rests on a line of the course is not outside it, whatever it opens with
+  const outside = said && !parts.some((p) => "cite" in p);
 
-  // "[[OUTSIDE]]" opens a reply the course does not cover; hide it, and any
-  // half of it that has streamed in so far
-  const raw = message.text.trimStart();
-  const outside = raw.startsWith(OUTSIDE);
-  const later = raw.startsWith(LATER);
-  const token = outside ? OUTSIDE : later ? LATER : null;
-  const pending = !token && raw.length < OUTSIDE.length && (OUTSIDE.startsWith(raw) || LATER.startsWith(raw));
-  const text = token ? raw.slice(token.length).trimStart() : pending ? "" : message.text;
-  const parts = text.split(/(\[S\d+\])/g);
+  if (!parts.length && message.streaming) return <Thinking sources={message.sources} lang={lang} />;
 
-  if (!text && message.streaming) {
-    return (
-      <p className="flex items-center gap-1.5 py-1 text-sm text-muted">
-        <span className="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.2s]" />
-        <span className="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.1s]" />
-        <span className="size-1.5 animate-bounce rounded-full bg-brand" />
-        <span className="ml-1">{tt("Reading the course…", "กำลังอ่านเนื้อหาคอร์ส…")}</span>
-      </p>
-    );
-  }
-
-  const chip =
-    "mx-0.5 inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 align-baseline text-[11px] font-bold text-brand transition hover:bg-brand hover:text-white";
+  // every place the answer rests on, once, in the order it was cited
+  const cited = message.streaming
+    ? []
+    : [...new Map(parts.flatMap((p) => ("cite" in p ? placesOf(p.cite, byId) : [])).map((s) => [s.id, s])).values()].slice(0, 4);
 
   return (
     <div>
       {outside ? (
-        <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber/10 px-3 py-2 text-xs font-medium text-ink">
-          <Info size={14} className="mt-0.5 shrink-0 text-amber" />
-          {tt(
-            "Not covered in this course — anything general below is not from the course material.",
-            "เรื่องนี้ไม่อยู่ในเนื้อหาคอร์สนี้ — คำตอบทั่วไปด้านล่างไม่ได้มาจากเนื้อหาคอร์ส",
-          )}
+        <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber/10 px-3 py-2 text-sm text-ink">
+          <Info size={15} className="mt-0.5 shrink-0 text-amber" />
+          {say("This isn't in the course material.", "เรื่องนี้ไม่อยู่ในเนื้อหาคอร์สนี้")}
         </p>
       ) : null}
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
-        {parts.map((part, i) => {
-          const m = /^\[(S\d+)\]$/.exec(part);
-          if (!m) return <span key={i}>{withBold(part)}</span>;
-          const src = byId.get(m[1]!);
-          if (!src) return null;
-          if (src.documentId) {
-            return (
-              <Link key={i} href={`/lms/documents/${src.documentId}?page=${src.page ?? 1}`} title={src.chapterTitle} className={chip}>
-                <FileText size={11} />
-                {tt(`Doc · p.${src.page}`, `เอกสาร · หน้า ${src.page}`)}
-              </Link>
-            );
-          }
-          if (src.courseSlug) {
-            return (
-              <Link key={i} href={`/lms/${src.courseSlug}?chapter=${src.chapterId}`} title={src.chapterTitle} className={chip}>
-                <BookOpen size={11} />
-                {src.courseTitle} · {tt(`Ch ${src.chapterNo}`, `บทที่ ${src.chapterNo}`)}
-              </Link>
-            );
-          }
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => seekTo(src.chapterId, src.sec ?? -1)}
-              title={src.chapterTitle}
-              className={chip}
-            >
-              {tt(`Ch ${src.chapterNo}`, `บทที่ ${src.chapterNo}`)}
-              {src.sec != null ? ` · ${clock(src.sec)}` : ""}
-              {src.page != null ? tt(` · p.${src.page}`, ` · หน้า ${src.page}`) : ""}
-            </button>
-          );
-        })}
-        {message.streaming ? <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" /> : null}
-      </p>
+      <div className="whitespace-pre-wrap text-[15px] leading-[1.75] text-ink">
+        {parts.map((part, i) =>
+          "text" in part ? (
+            <span key={i}>{withBold(part.text.replace(/^(\s*)[-*] /gm, "$1• "))}</span>
+          ) : (
+            placesOf(part.cite, byId).map((s) => <Citation key={`${i}-${s.id}`} source={s} say={say} onGo={onGo} />)
+          ),
+        )}
+        {message.streaming ? <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-full bg-brand align-middle" /> : null}
+      </div>
 
-      {(outside || later) && !message.streaming ? (
-        <div className="mt-3 space-y-2 border-t border-line/70 pt-2.5">
-          {onAsk && suggestions.length ? (
-            <div>
-              <p className="text-[11px] font-medium text-muted">{tt("Or ask about this chapter", "หรือลองถามเรื่องในบทนี้")}</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {suggestions.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => onAsk(q)}
-                    className="rounded-full bg-surface px-2.5 py-1 text-left text-xs text-ink transition hover:bg-brand-tint hover:text-brand"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
+      {cited.length ? (
+        <ul className="mt-3 space-y-1.5">
+          {cited.map((s, i) => (
+            <li key={s.id} className="animate-chat-in" style={{ animationDelay: `${i * 70}ms` }}>
+              <SourceCard source={s} say={say} onGo={onGo} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {last && cited.length && onAsk ? (
+        <div className="animate-chat-in mt-3 flex flex-wrap gap-1.5" style={{ animationDelay: "200ms" }}>
+          {[
+            say("Explain it more simply", "อธิบายให้ง่ายกว่านี้"),
+            say("Give me an example", "ขอตัวอย่างหน่อย"),
+          ].map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => onAsk(q)}
+              className="min-h-8 rounded-full border border-line px-3 text-[13px] text-ink transition-colors hover:border-brand hover:text-brand max-lg:min-h-11"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {(outside || later) && !message.streaming && onAsk && suggestions.length ? (
+        <div className="mt-3 border-t border-line pt-2.5">
+          <p className="text-xs font-medium text-muted">{say("Or ask about this chapter", "หรือลองถามเรื่องในบทนี้")}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {suggestions.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => onAsk(q)}
+                className="rounded-xl bg-surface px-3 py-1.5 text-left text-sm text-ink transition-colors hover:bg-brand-tint hover:text-brand"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** "1:12" for a video, "p. 3" for a document, or nothing. */
+const spotOf = (s: AnswerSource, say: (en: string, th: string) => string) =>
+  s.sec !== null ? clock(s.sec) : s.page !== null ? say(`p. ${s.page}`, `หน้า ${s.page}`) : "";
+
+const placeOf = (s: AnswerSource): LessonPlace => ({
+  chapterId: s.chapterId || null,
+  documentId: s.documentId,
+  sec: s.sec,
+  page: s.page,
+  quote: s.quote,
+});
+
+/** A place in an earlier course is on that course's own page. */
+const hrefOf = (s: AnswerSource) => {
+  const q = new URLSearchParams({ chapter: s.chapterId });
+  if (s.sec !== null) q.set("t", String(s.sec));
+  if (s.page !== null) q.set("page", String(s.page));
+  return `/lms/${s.courseSlug}?${q}`;
+};
+
+/** A link to a place, here or in an earlier course. */
+function ToSource({
+  source: s,
+  onGo,
+  className,
+  title,
+  children,
+}: {
+  source: AnswerSource;
+  onGo: (place: LessonPlace) => void;
+  className: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return s.courseSlug ? (
+    <Link href={hrefOf(s)} title={title} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <button type="button" title={title} onClick={() => onGo(placeOf(s))} className={className}>
+      {children}
+    </button>
+  );
+}
+
+/** One source inside the sentence: which chapter or document, and where in it. */
+function Citation({
+  source: s,
+  say,
+  onGo,
+}: {
+  source: AnswerSource;
+  say: (en: string, th: string) => string;
+  onGo: (place: LessonPlace) => void;
+}) {
+  const at = spotOf(s, say);
+  const Icon = s.documentId || s.sec === null ? FileText : PlayCircle;
+  return (
+    <ToSource
+      source={s}
+      onGo={onGo}
+      title={`${s.title}\n“${s.quote}”`}
+      className="mx-0.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-brand-tint px-2 align-baseline text-xs font-bold leading-5 text-brand transition-colors hover:bg-brand hover:text-white"
+    >
+      <Icon size={12} className="shrink-0" />
+      {at || say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)}
+    </ToSource>
+  );
+}
+
+/** The same source under the answer, with the line it rests on, ready to open. */
+function SourceCard({
+  source: s,
+  say,
+  onGo,
+}: {
+  source: AnswerSource;
+  say: (en: string, th: string) => string;
+  onGo: (place: LessonPlace) => void;
+}) {
+  const at = spotOf(s, say);
+  const video = !s.documentId && s.sec !== null;
+  const Icon = video ? Play : FileText;
+  return (
+    <ToSource
+      source={s}
+      onGo={onGo}
+      className="group flex w-full items-center gap-3 rounded-xl border border-line p-2 text-left transition-colors hover:border-brand hover:bg-brand-tint"
+    >
+      <span
+        className={cn(
+          "flex h-12 w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-bold tabular-nums",
+          video ? "bg-ink text-white" : "bg-[#fff3c4] text-[#7a5a00]",
+        )}
+      >
+        <Icon size={15} className={cn("transition-transform duration-200 group-hover:scale-115", video && "fill-current")} />
+        {at}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-bold text-ink">
+          {s.courseTitle
+            ? s.courseTitle
+            : s.documentId
+              ? s.title
+              : `${say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)} ${s.title}`}
+        </span>
+        <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">“{s.quote}”</span>
+      </span>
+    </ToSource>
   );
 }

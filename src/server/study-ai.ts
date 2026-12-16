@@ -1,16 +1,13 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { rankTexts, type LearnerReach } from "@/server/study-passages";
 import { typhoon, TYPHOON_CHAT_MODEL } from "@/server/typhoon";
 
 /**
- * The study assistant's reading: summaries written once per video, and the
- * retrieval behind questions (RAG).
- *
- * Typhoon offers no embedding model, so retrieval is lexical: Thai is split
- * into words with the ICU segmenter built into Node (`Intl.Segmenter`), and
- * passages are ranked with BM25. Typhoon first rewrites the question into
- * search terms in Thai and English, which covers most of what embeddings
- * would add — an English question still finds a Thai lecture.
+ * The study assistant's calls to Typhoon: subtitles corrected and summaries
+ * written once per video, and the small decisions taken before a question is
+ * answered. What it reads, and how it finds the right part, is in
+ * `study-passages.ts`.
  */
 
 const mmss = (ms: number) => {
@@ -32,7 +29,7 @@ async function contextOf(mediaUrl: string) {
 }
 
 /** Pull the first JSON object out of a model reply. */
-function firstJson(text: string): unknown {
+export function firstJson(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("No JSON in the reply.");
@@ -280,249 +277,6 @@ export async function summarizeTranscript(transcriptId: string) {
   }
 }
 
-/* ------------------------------------------------------------ retrieval */
-
-const thai = new Intl.Segmenter("th", { granularity: "word" });
-const STOP = new Set(
-  (
-    "the a an is are of to and or in on for with what how why do does this that it be was " +
-    "ที่ และ ของ ใน ให้ ได้ ว่า เป็น มี การ ความ จะ ไม่ ก็ แล้ว กับ คือ นี้ นั้น อะไร อย่างไร ยังไง ไหม บ้าง ครับ ค่ะ คะ นะ หรือ ซึ่ง โดย จาก"
-  ).split(" "),
-);
-
-export function tokenize(text: string): string[] {
-  const out: string[] = [];
-  for (const s of thai.segment(text.toLowerCase())) {
-    if (!s.isWordLike) continue;
-    const w = s.segment.trim();
-    if (w.length < 2 && !/[0-9]/.test(w)) continue;
-    if (STOP.has(w)) continue;
-    out.push(w);
-  }
-  return out;
-}
-
-export type Passage = {
-  /** what the model cites, e.g. "S3" */
-  id: string;
-  chapterId: string;
-  chapterNo: number;
-  chapterTitle: string;
-  /** seconds into the chapter's video, when the passage is speech */
-  sec: number | null;
-  /** the page, when the passage is from a PDF */
-  page?: number | null;
-  /** a document from the library (not a chapter), when it is from one */
-  documentId?: string | null;
-  /** another course, studied before this one, when the passage is from there */
-  courseSlug?: string;
-  courseTitle?: string;
-  text: string;
-};
-
-/** Every passage of a course: the chapters' own text and their videos' speech. */
-export async function coursePassages(courseId: string, lang: "th" | "en") {
-  const chapters = await db.chapter.findMany({
-    where: { courseId },
-    orderBy: { sortOrder: "asc" },
-    select: {
-      id: true,
-      titleEn: true,
-      titleTh: true,
-      summaryEn: true,
-      summaryTh: true,
-      bulletsEn: true,
-      bulletsTh: true,
-      bodyEn: true,
-      bodyTh: true,
-      mediaUrl: true,
-      kind: true,
-    },
-  });
-  const urls = chapters.map((c) => c.mediaUrl).filter((u): u is string => !!u);
-  // the course's own documents, and the company-wide ones (a handbook belongs
-  // to no single course but answers questions in all of them)
-  const documents = await db.learningDocument.findMany({
-    where: { OR: [{ courseId }, { courseId: null }], status: "PUBLISHED" },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, titleEn: true, titleTh: true, fileUrl: true },
-  });
-  const pdfText = await db.documentText.findMany({
-    where: { fileUrl: { in: [...urls, ...documents.map((d) => d.fileUrl)] }, status: "READY" },
-    select: { fileUrl: true, pages: { orderBy: { page: "asc" }, select: { page: true, text: true } } },
-  });
-  const pagesOf = new Map(pdfText.map((d) => [d.fileUrl, d.pages]));
-  const transcripts = urls.length
-    ? await db.mediaTranscript.findMany({
-        where: { mediaUrl: { in: urls }, status: "READY" },
-        select: { mediaUrl: true, cues: { orderBy: { startMs: "asc" }, select: { startMs: true, text: true } } },
-      })
-    : [];
-  const byUrl = new Map(transcripts.map((t) => [t.mediaUrl, t.cues]));
-
-  const passages: Omit<Passage, "id">[] = [];
-  chapters.forEach((c, i) => {
-    const title = lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn;
-    const base = { chapterId: c.id, chapterNo: i + 1, chapterTitle: title };
-    const own = [
-      c.summaryTh ?? "",
-      c.summaryEn ?? "",
-      ...c.bulletsTh,
-      ...c.bulletsEn,
-    ].filter(Boolean).join("\n");
-    if (own) passages.push({ ...base, sec: null, text: `${c.titleTh ?? ""} ${c.titleEn}\n${own}` });
-    for (const para of [c.bodyTh, c.bodyEn].filter(Boolean).join("\n\n").split(/\n{2,}/)) {
-      if (para.trim()) passages.push({ ...base, sec: null, text: para.trim() });
-    }
-    // speech, grouped into about a minute per passage
-    const cues = c.mediaUrl ? byUrl.get(c.mediaUrl) : undefined;
-    let group: { startMs: number; text: string }[] = [];
-    const flush = () => {
-      if (!group.length) return;
-      passages.push({ ...base, sec: Math.floor(group[0]!.startMs / 1000), text: group.map((g) => g.text).join(" ") });
-      group = [];
-    };
-    for (const cue of cues ?? []) {
-      if (group.length && cue.startMs - group[0]!.startMs > 60_000) flush();
-      group.push(cue);
-    }
-    flush();
-    // a chapter PDF, a page per passage
-    for (const p of c.kind === "PDF" && c.mediaUrl ? (pagesOf.get(c.mediaUrl) ?? []) : []) {
-      if (p.text.trim()) passages.push({ ...base, sec: null, page: p.page, text: p.text.slice(0, 4000) });
-    }
-  });
-  // the course's documents from the library
-  for (const d of documents) {
-    const title = lang === "th" ? (d.titleTh ?? d.titleEn) : d.titleEn;
-    for (const p of pagesOf.get(d.fileUrl) ?? []) {
-      if (!p.text.trim()) continue;
-      passages.push({
-        chapterId: "",
-        chapterNo: 0,
-        chapterTitle: title,
-        sec: null,
-        page: p.page,
-        documentId: d.id,
-        text: `${title}\n${p.text.slice(0, 4000)}`,
-      });
-    }
-  }
-  return passages;
-}
-
-/** BM25 over the passages; the best `k`, in course order. */
-export function rank(passages: Omit<Passage, "id">[], query: string, k = 6) {
-  const docs = passages.map((p) => tokenize(p.text));
-  const avg = docs.reduce((a, d) => a + d.length, 0) / Math.max(1, docs.length);
-  const df = new Map<string, number>();
-  for (const d of docs) for (const w of new Set(d)) df.set(w, (df.get(w) ?? 0) + 1);
-  const q = [...new Set(tokenize(query))];
-  const N = docs.length;
-  const scored = docs.map((d, i) => {
-    const tf = new Map<string, number>();
-    for (const w of d) tf.set(w, (tf.get(w) ?? 0) + 1);
-    let score = 0;
-    for (const w of q) {
-      const f = tf.get(w);
-      if (!f) continue;
-      const idf = Math.log(1 + (N - (df.get(w) ?? 0) + 0.5) / ((df.get(w) ?? 0) + 0.5));
-      score += (idf * f * 2.2) / (f + 1.2 * (0.25 + 0.75 * (d.length / Math.max(1, avg))));
-    }
-    return { i, score };
-  });
-  return scored
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k)
-    .sort((a, b) => a.i - b.i)
-    .map((s, n) => ({ ...passages[s.i]!, id: `S${n + 1}` }));
-}
-
-/* ------------------------------------------------ what a learner has reached */
-
-export type LearnerReach = {
-  /** chapters of this course they finished, the one that is open and those before it */
-  chapters: Set<string>;
-  /** courses they have studied before, with the chapters they finished there */
-  earlier: { courseId: string; slug: string; titleEn: string; titleTh: string | null; chapters: Set<string> }[];
-};
-
-/**
- * The assistant may speak of what someone has already studied and of the chapter
- * in front of them, never of what is still to come. The chapter that is open
- * comes from the browser, so it counts only if it belongs to this course.
- */
-export async function learnerReach(employeeId: string, courseId: string, openChapterId?: string): Promise<LearnerReach> {
-  const [chapters, enrolments] = await Promise.all([
-    db.chapter.findMany({ where: { courseId }, orderBy: { sortOrder: "asc" }, select: { id: true } }),
-    db.enrollment.findMany({
-      where: { employeeId, chapters: { some: {} } },
-      select: {
-        courseId: true,
-        course: { select: { slug: true, titleEn: true, titleTh: true, status: true } },
-        chapters: { select: { chapterId: true } },
-      },
-    }),
-  ]);
-  const open = Math.max(0, chapters.findIndex((c) => c.id === openChapterId));
-  const reached = new Set(chapters.slice(0, open + 1).map((c) => c.id));
-  for (const e of enrolments) {
-    if (e.courseId === courseId) for (const c of e.chapters) reached.add(c.chapterId);
-  }
-  return {
-    chapters: reached,
-    earlier: enrolments
-      .filter((e) => e.courseId !== courseId && e.course.status === "PUBLISHED")
-      .map((e) => ({
-        courseId: e.courseId,
-        slug: e.course.slug,
-        titleEn: e.course.titleEn,
-        titleTh: e.course.titleTh,
-        chapters: new Set(e.chapters.map((c) => c.chapterId)),
-      })),
-  };
-}
-
-/**
- * Passages from courses this person studied before that may help with the
- * question. The courses are chosen on their titles and chapter summaries, which
- * is cheap, and only the best two are read in full.
- */
-export async function earlierPassages(
-  earlier: LearnerReach["earlier"],
-  query: string,
-  lang: "th" | "en",
-): Promise<Omit<Passage, "id">[]> {
-  if (!earlier.length) return [];
-  const chapters = await db.chapter.findMany({
-    where: { id: { in: earlier.flatMap((c) => [...c.chapters]) } },
-    select: { courseId: true, titleEn: true, titleTh: true, summaryEn: true, summaryTh: true, bulletsEn: true, bulletsTh: true },
-  });
-  const overview = earlier.map((c) => ({
-    chapterId: c.courseId,
-    chapterNo: 0,
-    chapterTitle: "",
-    sec: null,
-    text: [
-      c.titleEn,
-      c.titleTh ?? "",
-      ...chapters
-        .filter((ch) => ch.courseId === c.courseId)
-        .flatMap((ch) => [ch.titleEn, ch.titleTh ?? "", ch.summaryEn ?? "", ch.summaryTh ?? "", ...ch.bulletsEn, ...ch.bulletsTh]),
-    ].join("\n"),
-  }));
-  const best = rank(overview, query, 2).map((p) => earlier.find((c) => c.courseId === p.chapterId)!);
-  const read = await Promise.all(
-    best.map(async (c) =>
-      (await coursePassages(c.courseId, lang))
-        .filter((p) => c.chapters.has(p.chapterId))
-        .map((p) => ({ ...p, courseSlug: c.slug, courseTitle: lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn })),
-    ),
-  );
-  return read.flat();
-}
-
 /**
  * Is the question about something this person has not reached yet, in any
  * course? It is put next to the chapters closest to it, the ones they studied
@@ -552,13 +306,9 @@ export async function isStillToCome(
       course: { select: { titleEn: true, titleTh: true } },
     },
   });
-  const closest = rank(
-    chapters.map((c) => ({
-      chapterId: c.id,
-      chapterNo: 0,
-      chapterTitle: "",
-      sec: null,
-      text: [
+  const closest = rankTexts(
+    chapters.map((c) =>
+      [
         c.course.titleEn,
         c.course.titleTh ?? "",
         c.titleEn,
@@ -568,10 +318,11 @@ export async function isStillToCome(
         ...c.bulletsEn,
         ...c.bulletsTh,
       ].join("\n"),
-    })),
+    ),
     question,
-    10,
-  ).map((p) => p.chapterId);
+  )
+    .slice(0, 10)
+    .map((r) => chapters[r.i]!.id);
   // this course's own chapters always stand in the list, what was studied first
   const list = chapters
     .filter((c) => c.courseId === courseId || closest.includes(c.id))
@@ -623,80 +374,73 @@ export async function isStillToCome(
   }
 }
 
-/** Where in a course something is taught. */
-export type ReviewSpot = {
-  chapterId: string;
-  chapterNo: number;
-  /** seconds into the chapter's video, when it is said there */
-  sec: number | null;
-  /** the page, when the chapter is a PDF */
-  page: number | null;
+export type QuestionPlan = {
+  /** the question on its own, with what "it" or "that" stands for filled in */
+  question: string;
+  /** what to search for, in Thai and English */
+  terms: string;
+  companySpecific: boolean;
+  /** a greeting or thanks: nothing to look up */
+  smallTalk: boolean;
+  /** about what is on screen now, about the whole open chapter or document, or about a subject */
+  scope: "moment" | "whole" | "topic";
 };
 
 /**
- * Finds the part of the course each text is about, for the questions someone
- * got wrong. The texts may hold the answer, so they stay on the server; only
- * the place goes back.
- */
-export async function findReviewSpots(courseId: string, texts: string[]): Promise<(ReviewSpot | null)[]> {
-  if (!texts.length) return [];
-  const passages = (await coursePassages(courseId, "th")).filter((p) => p.chapterId);
-  return texts.map((text) => {
-    const best = rank(passages, text, 1)[0];
-    if (!best) return null;
-    // the chapter's summary often matches best: look for the minute or page in it
-    const exact =
-      best.sec !== null || best.page
-        ? best
-        : rank(passages.filter((p) => p.chapterId === best.chapterId && (p.sec !== null || p.page)), text, 1)[0];
-    return { chapterId: best.chapterId, chapterNo: best.chapterNo, sec: exact?.sec ?? null, page: exact?.page ?? null };
-  });
-}
-
-/** Turn a question into search terms in Thai and English. Falls back to the question. */
-export async function searchTerms(question: string, courseTitle: string) {
-  return (await analyseQuestion(question, courseTitle)).terms;
-}
-
-/**
- * Read a question before answering it: search terms in Thai and English, and
- * whether it is about this company's own facts (leave, pay, policies, people,
- * internal tools) — which only the company's material can answer, so the
- * assistant must not fill the gap with typical figures.
+ * Read a question before answering it: what it asks once the conversation is
+ * taken into account, search terms in Thai and English, and whether it is
+ * about this company's own facts (leave, pay, policies, people, internal
+ * tools), which only the company's material can answer, so the assistant must
+ * not fill the gap with typical figures.
  */
 export async function analyseQuestion(
   question: string,
   courseTitle: string,
-): Promise<{ terms: string; companySpecific: boolean }> {
+  history: { role: "user" | "assistant"; content: string }[] = [],
+): Promise<QuestionPlan> {
+  const past = history
+    .slice(-4)
+    .map((h) => `${h.role === "user" ? "Learner" : "Assistant"}: ${h.content.replace(/\[S[^\]]*\]/g, "").slice(0, 900)}`)
+    .join("\n");
   try {
     const res = await typhoon().chat.completions.create(
       {
         model: TYPHOON_CHAT_MODEL,
         temperature: 0,
-        max_tokens: 200,
+        max_tokens: 400,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content:
               "You prepare a learner's question for search over a company training course. " +
-              'Reply with JSON only: {"keywords": string, "company_specific": boolean}. ' +
+              'Reply with JSON only: {"question": string, "keywords": string, "company_specific": boolean, "small_talk": boolean, "scope": "moment" | "whole" | "topic"}. ' +
+              'question: the new question rewritten so it can be understood on its own, filling in what words like "it" or "more" refer to in the conversation. ' +
+              '"The second one" or "ข้อที่สอง" means that item of the list in the last assistant message: write out what that item says. ' +
+              "Keep it in the language it was asked in, and leave it unchanged when it already stands alone. " +
               "keywords: Thai and English search keywords and close synonyms, separated by spaces. " +
-              "company_specific: true only when the answer depends on this particular company's own facts — its policies, benefits, leave, pay, " +
-              "rules, people, org structure, internal systems or procedures — rather than general knowledge or skills.",
+              "company_specific: true only when the answer depends on this particular company's own facts (its policies, benefits, leave, pay, " +
+              "rules, people, org structure, internal systems or procedures) rather than general knowledge or skills. " +
+              "small_talk: true only for a greeting, thanks or a remark with nothing to look up. " +
+              'scope: "moment" when they ask about what is on screen right now ("this page", "what was just said", "ตรงนี้", "หน้านี้"); ' +
+              '"whole" when they ask for a summary or overview of the chapter, video or document that is open; otherwise "topic".',
           },
-          { role: "user", content: `Course: ${courseTitle}\nQuestion: ${question}` },
+          { role: "user", content: `Course: ${courseTitle}\n${past ? `Conversation so far:\n${past}\n` : ""}New question: ${question}` },
         ],
       },
       { timeout: 15_000, maxRetries: 0 },
     );
-    const j = firstJson(res.choices[0]?.message?.content ?? "") as { keywords?: unknown; company_specific?: unknown };
+    const j = firstJson(res.choices[0]?.message?.content ?? "") as Record<string, unknown>;
+    const alone = typeof j.question === "string" && j.question.trim() ? j.question.trim().slice(0, 800) : question;
     return {
-      terms: `${question} ${typeof j.keywords === "string" ? j.keywords : ""}`,
+      question: alone,
+      terms: `${question} ${alone} ${typeof j.keywords === "string" ? j.keywords : ""}`,
       companySpecific: j.company_specific === true,
+      smallTalk: j.small_talk === true,
+      scope: j.scope === "moment" || j.scope === "whole" ? j.scope : "topic",
     };
   } catch {
-    return { terms: question, companySpecific: false };
+    return { question, terms: question, companySpecific: false, smallTalk: false, scope: "topic" };
   }
 }
 

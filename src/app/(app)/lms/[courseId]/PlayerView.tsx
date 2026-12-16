@@ -1,41 +1,42 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState, useTransition } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
   Check,
   CheckCircle2,
-  Clapperboard,
   ClipboardCheck,
   ClipboardList,
-  FileText,
+  ListVideo,
   Loader2,
   Lock,
   Sparkles,
 } from "lucide-react";
-import { Button, Card, IconSwap, PageHeading, Pill, Progress } from "@/components/ui";
+import { Button, Card, IconSwap, PageHeading, Progress, Tabs } from "@/components/ui";
+import { BackLink } from "@/components/ui/BackLink";
 import { CertificateViewer } from "@/components/learning/Certificate";
 import { CertificateScene } from "@/components/learning/CertificateScene";
 import type { CertificateData } from "@/components/learning/certificate-art";
-import { AiStudyPanel } from "@/components/learning/AiStudyPanel";
-import {
-  ChapterContent,
-  KIND_ICON,
-  KindBadge,
-} from "@/components/learning/ChapterContent";
+import { AiStudyPanel, type AiPanelHandle } from "@/components/learning/AiStudyPanel";
+import { ChapterContent, TranscriptList } from "@/components/learning/ChapterContent";
+import { DocumentPanel } from "@/components/learning/DocumentPanel";
+import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
+import { findQuote } from "@/components/learning/quote-match";
+import { ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
+import { Syllabus, type LessonItem } from "@/components/learning/Syllabus";
 import {
   CourseTestModal,
   TestResultPanel,
 } from "@/components/learning/CourseTest";
-import { formatDuration, type DocumentCard, type ShortCard } from "@/components/learning/media-types";
+import type { DocumentCard, ShortCard } from "@/components/learning/media-types";
 import type { TestVariant } from "@/components/learning/testEngine";
 import {
   coverClass,
   PASS_MARK,
-  categoryDictKey,
   pick,
 } from "@/components/learning/model";
 import { badgeNotice } from "@/components/profile/badge-notice";
@@ -50,7 +51,6 @@ import {
   type TestOutcome,
   type LmsError,
 } from "../actions";
-import { SEEK_EVENT, seekTo, type SeekRequest } from "@/components/learning/lesson-seek";
 
 type PlayerProps = {
   view: PlayerData;
@@ -77,8 +77,17 @@ function PlayerFallback() {
   );
 }
 
+/** A number out of the address, or null. */
+const numberOf = (v: string | null | undefined) => (v && /^\d{1,6}$/.test(v) ? Number(v) : null);
+
 /**
- * The Figma course player, reading and writing Postgres.
+ * The course page: the lesson, and beside it the contents of the course and
+ * the study assistant.
+ *
+ * One thing is open at a time, a chapter, a document or the post-test, and the
+ * address says which (`?chapter=`, `?doc=`, `?test=1`). Choosing from the
+ * contents replaces the address. Following a citation to something else adds to
+ * it, so going back returns to where the learner was.
  *
  * Chapter completion, the two tests and the certificate are all server actions;
  * this component holds nothing but which chapter is open and which modal is up.
@@ -96,18 +105,6 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
   const courseTitle = pick(lang, view.titleEn, view.titleTh);
   const chapters = view.chapters;
 
-  const [activeId, setActiveId] = useState<string | null>(null);
-
-  // a citation or transcript line for another chapter: open that chapter;
-  // its video picks up the time as soon as it loads
-  useEffect(() => {
-    const onSeek = (e: Event) => {
-      const { chapterId } = (e as CustomEvent<SeekRequest>).detail;
-      if (view.chapters.some((c) => c.id === chapterId)) setActiveId(chapterId);
-    };
-    window.addEventListener(SEEK_EVENT, onSeek);
-    return () => window.removeEventListener(SEEK_EVENT, onSeek);
-  }, [view.chapters]);
   const [testOpen, setTestOpen] = useState<TestVariant | null>(null);
   /** chapters this visit finished, so the tick does not wait for the refresh */
   const [justDone, setJustDone] = useState<string[]>([]);
@@ -125,11 +122,76 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
     : 0;
   const allDone = chapters.length > 0 && doneCount === chapters.length;
 
-  const wanted = search?.get("chapter");
-  const chapter =
-    chapters.find((c) => c.id === activeId) ??
-    (wanted ? chapters.find((c) => c.id === wanted) : undefined) ??
-    chapters[0];
+  /* -------------------------------------------------------- what is open */
+
+  // the first chapter still to do, decided once: finishing it must not move the page on by itself
+  const [firstOpen] = useState(() => (chapters.find((c) => !c.done) ?? chapters[0])?.id ?? "");
+  const wantedDoc = documents.find((d) => d.id === search?.get("doc"));
+  const item: LessonItem = wantedDoc
+    ? { kind: "document", id: wantedDoc.id }
+    : search?.get("test")
+      ? { kind: "test" }
+      : { kind: "chapter", id: search?.get("chapter") ?? firstOpen };
+  // the chapter stays the one last studied while a document or the test is open
+  const lastChapter = useRef(firstOpen);
+  const openChapter = item.kind === "chapter" ? chapters.find((c) => c.id === item.id) : undefined;
+  if (openChapter) lastChapter.current = openChapter.id;
+  const chapter = openChapter ?? chapters.find((c) => c.id === lastChapter.current) ?? chapters[0];
+
+  // a place asked for in the address, then those asked for on the page
+  const [place, setPlace] = useState<PlaceRequest | null>(() => {
+    const sec = numberOf(search?.get("t"));
+    const page = numberOf(search?.get("page"));
+    if (sec === null && page === null) return null;
+    return { chapterId: search?.get("chapter"), documentId: search?.get("doc"), sec, page, n: 1 };
+  });
+  const here = useRef<Whereabouts>({});
+  const stage = useRef<HTMLDivElement>(null);
+  const ai = useRef<AiPanelHandle>(null);
+  const [side, setSide] = useState<"contents" | "ai">("contents");
+
+  const openItem = useCallback((next: LessonItem, how: "replace" | "push" = "replace") => {
+    const q = new URLSearchParams(
+      next.kind === "test" ? { test: "1" } : next.kind === "document" ? { doc: next.id } : { chapter: next.id },
+    );
+    here.current = {};
+    window.history[how === "push" ? "pushState" : "replaceState"](null, "", `?${q}`);
+  }, []);
+
+  /** Bring the lesson into view when it has been scrolled away. */
+  const showStage = useCallback(() => {
+    const top = stage.current?.getBoundingClientRect().top ?? 0;
+    if (top < 60 || top > window.innerHeight * 0.5) {
+      window.scrollTo({ top: Math.max(0, window.scrollY + top - 72), behavior: "smooth" });
+    }
+  }, []);
+
+  const pickItem = (next: LessonItem) => {
+    setPlace(null);
+    openItem(next);
+    showStage();
+  };
+
+  const itemId = item.kind === "test" ? "" : item.id;
+  const goTo = useCallback(
+    (to: LessonPlace) => {
+      setPlace((prev) => ({ ...to, n: (prev?.n ?? 0) + 1 }));
+      const id = to.documentId ?? to.chapterId;
+      if (id && id !== itemId) openItem({ kind: to.documentId ? "document" : "chapter", id }, "push");
+      // the chapter's own summary, further down, is where words without a moment or page stand
+      const inSummary =
+        !to.documentId && to.sec == null && to.page == null && chapters.find((c) => c.id === to.chapterId)?.kind === "VIDEO";
+      if (inSummary) window.setTimeout(() => document.getElementById("lesson-summary")?.scrollIntoView({ block: "center", behavior: "smooth" }), 120);
+      else showStage();
+    },
+    [itemId, openItem, showStage, chapters],
+  );
+
+  const askAbout = (text: string) => {
+    setSide("ai");
+    ai.current?.ask(tt(`Explain this part: "${text}"`, `อธิบายตรงนี้ให้หน่อย "${text}"`));
+  };
+
   const chapterIndex = chapter
     ? chapters.findIndex((c) => c.id === chapter.id)
     : -1;
@@ -225,8 +287,10 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
   /** one that was earned just now, shown with the scene */
   const [award, setAward] = useState<CertificateData | null>(null);
   const [viewing, setViewing] = useState(false);
-  /** chapters the assistant marked after a failed post-test */
-  const [toReview, setToReview] = useState<string[]>([]);
+  const passed = (view.postScore ?? 0) >= PASS_MARK;
+  /** what the assistant marked after a failed post-test */
+  const [notes, keepNotes] = useReviewNotes(view.courseId, passed);
+  const toReview = useMemo(() => new Set(notes.map((n) => n.spot.documentId ?? n.spot.chapterId)), [notes]);
   const certificateOf = (c: { code: string; score: number | null; issuedAt: string }): CertificateData => ({
     recipient: viewer.employeeName ?? viewer.name,
     subject: courseTitle,
@@ -240,7 +304,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
   /* ------------------------------------------------------------ the tests */
 
   /** The server has graded and recorded the paper; say what it means. */
-  const testRecorded = (variant: TestVariant, data: TestOutcome) => {
+  const testRecorded = (variant: TestVariant, data: TestOutcome, review: ReviewNote[]) => {
     setError(null);
     const score = data.score;
     if (variant === "pre") {
@@ -251,7 +315,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         ),
       );
     } else if (!data.passed) {
-      setToReview([...new Set(data.review.flatMap((r) => (r.spot ? [r.spot.chapterId] : [])))]);
+      keepNotes(review);
       setMessage(
         tt(
           `Post-test ${score}% — pass mark is ${PASS_MARK}%. Review and retake.`,
@@ -259,7 +323,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         ),
       );
     } else if (data.certificateIssued) {
-      setToReview([]);
+      keepNotes([]);
       // the score lands in the test window first, then the certificate takes over
       window.setTimeout(
         () => setAward(certificateOf({ code: data.certificateCode ?? "", score, issuedAt: new Date().toISOString() })),
@@ -284,14 +348,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
 
   /* -------------------------------------------------------------- render */
 
-  const backLink = (
-    <Link
-      href="/lms"
-      className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
-    >
-      <ArrowLeft size={15} /> {tt("All courses", "หลักสูตรทั้งหมด")}
-    </Link>
-  );
+  const backLink = <BackLink href="/lms" className="mb-3" />;
 
   // progress and problems go to the app-wide toast, like everywhere else
   const { notify } = useUi();
@@ -459,7 +516,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
           title={courseTitle}
           slug={view.slug}
           variant="pre"
-          onRecorded={(data) => testRecorded("pre", data)}
+          onRecorded={(data, review) => testRecorded("pre", data, review)}
           onError={setError}
         />
       </div>
@@ -478,326 +535,283 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
       ? chapter.bulletsTh
       : chapter.bulletsEn;
 
+  const openDoc = item.kind === "document" ? wantedDoc! : null;
+  const quote = item.kind === "chapter" && place?.chapterId === chapter.id ? (place.quote ?? null) : null;
+  /** the line of the summary that was cited, when the video has no moment for it */
+  const marked = (text: string) => {
+    const at = quote && place?.sec == null ? findQuote(text, quote) : null;
+    return at ? (
+      <>
+        {text.slice(0, at[0])}
+        <mark key={place?.n} className="marker-text">
+          {text.slice(at[0], at[1])}
+        </mark>
+        {text.slice(at[1])}
+      </>
+    ) : (
+      text
+    );
+  };
+  const title =
+    item.kind === "test"
+      ? tt("Post-test and certificate", "แบบทดสอบหลังเรียนและใบรับรอง")
+      : openDoc
+        ? pick(lang, openDoc.titleEn, openDoc.titleTh)
+        : pick(lang, chapter.titleEn, chapter.titleTh);
+  const placeHere =
+    place && (openDoc ? place.documentId === openDoc.id : !place.documentId && place.chapterId === chapter.id) ? place : null;
+  // a written document is its own summary
+  const summed = item.kind === "chapter" && (chapter.kind === "VIDEO" || Boolean(chapter.mediaUrl)) && (bullets.length > 0 || chapter.summaryEn);
+
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      {backLink}
+    <div className="mx-auto max-w-[1560px] px-4 pb-6 pt-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center gap-3">
+        <BackLink href="/lms" className="shrink-0" />
+        <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+        <p className="min-w-0 truncate text-sm font-medium text-ink">{courseTitle}</p>
+      </div>
 
-      <PageHeading
-        title={courseTitle}
-        right={
-          <div className="min-w-[200px]">
-            <div className="mb-1 flex items-center justify-between text-xs text-muted">
-              <span>{tt("Course progress", "ความคืบหน้าของหลักสูตร")}</span>
-              <span className="font-bold text-ink">{progress}%</span>
-            </div>
-            <Progress
-              value={progress}
-              tone={progress >= 100 ? "success" : "brand"}
-            />
-          </div>
-        }
-      />
-
-      {banner}
-
-      {/* the lesson on the left, the syllabus in its own column on the right —
-          it used to float over the player and covered the video controls */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
-        <div className="min-w-0">
-          <ChapterContent
-            key={chapter.id}
-            course={view}
-            chapter={chapter}
-            index={chapterIndex}
-            complete={chapterDone}
-            onComplete={() => completeChapter(chapter.id)}
-          />
-
-          {/* ---------------------------------------------------------- summary */}
-          <div className="mt-6">
-            <div className="flex gap-3">
-              <span
-                className="mt-1.5 size-0 shrink-0 border-x-[9px] border-t-[13px] border-x-transparent border-t-accent"
-                aria-hidden
+      {/* Wide: the lesson on the left, the contents and the assistant beside it.
+          On a phone the same parts follow one another, the assistant right
+          under the lesson it talks about. */}
+      <div className="mt-3 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+        <div className="max-lg:contents">
+          <div
+            ref={stage}
+            className={cn(
+              "min-w-0 max-lg:order-1",
+              // the video stays in sight on a phone while the chat or the transcript is read
+              item.kind === "chapter" && chapter.kind === "VIDEO" && "max-lg:sticky max-lg:top-[60px] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white sm:max-lg:mx-0",
+            )}
+          >
+            {item.kind === "test" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="text-balance text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">{title}</h1>
+                  <Button variant="outline" onClick={() => pickItem({ kind: "chapter", id: chapter.id })}>
+                    <ArrowLeft size={16} /> {tt(`Chapter ${chapterIndex + 1}`, `กลับไปบทที่ ${chapterIndex + 1}`)}
+                  </Button>
+                </div>
+                <ReviewList notes={notes} onGo={goTo} />
+                <TestResultPanel pre={view.preScore} post={view.postScore} />
+                <Card className="p-5 sm:p-6">
+                  <p className="max-w-[62ch] text-[15px] leading-relaxed text-ink">
+                    {allDone
+                      ? tt(
+                          `Score ${PASS_MARK}% or more and the system issues your certificate automatically${postTestPoints ? ` and awards ${postTestPoints} points` : ""}.`,
+                          `ได้ ${PASS_MARK}% ขึ้นไป ระบบจะออกใบรับรองให้อัตโนมัติ${postTestPoints ? `พร้อมมอบ ${postTestPoints} คะแนน` : ""}`,
+                        )
+                      : tt(
+                          `Finish the remaining ${chapters.length - doneCount} chapters and the test opens here.`,
+                          `เรียนอีก ${chapters.length - doneCount} บทให้ครบ แบบทดสอบจะเปิดที่นี่`,
+                        )}
+                  </p>
+                  {view.certificate ? (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-success">
+                      <Award size={16} />
+                      {tt(`Certificate ${view.certificate.code} issued`, `ออกใบรับรองเลขที่ ${view.certificate.code} แล้ว`)}
+                    </p>
+                  ) : null}
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    {allDone ? (
+                      <Button variant={passed ? "outline" : "primary"} disabled={pending} onClick={() => setTestOpen("post")}>
+                        <ClipboardCheck size={16} />
+                        {view.postScore !== null
+                          ? tt("Retake the post-test", "ทำแบบทดสอบหลังเรียนอีกครั้ง")
+                          : tt("Take the post-test", "ทำแบบทดสอบหลังเรียน")}
+                      </Button>
+                    ) : (
+                      <Button onClick={() => pickItem({ kind: "chapter", id: (chapters.find((c) => !isDone(c.id)) ?? chapter).id })}>
+                        {tt("Continue learning", "เรียนต่อ")} <ArrowRight size={16} />
+                      </Button>
+                    )}
+                    {view.certificate ? (
+                      <>
+                        <Button onClick={() => setViewing(true)}>
+                          <Award size={16} /> {tt("View certificate", "ดูใบรับรอง")}
+                        </Button>
+                        <CertificateViewer data={certificateOf(view.certificate)} open={viewing} onClose={() => setViewing(false)} />
+                      </>
+                    ) : null}
+                  </div>
+                </Card>
+              </div>
+            ) : openDoc ? (
+              <DocumentPanel key={openDoc.id} doc={openDoc} place={placeHere} here={here} onAsk={askAbout} onFinished={() => router.refresh()} />
+            ) : (
+              <ChapterContent
+                key={chapter.id}
+                course={view}
+                chapter={chapter}
+                index={chapterIndex}
+                complete={chapterDone}
+                place={placeHere}
+                here={here}
+                onComplete={() => completeChapter(chapter.id)}
+                onAsk={askAbout}
               />
-              <div className="min-w-0">
-                <p className="font-bold text-ink">{summary}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-light text-muted">
-                  {bullets.map((b) => (
-                    <li key={b}>{b}</li>
-                  ))}
-                </ul>
+            )}
+          </div>
+
+          {/* ------------------------------------- its name, and what is next */}
+          <div className={cn("min-w-0 max-lg:order-2 lg:mt-4", item.kind === "test" && "hidden")}>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0 flex-1 basis-64">
+                <h1 className="text-balance text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">{title}</h1>
+                <p className="mt-1 text-sm text-muted">
+                  {openDoc
+                    ? tt(`Document · ${openDoc.pages} pages`, `เอกสาร · ${openDoc.pages} หน้า`)
+                    : tt(
+                        `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.minutes} min`,
+                        `บทที่ ${chapterIndex + 1} จาก ${chapters.length} · ${chapter.minutes} นาที`,
+                      )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {item.kind === "chapter" ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      aria-label={tt("Previous chapter", "บทก่อนหน้า")}
+                      onClick={() => pickItem({ kind: "chapter", id: chapters[chapterIndex - 1]!.id })}
+                      disabled={chapterIndex <= 0}
+                    >
+                      <ArrowLeft size={16} />
+                    </Button>
+                    {chapterDone ? (
+                      <>
+                        <span
+                          className={cn(
+                            "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-success",
+                            justFinished && "animate-success-ring bg-success/10",
+                          )}
+                        >
+                          <CheckCircle2 size={17} className={cn(justFinished && "animate-celebrate")} /> {tt("Done", "เรียนจบแล้ว")}
+                        </span>
+                        <Button onClick={() => pickItem(nextChapter ? { kind: "chapter", id: nextChapter.id } : { kind: "test" })}>
+                          {nextChapter ? tt("Next chapter", "บทถัดไป") : tt("Go to the post-test", "ไปทำแบบทดสอบหลังเรียน")}
+                          <ArrowRight size={16} />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button disabled={pending} onClick={() => completeChapter(chapter.id)}>
+                          <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />
+                          {tt("Mark as done", "เรียนจบบทนี้แล้ว")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          aria-label={tt("Next chapter", "บทถัดไป")}
+                          disabled={!nextChapter}
+                          onClick={() => nextChapter && pickItem({ kind: "chapter", id: nextChapter.id })}
+                        >
+                          <ArrowRight size={16} />
+                        </Button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <Button variant="outline" onClick={() => pickItem({ kind: "chapter", id: chapter.id })}>
+                    <ArrowLeft size={16} /> {tt(`Chapter ${chapterIndex + 1}`, `กลับไปบทที่ ${chapterIndex + 1}`)}
+                  </Button>
+                )}
               </div>
             </div>
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-              <Pill tone={chapterDone ? "success" : "neutral"}>
-                {chapterDone
-                  ? tt("Chapter complete", "เรียนจบบทนี้แล้ว")
-                  : tt("Not complete", "ยังไม่จบบทนี้")}
-              </Pill>
-              <KindBadge kind={chapter.kind} />
-              <Pill tone="brand">{t(categoryDictKey(view.category))}</Pill>
-              <span className="text-xs text-muted">
-                {tt(
-                  `${doneCount} of ${chapters.length} chapters done`,
-                  `เรียนจบ ${doneCount} จาก ${chapters.length} บท`,
-                )}
-              </span>
-            </div>
           </div>
-          {/* chapter actions sit right under the lesson, where the eye and the
-              thumb already are — not below the tests and the assistant */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                const prev = chapters[chapterIndex - 1];
-                if (prev) setActiveId(prev.id);
-              }}
-              disabled={chapterIndex <= 0}
-            >
-              <ArrowLeft size={16} /> {tt("Previous chapter", "บทก่อนหน้า")}
-            </Button>
 
-            <div className="flex flex-wrap gap-3">
-              {chapterDone ? (
+          {/* -------------------------------------------- what it was about */}
+          <div className="min-w-0 space-y-5 max-lg:order-4 lg:mt-6">
+            {item.kind !== "test" ? <ReviewList notes={notes} onGo={goTo} /> : null}
+            {summed ? (
+              <div id="lesson-summary" className="flex gap-3">
                 <span
-                  className={cn(
-                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-success transition-colors duration-300 max-lg:min-h-11",
-                    justFinished && "animate-success-ring bg-success/10",
-                  )}
-                >
-                  <CheckCircle2 size={16} className={cn(justFinished && "animate-celebrate")} />{" "}
-                  {tt("Chapter complete", "เรียนจบบทนี้แล้ว")}
-                </span>
-              ) : (
-                <Button
-                  disabled={pending}
-                  onClick={() => completeChapter(chapter.id)}
-                >
-                  <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />{" "}
-                  {tt("Mark chapter complete", "เรียนจบบทนี้แล้ว")}
-                </Button>
-              )}
-              {nextChapter ? (
-                <Button
-                  variant={chapterDone ? "primary" : "outline"}
-                  onClick={() => setActiveId(nextChapter.id)}
-                >
-                  {tt("Next chapter", "บทถัดไป")}
-                </Button>
-              ) : (
-                <Link href="/lms">
-                  <Button variant="outline">
-                    {tt("Back to courses", "กลับไปหน้าหลักสูตร")}
-                  </Button>
-                </Link>
-              )}
-            </div>
+                  className="mt-1.5 size-0 shrink-0 border-x-[9px] border-t-[13px] border-x-transparent border-t-accent"
+                  aria-hidden
+                />
+                <div className="min-w-0 max-w-[75ch]">
+                  <p className="font-bold leading-relaxed text-ink">{marked(summary)}</p>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-muted">
+                    {bullets.map((b) => (
+                      <li key={b}>{marked(b)}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : null}
+            {openDoc?.descriptionEn ? (
+              <p className="max-w-[75ch] text-[15px] leading-relaxed text-muted">
+                {pick(lang, openDoc.descriptionEn, openDoc.descriptionTh)}
+              </p>
+            ) : null}
+            {item.kind === "chapter" ? <TranscriptList key={chapter.id} chapter={chapter} quote={placeHere} /> : null}
+
+            {view.goals.length ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-sm text-muted">
+                {tt("In your development plan:", "อยู่ในแผนพัฒนาของคุณ:")}
+                {view.goals.map((g) => (
+                  <Link key={g.id} href={`/idp?goal=${g.id}`} className="font-medium text-brand hover:underline">
+                    {tt(
+                      `${g.competencyNameEn}, level ${g.fromLevel} to ${g.toLevel}`,
+                      `${g.competencyNameTh ?? g.competencyNameEn} ระดับ ${g.fromLevel} ไป ${g.toLevel}`,
+                    )}
+                  </Link>
+                ))}
+              </p>
+            ) : null}
           </div>
         </div>
 
-        {/* ------------------------------------------------- chapter list */}
-        <aside className="rounded-xl bg-brand p-3 shadow-lg lg:sticky lg:top-20">
-          <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-white/70">
-            {tt("Chapters", "บทเรียน")}
-          </p>
-          <ul className="space-y-2">
-            {chapters.map((c, i) => {
-              const active = c.id === chapter.id;
-              const Icon = KIND_ICON[c.kind];
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(c.id)}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-white transition-colors max-lg:min-h-11",
-                      active
-                        ? "border-2 border-accent bg-brand-dark"
-                        : "border-2 border-transparent bg-brand-dark/70 hover:bg-brand-dark",
-                    )}
-                  >
-                    <Icon size={14} className="shrink-0 text-white/80" />
-                    <span className="min-w-0 flex-1">
-                      {tt("Chapter", "บทที่")} {i + 1} |{" "}
-                      {pick(lang, c.titleEn, c.titleTh)}
-                    </span>
-                    {toReview.includes(c.id) ? (
-                      <span className="shrink-0 rounded-full bg-amber px-2 py-0.5 text-[11px] font-bold text-ink">
-                        {tt("Review", "ทบทวน")}
-                      </span>
-                    ) : isDone(c.id) ? (
-                      <Check size={15} className="shrink-0 text-white" />
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {/* the shorts of this course, beside its chapters */}
-          {shorts.length ? (
-            <>
-              <p className="mt-4 border-t border-white/20 px-1 pb-2 pt-3 text-[11px] font-bold uppercase tracking-wide text-white/70">
-                Shorts
-              </p>
-              <ul className="space-y-2">
-                {shorts.map((s) => (
-                  <li key={s.id}>
-                    <Link
-                      href={`/lms/shorts?course=${view.slug}&s=${s.id}`}
-                      className="flex w-full items-center gap-2 rounded-lg border-2 border-transparent bg-brand-dark/70 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark max-lg:min-h-11"
-                    >
-                      <Clapperboard size={14} className="shrink-0 text-white/80" />
-                      <span className="min-w-0 flex-1">{pick(lang, s.titleEn, s.titleTh)}</span>
-                      {s.completed ? (
-                        <Check size={15} className="shrink-0 text-white" />
-                      ) : (
-                        <span className="shrink-0 text-xs tabular-nums text-white/80">{formatDuration(s.durationSec)}</span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-
-          {/* and its documents */}
-          {documents.length ? (
-            <>
-              <p className="mt-4 border-t border-white/20 px-1 pb-2 pt-3 text-[11px] font-bold uppercase tracking-wide text-white/70">
-                {tt("Documents", "เอกสาร")}
-              </p>
-              <ul className="space-y-2">
-                {documents.map((d) => (
-                  <li key={d.id}>
-                    <Link
-                      href={`/lms/documents/${d.id}`}
-                      className="flex w-full items-center gap-2 rounded-lg border-2 border-transparent bg-brand-dark/70 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark max-lg:min-h-11"
-                    >
-                      <FileText size={14} className="shrink-0 text-white/80" />
-                      <span className="min-w-0 flex-1">{pick(lang, d.titleEn, d.titleTh)}</span>
-                      {d.completed ? (
-                        <Check size={15} className="shrink-0 text-white" />
-                      ) : (
-                        <span className="shrink-0 text-xs tabular-nums text-white/80">
-                          {tt(`${d.pages} pages`, `${d.pages} หน้า`)}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
+        {/* -------------------------------------- contents and the assistant */}
+        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-120px)]">
+          <Tabs
+            value={side}
+            onChange={setSide}
+            className="flex shrink-0 [&>button]:flex-1"
+            options={[
+              {
+                value: "contents",
+                label: (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <ListVideo size={15} /> {tt("Contents", "เนื้อหาคอร์ส")}
+                  </span>
+                ),
+              },
+              {
+                value: "ai",
+                label: (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Sparkles size={15} /> {tt("Ask AI", "ถาม AI")}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          {/* both stay in place, so a conversation is still there after a look at the contents */}
+          <div className="relative min-h-0 flex-1">
+            <div inert={side !== "contents"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "contents" && "opacity-0")}>
+              <Syllabus
+                slug={view.slug}
+                chapters={chapters}
+                shorts={shorts}
+                documents={documents}
+                open={item.kind === "chapter" ? { kind: "chapter", id: chapter.id } : item}
+                isDone={isDone}
+                toReview={toReview}
+                progress={progress}
+                doneCount={doneCount}
+                allDone={allDone}
+                passed={passed || view.certificate !== null}
+                onOpen={pickItem}
+              />
+            </div>
+            <div inert={side !== "ai"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
+              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goTo} handle={ai} />
+            </div>
+          </div>
         </aside>
       </div>
 
-      {/* ------------------------------------------------- linked IDP goals */}
-      {view.goals.length ? (
-        <Card className="mt-6 p-4">
-          <p className="text-sm font-bold text-ink">
-            {tt(
-              "This course is in your development plan",
-              "หลักสูตรนี้อยู่ในแผนพัฒนาของคุณ",
-            )}
-          </p>
-          <ul className="mt-2 space-y-1 text-xs text-muted">
-            {view.goals.map((g) => (
-              <li key={g.id}>
-                {tt(
-                  `${g.competencyNameEn}: level ${g.fromLevel} → ${g.toLevel}`,
-                  `${g.competencyNameTh ?? g.competencyNameEn}: ระดับ ${g.fromLevel} → ${g.toLevel}`,
-                )}
-                {progress >= 100
-                  ? ` · ${tt("goal complete", "เป้าหมายเสร็จสิ้น")}`
-                  : ` · ${progress}%`}
-              </li>
-            ))}
-          </ul>
-          <Link href="/idp" className="mt-3 inline-block">
-            <Button size="sm" variant="outline">
-              {tt("Open your plan", "เปิดแผนพัฒนาของคุณ")}
-            </Button>
-          </Link>
-        </Card>
-      ) : null}
-
-      {/* -------------------------------------------------------- post-test */}
-      <section className="mt-8 lg:mt-10">
-        <TestResultPanel
-          pre={view.preScore}
-          post={view.postScore}
-          onRetakePost={allDone ? () => setTestOpen("post") : undefined}
-        />
-
-        <Card className="mt-4 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h3 className="text-base font-bold text-ink">
-                {tt(
-                  "Post-test and certificate",
-                  "แบบทดสอบหลังเรียนและใบรับรอง",
-                )}
-              </h3>
-              <p className="mt-1 max-w-[62ch] text-xs text-muted">
-                {allDone
-                  ? tt(
-                      `Finish with the post-test. Score ${PASS_MARK}% or more and the system issues your certificate automatically${postTestPoints ? ` and awards ${postTestPoints} points` : ""}.`,
-                      `ปิดท้ายด้วยแบบทดสอบหลังเรียน หากได้ ${PASS_MARK}% ขึ้นไป ระบบจะออกใบรับรองให้อัตโนมัติ${postTestPoints ? `พร้อมมอบ ${postTestPoints} คะแนน` : ""}`,
-                    )
-                  : tt(
-                      "The post-test unlocks once every chapter is complete.",
-                      "แบบทดสอบหลังเรียนจะเปิดให้ทำเมื่อเรียนครบทุกบทแล้ว",
-                    )}
-              </p>
-              {view.certificate ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                  <Award size={14} />
-                  {tt(
-                    `Certificate ${view.certificate.code} already issued for this course`,
-                    `ออกใบรับรองเลขที่ ${view.certificate.code} สำหรับหลักสูตรนี้ให้แล้ว`,
-                  )}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={!allDone || pending}
-                onClick={() => setTestOpen("post")}
-              >
-                <ClipboardCheck size={16} />
-                {view.postScore !== null
-                  ? tt("Retake post-test", "ทำแบบทดสอบหลังเรียนอีกครั้ง")
-                  : tt("Take post-test", "ทำแบบทดสอบหลังเรียน")}
-              </Button>
-              {view.certificate ? (
-                <>
-                  <Button variant="outline" onClick={() => setViewing(true)}>
-                    <Award size={16} /> {tt("View certificate", "ดูใบรับรอง")}
-                  </Button>
-                  <CertificateViewer
-                    data={certificateOf(view.certificate)}
-                    open={viewing}
-                    onClose={() => setViewing(false)}
-                  />
-                </>
-              ) : null}
-            </div>
-          </div>
-        </Card>
-      </section>
-
       {award ? <CertificateScene data={award} onClose={() => setAward(null)} /> : null}
-
-      {/* --------------------------------------------------------- ask AI */}
-      <div className="mt-8 lg:mt-10">
-        <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted">
-          <Sparkles size={12} /> {tt("Built-in assistant", "ผู้ช่วยในตัว")}
-        </p>
-        <AiStudyPanel course={view} chapter={chapter} />
-      </div>
 
       <CourseTestModal
         open={testOpen === "post"}
@@ -805,13 +819,11 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         title={courseTitle}
         slug={view.slug}
         variant="post"
-        chapters={chapters}
-        onReview={(chapterId, sec) => {
+        onReview={(to) => {
           setTestOpen(null);
-          seekTo(chapterId, sec ?? -1);
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          goTo(to);
         }}
-        onRecorded={(data) => testRecorded("post", data)}
+        onRecorded={(data, review) => testRecorded("post", data, review)}
         onError={setError}
       />
     </div>

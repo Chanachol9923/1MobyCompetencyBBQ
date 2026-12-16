@@ -30,14 +30,20 @@ export function pickMaybe(
 
 /* ------------------------------------------------------------ content type */
 
-export type ChapterKind = "VIDEO" | "PDF" | "ARTICLE";
+/**
+ * A chapter is watched or read. "PDF" is a document: an uploaded PDF, or text
+ * written here. There used to be a third kind, an article; the rows that still
+ * say so in the database are read as documents (`chapterKind`).
+ */
+export type ChapterKind = "VIDEO" | "PDF";
 
-export const CHAPTER_KINDS: ChapterKind[] = ["VIDEO", "PDF", "ARTICLE"];
+export const CHAPTER_KINDS: ChapterKind[] = ["VIDEO", "PDF"];
+
+export const chapterKind = (stored: ChapterKind | "ARTICLE"): ChapterKind => (stored === "VIDEO" ? "VIDEO" : "PDF");
 
 export const CHAPTER_KIND_LABEL: Record<ChapterKind, { en: string; th: string }> = {
   VIDEO: { en: "Video", th: "วิดีโอ" },
-  PDF: { en: "PDF", th: "เอกสาร PDF" },
-  ARTICLE: { en: "Article", th: "บทความ" },
+  PDF: { en: "Document", th: "เอกสาร" },
 };
 
 /* ---------------------------------------------------------------- category */

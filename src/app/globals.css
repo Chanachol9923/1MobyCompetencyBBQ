@@ -692,6 +692,107 @@ video::cue {
 }
 
 /* ---------------------------------------------------------------
+   Study assistant
+   --------------------------------------------------------------- */
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+}
+.animate-chat-in {
+  animation: chat-in .34s cubic-bezier(.2, .8, .2, 1) backwards;
+}
+@keyframes think {
+  0%, 60%, 100% { opacity: .3; transform: none; }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+.animate-think {
+  animation: think 1.2s ease-in-out infinite;
+}
+/* a magnifying glass going over a page */
+@keyframes look {
+  0%, 100% { transform: translate(-1.5px, 1px); }
+  25% { transform: translate(1.5px, -1.5px); }
+  50% { transform: translate(2px, 1.5px); }
+  75% { transform: translate(-1px, -1px); }
+}
+.animate-look {
+  animation: look 2s ease-in-out infinite;
+}
+
+/* work in progress: a light runs along the filled part, so a slow step is
+   seen to be alive between two numbers */
+@keyframes ai-bar {
+  to { background-position: -200% 0; }
+}
+.ai-bar {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .5) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: ai-bar 1.8s linear infinite;
+}
+
+/* ---------------------------------------------------------------
+   Reading a document
+   --------------------------------------------------------------- */
+
+/* The words of a PDF page, invisible over its picture, so they can be
+   selected. pdf.js places each span and sets the variables. */
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+}
+.pdf-text :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdf-text > :not(.markedContent),
+.pdf-text .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+.pdf-text .markedContent {
+  display: contents;
+}
+.pdf-text ::selection {
+  background: rgb(0 107 255 / .28);
+}
+
+/* The assistant's highlighter: drawn across the line from left to right. */
+@keyframes marker-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+.marker {
+  background: rgb(255 214 51 / .5);
+  border-radius: 3px;
+  mix-blend-mode: multiply;
+  animation: marker-draw .5s cubic-bezier(.3, .7, .2, 1) .25s both;
+}
+@keyframes marker-text {
+  from { background-size: 0% 100%; }
+}
+.marker-text {
+  color: inherit;
+  border-radius: 3px;
+  background: linear-gradient(rgb(255 214 51 / .55), rgb(255 214 51 / .55)) no-repeat 0 0 / 100% 100%;
+  animation: marker-text .5s cubic-bezier(.3, .7, .2, 1) .25s backwards;
+}
+
+/* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.
    --------------------------------------------------------------- */

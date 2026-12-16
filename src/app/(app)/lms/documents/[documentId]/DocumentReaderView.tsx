@@ -1,90 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, Sparkles } from "lucide-react";
 import { Card, Pill, Progress } from "@/components/ui";
-import { PdfReader } from "@/components/learning/PdfReader";
+import { BackLink } from "@/components/ui/BackLink";
+import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import { pick } from "@/components/learning/model";
 import { formatBytes, type DocumentCard } from "@/components/learning/media-types";
-import { saveDocumentPage } from "@/server/learning-media";
 import { useT } from "@/lib/i18n";
-import { useUi } from "@/lib/ui-state";
 
-/**
- * Reading a document. The page is saved a moment after you stop turning, so
- * coming back opens where you left off; reaching the last page finishes the
- * document and pays its points once.
- */
+/** A document on a page of its own, for someone sent straight to it. */
 export function DocumentReaderView({ doc, points }: { doc: DocumentCard; /** paid on the last page */ points: number }) {
   const { tt, lang } = useT();
-  const { notify } = useUi();
   const [page, setPage] = useState(doc.lastPage);
   const [pages, setPages] = useState(doc.pages);
   const [completed, setCompleted] = useState(doc.completed);
-  const saved = useRef(doc.lastPage);
-  const timer = useRef<number | null>(null);
 
   const title = pick(lang, doc.titleEn, doc.titleTh);
   const description = doc.descriptionEn ? pick(lang, doc.descriptionEn, doc.descriptionTh) : null;
-
-  const save = (to: number, total: number) => {
-    if (timer.current) window.clearTimeout(timer.current);
-    const last = to >= total;
-    // the last page is saved straight away; anything else waits for a pause
-    timer.current = window.setTimeout(
-      async () => {
-        if (to === saved.current && !last) return;
-        saved.current = to;
-        try {
-          const res = await saveDocumentPage({ documentId: doc.id, page: to });
-          if (res.completed && !completed) {
-            setCompleted(true);
-            notify(
-              res.points
-                ? tt(`Document finished · +${res.points} points`, `อ่านเอกสารจบแล้ว · +${res.points} คะแนน`)
-                : tt("Document finished", "อ่านเอกสารจบแล้ว"),
-            );
-          }
-        } catch {
-          /* progress is a convenience; reading goes on */
-        }
-      },
-      last ? 0 : 900,
-    );
-  };
-
-  useEffect(
-    () => () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    },
-    [],
-  );
 
   const percent = completed ? 100 : Math.round((page / Math.max(1, pages)) * 100);
 
   return (
     <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">
-      <Link
-        href={doc.course ? `/lms/${doc.course.slug}` : "/lms"}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-brand max-lg:min-h-11"
-      >
-        <ArrowLeft size={15} />{" "}
-        {doc.course ? pick(lang, doc.course.titleEn, doc.course.titleTh) : tt("Learning", "การเรียนรู้")}
-      </Link>
+      <BackLink href={doc.course ? `/lms/${doc.course.slug}` : "/lms"} className="mb-3" />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <h1 className="mb-3 text-xl font-bold tracking-tight text-ink sm:text-2xl">{title}</h1>
-          <PdfReader
-            url={doc.fileUrl}
-            initialPage={doc.lastPage}
-            title={title}
-            onPageCount={setPages}
+          <DocumentPanel
+            doc={doc}
             onPage={(p, total) => {
               setPage(p);
-              save(p, total);
+              setPages(total);
             }}
+            onFinished={() => setCompleted(true)}
           />
         </div>
 
@@ -162,12 +113,6 @@ export function DocumentReaderView({ doc, points }: { doc: DocumentCard; /** pai
             </Link>
           ) : null}
 
-          <p className="px-1 text-[11px] text-line-2">
-            {tt(
-              "Tip: use the ← → keys, or swipe on a phone, to turn pages.",
-              "เคล็ดลับ: ใช้ปุ่ม ← → หรือปัดซ้าย-ขวาบนมือถือเพื่อเปลี่ยนหน้า",
-            )}
-          </p>
         </aside>
       </div>
     </div>

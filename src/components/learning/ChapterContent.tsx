@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
-  BookOpen,
   Captions,
   CaptionsOff,
-  ChevronLeft,
   ChevronRight,
   Clock,
   FileText,
@@ -13,7 +11,7 @@ import {
   Play,
   PlayCircle,
 } from "lucide-react";
-import { Button, Expand, IconSwap, Pill } from "@/components/ui";
+import { Expand, IconSwap } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -24,7 +22,8 @@ import {
 } from "./model";
 import type { PlayerChapter } from "@/server/learning";
 import { PdfReader } from "./PdfReader";
-import { SEEK_EVENT, takePendingSeek, type SeekRequest } from "./lesson-seek";
+import { TextDocument } from "./TextDocument";
+import { clock, type PlaceRequest, type Whereabouts } from "./lesson-place";
 import { useCaptionsPref, useTrackMode } from "./captions-pref";
 
 /* ------------------------------------------------------------ kind badges */
@@ -32,7 +31,6 @@ import { useCaptionsPref, useTrackMode } from "./captions-pref";
 export const KIND_ICON: Record<ChapterKind, typeof PlayCircle> = {
   VIDEO: PlayCircle,
   PDF: FileText,
-  ARTICLE: BookOpen,
 };
 
 export function KindBadge({
@@ -50,7 +48,6 @@ export function KindBadge({
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
         kind === "VIDEO" && "bg-accent/10 text-accent",
         kind === "PDF" && "bg-brand-tint text-brand",
-        kind === "ARTICLE" && "bg-success/10 text-success",
         className,
       )}
     >
@@ -74,7 +71,12 @@ type PanelProps = {
   /** zero-based position in the course */
   index: number;
   complete: boolean;
+  /** a moment, page or line of this chapter that was asked for */
+  place: PlaceRequest | null;
+  /** kept at where the learner is, for the assistant */
+  here: RefObject<Whereabouts>;
   onComplete: () => void;
+  onAsk: (text: string) => void;
 };
 
 /**
@@ -82,15 +84,31 @@ type PanelProps = {
  * `key={chapter.id}` so local playback / page state resets per chapter.
  *
  * Reaching the end of a video, the last page of a PDF or pressing "I have read
- * this" on an article all call `onComplete`, which is the server action that
+ * this" on a written document all call `onComplete`, which is the server action that
  * writes the `ChapterProgress` row. The panel itself never records anything.
  */
 export function ChapterContent(props: PanelProps) {
   const uploaded = Boolean(props.chapter.mediaUrl);
-  if (props.chapter.kind === "PDF")
-    return uploaded ? <UploadedPdfPanel {...props} /> : <PdfPanel {...props} />;
-  if (props.chapter.kind === "ARTICLE") return <ArticlePanel {...props} />;
+  if (props.chapter.kind === "PDF") return uploaded ? <UploadedPdfPanel {...props} /> : <WrittenPanel {...props} />;
   return uploaded ? <UploadedVideoPanel {...props} /> : <VideoPanel {...props} />;
+}
+
+/** A document without a PDF: its text is the document, or its summary until there is more. */
+function WrittenPanel({ chapter, complete, place, onComplete, onAsk }: PanelProps) {
+  const { lang } = useT();
+  return (
+    <TextDocument
+      title={pick(lang, chapter.titleEn, chapter.titleTh)}
+      summary={chapter.summaryEn || chapter.summaryTh ? pick(lang, chapter.summaryEn ?? "", chapter.summaryTh) : null}
+      body={chapter.bodyEn || chapter.bodyTh ? pick(lang, chapter.bodyEn ?? "", chapter.bodyTh) : null}
+      points={lang === "th" && chapter.bulletsTh.length ? chapter.bulletsTh : chapter.bulletsEn}
+      minutes={chapter.minutes}
+      place={place}
+      complete={complete}
+      onComplete={onComplete}
+      onAsk={onAsk}
+    />
+  );
 }
 
 /* ------------------------------------------------------ uploaded media */
@@ -98,7 +116,7 @@ export function ChapterContent(props: PanelProps) {
 /** How much of a video counts as watched: the closing credits are optional. */
 const WATCHED = 0.9;
 
-function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: PanelProps) {
+function UploadedVideoPanel({ course, chapter, index, complete, place, here, onComplete }: PanelProps) {
   const { tt, lang } = useT();
   const video = useRef<HTMLVideoElement>(null);
   const finished = useRef(complete);
@@ -116,22 +134,22 @@ function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: Pa
 
   const jump = (sec: number) => {
     const v = video.current;
-    // a citation of the chapter's text, not of a moment in the video
-    if (!v || sec < 0) return;
+    if (!v) return;
     v.currentTime = sec;
     void v.play().catch(() => {});
-    v.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
-  // a transcript line or an assistant citation asked for a moment in this video
+  // a citation, a quiz or a mark to review asked for a moment of this video
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const onSeek = (e: Event) => {
-      const d = (e as CustomEvent<SeekRequest>).detail;
-      if (d.chapterId === chapter.id && takePendingSeek(chapter.id) !== null) jump(d.sec);
-    };
-    window.addEventListener(SEEK_EVENT, onSeek);
-    return () => window.removeEventListener(SEEK_EVENT, onSeek);
-  }, [chapter.id]);
+    // the browser may have read the file before the page was listening
+    if ((video.current?.readyState ?? 0) >= 1) setLoaded(true);
+  }, []);
+  const asked = place?.sec ?? null;
+  useEffect(() => {
+    if (loaded && asked !== null) jump(asked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, place?.n]);
 
   return (
     <div>
@@ -143,13 +161,11 @@ function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: Pa
           playsInline
           preload="metadata"
           className="aspect-video w-full bg-black"
-          onLoadedMetadata={() => {
-            const sec = takePendingSeek(chapter.id);
-            if (sec !== null) jump(sec);
-          }}
+          onLoadedMetadata={() => setLoaded(true)}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             setNow(v.currentTime);
+            here.current = { sec: v.currentTime };
             if (v.duration && v.currentTime / v.duration >= WATCHED) finish();
           }}
           onEnded={finish}
@@ -186,6 +202,7 @@ function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: Pa
         </div>
       </div>
 
+      {transcript && cues.length ? <LessonTime chapterId={chapter.id} now={now} jump={jump} /> : null}
       {transcript && transcript.status !== "READY" && transcript.status !== "FAILED" ? (
         <p className="mt-2 flex items-center gap-2 text-xs text-muted">
           <span className="size-3 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
@@ -196,23 +213,40 @@ function UploadedVideoPanel({ course, chapter, index, complete, onComplete }: Pa
         </p>
       ) : null}
 
-      {cues.length ? <TranscriptList cues={cues} now={now} onJump={jump} /> : null}
-    </div>
+      </div>
   );
 }
 
+/**
+ * The video stands at the top of the page and its transcript further down, so
+ * the two meet through this event: where the video is, and how to move it.
+ */
+const TIME_EVENT = "lesson:time";
+type TimeDetail = { chapterId: string; now: number; jump: (sec: number) => void };
+
+function LessonTime({ chapterId, now, jump }: TimeDetail) {
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent<TimeDetail>(TIME_EVENT, { detail: { chapterId, now, jump } }));
+  });
+  return null;
+}
+
 /** What is said in the video, line by line; the line playing now is lit, and any line plays from there. */
-function TranscriptList({
-  cues,
-  now,
-  onJump,
-}: {
-  cues: { startMs: number; endMs: number; text: string }[];
-  now: number;
-  onJump: (sec: number) => void;
-}) {
+export function TranscriptList({ chapter, quote }: { chapter: PlayerChapter; /** the line the assistant cited */ quote: PlaceRequest | null }) {
   const { tt } = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
+  const cues = chapter.transcript?.cues ?? [];
+  const [time, setTime] = useState<TimeDetail | null>(null);
+  const now = time?.now ?? -1;
+  useEffect(() => {
+    const onTime = (e: Event) => {
+      const d = (e as CustomEvent<TimeDetail>).detail;
+      if (d.chapterId === chapter.id) setTime(d);
+    };
+    window.addEventListener(TIME_EVENT, onTime);
+    return () => window.removeEventListener(TIME_EVENT, onTime);
+  }, [chapter.id]);
+  const cited = quote?.sec != null ? cues.findIndex((c) => Math.floor(c.startMs / 1000) === quote.sec) : -1;
   const list = useRef<HTMLOListElement>(null);
   const ms = now * 1000;
   const current = cues.findIndex((c) => ms >= c.startMs && ms < c.endMs);
@@ -227,13 +261,9 @@ function TranscriptList({
     }
   }, [current, open]);
 
-  const clock = (msv: number) => {
-    const s = Math.floor(msv / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
-
+  if (!cues.length) return null;
   return (
-    <div className="mt-3 rounded-xl border border-line/70 bg-white">
+    <div className="rounded-xl border border-line bg-white">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -255,14 +285,14 @@ function TranscriptList({
             <li key={i}>
               <button
                 type="button"
-                onClick={() => onJump(c.startMs / 1000)}
+                onClick={() => time?.jump(c.startMs / 1000)}
                 className={cn(
                   "flex w-full gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors",
                   i === current ? "bg-brand-tint text-ink" : "text-muted hover:bg-surface hover:text-ink",
                 )}
               >
-                <span className="w-10 shrink-0 font-mono text-xs leading-6 text-brand">{clock(c.startMs)}</span>
-                <span className="leading-6">{c.text}</span>
+                <span className="w-10 shrink-0 font-mono text-xs leading-6 text-brand">{clock(c.startMs / 1000)}</span>
+                <span className="leading-6">{i === cited ? <mark key={quote?.n} className="marker-text">{c.text}</mark> : c.text}</span>
               </button>
             </li>
           ))}
@@ -272,15 +302,19 @@ function TranscriptList({
   );
 }
 
-function UploadedPdfPanel({ chapter, complete, onComplete }: PanelProps) {
+function UploadedPdfPanel({ chapter, complete, place, here, onComplete, onAsk }: PanelProps) {
   const { lang } = useT();
   const finished = useRef(complete);
   return (
     <PdfReader
       url={chapter.mediaUrl ?? ""}
       title={pick(lang, chapter.titleEn, chapter.titleTh)}
-      onPage={(page, pages) => {
-        if (page >= pages && !finished.current) {
+      place={place}
+      onAsk={onAsk}
+      onPage={(page, pages, byHand) => {
+        here.current = { page };
+        // being taken to the last page by a citation is not having read it
+        if (byHand && page >= pages && !finished.current) {
           finished.current = true;
           onComplete();
         }
@@ -410,192 +444,5 @@ function VideoPanel({ course, chapter, index, complete, onComplete }: PanelProps
         </div>
       </div>
     </div>
-  );
-}
-
-/* -------------------------------------------------------------------- pdf */
-
-function PdfPanel({ course, chapter, index, complete, onComplete }: PanelProps) {
-  const { tt, lang } = useT();
-  const pages = Math.max(1, chapter.pages ?? 10);
-  const [page, setPage] = useState(complete ? pages : 1);
-  const reached = useRef(complete);
-
-  useEffect(() => {
-    if (page >= pages && !reached.current) {
-      reached.current = true;
-      onComplete();
-    }
-  }, [page, pages, onComplete]);
-
-  const title = pick(lang, chapter.titleEn, chapter.titleTh);
-  const summary = pick(lang, chapter.summaryEn ?? title, chapter.summaryTh);
-  const bullets =
-    lang === "th" && chapter.bulletsTh.length
-      ? chapter.bulletsTh
-      : chapter.bulletsEn;
-  const bullet = bullets.length
-    ? bullets[(page - 1) % bullets.length]
-    : summary;
-
-  return (
-    <div className="relative h-[420px] w-full overflow-hidden rounded-xl bg-ink sm:aspect-video sm:h-auto">
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-25",
-          coverClass(course.cover),
-        )}
-      />
-
-      <PanelHeader
-        course={course}
-        chapter={chapter}
-        index={index}
-        right={
-          <>
-            <FileText size={12} /> {pages} {tt("pages", "หน้า")}
-          </>
-        }
-      />
-
-      {/* the "reader" sheet */}
-      <div className="absolute inset-0 grid place-items-center px-4 pb-16 pt-16">
-        <div className="flex h-full w-full max-w-[420px] flex-col rounded-md bg-white p-4 shadow-2xl sm:p-5">
-          <p className="text-[10px] uppercase tracking-[.18em] text-line-2">
-            {tt("Page", "หน้า")} {page} / {pages}
-          </p>
-          <p className="mt-1 truncate text-sm font-bold text-ink">{title}</p>
-          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted">
-            {page === 1 ? summary : bullet}
-          </p>
-          <div className="mt-3 space-y-1.5" aria-hidden>
-            {Array.from({ length: 6 }).map((_, i) => (
-              <span
-                key={i}
-                className="block h-1.5 rounded-full bg-surface"
-                style={{ width: `${96 - ((page * 7 + i * 11) % 38)}%` }}
-              />
-            ))}
-          </div>
-          <div className="mt-auto flex items-center justify-between pt-3">
-            <span className="text-[9px] text-line-2">1MOBY LMS</span>
-            <span className="text-[9px] text-line-2">
-              {chapter.minutes} {tt("min read", "นาที")}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* page controls */}
-      <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 p-4">
-        <button
-          type="button"
-          onClick={() => setPage((p) => Math.max(1, p - 1))}
-          disabled={page <= 1}
-          aria-label={tt("Previous page", "หน้าก่อนหน้า")}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-35 max-lg:size-11"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-200"
-              style={{ width: `${(page / pages) * 100}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-white/70">
-            <span>
-              {tt("Page", "หน้า")} {page} {tt("of", "จาก")} {pages}
-            </span>
-            <span>
-              {page >= pages
-                ? tt("End of document", "จบเอกสาร")
-                : tt("Reading", "กำลังอ่าน")}
-            </span>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setPage((p) => Math.min(pages, p + 1))}
-          disabled={page >= pages}
-          aria-label={tt("Next page", "หน้าถัดไป")}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:brightness-95 disabled:opacity-35 max-lg:size-11"
-        >
-          <ChevronRight size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setPage(pages)}
-          disabled={page >= pages}
-          className="hidden shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-white/25 disabled:opacity-35 sm:block"
-        >
-          {tt("Jump to end", "ข้ามไปหน้าสุดท้าย")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------- article */
-
-/** `pendingApprovals` in an article's text is shown as code, not with backticks. */
-function withInlineCode(text: string) {
-  return text.split(/(`[^`]+`)/).map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
-      <code key={i} className="rounded bg-surface px-1 py-0.5 font-mono text-[0.85em] font-normal text-ink">
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      part
-    ),
-  );
-}
-
-function ArticlePanel({ course, chapter, index, complete, onComplete }: PanelProps) {
-  const { tt, lang } = useT();
-  const title = pick(lang, chapter.titleEn, chapter.titleTh);
-  const summary = pick(lang, chapter.summaryEn ?? title, chapter.summaryTh);
-  const body = pick(lang, chapter.bodyEn ?? summary, chapter.bodyTh);
-  const paragraphs = body.split(/\n{2,}/).filter(Boolean);
-
-  return (
-    <article className="overflow-hidden rounded-xl border border-line/70 bg-white shadow-[0_2px_10px_rgba(16,24,40,.06)]">
-      <div
-        className={cn(
-          "h-2 w-full bg-gradient-to-r",
-          coverClass(course.cover),
-        )}
-      />
-      <div className="p-5 lg:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <KindBadge kind="ARTICLE" />
-          <span className="text-[11px] text-muted">
-            {tt("Chapter", "บทที่")} {index + 1} · {chapter.minutes}{" "}
-            {tt("min read", "นาทีในการอ่าน")}
-          </span>
-          {complete ? <Pill tone="success">{tt("Read", "อ่านแล้ว")}</Pill> : null}
-        </div>
-
-        <h2 className="mt-2 text-xl font-medium tracking-tight text-ink">
-          {title}
-        </h2>
-        <p className="mt-1 text-sm font-bold text-ink">{summary}</p>
-
-        <div className="scroll-thin mt-4 max-h-[320px] space-y-3 overflow-y-auto pr-1">
-          {paragraphs.map((p, i) => (
-            <p key={i} className="text-sm font-light leading-relaxed text-muted">
-              {withInlineCode(p)}
-            </p>
-          ))}
-        </div>
-
-        {!complete ? (
-          <Button className="mt-5" onClick={onComplete}>
-            <BookOpen size={16} /> {tt("I have read this", "อ่านจบแล้ว")}
-          </Button>
-        ) : null}
-      </div>
-    </article>
   );
 }

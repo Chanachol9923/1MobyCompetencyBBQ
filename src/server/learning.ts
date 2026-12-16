@@ -7,9 +7,10 @@ import { db } from "@/lib/db";
 import { getCompetencyDictionary, getGoalRows, type GoalRow } from "@/server/team";
 import { getGapRows } from "@/server/competency";
 import { projectPay } from "@/server/point-rules";
-import type {
-  ChapterKind,
-  CourseCategory,
+import {
+  chapterKind,
+  type ChapterKind,
+  type CourseCategory,
 } from "@/components/learning/model";
 
 /**
@@ -124,7 +125,7 @@ export type CatalogueFilters = {
   kind: ChapterKind | "ALL";
 };
 
-const KIND_ORDER: ChapterKind[] = ["VIDEO", "PDF", "ARTICLE"];
+const KIND_ORDER: ChapterKind[] = ["VIDEO", "PDF"];
 
 /**
  * The published catalogue, filtered in Postgres.
@@ -143,7 +144,7 @@ export async function getCatalogue(
     ...(filters.category === "ALL" ? {} : { category: filters.category }),
     ...(filters.kind === "ALL"
       ? {}
-      : { chapters: { some: { kind: filters.kind } } }),
+      : { chapters: { some: { kind: filters.kind === "VIDEO" ? "VIDEO" : { not: "VIDEO" } } } }),
     ...(q
       ? {
           OR: [
@@ -200,7 +201,7 @@ export async function getCatalogue(
   }
 
   const courses: CatalogueCourse[] = rows.map((c) => {
-    const kinds = KIND_ORDER.filter((k) => c.chapters.some((ch) => ch.kind === k));
+    const kinds = KIND_ORDER.filter((k) => c.chapters.some((ch) => chapterKind(ch.kind) === k));
     const progress = progressByCourse.get(c.id) ?? 0;
     return {
       id: c.id,
@@ -475,6 +476,7 @@ export async function getPlayerView(
     cover: course.cover,
     chapters: course.chapters.map((ch) => ({
       ...ch,
+      kind: chapterKind(ch.kind),
       transcript: ch.mediaUrl ? (transcriptByUrl.get(ch.mediaUrl) ?? null) : null,
       done: done.has(ch.id),
     })),
@@ -653,7 +655,7 @@ export const listPathViews = cache(
           hours: s.course.hours,
           chapterCount: total,
           kinds: KIND_ORDER.filter((k) =>
-            s.course.chapters.some((ch) => ch.kind === k),
+            s.course.chapters.some((ch) => chapterKind(ch.kind) === k),
           ),
           progress,
           state,

@@ -7,7 +7,7 @@ import {
   type Bilingual,
   type TestVariant,
 } from "@/components/learning/testEngine";
-import { findReviewSpots, type ReviewSpot } from "@/server/study-ai";
+import { findReviewSpots, type ReviewSpot } from "@/server/study-passages";
 
 /**
  * The pre/post-test paper, built and graded on the server.
