@@ -5,6 +5,7 @@ import { Button, Field, Input, Modal, Textarea } from "@/components/ui";
 import type { ActionResult } from "@/components/admin/content-types";
 import { createFunctionalCompetency } from "@/server/functional-sets";
 import { useT } from "@/lib/i18n";
+import { twin } from "@/components/ui/TranslateOffer";
 
 type LevelDraft = { score: number; descEn: string; descTh: string };
 
@@ -133,16 +134,16 @@ export function FunctionalCompetencyModal({
         </p>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={tt("Name (English) *", "ชื่อ (อังกฤษ) *")}>
+        <Field twin={twin(nameTh, nameEn, "en", "competency name", setNameEn)} label={tt("Name (English) *", "ชื่อ (อังกฤษ) *")}>
           <Input value={nameEn} onChange={(e) => setNameEn(e.target.value)} maxLength={160} />
         </Field>
-        <Field label={tt("Name (Thai)", "ชื่อ (ไทย)")}>
+        <Field twin={twin(nameEn, nameTh, "th", "competency name", setNameTh)} label={tt("Name (Thai)", "ชื่อ (ไทย)")}>
           <Input value={nameTh} onChange={(e) => setNameTh(e.target.value)} maxLength={160} />
         </Field>
-        <Field label={tt("Definition (English)", "คำจำกัดความ (อังกฤษ)")}>
+        <Field twin={twin(definitionTh, definitionEn, "en", "competency definition", setDefinitionEn)} label={tt("Definition (English)", "คำจำกัดความ (อังกฤษ)")}>
           <Textarea rows={3} value={definitionEn} onChange={(e) => setDefinitionEn(e.target.value)} />
         </Field>
-        <Field label={tt("Definition (Thai)", "คำจำกัดความ (ไทย)")}>
+        <Field twin={twin(definitionEn, definitionTh, "th", "competency definition", setDefinitionTh)} label={tt("Definition (Thai)", "คำจำกัดความ (ไทย)")}>
           <Textarea rows={3} value={definitionTh} onChange={(e) => setDefinitionTh(e.target.value)} />
         </Field>
       </div>
@@ -159,10 +160,10 @@ export function FunctionalCompetencyModal({
       <div className="mt-3 grid gap-3">
         {resolved.map((l, i) => (
           <div key={l.score} className="grid gap-2 rounded-xl border border-line/70 p-3 sm:grid-cols-2">
-            <Field label={tt(`Level ${l.score} (English)`, `ระดับ ${l.score} (อังกฤษ)`)}>
+            <Field twin={twin(l.descTh, l.descEn, "en", "behaviour expected at this level", (v) => setLevel(i, "en", v))} label={tt(`Level ${l.score} (English)`, `ระดับ ${l.score} (อังกฤษ)`)}>
               <Textarea rows={2} value={l.descEn} onChange={(e) => setLevel(i, "en", e.target.value)} />
             </Field>
-            <Field label={tt(`Level ${l.score} (Thai)`, `ระดับ ${l.score} (ไทย)`)}>
+            <Field twin={twin(l.descEn, l.descTh, "th", "behaviour expected at this level", (v) => setLevel(i, "th", v))} label={tt(`Level ${l.score} (Thai)`, `ระดับ ${l.score} (ไทย)`)}>
               <Textarea rows={2} value={l.descTh} onChange={(e) => setLevel(i, "th", e.target.value)} />
             </Field>
           </div>

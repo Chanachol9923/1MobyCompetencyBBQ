@@ -4,39 +4,57 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Captions, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { useUi } from "@/lib/ui-state";
+import { AiProgress } from "./AiProgress";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
+  getReadingStates,
   getTranscriptCues,
   getTranscriptStates,
   retranscribe,
   saveTranscriptEdits,
 } from "@/server/transcript-admin";
-import type { TranscriptAdminCue, TranscriptState } from "./transcript-types";
+import type { ReadingState, TranscriptAdminCue, TranscriptState } from "./transcript-types";
 
 /**
  * Where each video's subtitles stand, refreshed every few seconds while any
  * of them is still being made.
  */
 export function useTranscriptStates(urls: string[]) {
-  const [states, setStates] = useState<Record<string, TranscriptState>>({});
+  return usePolled(urls, getTranscriptStates, transcriptBusy);
+}
+
+/** The same for how far the AI has read each PDF. */
+export function useReadingStates(urls: string[]) {
+  return usePolled(urls, getReadingStates, readingBusy);
+}
+
+const transcriptBusy = (s: TranscriptState) => s.enabled && s.stage !== "done" && s.stage !== "failed";
+const readingBusy = (s: ReadingState) => s.status === "PENDING" || s.status === "PROCESSING";
+
+function usePolled<S>(
+  urls: string[],
+  load: (input: { urls: string[] }) => Promise<Record<string, S>>,
+  isBusy: (s: S) => boolean,
+) {
+  const [states, setStates] = useState<Record<string, S>>({});
   const key = useMemo(() => [...new Set(urls)].sort().join("|"), [urls]);
   const list = useMemo(() => (key ? key.split("|") : []), [key]);
 
   const refresh = useCallback(async () => {
     if (!list.length) return;
     try {
-      setStates(await getTranscriptStates({ urls: list }));
+      setStates(await load({ urls: list }));
     } catch {
       /* the badges just stay as they were */
     }
-  }, [list]);
+  }, [list, load]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const busy = Object.values(states).some((s) => s.status === "PENDING" || s.status === "PROCESSING");
+  const busy = Object.values(states).some(isBusy);
   useEffect(() => {
     if (!busy) return;
     const id = window.setInterval(() => void refresh(), 5000);
@@ -44,6 +62,46 @@ export function useTranscriptStates(urls: string[]) {
   }, [busy, refresh]);
 
   return { states, refresh };
+}
+
+/**
+ * What the AI is working on for this page, as one bar. It goes on by itself on
+ * the server, so the person is told they can leave.
+ */
+export function AiWork({
+  transcripts,
+  readings,
+  className,
+}: {
+  transcripts: Record<string, TranscriptState>;
+  readings: Record<string, ReadingState>;
+  className?: string;
+}) {
+  const { tt } = useT();
+  const videos = Object.values(transcripts).filter(transcriptBusy);
+  const files = Object.values(readings).filter(readingBusy);
+  const count = videos.length + files.length;
+  if (!count) return null;
+  // listening is nearly all of the work on a video; the two passes after it are short
+  const shares = [
+    ...videos.map((v) => (v.stage === "fix" ? 0.85 : v.stage === "summary" ? 0.95 : (v.percent / 100) * 0.8)),
+    ...files.map((f) => (f.pages ? f.pagesRead / f.pages : 0)),
+  ];
+  const percent = Math.round((shares.reduce((a, b) => a + b, 0) / count) * 100);
+  const what = [
+    videos.length ? tt(`subtitles for ${videos.length} videos`, `ทำซับไตเติล ${videos.length} คลิป`) : "",
+    files.length ? tt(`reading ${files.length} documents`, `อ่านเอกสาร ${files.length} ไฟล์`) : "",
+  ]
+    .filter(Boolean)
+    .join(tt(" and ", " และ"));
+  return (
+    <AiProgress
+      className={className}
+      percent={percent}
+      title={tt(`AI at work: ${what}`, `AI กำลัง${what}`)}
+      note={tt("You can leave this page. It carries on until it is finished.", "ออกจากหน้านี้ไปทำอย่างอื่นก่อนได้ ระบบทำต่อให้เองจนเสร็จ")}
+    />
+  );
 }
 
 /** A small chip for one video, with "view / correct" and "make again". */
@@ -65,7 +123,7 @@ export function TranscriptBadge({
     setWorking(true);
     try {
       await retranscribe({ url, fresh });
-      notify(tt("Subtitles are being made.", "เริ่มสร้างคำบรรยายแล้ว"));
+      notify(tt("Subtitles are being made. You can leave this page.", "เริ่มสร้างคำบรรยายแล้ว ไปทำอย่างอื่นก่อนได้"));
       onChanged();
     } finally {
       setWorking(false);
@@ -74,6 +132,10 @@ export function TranscriptBadge({
 
   const label = !state
     ? tt("No subtitles", "ยังไม่มีคำบรรยาย")
+    : state.enabled && state.stage === "fix"
+      ? tt("AI is fixing misheard words", "AI กำลังแก้คำที่ฟังผิด")
+      : state.enabled && state.stage === "summary"
+      ? tt("AI is writing the summary", "AI กำลังเขียนสรุป")
     : state.status === "READY"
       ? state.corrected
         ? tt(
@@ -83,7 +145,7 @@ export function TranscriptBadge({
         : tt(`Subtitles · ${state.cues} lines`, `คำบรรยาย · ${state.cues} ท่อน`)
       : state.status === "FAILED"
         ? tt("Subtitles failed", "สร้างคำบรรยายไม่สำเร็จ")
-        : state.status === "PROCESSING"
+        : state.stage === "listen"
           ? tt(`Making subtitles ${state.percent}%`, `กำลังถอดเสียง ${state.percent}%`)
           : tt("Queued for subtitles", "รอคิวถอดเสียง");
 
@@ -99,7 +161,7 @@ export function TranscriptBadge({
           (state?.status === "PENDING" || state?.status === "PROCESSING") && "bg-brand-tint text-brand",
         )}
       >
-        {state?.status === "PROCESSING" || state?.status === "PENDING" ? (
+        {state && transcriptBusy(state) ? (
           <Loader2 size={11} className="animate-spin" />
         ) : state?.status === "FAILED" ? (
           <TriangleAlert size={11} />

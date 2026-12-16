@@ -9,6 +9,7 @@ import type { AdminCourseRow, CompetencyGroupValue, LmsAdminData } from "@/compo
 import { CATEGORIES, CATEGORY_KEY } from "@/components/admin/studio/sections";
 import type { CourseDraft } from "@/components/admin/studio/course-draft";
 import { useT } from "@/lib/i18n";
+import { twin } from "@/components/ui/TranslateOffer";
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -45,14 +46,14 @@ export function CourseDetails({
     <div className="space-y-7">
       <Group title={tt("Name and description", "ชื่อและรายละเอียด")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tt("Name in Thai", "ชื่อภาษาไทย")}>
+          <Field twin={twin(draft.titleEn, draft.titleTh, "th", "course name", (v) => onChange({ titleTh: v }))} label={tt("Name in Thai", "ชื่อภาษาไทย")}>
             <Input value={draft.titleTh} maxLength={160} onChange={(e) => onChange({ titleTh: e.target.value })} />
           </Field>
-          <Field label={`${tt("Name in English", "ชื่อภาษาอังกฤษ")} *`}>
+          <Field twin={twin(draft.titleTh, draft.titleEn, "en", "course name", (v) => onChange({ titleEn: v }))} label={`${tt("Name in English", "ชื่อภาษาอังกฤษ")} *`}>
             <Input value={draft.titleEn} maxLength={160} onChange={(e) => onChange({ titleEn: e.target.value })} />
           </Field>
         </div>
-        <Field label={tt("Description in Thai", "รายละเอียดภาษาไทย")}>
+        <Field twin={twin(draft.descriptionEn, draft.descriptionTh, "th", "course description", (v) => onChange({ descriptionTh: v }))} label={tt("Description in Thai", "รายละเอียดภาษาไทย")}>
           <Textarea
             rows={3}
             value={draft.descriptionTh}
@@ -60,7 +61,7 @@ export function CourseDetails({
             onChange={(e) => onChange({ descriptionTh: e.target.value })}
           />
         </Field>
-        <Field label={tt("Description in English", "รายละเอียดภาษาอังกฤษ")}>
+        <Field twin={twin(draft.descriptionTh, draft.descriptionEn, "en", "course description", (v) => onChange({ descriptionEn: v }))} label={tt("Description in English", "รายละเอียดภาษาอังกฤษ")}>
           <Textarea rows={3} value={draft.descriptionEn} onChange={(e) => onChange({ descriptionEn: e.target.value })} />
         </Field>
         <CoverPicker value={draft.cover} clips={clips} onChange={(cover) => onChange({ cover })} remember={remember} />
@@ -166,8 +167,8 @@ export function CourseDetails({
       <Group
         title={tt("Words for the subtitles", "คำศัพท์สำหรับซับไตเติล")}
         hint={tt(
-          "Names and English terms said in the videos, separated by commas. The AI uses them to fix what it mishears.",
-          "ชื่อเฉพาะและศัพท์อังกฤษที่พูดในวิดีโอ คั่นด้วยจุลภาค AI ใช้แก้คำที่ฟังผิด",
+          "Type names and English terms said in the videos, so the subtitles spell them right. Put a comma between them.",
+          "พิมพ์ชื่อเฉพาะและคำอังกฤษที่พูดในวิดีโอ ซับไตเติลจะได้สะกดถูก คั่นแต่ละคำด้วยจุลภาค ( , )",
         )}
       >
         <Input
@@ -177,17 +178,10 @@ export function CourseDetails({
           onChange={(e) => onChange({ glossary: e.target.value })}
         />
         {/* stays in sight while typing, which a placeholder would not */}
-        <dl
-          id="glossary-example"
-          className="mt-3 grid gap-x-4 gap-y-1.5 rounded-lg bg-surface px-4 py-3 text-sm sm:grid-cols-[auto_1fr] [&_dd]:text-ink [&_dt]:text-muted"
-        >
-          <dt>{tt("For example, type", "ตัวอย่างที่พิมพ์")}</dt>
-          <dd className="font-medium">code review, merge conflict, Jira, 1Moby</dd>
-          <dt>{tt("The AI heard", "AI ฟังได้ว่า")}</dt>
-          <dd>“ก่อนทำ<span className="text-accent line-through">โค้ดรีวิล</span> เปิดงานใน<span className="text-accent line-through">จีร่า</span>ก่อน”</dd>
-          <dt>{tt("The subtitle says", "ซับไตเติลที่ได้")}</dt>
-          <dd>“ก่อนทำ <b className="text-success">code review</b> เปิดงานใน <b className="text-success">Jira</b> ก่อน”</dd>
-        </dl>
+        <p id="glossary-example" className="mt-2 text-sm text-muted">
+          {tt("For example, type", "ตัวอย่างที่พิมพ์")}{" "}
+          <b className="font-medium text-ink">code review, merge conflict, Jira, 1Moby</b>
+        </p>
       </Group>
     </div>
   );

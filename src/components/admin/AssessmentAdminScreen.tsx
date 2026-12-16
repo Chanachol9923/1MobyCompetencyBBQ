@@ -55,6 +55,7 @@ import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIso, type CyclePhase } from "@/lib/cycle-phase";
+import { twin } from "@/components/ui/TranslateOffer";
 
 const GROUPS: CompetencyGroupValue[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
 const GROUP_KEY: Record<CompetencyGroupValue, string> = {
@@ -943,10 +944,10 @@ function CycleForm({ draft, onChange }: { draft: CycleDraft; onChange: (d: Cycle
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={tt("Name (English)", "ชื่อรอบ (อังกฤษ)")}>
+        <Field twin={twin(draft.nameTh, draft.nameEn, "en", "assessment cycle name", (v) => set({ nameEn: v }))} label={tt("Name (English)", "ชื่อรอบ (อังกฤษ)")}>
           <Input value={draft.nameEn} onChange={(e) => set({ nameEn: e.target.value })} placeholder="Q1 2027" />
         </Field>
-        <Field label={tt("Name (Thai)", "ชื่อรอบ (ไทย)")}>
+        <Field twin={twin(draft.nameEn, draft.nameTh, "th", "assessment cycle name", (v) => set({ nameTh: v }))} label={tt("Name (Thai)", "ชื่อรอบ (ไทย)")}>
           <Input value={draft.nameTh} onChange={(e) => set({ nameTh: e.target.value })} placeholder="ไตรมาส 1 ปี 2570" />
         </Field>
         <Field label={t("label.startDate")}>

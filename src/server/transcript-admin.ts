@@ -13,7 +13,7 @@ import { assertPermission, recordActivity } from "@/server/session";
 import { BLOB_URL } from "@/server/blob";
 import { enqueueTranscript, resetTranscript } from "@/server/transcribe";
 import { kickTranscription } from "@/server/transcript-kick";
-import type { TranscriptAdminCue, TranscriptState } from "@/components/admin/transcript-types";
+import type { ReadingState, TranscriptAdminCue, TranscriptState } from "@/components/admin/transcript-types";
 
 const url = z.string().max(600).regex(BLOB_URL);
 
@@ -29,17 +29,30 @@ export async function getTranscriptStates(input: { urls: string[] }): Promise<Re
       durationSec: true,
       cursorSec: true,
       error: true,
+      correctedAt: true,
+      correctionError: true,
       summaryTh: true,
       summaryError: true,
       _count: { select: { cues: true } },
       cues: { where: { rawText: { not: null } }, select: { id: true } },
     },
   });
+  const enabled = Boolean(process.env.TYPHOON_API_KEY);
+  const stageOf = (r: (typeof rows)[number]): TranscriptState["stage"] => {
+    if (r.status === "FAILED") return "failed";
+    if (r.status === "PENDING") return r.cursorSec > 0 ? "listen" : "queue";
+    if (r.status === "PROCESSING") return "listen";
+    // what comes after needs the AI; without it, or once given up on, the subtitles are as done as they get
+    if (!enabled || !r._count.cues) return "done";
+    if (!r.correctedAt && !r.correctionError) return "fix";
+    return r.summaryTh || r.summaryError ? "done" : "summary";
+  };
   return Object.fromEntries(
     rows.map((r) => [
       r.mediaUrl,
       {
         status: r.status,
+        stage: stageOf(r),
         percent:
           r.status === "READY" ? 100 : r.durationSec ? Math.min(99, Math.round((r.cursorSec / r.durationSec) * 100)) : 0,
         cues: r._count.cues,
@@ -47,9 +60,23 @@ export async function getTranscriptStates(input: { urls: string[] }): Promise<Re
         hasSummary: Boolean(r.summaryTh),
         summaryError: r.summaryError,
         corrected: r.cues.length,
-        enabled: Boolean(process.env.TYPHOON_API_KEY),
+        enabled,
       } satisfies TranscriptState,
     ]),
+  );
+}
+
+/** How far the AI has read each PDF, for the assistant and the test questions. */
+export async function getReadingStates(input: { urls: string[] }): Promise<Record<string, ReadingState>> {
+  await assertPermission(PERMISSIONS.MANAGE_LMS);
+  const urls = z.array(url).max(200).safeParse(input?.urls);
+  if (!urls.success || !urls.data.length) return {};
+  const rows = await db.documentText.findMany({
+    where: { fileUrl: { in: urls.data } },
+    select: { fileUrl: true, status: true, cursorPage: true, pageCount: true },
+  });
+  return Object.fromEntries(
+    rows.map((r) => [r.fileUrl, { status: r.status, pagesRead: r.cursorPage, pages: r.pageCount || null } satisfies ReadingState]),
   );
 }
 

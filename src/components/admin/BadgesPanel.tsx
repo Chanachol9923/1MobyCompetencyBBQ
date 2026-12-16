@@ -50,6 +50,7 @@ import {
 import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { twin } from "@/components/ui/TranslateOffer";
 
 const BADGE_ICON: Record<string, typeof Trophy> = {
   courses: Star,
@@ -501,28 +502,28 @@ export function BadgesPanel({
           </div>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
+          <Field twin={twin(draft.nameTh, draft.nameEn, "en", "badge name", (v) => set("nameEn", v))} label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
             <Input
               value={draft.nameEn}
               placeholder={tt("Badge name", "ชื่อเหรียญตรา")}
               onChange={(e) => set("nameEn", e.target.value)}
             />
           </Field>
-          <Field label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
+          <Field twin={twin(draft.nameEn, draft.nameTh, "th", "badge name", (v) => set("nameTh", v))} label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
             <Input
               value={draft.nameTh}
               placeholder={tt("Optional", "ไม่บังคับ")}
               onChange={(e) => set("nameTh", e.target.value)}
             />
           </Field>
-          <Field label={tt("What earns it (English)", "เงื่อนไขการได้รับ (อังกฤษ)")}>
+          <Field twin={twin(draft.requirementTh, draft.requirementEn, "en", "what earns the badge", (v) => set("requirementEn", v))} label={tt("What earns it (English)", "เงื่อนไขการได้รับ (อังกฤษ)")}>
             <Textarea
               value={draft.requirementEn}
               placeholder={tt("Complete 5 courses", "เรียนจบ 5 หลักสูตร")}
               onChange={(e) => set("requirementEn", e.target.value)}
             />
           </Field>
-          <Field label={tt("What earns it (Thai)", "เงื่อนไขการได้รับ (ไทย)")}>
+          <Field twin={twin(draft.requirementEn, draft.requirementTh, "th", "what earns the badge", (v) => set("requirementTh", v))} label={tt("What earns it (Thai)", "เงื่อนไขการได้รับ (ไทย)")}>
             <Textarea
               value={draft.requirementTh}
               placeholder={tt("Optional", "ไม่บังคับ")}

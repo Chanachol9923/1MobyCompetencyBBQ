@@ -66,6 +66,7 @@ import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { formatNumber } from "@/lib/utils";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
+import { twin } from "@/components/ui/TranslateOffer";
 
 /**
  * The four presets carry the gradient and the icon slug together, because the
@@ -656,14 +657,14 @@ export function RewardAdminScreen({
           </p>
         ) : null}
         <div className="grid gap-4">
-          <Field label={`${tt("Reward title (English)", "ชื่อของรางวัล (อังกฤษ)")} *`}>
+          <Field twin={twin(draft.nameTh, draft.nameEn, "en", "name of a reward", (v) => set("nameEn", v))} label={`${tt("Reward title (English)", "ชื่อของรางวัล (อังกฤษ)")} *`}>
             <Input
               value={draft.nameEn}
               placeholder={tt("Reward name", "ชื่อของรางวัล")}
               onChange={(e) => set("nameEn", e.target.value)}
             />
           </Field>
-          <Field label={tt("Reward title (Thai)", "ชื่อของรางวัล (ไทย)")}>
+          <Field twin={twin(draft.nameEn, draft.nameTh, "th", "name of a reward", (v) => set("nameTh", v))} label={tt("Reward title (Thai)", "ชื่อของรางวัล (ไทย)")}>
             <Input
               value={draft.nameTh}
               placeholder={tt("Optional", "ไม่บังคับ")}

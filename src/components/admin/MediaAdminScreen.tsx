@@ -51,7 +51,8 @@ import {
 import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { TranscriptBadge, useTranscriptStates } from "@/components/admin/TranscriptControls";
+import { AiWork, TranscriptBadge, useReadingStates, useTranscriptStates } from "@/components/admin/TranscriptControls";
+import { twin } from "@/components/ui/TranslateOffer";
 
 /* ------------------------------------------------------------- plumbing */
 
@@ -215,6 +216,8 @@ const deleted = (x: { titleEn: string; titleTh: string | null }) => ({
 });
 
 /** Upload, tag and publish the Reels-style shorts. */
+const NO_STATES = {};
+
 export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
   const { hold, held } = useUndo();
@@ -340,6 +343,8 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
           {tt("Upload short", "อัปโหลดคลิปสั้น")}
         </Button>
       </div>
+
+      <AiWork className="mt-4" transcripts={subtitles} readings={NO_STATES} />
 
       <Card className="mt-4 overflow-hidden">
         <TableWrap>
@@ -571,10 +576,10 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
               ) : null}
             </div>
 
-            <Field label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
+            <Field twin={twin(draft.titleTh, draft.titleEn, "en", "title", (v) => set("titleEn", v))} label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
               <Input value={draft.titleEn} maxLength={120} onChange={(e) => set("titleEn", e.target.value)} />
             </Field>
-            <Field label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
+            <Field twin={twin(draft.titleEn, draft.titleTh, "th", "title", (v) => set("titleTh", v))} label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
               <Input
                 value={draft.titleTh}
                 maxLength={120}
@@ -582,7 +587,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                 onChange={(e) => set("titleTh", e.target.value)}
               />
             </Field>
-            <Field label={tt("Caption (English)", "คำบรรยาย (อังกฤษ)")}>
+            <Field twin={twin(draft.captionTh, draft.captionEn, "en", "caption of a short video", (v) => set("captionEn", v))} label={tt("Caption (English)", "คำบรรยาย (อังกฤษ)")}>
               <Textarea
                 value={draft.captionEn}
                 maxLength={500}
@@ -590,7 +595,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                 onChange={(e) => set("captionEn", e.target.value)}
               />
             </Field>
-            <Field label={tt("Caption (Thai)", "คำบรรยาย (ไทย)")}>
+            <Field twin={twin(draft.captionEn, draft.captionTh, "th", "caption of a short video", (v) => set("captionTh", v))} label={tt("Caption (Thai)", "คำบรรยาย (ไทย)")}>
               <Textarea
                 value={draft.captionTh}
                 maxLength={500}
@@ -675,6 +680,9 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
     () => data.documents.filter((d) => d.courseId === course.id && !held.has(d.id)),
     [data.documents, course.id, held],
   );
+  const { states: readings } = useReadingStates(documents.map((d) => d.fileUrl));
+  // how far the reading is now, rather than when the page was opened
+  const readOf = (d: AdminDocumentRow) => readings[d.fileUrl] ?? d.aiRead;
   const title = (d: { titleEn: string; titleTh: string | null }) =>
     lang === "th" ? (d.titleTh ?? d.titleEn) : d.titleEn;
   const set = <K extends keyof DocDraft>(k: K, v: DocDraft[K]) =>
@@ -766,6 +774,8 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
         </Button>
       </div>
 
+      <AiWork className="mt-4" transcripts={NO_STATES} readings={readings} />
+
       <Card className="mt-4 overflow-hidden">
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse xl:min-w-0">
@@ -794,16 +804,16 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
                         <span
                           className={cn(
                             "mt-0.5 block text-[11px]",
-                            d.aiRead?.status === "READY" ? "text-success" : d.aiRead?.status === "FAILED" ? "text-accent" : "text-muted",
+                            readOf(d)?.status === "READY" ? "text-success" : readOf(d)?.status === "FAILED" ? "text-accent" : "text-muted",
                           )}
                         >
-                          {!d.aiRead
+                          {!readOf(d)
                             ? tt("AI has not read it yet", "AI ยังไม่ได้อ่านเอกสารนี้")
-                            : d.aiRead.status === "READY"
+                            : readOf(d)!.status === "READY"
                               ? tt("AI has read it — used in answers and quizzes", "AI อ่านแล้ว — ใช้ตอบคำถามและออกข้อสอบ")
-                              : d.aiRead.status === "FAILED"
+                              : readOf(d)!.status === "FAILED"
                                 ? tt("AI could not read it", "AI อ่านเอกสารนี้ไม่สำเร็จ")
-                                : tt(`AI is reading… ${d.aiRead.pagesRead}/${d.pages} pages`, `AI กำลังอ่าน… ${d.aiRead.pagesRead}/${d.pages} หน้า`)}
+                                : tt(`AI is reading… ${readOf(d)!.pagesRead}/${d.pages} pages`, `AI กำลังอ่าน… ${readOf(d)!.pagesRead}/${d.pages} หน้า`)}
                         </span>
                       </span>
                     </div>
@@ -945,10 +955,10 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
               </p>
             ) : null}
           </div>
-          <Field label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
+          <Field twin={twin(draft.titleTh, draft.titleEn, "en", "title", (v) => set("titleEn", v))} label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
             <Input value={draft.titleEn} maxLength={160} onChange={(e) => set("titleEn", e.target.value)} />
           </Field>
-          <Field label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
+          <Field twin={twin(draft.titleEn, draft.titleTh, "th", "title", (v) => set("titleTh", v))} label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
             <Input
               value={draft.titleTh}
               maxLength={160}
@@ -956,7 +966,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
               onChange={(e) => set("titleTh", e.target.value)}
             />
           </Field>
-          <Field label={tt("Description (English)", "คำอธิบาย (อังกฤษ)")}>
+          <Field twin={twin(draft.descriptionTh, draft.descriptionEn, "en", "description of a document", (v) => set("descriptionEn", v))} label={tt("Description (English)", "คำอธิบาย (อังกฤษ)")}>
             <Textarea
               value={draft.descriptionEn}
               maxLength={800}
@@ -964,7 +974,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
               onChange={(e) => set("descriptionEn", e.target.value)}
             />
           </Field>
-          <Field label={tt("Description (Thai)", "คำอธิบาย (ไทย)")}>
+          <Field twin={twin(draft.descriptionEn, draft.descriptionTh, "th", "description of a document", (v) => set("descriptionTh", v))} label={tt("Description (Thai)", "คำอธิบาย (ไทย)")}>
             <Textarea
               value={draft.descriptionTh}
               maxLength={800}

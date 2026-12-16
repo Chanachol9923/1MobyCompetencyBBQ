@@ -422,13 +422,29 @@ function Homeless({
     <section className="mb-6 rounded-xl border border-amber/50 bg-amber/10 px-4 py-3">
       <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
         <TriangleAlert size={17} className="shrink-0 text-[#9a5b00]" />
-        {tt(`Not in any course yet: ${rows.length}`, `มี ${rows.length} ไฟล์ที่ยังไม่อยู่ในคอร์สใด`)}
+        {rows.length === 1
+          ? tt("1 file is not in a course, so learners cannot see it", "มี 1 ไฟล์ที่ยังไม่ได้ใส่ไว้ในคอร์ส ผู้เรียนจึงยังไม่เห็น")
+          : tt(
+              `${rows.length} files are not in a course, so learners cannot see them`,
+              `มี ${rows.length} ไฟล์ที่ยังไม่ได้ใส่ไว้ในคอร์ส ผู้เรียนจึงยังไม่เห็น`,
+            )}
       </h2>
+      <p className="mt-1 pl-[25px] text-sm text-muted">
+        {tt(
+          "Choose a course for each one. It then appears on that course's page, and the study assistant can answer from it.",
+          "เลือกคอร์สให้ไฟล์ แล้วไฟล์จะขึ้นในหน้าเรียนของคอร์สนั้น และ AI จะใช้ตอบคำถามได้ด้วย",
+        )}
+      </p>
       <ul className="mt-1 divide-y divide-amber/30">
         {rows.map(({ kind, Icon, id, titleEn, titleTh }) => (
           <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
             <Icon size={17} className="shrink-0 text-muted" />
-            <span className="min-w-0 flex-1 basis-48 text-sm text-ink">{pick(titleEn, titleTh)}</span>
+            <span className="min-w-0 flex-1 basis-48 text-sm">
+              <span className="block font-medium text-ink">{pick(titleEn, titleTh)}</span>
+              <span className="text-xs text-muted">
+                {kind === "document" ? tt("Document (PDF)", "เอกสาร (PDF)") : tt("Short video", "วิดีโอสั้น (Short)")}
+              </span>
+            </span>
             <Button
               size="sm"
               variant="outline"

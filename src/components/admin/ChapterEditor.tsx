@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ExternalLink,
   FileText,
-  Newspaper,
   Plus,
   RefreshCw,
   Trash2,
@@ -27,7 +26,8 @@ import type { AdminChapterRow, Bilingual, ChapterKindValue } from "@/components/
 import { discardUpload } from "@/server/learning-media";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { TranscriptBadge, useTranscriptStates } from "@/components/admin/TranscriptControls";
+import { AiWork, TranscriptBadge, useReadingStates, useTranscriptStates } from "@/components/admin/TranscriptControls";
+import { twin } from "@/components/ui/TranslateOffer";
 
 /* ------------------------------------------------------------------ model */
 
@@ -65,7 +65,7 @@ export const newChapter = (kind: ChapterKindValue = "VIDEO"): ChapterDraft => ({
   summaryTh: "",
   bodyEn: "",
   bodyTh: "",
-  minutes: kind === "ARTICLE" ? "5" : "10",
+  minutes: "10",
   pages: "",
   media: null,
   upload: null,
@@ -107,8 +107,8 @@ export const chapterPayload = (ch: ChapterDraft) => ({
   bodyTh: ch.bodyTh,
   minutes: ch.minutes,
   pages: ch.pages || undefined,
-  mediaUrl: ch.kind === "ARTICLE" ? "" : (ch.media?.url ?? ""),
-  mediaBytes: ch.kind === "ARTICLE" ? 0 : (ch.media?.bytes ?? 0),
+  mediaUrl: ch.media?.url ?? "",
+  mediaBytes: ch.media?.bytes ?? 0,
 });
 
 /** A chapter with nothing in it at all — safe to drop on save. */
@@ -137,7 +137,6 @@ const kindOfFile = (f: File): ChapterKindValue | null =>
 const KIND_ICON: Record<ChapterKindValue, typeof Video> = {
   VIDEO: Video,
   PDF: FileText,
-  ARTICLE: Newspaper,
 };
 
 /* ---------------------------------------------------------------- uploads */
@@ -247,7 +246,7 @@ export type ChapterUploader = ReturnType<typeof useChapterUploader>;
  * The chapters of a course. Uploading is the main way in: drop a batch of
  * videos and PDFs and each becomes a chapter, named after its file, with its
  * length or page count already filled in. Chapters are compact rows that open
- * for the details; an article is written here directly.
+ * for the details; a document without a PDF is written here directly.
  */
 export function ChapterEditor({
   chapters,
@@ -332,9 +331,10 @@ export function ChapterEditor({
   // subtitles for the videos that are already saved with this course
   const videoUrls = chapters.filter((c) => c.kind === "VIDEO" && c.media).map((c) => c.media!.url);
   const { states: subtitles, refresh: refreshSubtitles } = useTranscriptStates(videoUrls);
+  const { states: readings } = useReadingStates(chapters.filter((c) => c.kind === "PDF" && c.media).map((c) => c.media!.url));
 
   const totalMinutes = chapters.reduce((a, c) => a + (Number(c.minutes) || 0), 0);
-  const needFile = chapters.filter((c) => c.kind !== "ARTICLE");
+  const needFile = chapters.filter((c) => c.kind === "VIDEO" || !(c.bodyEn.trim() || c.bodyTh.trim()));
   const withFile = needFile.filter((c) => c.media).length;
   const uploading = chapters.filter((c) => c.upload).length;
 
@@ -415,6 +415,8 @@ export function ChapterEditor({
         </div>
       ) : null}
 
+      <AiWork transcripts={subtitles} readings={readings} />
+
       {chapters.length ? (
         <p className="text-xs text-muted">
           {tt(`${chapters.length} chapters`, `${chapters.length} บท`)} · {totalMinutes} {tt("min", "นาที")}
@@ -470,10 +472,7 @@ export function ChapterEditor({
           <Plus size={14} /> {tt("Video", "วิดีโอ")}
         </Button>
         <Button size="sm" variant="secondary" onClick={() => addManual("PDF")}>
-          <Plus size={14} /> PDF
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => addManual("ARTICLE")}>
-          <Plus size={14} /> {tt("Article", "บทความ")}
+          <Plus size={14} /> {tt("Document", "เอกสาร")}
         </Button>
       </div>
     </div>
@@ -513,15 +512,15 @@ function ChapterRow({
   const Icon = KIND_ICON[ch.kind];
   const n = index + 1;
   const title = (lang === "th" ? ch.titleTh || ch.titleEn : ch.titleEn) || "";
-  const words = ch.bodyEn.trim() ? ch.bodyEn.trim().split(/\s+/).length : 0;
+  const written = Boolean(ch.bodyEn.trim() || ch.bodyTh.trim());
   const missingTitle = !ch.titleEn.trim() && !isBlankChapter(ch);
 
   const kindLabel =
     ch.kind === "VIDEO"
       ? tt(`Video · ${ch.minutes || 0} min`, `วิดีโอ · ${ch.minutes || 0} นาที`)
-      : ch.kind === "PDF"
+      : ch.media || ch.upload
         ? tt(`PDF · ${ch.pages || "?"} pages`, `PDF · ${ch.pages || "?"} หน้า`)
-        : tt(`Article · ${ch.minutes || 0} min read`, `บทความ · อ่าน ${ch.minutes || 0} นาที`);
+        : tt(`Document · ${ch.minutes || 0} min read`, `เอกสาร · อ่าน ${ch.minutes || 0} นาที`);
 
   const status = ch.upload ? (
     <span className="text-brand">
@@ -529,17 +528,13 @@ function ChapterRow({
     </span>
   ) : ch.uploadError ? (
     <span className="text-accent">{tt(ch.uploadError.en, ch.uploadError.th)}</span>
-  ) : ch.kind === "ARTICLE" ? (
-    words ? (
-      <span>{tt(`${words} words`, `${words} คำ`)}</span>
-    ) : (
-      <span className="text-amber">{tt("No text yet", "ยังไม่มีเนื้อหา")}</span>
-    )
   ) : ch.media ? (
     <span className="inline-flex min-w-0 items-center gap-1 text-success">
       <CheckCircle2 size={12} className="shrink-0" />
       <span className="truncate">{ch.media.name}</span>
     </span>
+  ) : ch.kind === "PDF" && written ? (
+    <span>{tt("Text written here", "พิมพ์เนื้อหาไว้ในระบบ")}</span>
   ) : (
     <span className="text-amber">{tt("No file yet — learners see a preview", "ยังไม่มีไฟล์ — ผู้เรียนจะเห็นตัวอย่างแทน")}</span>
   );
@@ -561,7 +556,6 @@ function ChapterRow({
             "grid size-8 shrink-0 place-items-center rounded-lg",
             ch.kind === "VIDEO" && "bg-accent/10 text-accent",
             ch.kind === "PDF" && "bg-brand-tint text-brand",
-            ch.kind === "ARTICLE" && "bg-success/10 text-success",
           )}
         >
           <Icon size={16} />
@@ -614,10 +608,10 @@ function ChapterRow({
 
       {open ? (
         <div className="grid gap-3 border-t border-line/70 bg-surface/30 p-4 sm:grid-cols-2">
-          <Field label={`${tt("Chapter title (English)", "ชื่อบทเรียน (อังกฤษ)")} *`}>
+          <Field twin={twin(ch.titleTh, ch.titleEn, "en", "chapter title", (v) => onPatch({ titleEn: v }))} label={`${tt("Chapter title (English)", "ชื่อบทเรียน (อังกฤษ)")} *`}>
             <Input value={ch.titleEn} maxLength={160} onChange={(e) => onPatch({ titleEn: e.target.value })} />
           </Field>
-          <Field label={tt("Chapter title (Thai)", "ชื่อบทเรียน (ไทย)")}>
+          <Field twin={twin(ch.titleEn, ch.titleTh, "th", "chapter title", (v) => onPatch({ titleTh: v }))} label={tt("Chapter title (Thai)", "ชื่อบทเรียน (ไทย)")}>
             <Input
               value={ch.titleTh}
               maxLength={160}
@@ -639,12 +633,11 @@ function ChapterRow({
               onChange={(e) => onPatch({ kind: e.target.value as ChapterKindValue })}
             >
               <option value="VIDEO">{tt("Video", "วิดีโอ")}</option>
-              <option value="PDF">PDF</option>
-              <option value="ARTICLE">{tt("Article", "บทความ")}</option>
+              <option value="PDF">{tt("Document", "เอกสาร")}</option>
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={ch.kind === "ARTICLE" ? tt("Reading minutes", "นาทีในการอ่าน") : tt("Minutes", "นาที")}>
+            <Field label={ch.kind === "PDF" ? tt("Reading minutes", "นาทีในการอ่าน") : tt("Minutes", "นาที")}>
               <Input
                 type="number"
                 min={0}
@@ -652,91 +645,93 @@ function ChapterRow({
                 onChange={(e) => onPatch({ minutes: e.target.value })}
               />
             </Field>
-            {ch.kind === "PDF" ? (
+            {ch.kind === "PDF" && (ch.media || ch.upload) ? (
               <Field label={tt("Pages", "จำนวนหน้า")}>
                 <Input type="number" min={0} value={ch.pages} onChange={(e) => onPatch({ pages: e.target.value })} />
               </Field>
             ) : null}
           </div>
 
-          {ch.kind !== "ARTICLE" ? (
-            <div className="sm:col-span-2">
-              <p className="mb-1.5 text-sm font-medium text-ink">
-                {ch.kind === "VIDEO" ? tt("Video file", "ไฟล์วิดีโอ") : tt("PDF file", "ไฟล์ PDF")}
-              </p>
-              {ch.upload ? (
-                <div className="rounded-lg border border-line bg-white px-3 py-2.5 text-xs text-muted">
-                  {tt("Uploading", "กำลังอัปโหลด")} {ch.upload.name} · {ch.upload.progress}%
+          <div className="sm:col-span-2">
+            <p className="mb-1.5 text-sm font-medium text-ink">
+              {ch.kind === "VIDEO" ? tt("Video file", "ไฟล์วิดีโอ") : tt("PDF file", "ไฟล์ PDF")}
+            </p>
+            {ch.upload ? (
+              <div className="rounded-lg border border-line bg-white px-3 py-2.5 text-xs text-muted">
+                {tt("Uploading", "กำลังอัปโหลด")} {ch.upload.name} · {ch.upload.progress}%
+              </div>
+            ) : ch.media ? (
+              <div className="flex items-center gap-3 rounded-lg border border-success/40 bg-success/5 px-3 py-2.5">
+                <CheckCircle2 size={18} className="shrink-0 text-success" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{ch.media.name}</p>
+                  <p className="text-[11px] text-muted">{formatBytes(ch.media.bytes)}</p>
+                  {subtitles ? <div className="mt-1">{subtitles}</div> : null}
                 </div>
-              ) : ch.media ? (
-                <div className="flex items-center gap-3 rounded-lg border border-success/40 bg-success/5 px-3 py-2.5">
-                  <CheckCircle2 size={18} className="shrink-0 text-success" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{ch.media.name}</p>
-                    <p className="text-[11px] text-muted">{formatBytes(ch.media.bytes)}</p>
-                    {subtitles ? <div className="mt-1">{subtitles}</div> : null}
-                  </div>
-                  <a
-                    href={ch.media.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={tt("Open the file", "เปิดไฟล์")}
-                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink max-lg:size-11"
-                  >
-                    <ExternalLink size={14} />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={onPickFile}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-brand-tint"
-                  >
-                    <RefreshCw size={13} /> {tt("Replace", "เปลี่ยนไฟล์")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onRemoveFile}
-                    aria-label={tt("Remove file", "นำไฟล์ออก")}
-                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent max-lg:size-11"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line bg-white px-3 py-2.5">
-                  <span className="min-w-0 flex-1 text-xs text-muted">
-                    {ch.uploadError ? (
-                      <span className="inline-flex items-center gap-1 text-accent">
-                        <AlertTriangle size={13} /> {tt(ch.uploadError.en, ch.uploadError.th)}
-                      </span>
+                <a
+                  href={ch.media.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={tt("Open the file", "เปิดไฟล์")}
+                  className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink max-lg:size-11"
+                >
+                  <ExternalLink size={14} />
+                </a>
+                <button
+                  type="button"
+                  onClick={onPickFile}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-brand-tint"
+                >
+                  <RefreshCw size={13} /> {tt("Replace", "เปลี่ยนไฟล์")}
+                </button>
+                <button
+                  type="button"
+                  onClick={onRemoveFile}
+                  aria-label={tt("Remove file", "นำไฟล์ออก")}
+                  className="grid size-7 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent max-lg:size-11"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line bg-white px-3 py-2.5">
+                <span className="min-w-0 flex-1 text-xs text-muted">
+                  {ch.uploadError ? (
+                    <span className="inline-flex items-center gap-1 text-accent">
+                      <AlertTriangle size={13} /> {tt(ch.uploadError.en, ch.uploadError.th)}
+                    </span>
+                  ) : (
+                    ch.kind === "PDF" ? (
+                      tt("Upload a PDF, or leave it out and write the text below.", "อัปโหลด PDF หรือไม่ใส่ไฟล์แล้วพิมพ์เนื้อหาด้านล่าง")
                     ) : (
                       tt(
                         "Optional. Without a file, learners see a preview built from the summary.",
                         "ไม่บังคับ ถ้าไม่มีไฟล์ ผู้เรียนจะเห็นตัวอย่างที่สร้างจากสรุปเนื้อหา",
                       )
-                    )}
-                  </span>
-                  {ch.uploadError && onRetry ? (
-                    <Button size="sm" variant="outline" onClick={onRetry}>
-                      <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="outline" onClick={onPickFile}>
-                    <UploadCloud size={14} />
-                    {ch.kind === "VIDEO" ? tt("Upload video", "อัปโหลดวิดีโอ") : tt("Upload PDF", "อัปโหลด PDF")}
+                    )
+                  )}
+                </span>
+                {ch.uploadError && onRetry ? (
+                  <Button size="sm" variant="outline" onClick={onRetry}>
+                    <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
                   </Button>
-                </div>
-              )}
-            </div>
-          ) : null}
+                ) : null}
+                <Button size="sm" variant="outline" onClick={onPickFile}>
+                  <UploadCloud size={14} />
+                  {ch.kind === "VIDEO" ? tt("Upload video", "อัปโหลดวิดีโอ") : tt("Upload PDF", "อัปโหลด PDF")}
+                </Button>
+              </div>
+            )}
+          </div>
 
-          <Field label={tt("Summary (English)", "สรุปเนื้อหา (อังกฤษ)")}>
+          <Field twin={twin(ch.summaryTh, ch.summaryEn, "en", "chapter summary", (v) => onPatch({ summaryEn: v }))} label={tt("Summary (English)", "สรุปเนื้อหา (อังกฤษ)")}>
             <Textarea
               value={ch.summaryEn}
               placeholder={tt("What this chapter covers", "บทนี้ครอบคลุมเรื่องอะไร")}
               onChange={(e) => onPatch({ summaryEn: e.target.value })}
             />
           </Field>
-          <Field label={tt("Summary (Thai)", "สรุปเนื้อหา (ไทย)")}>
+          <Field twin={twin(ch.summaryEn, ch.summaryTh, "th", "chapter summary", (v) => onPatch({ summaryTh: v }))} label={tt("Summary (Thai)", "สรุปเนื้อหา (ไทย)")}>
             <Textarea
               value={ch.summaryTh}
               placeholder={tt("Optional", "ไม่บังคับ")}
@@ -744,11 +739,11 @@ function ChapterRow({
             />
           </Field>
 
-          {ch.kind === "ARTICLE" ? (
+          {ch.kind === "PDF" && !ch.media && !ch.upload ? (
             <>
-              <Field
+              <Field twin={twin(ch.bodyTh, ch.bodyEn, "en", "text of the chapter", (v) => onPatch({ bodyEn: v }))}
                 className="sm:col-span-2"
-                label={tt("Article text (English)", "เนื้อหาบทความ (อังกฤษ)")}
+                label={tt("Document text (English)", "เนื้อหาเอกสาร (อังกฤษ)")}
                 hint={tt("Leave a blank line between paragraphs.", "เว้นบรรทัดว่างระหว่างย่อหน้า")}
               >
                 <Textarea
@@ -757,7 +752,7 @@ function ChapterRow({
                   onChange={(e) => onPatch({ bodyEn: e.target.value })}
                 />
               </Field>
-              <Field className="sm:col-span-2" label={tt("Article text (Thai)", "เนื้อหาบทความ (ไทย)")}>
+              <Field twin={twin(ch.bodyEn, ch.bodyTh, "th", "text of the chapter", (v) => onPatch({ bodyTh: v }))} className="sm:col-span-2" label={tt("Document text (Thai)", "เนื้อหาเอกสาร (ไทย)")}>
                 <Textarea
                   rows={8}
                   value={ch.bodyTh}

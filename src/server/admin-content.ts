@@ -79,6 +79,7 @@ import {
   type PointRules,
   type PointSwitch,
 } from "@/lib/point-rules";
+import { chapterKind } from "@/components/learning/model";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
@@ -2870,7 +2871,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     status: c.status,
     glossary: c.glossary,
     level: c.level,
-    chapters: c.chapters,
+    chapters: c.chapters.map((ch) => ({ ...ch, kind: chapterKind(ch.kind) })),
     enrolledCount: c._count.enrollments,
     completedCount: completedByCourse.get(c.id) ?? 0,
     certificateCount: c._count.certificates,
@@ -2899,12 +2900,12 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
 const chapterSchema = z.object({
   /** a cuid for a chapter that already exists, empty for a new one */
   id: z.string().max(64).optional().default(""),
-  kind: z.enum(["VIDEO", "PDF", "ARTICLE"]),
+  kind: z.enum(["VIDEO", "PDF"]),
   titleEn: shortText,
   titleTh: optionalText,
   summaryEn: z.string().trim().max(1000).optional().default(""),
   summaryTh: z.string().trim().max(1000).optional().default(""),
-  /** an article's text; blank lines separate paragraphs */
+  /** the text of a document that has no PDF; blank lines separate paragraphs */
   bodyEn: z.string().trim().max(20000).optional().default(""),
   bodyTh: z.string().trim().max(20000).optional().default(""),
   minutes: z.coerce.number().int().min(0).max(1000),
@@ -3097,9 +3098,8 @@ export async function saveCourse(
           bodyTh: ch.bodyTh || null,
           minutes: ch.minutes,
           pages: ch.kind === "PDF" ? (ch.pages ?? null) : null,
-          // an article has no file; switching a chapter to one drops it
-          mediaUrl: ch.kind !== "ARTICLE" && ch.mediaUrl ? ch.mediaUrl : null,
-          mediaBytes: ch.kind !== "ARTICLE" && ch.mediaUrl ? ch.mediaBytes : null,
+          mediaUrl: ch.mediaUrl || null,
+          mediaBytes: ch.mediaUrl ? ch.mediaBytes : null,
         };
         if (ch.id) {
           await tx.chapter.update({ where: { id: ch.id }, data: body });
@@ -3115,7 +3115,7 @@ export async function saveCourse(
     if (prerequisites) await writePrerequisites(id, prerequisites);
 
     const kept = new Set(
-      chapters.filter((c) => c.kind !== "ARTICLE" && c.mediaUrl).map((c) => c.mediaUrl),
+      chapters.filter((c) => c.mediaUrl).map((c) => c.mediaUrl),
     );
     // every chapter video gets subtitles and a summary, made once per file
     const videos = chapters.filter((c) => c.kind === "VIDEO" && c.mediaUrl).map((c) => c.mediaUrl);

@@ -7,8 +7,10 @@ import { IconAction } from "@/components/admin/shared";
 import { downloadQuestionSheet, readQuestionSheet } from "@/components/admin/question-sheet";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { TranslateOffer, type Twin } from "@/components/ui/TranslateOffer";
+import { AiProgress } from "./AiProgress";
+import { draftPercent, dropQuestionDraft, startQuestionDraft, useQuestionDrafts } from "./question-drafts";
 import {
-  draftCourseQuestionsWithAi,
   getCourseQuestionBank,
   saveCourseQuestionBank,
   type BankQuestion,
@@ -66,7 +68,7 @@ export function useQuestionBank(course: { id: string; title: string }) {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [working, setWorking] = useState<"ai" | "save" | null>(null);
+  const [working, setWorking] = useState<"save" | null>(null);
   const [, startTransition] = useTransition();
   const saved = useRef("[]");
   const nextKey = useRef(1);
@@ -127,30 +129,31 @@ export function useQuestionBank(course: { id: string; title: string }) {
     if (openKey === key) setOpenKey(null);
   }
 
+  // the AI writes outside this page; what it wrote is taken in as soon as both are here
+  const writing = useQuestionDrafts().find((d) => d.courseId === course.id);
+  const ready = rows !== null;
+  useEffect(() => {
+    if (!writing || writing.status === "running" || !ready) return;
+    dropQuestionDraft(course.id);
+    if (writing.status === "failed") {
+      setError(tt(writing.error!.en, writing.error!.th));
+      return;
+    }
+    const taken = writing.questions.slice(0, MAX_QUESTIONS - count);
+    append(taken, false);
+    setNotice(
+      tt(
+        `The AI drafted ${taken.length} questions and added them to the end of the list. Check every one, then save the course.`,
+        `AI ร่างข้อสอบให้ ${taken.length} ข้อ ต่อท้ายรายการแล้ว ตรวจทุกข้อก่อนบันทึก`,
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writing?.status, ready]);
+
   function draft() {
     setError(null);
     setNotice(null);
-    setWorking("ai");
-    startTransition(async () => {
-      const res = await draftCourseQuestionsWithAi({ courseId: course.id }).catch(() => null);
-      setWorking(null);
-      if (!res?.ok) {
-        setError(
-          res
-            ? tt(res.error.en, res.error.th)
-            : tt("The AI did not answer. Please try again.", "AI ไม่ตอบกลับ กรุณาลองใหม่อีกครั้ง"),
-        );
-        return;
-      }
-      const taken = res.data.questions.slice(0, MAX_QUESTIONS - count);
-      append(taken, false);
-      setNotice(
-        tt(
-          `${taken.length} drafted questions were added to the list. Check every one, then save the course.`,
-          `เพิ่มข้อสอบที่ AI ร่างให้ ${taken.length} ข้อแล้ว กรุณาตรวจทุกข้อก่อนบันทึก`,
-        ),
-      );
-    });
+    void startQuestionDraft(course, (rows ?? []).map((r) => r.stemEn || r.stemTh).filter(Boolean));
   }
 
   async function bringIn(f: File | undefined) {
@@ -226,10 +229,26 @@ export function useQuestionBank(course: { id: string; title: string }) {
   }
 
   return {
-    title: course.title,
+    title: course.title, writing,
     rows, lang, setLang, openKey, setOpenKey, available, aiAvailable, error, notice, working,
     count, dirty, blocked, full, file, list,
     update, append, remove, draft, bringIn, save, restore: setRows,
+  };
+}
+
+/** Every text of a question in the language on screen, offered to be written from the other one. */
+function wholeQuestion(q: BankQuestion, lang: Lang, onPatch: (patch: Partial<BankQuestion>) => void): Twin {
+  const texts = (l: Lang) => [l === "th" ? q.stemTh : q.stemEn, l === "th" ? q.explainTh : q.explainEn, ...q.options.map((o) => o[l])];
+  return {
+    from: texts(lang === "th" ? "en" : "th"),
+    value: texts(lang),
+    to: lang,
+    what: "a multiple-choice question, why its answer is right, and its options",
+    onFill: ([stem = "", why = "", ...options]) =>
+      onPatch({
+        ...(lang === "th" ? { stemTh: stem, explainTh: why } : { stemEn: stem, explainEn: why }),
+        options: q.options.map((o, i) => ({ ...o, [lang]: options[i] ?? o[lang] })),
+      }),
   };
 }
 
@@ -246,8 +265,9 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
   const { tt } = useT();
   const {
     rows, lang, setLang, openKey, setOpenKey, available, aiAvailable, error, notice, working,
-    count, blocked, full, file, list, update, append, remove, draft, bringIn,
+    count, blocked, full, file, list, update, append, remove, draft, bringIn, writing,
   } = bank;
+  const drafting = writing?.status === "running";
 
   return (
     <div>
@@ -260,12 +280,12 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
         <Button
           size="sm"
           variant="outline"
-          disabled={blocked || full || !aiAvailable}
+          disabled={blocked || full || !aiAvailable || drafting}
           title={aiAvailable ? undefined : tt("The AI assistant is not switched on.", "ยังไม่ได้เปิดใช้ผู้ช่วย AI")}
           onClick={draft}
         >
           <Sparkles size={14} />
-          {working === "ai" ? tt("Writing…", "กำลังร่าง…") : tt("Draft with AI", "ให้ AI ร่าง")}
+          {drafting ? tt("Drafting…", "กำลังร่าง…") : tt("Draft with AI", "ให้ AI ร่าง")}
         </Button>
         <Button size="sm" variant="outline" disabled={blocked || full} onClick={() => file.current?.click()}>
           <FileUp size={14} />
@@ -294,6 +314,22 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
           }}
         />
       </div>
+
+      {drafting ? (
+        <AiProgress
+          className="mt-4"
+          percent={draftPercent(writing)}
+          title={
+            writing.questions.length
+              ? tt(`The AI is drafting questions · ${writing.questions.length} so far`, `AI กำลังร่างข้อสอบ · ได้แล้ว ${writing.questions.length} ข้อ`)
+              : tt("The AI is reading the course and drafting questions", "AI กำลังอ่านเนื้อหาคอร์สและร่างข้อสอบ")
+          }
+          note={tt(
+            "You can work on other pages meanwhile; you will be told when it is ready. Just keep this tab open.",
+            "ไปทำหน้าอื่นก่อนได้ เสร็จแล้วระบบจะแจ้งให้ทราบ แค่อย่าปิดแท็บนี้",
+          )}
+        />
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-4 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">
@@ -387,7 +423,11 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
                 </button>
 
                 <Expand open={open}>
-                  <div className="space-y-4 border-t border-line/60 px-4 py-4">
+                  <TranslateOffer
+                    place="corner"
+                    twin={wholeQuestion(q, lang, (patch) => update(q.key, patch))}
+                    className="space-y-4 border-t border-line/60 px-4 py-4"
+                  >
                     <Field
                       label={
                         lang === "th" ? tt("Question in Thai", "คำถามภาษาไทย") : tt("Question in English", "คำถามภาษาอังกฤษ")
@@ -506,7 +546,7 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
                         {tt("Delete question", "ลบข้อนี้")}
                       </Button>
                     </div>
-                  </div>
+                  </TranslateOffer>
                 </Expand>
               </li>
             );

@@ -63,6 +63,7 @@ import {
   statusLabel,
   toLocalInput,
 } from "./format";
+import { twin } from "@/components/ui/TranslateOffer";
 
 /**
  * Announcement management, writing to the database.
@@ -650,14 +651,14 @@ export function AnnouncementAdmin({
 
         {step === 1 ? (
           <div className="grid gap-4">
-            <Field label={`${t("label.title")} (EN) *`}>
+            <Field twin={twin(draft.titleTh, draft.titleEn, "en", "announcement title", (v) => set("titleEn", v))} label={`${t("label.title")} (EN) *`}>
               <Input
                 value={draft.titleEn}
                 placeholder={tt("Enter announcement title", "กรอกหัวข้อประกาศ")}
                 onChange={(e) => set("titleEn", e.target.value)}
               />
             </Field>
-            <Field
+            <Field twin={twin(draft.titleEn, draft.titleTh, "th", "announcement title", (v) => set("titleTh", v))}
               label={`${t("label.title")} (TH)`}
               hint={tt(
                 "Optional — Thai readers fall back to the English title.",
@@ -670,14 +671,14 @@ export function AnnouncementAdmin({
                 onChange={(e) => set("titleTh", e.target.value)}
               />
             </Field>
-            <Field label={`${tt("Message", "ข้อความ")} (EN) *`}>
+            <Field twin={twin(draft.bodyTh, draft.bodyEn, "en", "announcement to staff", (v) => set("bodyEn", v))} label={`${tt("Message", "ข้อความ")} (EN) *`}>
               <Textarea
                 value={draft.bodyEn}
                 placeholder={tt("Enter announcement message", "กรอกเนื้อหาประกาศ")}
                 onChange={(e) => set("bodyEn", e.target.value)}
               />
             </Field>
-            <Field
+            <Field twin={twin(draft.bodyEn, draft.bodyTh, "th", "announcement to staff", (v) => set("bodyTh", v))}
               label={`${tt("Message", "ข้อความ")} (TH)`}
               hint={tt(
                 "Optional — falls back to the English message.",

@@ -18,7 +18,8 @@ export type { ActionResult, Bilingual };
 export type PublishStatusValue = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type RedemptionStatusValue = "PREPARING" | "DELIVERED" | "CANCELLED";
 export type CompetencyGroupValue = "CORE" | "FUNCTIONAL" | "MANAGERIAL";
-export type ChapterKindValue = "VIDEO" | "PDF" | "ARTICLE";
+/** "PDF" is any document: an uploaded file, or text written in the editor. */
+export type ChapterKindValue = "VIDEO" | "PDF";
 export type CycleStatusValue = "DRAFT" | "OPEN" | "REVIEW" | "CLOSED";
 
 /* ==========================================================  /admin/reward */

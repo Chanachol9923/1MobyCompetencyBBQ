@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -17,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button, Card, Modal, Select } from "@/components/ui";
+import { BackLink, useGoBack } from "@/components/ui/BackLink";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 import { ChapterEditor, isBlankChapter, useChapterUploader, type ChapterDraft } from "@/components/admin/ChapterEditor";
 import { PAPER_SIZE, QuestionBankPanel, useQuestionBank } from "@/components/admin/CourseTestEditor";
@@ -158,7 +158,8 @@ export function CourseEditor({
   }, [section]);
 
   // leaving with something unsaved asks first, whichever link is pressed
-  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const [leavingTo, setLeavingTo] = useState<{ href: string; back: boolean } | null>(null);
+  const goBack = useGoBack();
   const unsaved = dirty || uploading > 0;
   useEffect(() => {
     if (!unsaved) return;
@@ -170,7 +171,7 @@ export function CourseEditor({
       if (a.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation();
-      setLeavingTo(a.pathname + a.search + a.hash);
+      setLeavingTo({ href: a.pathname + a.search + a.hash, back: a.hasAttribute("data-back") });
     };
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", catchLink, true);
@@ -299,7 +300,7 @@ export function CourseEditor({
 
   const chapters = draft.chapters.filter((ch) => !isBlankChapter(ch));
   const empty = chapters.filter((ch) =>
-    ch.kind === "ARTICLE" ? !ch.bodyEn.trim() && !ch.bodyTh.trim() : !ch.media && !ch.upload,
+    !ch.media && !ch.upload && !(ch.kind === "PDF" && (ch.bodyEn.trim() || ch.bodyTh.trim())),
   ).length;
   const shorts = media.shorts.filter((s) => s.courseId === course.id).length;
   const documents = media.documents.filter((d) => d.courseId === course.id).length;
@@ -376,13 +377,13 @@ export function CourseEditor({
       {/* ------------------------------------------------ always in reach */}
       <div className="sticky top-14 z-20 border-b border-line/70 bg-white max-lg:top-[60px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-10">
-          <Link
+          <BackLink
+            bare
             href="/admin/lms"
-            aria-label={tt("Back to all courses", "กลับไปคอร์สทั้งหมด")}
             className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-surface max-lg:size-11"
           >
             <ArrowLeft size={19} />
-          </Link>
+          </BackLink>
           <div className="min-w-0 flex-1 max-sm:basis-[60%]">
             <h1 className="truncate text-lg font-bold leading-snug text-ink">
               {title || tt("Untitled course", "คอร์สที่ยังไม่มีชื่อ")}
@@ -612,7 +613,8 @@ export function CourseEditor({
               onClick={() => {
                 const to = leavingTo;
                 setLeavingTo(null);
-                if (to) router.push(to);
+                if (to?.back) goBack(to.href);
+                else if (to) router.push(to.href);
               }}
             >
               {tt("Leave without saving", "ออกโดยไม่บันทึก")}
