@@ -45,7 +45,6 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   "/admin/lms": BookOpen,
   "/admin/employee": Users,
   "/admin/assessment": ClipboardCheck,
-  "/admin/badges": Award,
   "/admin/reward": Gift,
   "/admin/audit": ScrollText,
   "/admin/problems": LifeBuoy,
@@ -87,7 +86,6 @@ export function BottomNav() {
       case "/admin/announcement":
         return tt("News", "ประกาศ");
       case "/badges":
-      case "/admin/badges":
         return tt("Awards", "ความสำเร็จ");
       case "/reports":
         return tt("Reports", "รายงาน");

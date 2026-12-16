@@ -22,7 +22,9 @@ const nextConfig: NextConfig = {
   // a permanent redirect, so anyone who followed this one would go in circles.
   redirects: async () => [
     { source: "/achievements", destination: "/badges", permanent: true },
-    { source: "/admin/achievements", destination: "/admin/badges", permanent: true },
+    // an administrator looks after badges under rewards
+    { source: "/admin/achievements", destination: "/admin/reward?tab=badges", permanent: false },
+    { source: "/admin/badges", destination: "/admin/reward?tab=badges", permanent: false },
     // announcements are read in the bell; old links and bookmarks land at home
     { source: "/announcements/:path*", destination: "/", permanent: false },
   ],

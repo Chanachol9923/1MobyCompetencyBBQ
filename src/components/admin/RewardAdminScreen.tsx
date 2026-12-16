@@ -41,11 +41,16 @@ import {
   coverStyle,
   formatDateTime,
 } from "@/components/admin/shared";
+import { BadgesPanel } from "@/components/admin/BadgesPanel";
+import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
+import type { RewardTab } from "@/components/admin/reward-tabs";
 import { ResultBanner } from "@/components/admin/rbac-shared";
 import type {
   ActionResult,
   AdminRewardRow,
   RewardAdminData,
+  AdminCertificateRow,
+  BadgeAdminData,
 } from "@/components/admin/content-types";
 import {
   adjustRewardStock,
@@ -125,16 +130,31 @@ function stockTone(stock: number, active: boolean) {
 }
 
 /**
- * The reward catalogue and the fulfilment queue.
+ * Everything a person gets for their work in one place: the reward catalogue
+ * and its fulfilment queue, badges, certificates, and what earns points.
  *
  * Stock is a column, not a number this screen holds: every +/- is a guarded
  * server action that re-reads the row, and a decrement is refused rather than
  * allowed to go negative. Cancelling a redemption is a refund — points back on
  * the ledger, item back in stock — so it says so before it is clicked.
  */
-export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
+export function RewardAdminScreen({
+  data,
+  badges,
+  certificates,
+  tab: asked,
+}: {
+  data: RewardAdminData;
+  badges: BadgeAdminData;
+  certificates: AdminCertificateRow[];
+  tab: RewardTab;
+}) {
   const { t, tt, lang } = useT();
-  const [tab, setTab] = useState<"catalogue" | "queue" | "earning">("catalogue");
+  const [tab, setTabState] = useState<RewardTab>(asked);
+  const setTab = (next: RewardTab) => {
+    setTabState(next);
+    window.history.replaceState(null, "", next === "catalogue" ? "/admin/reward" : `/admin/reward?tab=${next}`);
+  };
   const [pointDraft, setPointDraft] = useState<PointDraft>({});
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -231,66 +251,72 @@ export function RewardAdminScreen({ data }: { data: RewardAdminData }) {
       <PageHeading
         title={tt("Manage rewards", "จัดการของรางวัล")}
         subtitle={tt(
-          "The catalogue employees redeem against, the queue of what they have claimed, and what earns points.",
-          "รายการของรางวัลที่พนักงานใช้คะแนนแลก คิวรายการที่รอส่งมอบ และวิธีได้คะแนน",
+          "What people redeem, the badges and certificates they earn, and what pays points.",
+          "ของรางวัลที่ใช้คะแนนแลก เหรียญตราและใบรับรองที่พนักงานได้รับ และวิธีได้คะแนน",
         )}
       />
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <CountTile
-          value={counts.total}
-          label={tt("Total rewards", "ของรางวัลทั้งหมด")}
-          icon={<Gift size={20} />}
-        />
-        <CountTile
-          value={counts.inStock}
-          label={tt("Listed and in stock", "เปิดขายและมีของ")}
-          tone="success"
-          icon={<Package size={20} />}
-        />
-        <CountTile
-          value={counts.redeemed}
-          label={tt("Redeemed", "แลกไปแล้ว")}
-          tone="amber"
-          icon={<TrendingUp size={20} />}
-        />
-        <CountTile
-          value={formatNumber(counts.pointsSpent)}
-          label={tt("Points spent by staff", "คะแนนที่พนักงานใช้ไป")}
-          tone="ink"
-          icon={<Gem size={20} />}
-        />
-      </div>
-
-      <div className="mt-6">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          options={[
-            {
-              value: "catalogue",
-              label: tt(
-                `Catalogue (${counts.total})`,
-                `รายการของรางวัล (${counts.total})`,
-              ),
-            },
-            {
-              value: "queue",
-              label: tt(
-                `Redemption queue (${counts.preparing})`,
-                `คิวรอส่งมอบ (${counts.preparing})`,
-              ),
-            },
-            { value: "earning", label: tt("How to earn points", "วิธีได้คะแนน") },
-          ]}
-        />
-      </div>
+      <Tabs
+        className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
+        variant="underline"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "catalogue" as const, label: tt("Rewards", "ของรางวัล") },
+          {
+            value: "queue" as const,
+            label: counts.preparing
+              ? tt(`Redemption queue (${counts.preparing})`, `คิวรอส่งมอบ (${counts.preparing})`)
+              : tt("Redemption queue", "คิวรอส่งมอบ"),
+          },
+          { value: "badges" as const, label: tt("Badges", "เหรียญตรา") },
+          { value: "certificates" as const, label: tt("Certificates", "ใบรับรอง") },
+          { value: "earning" as const, label: tt("How to earn points", "วิธีได้คะแนน") },
+        ]}
+      />
 
       <SmoothPanel swapKey={tab}>
+        {tab === "catalogue" ? (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <CountTile
+              value={counts.total}
+              label={tt("Total rewards", "ของรางวัลทั้งหมด")}
+              icon={<Gift size={20} />}
+            />
+            <CountTile
+              value={counts.inStock}
+              label={tt("Listed and in stock", "เปิดขายและมีของ")}
+              tone="success"
+              icon={<Package size={20} />}
+            />
+            <CountTile
+              value={counts.redeemed}
+              label={tt("Redeemed", "แลกไปแล้ว")}
+              tone="amber"
+              icon={<TrendingUp size={20} />}
+            />
+            <CountTile
+              value={formatNumber(counts.pointsSpent)}
+              label={tt("Points spent by staff", "คะแนนที่พนักงานใช้ไป")}
+              tone="ink"
+              icon={<Gem size={20} />}
+            />
+          </div>
+        ) : null}
         {tab === "earning" ? (
-          <PointRulesPanel data={data.earning} draft={pointDraft} onDraft={setPointDraft} onResult={setResult} />
+          <PointRulesPanel
+            data={data.earning}
+            draft={pointDraft}
+            onDraft={setPointDraft}
+            onResult={setResult}
+            onBadges={() => setTab("badges")}
+          />
+        ) : tab === "badges" ? (
+          <BadgesPanel data={badges} onResult={setResult} />
+        ) : tab === "certificates" ? (
+          <CertificatesPanel certificates={certificates} />
         ) : tab === "catalogue" ? (
           <Card className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5">

@@ -12,7 +12,6 @@ import {
   Mail,
   Megaphone,
   ScrollText,
-  Trophy,
   UserCog,
   Users,
 } from "lucide-react";
@@ -97,16 +96,9 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
       requires: PERMISSIONS.MANAGE_LMS,
     },
     {
-      href: "/admin/badges",
-      label: t("nav.achievements"),
-      hint: tt("Badges and holders", "เหรียญตราและผู้ถือครอง"),
-      icon: Trophy,
-      requires: PERMISSIONS.MANAGE_REWARDS,
-    },
-    {
       href: "/admin/reward",
       label: t("nav.reward"),
-      hint: tt("Catalogue and fulfilment", "รายการของรางวัลและการส่งมอบ"),
+      hint: tt("Rewards, badges and certificates", "ของรางวัล เหรียญตรา และใบรับรอง"),
       icon: Gift,
       requires: PERMISSIONS.MANAGE_REWARDS,
     },

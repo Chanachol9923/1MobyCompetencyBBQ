@@ -40,6 +40,7 @@ import type { ActionResult, Bilingual } from "@/components/admin/admin-types";
 import type {
   ActivityFeedRow,
   AdminBadgeRow,
+  AdminCertificateRow,
   AdminCourseRow,
   AdminEmployeeRow,
   AdminOverviewData,
@@ -87,7 +88,6 @@ import {
 const CONTENT_PATHS = [
   "/admin",
   "/admin/reward",
-  "/admin/badges",
   "/admin/employee",
   "/admin/employee/accounts",
   "/admin/lms",
@@ -680,8 +680,39 @@ export async function setRedemptionStatus(
 }
 
 /* ==========================================================================
-   /admin/badges — badges and who holds them
+   /admin/reward — badges and who holds them, certificates
    ========================================================================== */
+
+/** Every certificate issued, newest first. */
+export async function getCertificateAdminData(): Promise<AdminCertificateRow[]> {
+  await assertPermission(PERMISSIONS.MANAGE_REWARDS);
+  const rows = await db.certificate.findMany({
+    orderBy: { issuedAt: "desc" },
+    select: {
+      id: true,
+      code: true,
+      titleEn: true,
+      titleTh: true,
+      courseId: true,
+      pathId: true,
+      score: true,
+      issuedAt: true,
+      employee: { select: { name: true, employeeCode: true, department: { select: { name: true } } } },
+    },
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    code: c.code,
+    titleEn: c.titleEn,
+    titleTh: c.titleTh,
+    kind: c.courseId ? "COURSE" : c.pathId ? "PATH" : "OTHER",
+    score: c.score,
+    issuedAt: c.issuedAt.toISOString(),
+    holderName: c.employee.name,
+    employeeCode: c.employee.employeeCode,
+    departmentName: c.employee.department?.name ?? null,
+  }));
+}
 
 export async function getBadgeAdminData(): Promise<BadgeAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_REWARDS);

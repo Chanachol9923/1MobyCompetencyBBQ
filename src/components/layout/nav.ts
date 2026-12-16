@@ -95,7 +95,7 @@ const ADMIN_ITEMS: NavItem[] = [
     ],
   },
   { href: "/admin/assessment", label: "Assessment", labelKey: "nav.assessment", requires: PERMISSIONS.MANAGE_CYCLE },
-  { href: "/admin/badges", label: "Achievements", labelKey: "nav.achievements", requires: PERMISSIONS.MANAGE_REWARDS },
+  // rewards, badges, certificates and what earns points
   { href: "/admin/reward", label: "Reward", labelKey: "nav.reward", requires: PERMISSIONS.MANAGE_REWARDS },
   // where they are written; everyone reads them in the bell
   { href: "/admin/announcement", label: "Announcements", labelKey: "nav.announcements", requires: PERMISSIONS.SEND_ANNOUNCEMENTS },

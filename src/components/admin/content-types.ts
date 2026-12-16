@@ -68,7 +68,7 @@ export type RewardAdminData = {
   };
 };
 
-/* ====================================================  /admin/badges */
+/* ================================================  /admin/reward: badges */
 
 export type BadgeHolder = {
   employeeId: string;
@@ -114,6 +114,20 @@ export type BadgeAdminData = {
   /** the cycle a recurring badge is given for today */
   cycleKey: string | null;
   counts: { total: number; active: number; awarded: number };
+};
+
+/** One issued certificate, for the list under rewards. */
+export type AdminCertificateRow = {
+  id: string;
+  code: string;
+  titleEn: string;
+  titleTh: string | null;
+  kind: "COURSE" | "PATH" | "OTHER";
+  score: number | null;
+  issuedAt: string;
+  holderName: string;
+  employeeCode: string;
+  departmentName: string | null;
 };
 
 /* =================================================================  /admin */

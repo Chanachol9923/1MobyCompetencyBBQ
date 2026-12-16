@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui";
 import { EarnPoints, type EarnPointsData } from "@/components/reward/EarnPoints";
@@ -36,11 +35,14 @@ export function PointRulesPanel({
   draft,
   onDraft,
   onResult,
+  onBadges,
 }: {
   data: PointRulesData;
   draft: PointDraft;
   onDraft: (next: PointDraft) => void;
   onResult: (result: ActionResult) => void;
+  /** opens the list of badges, where each one's points are set */
+  onBadges: () => void;
 }) {
   const { t, tt, lang } = useT();
   const [busy, startTransition] = useTransition();
@@ -175,15 +177,16 @@ export function PointRulesPanel({
           <p className="mt-2.5 text-sm text-muted">
             {tt(
               "Each badge has its own points, the self assessment one included. They are set where the badge is.",
-              "แต่ละเหรียญมีคะแนนของตัวเอง รวมถึงเหรียญจากการส่งแบบประเมินตนเอง ปรับได้ที่หน้าจัดการเหรียญ",
+              "แต่ละเหรียญมีคะแนนของตัวเอง รวมถึงเหรียญจากการส่งแบบประเมินตนเอง ปรับได้ที่แท็บเหรียญตรา",
             )}
           </p>
-          <Link
-            href="/admin/badges"
+          <button
+            type="button"
+            onClick={onBadges}
             className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline max-lg:min-h-11"
           >
             {tt("Set badge points", "ไปปรับคะแนนของเหรียญ")} <ArrowRight size={14} />
-          </Link>
+          </button>
         </section>
       </div>
 

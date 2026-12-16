@@ -16,8 +16,6 @@ import {
   Trophy,
   UserMinus,
   UserPlus,
-  Users,
-  Zap,
 } from "lucide-react";
 import {
   Button,
@@ -25,20 +23,17 @@ import {
   Field,
   Input,
   Modal,
-  PageHeading,
   Pill,
   Select,
   Textarea,
 } from "@/components/ui";
 import { Locked, Step } from "@/components/ui/steps";
 import {
-  CountTile,
   IconAction,
   SearchInput,
   Toggle,
   formatDateTime,
 } from "@/components/admin/shared";
-import { ResultBanner } from "@/components/admin/rbac-shared";
 import type {
   ActionResult,
   AdminBadgeRow,
@@ -116,7 +111,7 @@ const emptyDraft = (): Draft => ({
 const NO_DEPARTMENT = "-";
 
 /**
- * Badge administration.
+ * Badges, as a part of managing rewards.
  *
  * A badge is either *granted by hand* or *measured*. A measured badge names a
  * counter and a target and unlocks itself the moment the person's real figures
@@ -124,10 +119,15 @@ const NO_DEPARTMENT = "-";
  * be able to fake a course somebody has not finished. Granting a badge that
  * carries points also moves the points, in the same transaction.
  */
-export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
+export function BadgesPanel({
+  data,
+  onResult: setResult,
+}: {
+  data: BadgeAdminData;
+  onResult: (r: ActionResult | null) => void;
+}) {
   const { t, tt, lang } = useT();
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<ActionResult | null>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AdminBadgeRow | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -137,7 +137,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   const [confirmDelete, setConfirmDelete] = useState<AdminBadgeRow | null>(null);
   const [busy, startTransition] = useTransition();
 
-  const { badges, employees, counts, cycleKey } = data;
+  const { badges, employees, cycleKey } = data;
 
   const name = (b: { nameEn: string; nameTh: string | null }) =>
     lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn;
@@ -245,37 +245,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      <PageHeading
-        title={tt("Manage badges", "จัดการเหรียญตรา")}
-        subtitle={tt(
-          "Badges, what earns them, and who holds each one.",
-          "เหรียญตรา เงื่อนไขการได้รับ และรายชื่อผู้ถือครอง",
-        )}
-      />
-
-      <ResultBanner result={result} onDismiss={() => setResult(null)} />
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <CountTile
-          value={counts.total}
-          label={tt("Total badges", "เหรียญตราทั้งหมด")}
-          icon={<Trophy size={20} />}
-        />
-        <CountTile
-          value={counts.active}
-          label={t("status.active")}
-          tone="success"
-          icon={<Zap size={20} />}
-        />
-        <CountTile
-          value={counts.awarded}
-          label={tt("Badges held by staff", "เหรียญที่พนักงานถือครอง")}
-          tone="amber"
-          icon={<Users size={20} />}
-        />
-      </div>
-
+    <div>
       <Card className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
