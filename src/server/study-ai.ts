@@ -314,6 +314,9 @@ export type Passage = {
   page?: number | null;
   /** a document from the library (not a chapter), when it is from one */
   documentId?: string | null;
+  /** another course, studied before this one, when the passage is from there */
+  courseSlug?: string;
+  courseTitle?: string;
   text: string;
 };
 
@@ -436,39 +439,218 @@ export function rank(passages: Omit<Passage, "id">[], query: string, k = 6) {
     .map((s, n) => ({ ...passages[s.i]!, id: `S${n + 1}` }));
 }
 
-export type RelatedCourse = { slug: string; title: string };
+/* ------------------------------------------------ what a learner has reached */
+
+export type LearnerReach = {
+  /** chapters of this course they finished, the one that is open and those before it */
+  chapters: Set<string>;
+  /** courses they have studied before, with the chapters they finished there */
+  earlier: { courseId: string; slug: string; titleEn: string; titleTh: string | null; chapters: Set<string> }[];
+};
 
 /**
- * Other published courses that may cover a question this course does not —
- * ranked on what each course says about itself (titles, descriptions, chapter
- * titles and summaries), which is cheap enough to read on every question.
+ * The assistant may speak of what someone has already studied and of the chapter
+ * in front of them, never of what is still to come. The chapter that is open
+ * comes from the browser, so it counts only if it belongs to this course.
  */
-export async function relatedCourses(courseId: string, query: string, lang: "th" | "en", k = 3): Promise<RelatedCourse[]> {
-  const courses = await db.course.findMany({
-    where: { status: "PUBLISHED", id: { not: courseId } },
-    select: {
-      slug: true,
-      titleEn: true,
-      titleTh: true,
-      descriptionEn: true,
-      descriptionTh: true,
-      chapters: { select: { titleEn: true, titleTh: true, summaryEn: true, summaryTh: true } },
-    },
+export async function learnerReach(employeeId: string, courseId: string, openChapterId?: string): Promise<LearnerReach> {
+  const [chapters, enrolments] = await Promise.all([
+    db.chapter.findMany({ where: { courseId }, orderBy: { sortOrder: "asc" }, select: { id: true } }),
+    db.enrollment.findMany({
+      where: { employeeId, chapters: { some: {} } },
+      select: {
+        courseId: true,
+        course: { select: { slug: true, titleEn: true, titleTh: true, status: true } },
+        chapters: { select: { chapterId: true } },
+      },
+    }),
+  ]);
+  const open = Math.max(0, chapters.findIndex((c) => c.id === openChapterId));
+  const reached = new Set(chapters.slice(0, open + 1).map((c) => c.id));
+  for (const e of enrolments) {
+    if (e.courseId === courseId) for (const c of e.chapters) reached.add(c.chapterId);
+  }
+  return {
+    chapters: reached,
+    earlier: enrolments
+      .filter((e) => e.courseId !== courseId && e.course.status === "PUBLISHED")
+      .map((e) => ({
+        courseId: e.courseId,
+        slug: e.course.slug,
+        titleEn: e.course.titleEn,
+        titleTh: e.course.titleTh,
+        chapters: new Set(e.chapters.map((c) => c.chapterId)),
+      })),
+  };
+}
+
+/**
+ * Passages from courses this person studied before that may help with the
+ * question. The courses are chosen on their titles and chapter summaries, which
+ * is cheap, and only the best two are read in full.
+ */
+export async function earlierPassages(
+  earlier: LearnerReach["earlier"],
+  query: string,
+  lang: "th" | "en",
+): Promise<Omit<Passage, "id">[]> {
+  if (!earlier.length) return [];
+  const chapters = await db.chapter.findMany({
+    where: { id: { in: earlier.flatMap((c) => [...c.chapters]) } },
+    select: { courseId: true, titleEn: true, titleTh: true, summaryEn: true, summaryTh: true, bulletsEn: true, bulletsTh: true },
   });
-  const passages = courses.map((c) => ({
-    chapterId: c.slug,
+  const overview = earlier.map((c) => ({
+    chapterId: c.courseId,
     chapterNo: 0,
-    chapterTitle: lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn,
+    chapterTitle: "",
     sec: null,
     text: [
       c.titleEn,
       c.titleTh ?? "",
-      c.descriptionEn ?? "",
-      c.descriptionTh ?? "",
-      ...c.chapters.flatMap((ch) => [ch.titleEn, ch.titleTh ?? "", ch.summaryEn ?? "", ch.summaryTh ?? ""]),
+      ...chapters
+        .filter((ch) => ch.courseId === c.courseId)
+        .flatMap((ch) => [ch.titleEn, ch.titleTh ?? "", ch.summaryEn ?? "", ch.summaryTh ?? "", ...ch.bulletsEn, ...ch.bulletsTh]),
     ].join("\n"),
   }));
-  return rank(passages, query, k).map((p) => ({ slug: p.chapterId, title: p.chapterTitle }));
+  const best = rank(overview, query, 2).map((p) => earlier.find((c) => c.courseId === p.chapterId)!);
+  const read = await Promise.all(
+    best.map(async (c) =>
+      (await coursePassages(c.courseId, lang))
+        .filter((p) => c.chapters.has(p.chapterId))
+        .map((p) => ({ ...p, courseSlug: c.slug, courseTitle: lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn })),
+    ),
+  );
+  return read.flat();
+}
+
+/**
+ * Is the question about something this person has not reached yet, in any
+ * course? It is put next to the chapters closest to it, the ones they studied
+ * and the ones to come alike, and the answer is yes when the chapter that
+ * teaches it is one to come. The list is read by this step only, never by the
+ * one that writes the reply, so the reply cannot give a later chapter away.
+ */
+export async function isStillToCome(
+  reach: LearnerReach,
+  courseId: string,
+  openChapterId: string | undefined,
+  question: string,
+): Promise<boolean> {
+  const reached = new Set([...reach.chapters, ...reach.earlier.flatMap((c) => [...c.chapters])]);
+  const chapters = await db.chapter.findMany({
+    where: { course: { status: "PUBLISHED" } },
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      courseId: true,
+      titleEn: true,
+      titleTh: true,
+      summaryEn: true,
+      summaryTh: true,
+      bulletsEn: true,
+      bulletsTh: true,
+      course: { select: { titleEn: true, titleTh: true } },
+    },
+  });
+  const closest = rank(
+    chapters.map((c) => ({
+      chapterId: c.id,
+      chapterNo: 0,
+      chapterTitle: "",
+      sec: null,
+      text: [
+        c.course.titleEn,
+        c.course.titleTh ?? "",
+        c.titleEn,
+        c.titleTh ?? "",
+        c.summaryEn ?? "",
+        c.summaryTh ?? "",
+        ...c.bulletsEn,
+        ...c.bulletsTh,
+      ].join("\n"),
+    })),
+    question,
+    10,
+  ).map((p) => p.chapterId);
+  // this course's own chapters always stand in the list, what was studied first
+  const list = chapters
+    .filter((c) => c.courseId === courseId || closest.includes(c.id))
+    .sort((a, b) => Number(reached.has(b.id)) - Number(reached.has(a.id)));
+  if (list.every((c) => reached.has(c.id))) return false;
+  const lines = list.map(
+    (c, i) =>
+      `${i + 1}. ${c.id === openChapterId ? "[open now] " : ""}${c.course.titleEn} / ${c.titleEn}: ` +
+      [c.summaryEn ?? "", ...c.bulletsEn].join(" ").slice(0, 320),
+  );
+  try {
+    const res = await typhoon().chat.completions.create(
+      {
+        model: TYPHOON_CHAT_MODEL,
+        temperature: 0,
+        max_tokens: 80,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You match a learner's question to a numbered list of training chapters. " +
+              'Reply with JSON only: {"topic": string, "asks_what_is_next": boolean, "chapters": number[]}. ' +
+              "topic: the subject of the question in a few English words. " +
+              "asks_what_is_next: true when they ask what later chapters or other courses cover, or which course to take. " +
+              "chapters: the numbers of the chapters that teach that subject, best first, at most 3; [] when none does. " +
+              "A chapter teaches it when someone who finished it could answer the question from it; sharing a word is not enough. " +
+              '"This chapter" means the one marked [open now]. ' +
+              "A greeting, or a question about a general subject that no chapter teaches, gives [].",
+          },
+          { role: "user", content: `${lines.join("\n")}\n\nQuestion: ${question}` },
+        ],
+      },
+      { timeout: 15_000, maxRetries: 0 },
+    );
+    const j = firstJson(res.choices[0]?.message?.content ?? "") as {
+      chapters?: unknown;
+      asks_what_is_next?: unknown;
+    };
+    if (j.asks_what_is_next === true) return true;
+    const picked = (Array.isArray(j.chapters) ? j.chapters : [])
+      .map((n) => (typeof n === "number" ? list[n - 1] : undefined))
+      .filter((c) => c !== undefined);
+    // something they studied teaches it too: that is what the reply draws on
+    return picked.length > 0 && picked.every((c) => !reached.has(c.id));
+  } catch {
+    // no answer in time: go by the closest chapter, on the careful side
+    return closest.length > 0 && !reached.has(closest[0]!);
+  }
+}
+
+/** Where in a course something is taught. */
+export type ReviewSpot = {
+  chapterId: string;
+  chapterNo: number;
+  /** seconds into the chapter's video, when it is said there */
+  sec: number | null;
+  /** the page, when the chapter is a PDF */
+  page: number | null;
+};
+
+/**
+ * Finds the part of the course each text is about, for the questions someone
+ * got wrong. The texts may hold the answer, so they stay on the server; only
+ * the place goes back.
+ */
+export async function findReviewSpots(courseId: string, texts: string[]): Promise<(ReviewSpot | null)[]> {
+  if (!texts.length) return [];
+  const passages = (await coursePassages(courseId, "th")).filter((p) => p.chapterId);
+  return texts.map((text) => {
+    const best = rank(passages, text, 1)[0];
+    if (!best) return null;
+    // the chapter's summary often matches best: look for the minute or page in it
+    const exact =
+      best.sec !== null || best.page
+        ? best
+        : rank(passages.filter((p) => p.chapterId === best.chapterId && (p.sec !== null || p.page)), text, 1)[0];
+    return { chapterId: best.chapterId, chapterNo: best.chapterNo, sec: exact?.sec ?? null, page: exact?.page ?? null };
+  });
 }
 
 /** Turn a question into search terms in Thai and English. Falls back to the question. */
@@ -506,7 +688,7 @@ export async function analyseQuestion(
           { role: "user", content: `Course: ${courseTitle}\nQuestion: ${question}` },
         ],
       },
-      { timeout: 10_000, maxRetries: 0 },
+      { timeout: 15_000, maxRetries: 0 },
     );
     const j = firstJson(res.choices[0]?.message?.content ?? "") as { keywords?: unknown; company_specific?: unknown };
     return {
@@ -518,29 +700,35 @@ export async function analyseQuestion(
   }
 }
 
-/** Do these sources actually state the answer? Asked only before refusing to guess. */
-export async function sourcesAnswer(question: string, sourceText: string): Promise<boolean> {
+/**
+ * Do these sources actually state the answer? Asked only before refusing to
+ * answer; `unsure` is what to go by when the check itself fails.
+ */
+export async function sourcesAnswer(question: string, sourceText: string, unsure = true): Promise<boolean> {
   try {
     const res = await typhoon().chat.completions.create(
       {
         model: TYPHOON_CHAT_MODEL,
         temperature: 0,
-        max_tokens: 30,
+        max_tokens: 100,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content:
-              'Decide whether the sources explicitly state the answer to the question. Reply with JSON only: {"answered": boolean}.',
+              'Decide whether the sources explicitly state the answer to the question. Reply with JSON only: ' +
+              '{"question_about": string, "sources_about": string, "answered": boolean}. ' +
+              "question_about and sources_about: the subject of each, in a few English words. " +
+              "answered: true only when the two are the same subject and the sources give the answer. " +
+              "Advice on one subject that could be stretched to fit another is not an answer.",
           },
           { role: "user", content: `Sources:\n${sourceText || "(none)"}\n\nQuestion: ${question}` },
         ],
       },
-      { timeout: 10_000, maxRetries: 0 },
+      { timeout: 15_000, maxRetries: 0 },
     );
     return (firstJson(res.choices[0]?.message?.content ?? "") as { answered?: unknown }).answered === true;
   } catch {
-    // unsure: let the main answer decide, under its own rules
-    return true;
+    return unsure;
   }
 }

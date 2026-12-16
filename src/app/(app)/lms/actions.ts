@@ -9,6 +9,7 @@ import { settleBadgesQuietly, type AwardedBadge } from "@/server/badges";
 import { unmetPrerequisites } from "@/server/course-prerequisites";
 import {
   disclose,
+  markSpots,
   gradePaper,
   publicPaper,
   type PublicPaper,
@@ -561,6 +562,12 @@ export async function recordTestAction(
     }
   }
 
+  let review = disclose(kind, passed, graded.review);
+  // a missing mark must never cost someone the result they just got
+  if (kind === "POST" && !passed) {
+    review = await markSpots(course.id, review, graded.topics).catch(() => review);
+  }
+
   revalidateLearning(slug);
   return {
     ok: true,
@@ -571,7 +578,7 @@ export async function recordTestAction(
       certificateCode,
       pointsAwarded,
       badges,
-      review: disclose(kind, passed, graded.review),
+      review,
     },
   };
 }

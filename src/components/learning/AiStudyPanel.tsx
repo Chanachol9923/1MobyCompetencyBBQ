@@ -45,8 +45,6 @@ type AiMessage =
       /** streamed in as it is written */
       text: string;
       sources: AnswerSource[];
-      /** other courses that may cover a question this one does not */
-      related: RelatedCourse[];
       streaming: boolean;
     };
 
@@ -62,12 +60,15 @@ type AnswerSource = {
   page?: number | null;
   /** a document from the library, when the source is one */
   documentId?: string | null;
+  /** a course studied earlier, when the source is from there */
+  courseSlug?: string | null;
+  courseTitle?: string | null;
 };
-
-type RelatedCourse = { slug: string; title: string };
 
 /** What the assistant writes first when the course does not cover the question. */
 const OUTSIDE = "[[OUTSIDE]]";
+/** ...and when it is about something this learner has not reached. */
+const LATER = "[[LATER]]";
 
 let seq = 0;
 const nextId = () => `m${++seq}`;
@@ -336,7 +337,7 @@ export function AiStudyPanel({
         push({ id, role: "ai", kind: "text", text: msg || tt("Something went wrong.", "เกิดข้อผิดพลาด") });
         return true;
       }
-      push({ id, role: "ai", kind: "answer", text: "", sources: [], related: [], streaming: true });
+      push({ id, role: "ai", kind: "answer", text: "", sources: [], streaming: true });
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -353,9 +354,8 @@ export function AiStudyPanel({
             const meta = JSON.parse(buffer.slice(0, nl)) as {
               sources: AnswerSource[];
               remaining: number;
-              related?: RelatedCourse[];
             };
-            update(id, { sources: meta.sources, related: meta.related ?? [] });
+            update(id, { sources: meta.sources });
             setRemaining(meta.remaining);
           } catch {
             /* no sources: the answer still shows */
@@ -753,10 +753,10 @@ function AnswerText({
   // half of it that has streamed in so far
   const raw = message.text.trimStart();
   const outside = raw.startsWith(OUTSIDE);
-  const pending = !outside && raw.length < OUTSIDE.length && OUTSIDE.startsWith(raw);
-  const text = outside ? raw.slice(OUTSIDE.length).trimStart() : pending ? "" : message.text;
-  // only the courses the assistant itself judged a fit, by naming them
-  const related = message.related.filter((r) => text.includes(r.title));
+  const later = raw.startsWith(LATER);
+  const token = outside ? OUTSIDE : later ? LATER : null;
+  const pending = !token && raw.length < OUTSIDE.length && (OUTSIDE.startsWith(raw) || LATER.startsWith(raw));
+  const text = token ? raw.slice(token.length).trimStart() : pending ? "" : message.text;
   const parts = text.split(/(\[S\d+\])/g);
 
   if (!text && message.streaming) {
@@ -798,6 +798,14 @@ function AnswerText({
               </Link>
             );
           }
+          if (src.courseSlug) {
+            return (
+              <Link key={i} href={`/lms/${src.courseSlug}?chapter=${src.chapterId}`} title={src.chapterTitle} className={chip}>
+                <BookOpen size={11} />
+                {src.courseTitle} · {tt(`Ch ${src.chapterNo}`, `บทที่ ${src.chapterNo}`)}
+              </Link>
+            );
+          }
           return (
             <button
               key={i}
@@ -815,24 +823,8 @@ function AnswerText({
         {message.streaming ? <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" /> : null}
       </p>
 
-      {outside && !message.streaming ? (
+      {(outside || later) && !message.streaming ? (
         <div className="mt-3 space-y-2 border-t border-line/70 pt-2.5">
-          {related.length ? (
-            <div>
-              <p className="text-[11px] font-medium text-muted">{tt("Courses that may cover it", "คอร์สที่อาจมีเรื่องนี้")}</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {related.map((r) => (
-                  <Link
-                    key={r.slug}
-                    href={`/lms/${r.slug}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
-                  >
-                    <BookOpen size={12} className="text-brand" /> {r.title}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : null}
           {onAsk && suggestions.length ? (
             <div>
               <p className="text-[11px] font-medium text-muted">{tt("Or ask about this chapter", "หรือลองถามเรื่องในบทนี้")}</p>

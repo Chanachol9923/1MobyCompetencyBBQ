@@ -220,6 +220,8 @@ function Player({ view, shorts, documents }: PlayerProps) {
   /** one that was earned just now, shown with the scene */
   const [award, setAward] = useState<CertificateData | null>(null);
   const [viewing, setViewing] = useState(false);
+  /** chapters the assistant marked after a failed post-test */
+  const [toReview, setToReview] = useState<string[]>([]);
   const certificateOf = (c: { code: string; score: number | null; issuedAt: string }): CertificateData => ({
     recipient: viewer.employeeName ?? viewer.name,
     subject: courseTitle,
@@ -244,6 +246,7 @@ function Player({ view, shorts, documents }: PlayerProps) {
         ),
       );
     } else if (!data.passed) {
+      setToReview([...new Set(data.review.flatMap((r) => (r.spot ? [r.spot.chapterId] : [])))]);
       setMessage(
         tt(
           `Post-test ${score}% — pass mark is ${PASS_MARK}%. Review and retake.`,
@@ -251,6 +254,7 @@ function Player({ view, shorts, documents }: PlayerProps) {
         ),
       );
     } else if (data.certificateIssued) {
+      setToReview([]);
       // the score lands in the test window first, then the certificate takes over
       window.setTimeout(
         () => setAward(certificateOf({ code: data.certificateCode ?? "", score, issuedAt: new Date().toISOString() })),
@@ -614,7 +618,11 @@ function Player({ view, shorts, documents }: PlayerProps) {
                       {tt("Chapter", "บทที่")} {i + 1} |{" "}
                       {pick(lang, c.titleEn, c.titleTh)}
                     </span>
-                    {isDone(c.id) ? (
+                    {toReview.includes(c.id) ? (
+                      <span className="shrink-0 rounded-full bg-amber px-2 py-0.5 text-[11px] font-bold text-ink">
+                        {tt("Review", "ทบทวน")}
+                      </span>
+                    ) : isDone(c.id) ? (
                       <Check size={15} className="shrink-0 text-white" />
                     ) : null}
                   </button>
@@ -792,6 +800,12 @@ function Player({ view, shorts, documents }: PlayerProps) {
         title={courseTitle}
         slug={view.slug}
         variant="post"
+        chapters={chapters}
+        onReview={(chapterId, sec) => {
+          setTestOpen(null);
+          seekTo(chapterId, sec ?? -1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
         onRecorded={(data) => testRecorded("post", data)}
         onError={setError}
       />

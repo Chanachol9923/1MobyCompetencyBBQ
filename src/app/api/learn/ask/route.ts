@@ -2,7 +2,16 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getViewer } from "@/server/session";
 import { typhoon, TYPHOON_CHAT_MODEL, typhoonConfigured } from "@/server/typhoon";
-import { analyseQuestion, coursePassages, rank, relatedCourses, sourcesAnswer, type Passage } from "@/server/study-ai";
+import {
+  analyseQuestion,
+  coursePassages,
+  earlierPassages,
+  isStillToCome,
+  learnerReach,
+  rank,
+  sourcesAnswer,
+  type Passage,
+} from "@/server/study-ai";
 
 /**
  * The study assistant's answers (retrieval-augmented).
@@ -12,6 +21,13 @@ import { analyseQuestion, coursePassages, rank, relatedCourses, sourcesAnswer, t
  * Typhoon answers from the best few only, citing them as [S1], [S2]… The reply
  * streams; its first line is the list of sources as JSON, so the page can turn
  * each citation into a link that jumps to that moment in the video.
+ *
+ * Every course is known, but only what the learner has reached is given to the
+ * model that answers: the chapters they finished, the one that is open and those
+ * before it, and the chapters they finished in other courses. Whether the
+ * question is about something still to come is decided in a step of its own;
+ * then the reply says they are not there yet and no more, naming neither the
+ * chapter nor the course.
  */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -62,44 +78,47 @@ export async function POST(request: Request) {
   }
 
   const courseTitle = lang === "th" ? (course.titleTh ?? course.titleEn) : course.titleEn;
-  const [all, { terms, companySpecific }] = await Promise.all([
+  const [all, reach] = await Promise.all([
     coursePassages(course.id, lang),
-    analyseQuestion(question, courseTitle),
+    learnerReach(viewer.employeeId, course.id, chapterId),
   ]);
-  let sources: Passage[] = rank(all, terms, 6);
+  const [{ terms, companySpecific }, stillToCome] = await Promise.all([
+    analyseQuestion(question, courseTitle),
+    isStillToCome(reach, course.id, chapterId, question),
+  ]);
+  const reached = all.filter((p) => !p.chapterId || reach.chapters.has(p.chapterId));
+  const known = [...reached, ...(await earlierPassages(reach.earlier, terms, lang))];
+  let sources: Passage[] = rank(known, terms, 6);
   // nothing matched: answer from the chapter being studied, so the reply is still grounded
   if (!sources.length) {
-    sources = all
+    sources = reached
       .filter((p) => p.chapterId === chapterId)
       .slice(0, 4)
       .map((p, i) => ({ ...p, id: `S${i + 1}` }));
   }
-  // other courses that may cover it, offered when this one does not
-  const related = await relatedCourses(course.id, terms, lang);
 
   const where = (s: Passage) =>
     s.documentId
       ? `${lang === "th" ? "เอกสาร" : "Document"}: ${s.chapterTitle} · ${lang === "th" ? "หน้า" : "page"} ${s.page}`
-      : `${lang === "th" ? "บทที่" : "Chapter"} ${s.chapterNo}: ${s.chapterTitle}` +
+      : (s.courseTitle ? `${lang === "th" ? "คอร์สที่เคยเรียน" : "Earlier course"} "${s.courseTitle}" · ` : "") +
+        `${lang === "th" ? "บทที่" : "Chapter"} ${s.chapterNo}: ${s.chapterTitle}` +
         (s.sec != null ? ` · ${mmss(s.sec)}` : "") +
         (s.page != null ? ` · ${lang === "th" ? "หน้า" : "page"} ${s.page}` : "");
   const sourceText = sources.map((s) => `[${s.id}] (${where(s)})\n${s.text.slice(0, 1800)}`).join("\n\n");
-  const relatedText = related.length
-    ? `\n\nOther 1Moby courses that may cover it:\n${related.map((r) => `- ${r.title}`).join("\n")}`
-    : "";
 
   const system =
     `You are the study assistant for the course "${courseTitle}" at 1Moby. ` +
     "Answer from the numbered sources given with the question. Cite each fact with its source id in square brackets, like [S2]. " +
     "Never invent facts about the course. " +
+    "The sources are only what this learner has studied so far. Refer back to earlier chapters or earlier courses when that helps. " +
+    "Never say, hint or promise that a later chapter or another course covers something, and never name one that is not in the sources. " +
     "If the sources do not answer the question, start your reply with the exact token [[OUTSIDE]] on its own line, then: " +
     "(1) say in one short sentence that this course does not cover it; " +
     "(2) if it is general workplace or technical knowledge, give a brief, useful general answer (2-4 sentences) and say plainly it is general knowledge, not from the course — do not cite sources for it; " +
-    "(3) for anything specific to the company (policies, benefits, leave, pay, numbers, people, internal tools or procedures) give no general answer, no typical figures and no ranges at all — only say who to ask, such as HR or their supervisor; " +
-    "(4) if one of the other courses listed clearly fits the question, suggest it by its exact name; if none fits, do not mention them. " +
+    "(3) for anything specific to the company (policies, benefits, leave, pay, numbers, people, internal tools or procedures) give no general answer, no typical figures and no ranges at all — only say who to ask, such as HR or their supervisor. " +
     "If the sources answer only part of it, answer that part with citations and say what is not covered. " +
     (lang === "th"
-      ? "Reply in Thai, in a friendly, clear tone. "
+      ? "Write the whole reply in Thai, every sentence of it, in a friendly, clear tone. "
       : "Reply in English, in a friendly, clear tone. ") +
     "Keep it short: a few sentences or a short list.";
 
@@ -118,9 +137,10 @@ export async function POST(request: Request) {
       sec: s.sec,
       page: s.page ?? null,
       documentId: s.documentId ?? null,
+      courseSlug: s.courseSlug ?? null,
+      courseTitle: s.courseTitle ?? null,
     })),
     remaining: Math.max(0, DAILY_LIMIT - used - 1),
-    related,
   };
 
   const stream = new ReadableStream({
@@ -139,6 +159,17 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(answer));
           return;
         }
+        // something to come, and nothing studied so far explains it: say so and
+        // no more, written here so the model cannot hint at it
+        if (stillToCome && !(await sourcesAnswer(question, sourceText, false))) {
+          answer =
+            "[[LATER]]\n" +
+            (lang === "th"
+              ? "เรื่องนี้ยังเรียนไม่ถึง เลยยังไม่ขอพูดถึงนะ เมื่อเรียนถึงแล้วกลับมาถามได้เลย\n\nตอนนี้ถามเรื่องในบทที่กำลังเรียน หรือบทที่เรียนผ่านมาแล้วได้"
+              : "You haven't got to this yet, so I'll leave it for now. Ask me again once you have.\n\nMeanwhile, ask me about the chapter you're on or anything you've already studied.");
+          controller.enqueue(encoder.encode(answer));
+          return;
+        }
         const completion = await typhoon().chat.completions.create({
           model: TYPHOON_CHAT_MODEL,
           temperature: 0.3,
@@ -147,7 +178,7 @@ export async function POST(request: Request) {
           messages: [
             { role: "system", content: system },
             ...history.slice(-6).map((h) => ({ role: h.role, content: h.content.slice(0, 2000) })),
-            { role: "user", content: `Sources:\n${sourceText || "(none)"}${relatedText}\n\nQuestion: ${question}` },
+            { role: "user", content: `Sources:\n${sourceText || "(none)"}\n\nQuestion: ${question}` },
           ],
         });
         for await (const chunk of completion) {

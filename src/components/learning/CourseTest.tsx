@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check, ClipboardCheck, Loader2, TrendingUp, X } from "lucide-react";
+import { Check, ClipboardCheck, Loader2, Sparkles, TrendingUp, X } from "lucide-react";
 import { Button, IconSwap, Modal, Pill, Progress, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,6 +31,8 @@ export function CourseTestModal({
   title,
   slug,
   variant,
+  chapters = [],
+  onReview,
   onRecorded,
   onError,
 }: {
@@ -41,6 +43,10 @@ export function CourseTestModal({
   /** the course's LMS route key */
   slug: string;
   variant: TestVariant;
+  /** the course's chapters, to name the ones to look at again */
+  chapters?: { id: string; titleEn: string; titleTh: string | null }[];
+  /** go to the marked part of the course */
+  onReview?: (chapterId: string, sec: number | null) => void;
   /** called once the server has graded and recorded the paper */
   onRecorded: (outcome: TestOutcome) => void;
   onError: (error: LmsError) => void;
@@ -109,6 +115,18 @@ export function CourseTestModal({
   };
 
   const score = outcome?.score ?? null;
+
+  const spotLabel = (spot: NonNullable<TestOutcome["review"][number]["spot"]>) => {
+    const c = chapters.find((x) => x.id === spot.chapterId);
+    const name = c ? (lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn) : "";
+    const at =
+      spot.sec !== null
+        ? ` · ${tt("at", "นาทีที่")} ${Math.floor(spot.sec / 60)}:${String(spot.sec % 60).padStart(2, "0")}`
+        : spot.page
+          ? ` · ${tt(`page ${spot.page}`, `หน้า ${spot.page}`)}`
+          : "";
+    return `${tt(`chapter ${spot.chapterNo}`, `บทที่ ${spot.chapterNo}`)}: ${name}${at}`;
+  };
 
   return (
     <Modal
@@ -271,8 +289,8 @@ export function CourseTestModal({
                         `เกณฑ์ผ่านคือ ${PASS_MARK}% ระบบได้ออกใบรับรองให้คุณแล้ว`,
                       )
                     : tt(
-                        `Pass mark is ${PASS_MARK}%. The questions you got wrong are marked below; review the chapters and retake the post-test. The correct answers are shown once you pass.`,
-                        `เกณฑ์ผ่านคือ ${PASS_MARK}% ข้อที่ตอบผิดมีเครื่องหมายด้านล่าง กรุณาทบทวนบทเรียนแล้วทำแบบทดสอบใหม่อีกครั้ง เฉลยจะแสดงเมื่อคุณผ่านแล้ว`,
+                        `Pass mark is ${PASS_MARK}%. The assistant has marked where to look again for each question you got wrong; go through them and retake the post-test. The correct answers are shown once you pass.`,
+                        `เกณฑ์ผ่านคือ ${PASS_MARK}% ผู้ช่วย AI ทำเครื่องหมายไว้ให้แล้วว่าข้อที่ตอบผิดควรกลับไปดูตรงไหน ทบทวนแล้วทำแบบทดสอบใหม่ได้เลย เฉลยจะแสดงเมื่อคุณผ่านแล้ว`,
                       )}
               </p>
             </div>
@@ -316,6 +334,18 @@ export function CourseTestModal({
                         {r.correct ? tt("correct", "ถูก") : tt("wrong", "ผิด")}
                       </>
                     )}
+                    {r.spot && onReview ? (
+                      <button
+                        type="button"
+                        onClick={() => onReview(r.spot!.chapterId, r.spot!.sec)}
+                        className="mt-1.5 flex w-full items-center gap-1.5 rounded-lg bg-brand-tint px-2.5 py-1.5 text-left font-medium text-brand transition-colors hover:bg-brand hover:text-white max-lg:min-h-11"
+                      >
+                        <Sparkles size={13} className="shrink-0" />
+                        <span className="min-w-0">
+                          {tt("Look again at", "กลับไปดู")} {spotLabel(r.spot)}
+                        </span>
+                      </button>
+                    ) : null}
                     {r.explain ? (
                       <span className="mt-0.5 block">
                         {lang === "th" ? r.explain.th : r.explain.en}

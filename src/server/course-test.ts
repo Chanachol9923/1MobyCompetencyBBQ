@@ -7,6 +7,7 @@ import {
   type Bilingual,
   type TestVariant,
 } from "@/components/learning/testEngine";
+import { findReviewSpots, type ReviewSpot } from "@/server/study-ai";
 
 /**
  * The pre/post-test paper, built and graded on the server.
@@ -66,6 +67,8 @@ export type ReviewItem = {
   correct: boolean | null;
   answerIndex: number | null;
   explain: Bilingual | null;
+  /** where to look again, for a wrong answer in a failed post-test */
+  spot?: ReviewSpot | null;
 };
 
 /**
@@ -73,7 +76,8 @@ export type ReviewItem = {
  * bank and the paper is deterministic, so a key shown early would hand the
  * learner the post-test:
  * - PRE: nothing — the score only (an empty review).
- * - POST, not passed: which answers were wrong, not what the right ones are.
+ * - POST, not passed: which answers were wrong, not what the right ones are,
+ *   and where in the course to look again (`markSpots`).
  * - POST, passed: the full key with explanations.
  */
 export function disclose(kind: TestKind, passed: boolean, review: GradedAnswer[]): ReviewItem[] {
@@ -87,6 +91,13 @@ export function disclose(kind: TestKind, passed: boolean, review: GradedAnswer[]
     }));
   }
   return review.map((r) => ({ ...r }));
+}
+
+/** Marks, for each wrong answer, the part of the course that explains it. */
+export async function markSpots(courseId: string, review: ReviewItem[], topics: string[]): Promise<ReviewItem[]> {
+  const wrong = review.flatMap((r, i) => (r.correct === false ? [i] : []));
+  const spots = await findReviewSpots(courseId, wrong.map((i) => topics[i] ?? ""));
+  return review.map((r, i) => (wrong.includes(i) ? { ...r, spot: spots[wrong.indexOf(i)] ?? null } : r));
 }
 
 /** The most questions one paper asks; a bigger bank is sampled per test. */
@@ -243,7 +254,13 @@ export async function publicPaper(courseId: string, kind: TestKind): Promise<Pub
 }
 
 export type GradeResult =
-  | { ok: true; score: number; review: GradedAnswer[] }
+  | {
+      ok: true;
+      score: number;
+      review: GradedAnswer[];
+      /** what each question is about, its answer included: never sent to the browser */
+      topics: string[];
+    }
   | { ok: false; error: "paper_changed" | "invalid" };
 
 /**
@@ -275,5 +292,8 @@ export async function gradePaper(
   const score = paper.questions.length
     ? Math.round((right / paper.questions.length) * 100)
     : 0;
-  return { ok: true, score, review };
+  const topics = paper.questions.map((q) =>
+    [q.stem, q.options[q.answerIndex], q.explain].flatMap((x) => (x ? [x.en, x.th] : [])).join(" "),
+  );
+  return { ok: true, score, review, topics };
 }
