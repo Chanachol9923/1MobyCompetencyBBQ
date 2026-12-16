@@ -5,7 +5,8 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief â†
 ## Overall status
 
 - **Migrations 0001â€“0023 have been applied to production.**
-- **Pending, in this order:** run `0025_badge_pins`, `0026_point_rules` and `0027_point_switches` (all only add), load the question banks (`npx tsx scripts/load-question-banks.ts --write`), then push `main`. `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns and runs only after the code without weights is live, with its own approval.
+- **Live since 2026-12-16:** migrations 0025 to 0027, the question banks (203 questions, 40 courses) and all code up to `2a0a2d1`.
+- **Pending:** `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns. The code without weights is live, so it can run once the owner approves it separately.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
 
