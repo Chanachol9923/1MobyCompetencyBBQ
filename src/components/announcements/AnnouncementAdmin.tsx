@@ -30,6 +30,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import { Locked, Step } from "@/components/ui/steps";
 import { IconAction, Note, SearchInput } from "@/components/admin/shared";
 import { EMAIL_DELIVERY, effectiveChannel } from "@/lib/delivery";
 import { useT } from "@/lib/i18n";
@@ -639,9 +640,10 @@ export function AnnouncementAdmin({
               />
             </Field>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("label.audience")}>
+            <div className="grid gap-4">
+              <Step n={1} done label={t("label.audience")}>
                 <Select
+                  aria-label={t("label.audience")}
                   value={draft.audience}
                   onChange={(e) => {
                     set("audience", e.target.value as Audience);
@@ -654,16 +656,22 @@ export function AnnouncementAdmin({
                     </option>
                   ))}
                 </Select>
-              </Field>
-              {draft.audience !== "ALL" ? (
-                <Field
-                  label={tt("Send to", "ส่งถึง")}
-                  hint={tt(
-                    "Only these people will get it.",
-                    "เฉพาะกลุ่มนี้เท่านั้นที่จะได้รับประกาศ",
-                  )}
-                >
+              </Step>
+              <Step
+                n={2}
+                done={draft.audience === "ALL" || Boolean(draft.audienceRef)}
+                label={tt("Send to", "ส่งถึง")}
+                hint={
+                  draft.audience === "ALL"
+                    ? undefined
+                    : tt("Only these people will get it.", "เฉพาะกลุ่มนี้เท่านั้นที่จะได้รับประกาศ")
+                }
+              >
+                {draft.audience === "ALL" ? (
+                  <Locked text={tt("Every active employee receives this", "พนักงานที่ยังทำงานอยู่ทุกคนจะได้รับ")} />
+                ) : (
                   <Select
+                    aria-label={tt("Send to", "ส่งถึง")}
                     value={draft.audienceRef}
                     onChange={(e) => set("audienceRef", e.target.value)}
                   >
@@ -674,17 +682,8 @@ export function AnnouncementAdmin({
                       </option>
                     ))}
                   </Select>
-                </Field>
-              ) : (
-                <div className="flex items-end">
-                  <Note className="w-full">
-                    {tt(
-                      "Every active employee receives this.",
-                      "พนักงานที่ยังทำงานอยู่ทุกคนจะได้รับประกาศนี้",
-                    )}
-                  </Note>
-                </div>
-              )}
+                )}
+              </Step>
             </div>
 
             {CHANNELS.length > 1 ? (

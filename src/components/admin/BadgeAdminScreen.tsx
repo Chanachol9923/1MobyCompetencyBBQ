@@ -30,6 +30,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import { Locked, Step } from "@/components/ui/steps";
 import {
   CountTile,
   IconAction,
@@ -111,6 +112,9 @@ const emptyDraft = (): Draft => ({
   perCycle: false,
 });
 
+/** people whose record names no department are listed under this */
+const NO_DEPARTMENT = "-";
+
 /**
  * Badge administration.
  *
@@ -129,6 +133,7 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [holders, setHolders] = useState<AdminBadgeRow | null>(null);
   const [grantTo, setGrantTo] = useState("");
+  const [grantFrom, setGrantFrom] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<AdminBadgeRow | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -517,13 +522,16 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
               onChange={(e) => set("requirementTh", e.target.value)}
             />
           </Field>
-          <Field
-            label={tt("Measured from", "วัดผลจาก")}
-            hint={tt(
-              "A measured badge unlocks itself; it cannot be granted by hand.",
-              "เหรียญแบบวัดผลจะปลดล็อกเอง ไม่สามารถมอบด้วยตนเองได้",
-            )}
-          >
+          <div className="grid gap-4 sm:col-span-2">
+            <Step
+              n={1}
+              done
+              label={tt("Measured from", "วัดผลจาก")}
+              hint={tt(
+                "A measured badge unlocks itself; it cannot be granted by hand.",
+                "เหรียญแบบวัดผลจะปลดล็อกเอง ไม่สามารถมอบด้วยตนเองได้",
+              )}
+            >
             <Select
               value={draft.source}
               onChange={(e) => set("source", e.target.value as SourceKey)}
@@ -534,16 +542,21 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label={tt("Target", "เป้าหมาย")}>
-            <Input
-              type="number"
-              min={1}
-              value={draft.target}
-              disabled={draft.source === "manual"}
-              onChange={(e) => set("target", e.target.value)}
-            />
-          </Field>
+            </Step>
+            <Step n={2} done={draft.source === "manual" || Number(draft.target) > 0} label={tt("Target", "เป้าหมาย")}>
+              {draft.source === "manual" ? (
+                <Locked text={tt("Granted by hand, so there is no target", "มอบด้วยตนเอง จึงไม่มีเป้าหมาย")} />
+              ) : (
+                <Input
+                  type="number"
+                  min={1}
+                  aria-label={tt("Target", "เป้าหมาย")}
+                  value={draft.target}
+                  onChange={(e) => set("target", e.target.value)}
+                />
+              )}
+            </Step>
+          </div>
           <Field
             label={t("label.points")}
             hint={tt(
@@ -597,24 +610,47 @@ export function BadgeAdminScreen({ data }: { data: BadgeAdminData }) {
         {holdersRow ? (
           <div className="space-y-4">
             {holdersRow.source === "manual" ? (
-              <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface p-3">
-                <Field
-                  label={tt("Grant to", "มอบให้")}
-                  className="min-w-[200px] flex-1"
-                >
-                  <Select value={grantTo} onChange={(e) => setGrantTo(e.target.value)}>
-                    <option value="">
-                      {tt("Select an employee", "เลือกพนักงาน")}
-                    </option>
-                    {grantable.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name} · {e.employeeCode}
+              <div className="grid gap-4 rounded-xl bg-surface p-4">
+                <Step n={1} done={Boolean(grantFrom)} label={t("label.department")}>
+                  <Select
+                    aria-label={t("label.department")}
+                    value={grantFrom}
+                    onChange={(e) => {
+                      setGrantFrom(e.target.value);
+                      setGrantTo("");
+                    }}
+                  >
+                    <option value="">{tt("Select a department", "เลือกฝ่าย")}</option>
+                    {[...new Set(grantable.map((e) => e.departmentName ?? NO_DEPARTMENT))].sort().map((d) => (
+                      <option key={d} value={d}>
+                        {d === NO_DEPARTMENT ? tt("No department", "ไม่ระบุฝ่าย") : d}
                       </option>
                     ))}
                   </Select>
-                </Field>
+                </Step>
+                <Step n={2} done={Boolean(grantTo)} label={tt("Grant to", "มอบให้")}>
+                  {grantFrom ? (
+                    <Select
+                      aria-label={tt("Grant to", "มอบให้")}
+                      value={grantTo}
+                      onChange={(e) => setGrantTo(e.target.value)}
+                    >
+                      <option value="">{tt("Select an employee", "เลือกพนักงาน")}</option>
+                      {grantable
+                        .filter((e) => (e.departmentName ?? NO_DEPARTMENT) === grantFrom)
+                        .map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.name} · {e.employeeCode}
+                          </option>
+                        ))}
+                    </Select>
+                  ) : (
+                    <Locked text={tt("Pick a department first", "เลือกฝ่ายก่อน")} />
+                  )}
+                </Step>
                 <Button
                   size="sm"
+                  className="justify-self-end"
                   disabled={!grantTo || busy}
                   onClick={() => {
                     const employeeId = grantTo;

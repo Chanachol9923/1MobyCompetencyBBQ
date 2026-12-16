@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Button, Field, Input, Modal, Select } from "@/components/ui";
+import { Locked, Step } from "@/components/ui/steps";
 import { VerdictPill } from "./VerdictPill";
 import { formatGap, nameOf, pick, type GapRow } from "./gap";
 import { useT } from "@/lib/i18n";
@@ -124,11 +125,9 @@ export function GoalFormModal({
 
   /** The course written for this competency first, then everything else. */
   const courseChoices = useMemo(
-    () => [
-      ...courses.filter((c) => c.competencyId === competencyId),
-      ...courses.filter((c) => c.competencyId !== competencyId),
-    ],
-    [courses, competencyId],
+    // the courses that teach it, and the one the goal already has
+    () => courses.filter((c) => c.competencyId === competencyId || c.id === goal?.courseId),
+    [courses, competencyId, goal?.courseId],
   );
 
   const currentLevel = goal?.fromLevel ?? row?.score ?? 0;
@@ -231,13 +230,8 @@ export function GoalFormModal({
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          className="sm:col-span-2"
-          label={tt(
-            "Competency (largest gap first)",
-            "สมรรถนะ (ช่องว่างมากสุดก่อน)",
-          )}
-        >
+        <div className="grid gap-4 sm:col-span-2">
+        <Step n={1} done={Boolean(competencyId)} label={tt("Competency (largest gap first)", "สมรรถนะ (ช่องว่างมากสุดก่อน)")}>
           <Select
             value={competencyId}
             onChange={(e) => {
@@ -252,28 +246,9 @@ export function GoalFormModal({
               </option>
             ))}
           </Select>
-        </Field>
-
-        <Field className="sm:col-span-2" label={t("label.course")}>
-          <Select
-            value={courseId}
-            onChange={(e) => setCourseId(e.target.value)}
-          >
-            <option value={NO_COURSE}>
-              {tt("No course — coaching or on the job", "ไม่มีหลักสูตร — โค้ชชิ่งหรือฝึกจากงานจริง")}
-            </option>
-            {courseChoices.map((c) => (
-              <option key={c.id} value={c.id}>
-                {pick(lang, c.titleEn, c.titleTh)}
-                {c.competencyId === competencyId
-                  ? tt(" (recommended)", " (แนะนำ)")
-                  : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Field label={tt("Target level", "ระดับเป้าหมาย")}>
+        </Step>
+        <Step n={2} done={targetLevel > currentLevel} label={tt("Target level", "ระดับเป้าหมาย")}>
+          {levelChoices.length ? (
           <Select
             value={String(targetLevel)}
             onChange={(e) => setToLevel(Number(e.target.value))}
@@ -284,9 +259,26 @@ export function GoalFormModal({
               </option>
             ))}
           </Select>
-        </Field>
-
-        <Field label={tt("Development activity", "วิธีการพัฒนา")}>
+          ) : (
+            <Locked text={tt("Already at the highest level", "อยู่ในระดับสูงสุดแล้ว")} />
+          )}
+        </Step>
+        <Step n={3} done label={t("label.course")}>
+          <Select
+            value={courseId}
+            onChange={(e) => setCourseId(e.target.value)}
+          >
+            <option value={NO_COURSE}>
+              {tt("No course — coaching or on the job", "ไม่มีหลักสูตร — โค้ชชิ่งหรือฝึกจากงานจริง")}
+            </option>
+            {courseChoices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {pick(lang, c.titleEn, c.titleTh)}
+              </option>
+            ))}
+          </Select>
+        </Step>
+        <Step n={4} done label={tt("Development activity", "วิธีการพัฒนา")}>
           <Select
             value={activity}
             onChange={(e) => setActivity(e.target.value as ActivityKey)}
@@ -297,7 +289,8 @@ export function GoalFormModal({
               </option>
             ))}
           </Select>
-        </Field>
+        </Step>
+        </div>
 
         <Field label={t("label.startDate")}>
           <Input
