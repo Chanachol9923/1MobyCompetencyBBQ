@@ -4,7 +4,7 @@ import { chatLangOf, writtenIn } from "@/components/learning/chat-lang";
 import { LATER, OUTSIDE, type AnswerSource } from "@/components/learning/answer";
 import { getViewer } from "@/server/session";
 import { typhoon, TYPHOON_CHAT_MODEL, typhoonConfigured } from "@/server/typhoon";
-import { analyseQuestion, isStillToCome, sourcesAnswer } from "@/server/study-ai";
+import { analyseQuestion, isStillToCome, sourcesAnswer, termsIn } from "@/server/study-ai";
 import {
   coursePassages,
   earlierPassages,
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
     isStillToCome(r, course.id, chapterId, q),
   );
   const [all, reach, plan, toCome] = await Promise.all([coursePassages(course.id, lang), reachSoon, planSoon, toComeSoon]);
-  const stillToCome = toCome && !plan.smallTalk && plan.scope === "topic";
+  const stillToCome = toCome && !plan.smallTalk && !plan.pointsBack && plan.scope === "topic";
   const reached = all.filter((p) => !p.chapterId || reach.chapters.has(p.chapterId));
   const here = documentId ? { documentId, page } : { chapterId, sec: sec === undefined ? undefined : Math.floor(sec), page };
   const now = passageAt(reached, here);
@@ -165,7 +165,7 @@ export async function POST(request: Request) {
       : "Answer from the numbered source lines given with the question. " +
         "After each fact put the number of the one line it comes from, like [S12]: the line that really says it, not the first line of the source. " +
         "Cite at most two lines for one fact, never a range, and cite nothing when you say that the material does not mention something. When a document and a video both say it, cite both. " +
-        "The app turns a number into a link to that moment or page, so never write a number in any other form, and never write chapter numbers, times or page numbers yourself unless they ask where something is. " +
+        "The app turns a number into a link to that moment or page, so never write a number in any other form or make it part of a sentence (no 'as stated in [S12]'), and never write chapter numbers, times or page numbers yourself unless they ask where something is. " +
         "Never invent facts about the course. " +
         "The sources are only what this learner has studied so far. Refer back to earlier chapters or earlier courses when that helps. " +
         "Never say, hint or promise that a later chapter or another course covers something, and never name one that is not in the sources. " +
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
         }
         // something to come, and nothing studied so far explains it: say so and
         // no more, written here so the model cannot hint at it
-        if (stillToCome && !(await sourcesAnswer(plan.question, sourceText, false))) {
+        if (stillToCome && !(await sourcesAnswer(plan.question, sourceText, termsIn(question, sourceText)))) {
           answer =
             `${LATER}\n` +
             say(

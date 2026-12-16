@@ -33,7 +33,8 @@ export type AnswerPart = { text: string } | { cite: string[] };
 
 export type AnswerBody = { outside: boolean; later: boolean; parts: AnswerPart[] };
 
-const CITE = /\[\s*S\d+(?:\s*(?:[,;–-]|and|และ)\s*S?\d+)*\s*\]/g;
+/** "[S1]", "[S1, S4]", and "[from S6, S10]" as it sometimes writes it */
+const CITE = /\[\s*(?:(?:ข้อมูล|อ้างอิง|แหล่งที่มา|ที่มา|จาก|sources?|from|see|ref)[\s:]*){0,3}S\d+(?:\s*(?:[,;–-]|and|และ)\s*S?\d+)*\s*\]/g;
 
 /** "[S1]–[S99]" written as two marks: the same as one range. */
 const APART = /\[\s*S(\d+)\s*\]\s*(?:[–-]|to|ถึง)\s*\[\s*S(\d+)\s*\]/g;

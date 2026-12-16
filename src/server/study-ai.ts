@@ -382,9 +382,37 @@ export type QuestionPlan = {
   companySpecific: boolean;
   /** a greeting or thanks: nothing to look up */
   smallTalk: boolean;
+  /** about a point of the answer just given, so about something they have reached */
+  pointsBack: boolean;
   /** about what is on screen now, about the whole open chapter or document, or about a subject */
   scope: "moment" | "whole" | "topic";
 };
+
+const ORDINALS = [
+  /(?:ข้อ|อัน|ตัว)\s*(?:ที่\s*)?(?:1|๑|หนึ่ง|แรก)(?![\d๐-๙])|\b(?:first|1st)\b|\bnumber (?:1|one)\b/i,
+  /(?:ข้อ|อัน|ตัว)\s*(?:ที่\s*)?(?:2|๒|สอง)(?![\d๐-๙])|\b(?:second|2nd)\b|\bnumber (?:2|two)\b/i,
+  /(?:ข้อ|อัน|ตัว)\s*(?:ที่\s*)?(?:3|๓|สาม)(?![\d๐-๙])|\b(?:third|3rd)\b|\bnumber (?:3|three)\b/i,
+  /(?:ข้อ|อัน|ตัว)\s*(?:ที่\s*)?(?:4|๔|สี่)(?![\d๐-๙])|\b(?:fourth|4th)\b|\bnumber (?:4|four)\b/i,
+  /(?:ข้อ|อัน|ตัว)\s*(?:ที่\s*)?(?:5|๕|ห้า)(?![\d๐-๙])|\b(?:fifth|5th)\b|\bnumber (?:5|five)\b/i,
+];
+
+/**
+ * "And the second one?" → what the second item of the last list said. Read
+ * here rather than by the model, which takes any "ข้อที่สอง" in the course
+ * material for it. Only in a short follow-up: a long question says itself
+ * which list it means.
+ */
+function itemMeant(question: string, history: { role: string; content: string }[]): string | null {
+  if (question.length > 80) return null;
+  const nth = ORDINALS.findIndex((o) => o.test(question));
+  if (nth < 0) return null;
+  const last = history.filter((h) => h.role === "assistant").at(-1);
+  const items = (last?.content ?? "")
+    .split("\n")
+    .map((l) => /^\s*(?:[-*•]|\d+[.)])\s+(.+)/.exec(l)?.[1])
+    .filter((l): l is string => Boolean(l));
+  return items[nth]?.replace(/\[[^\]]*S\d[^\]]*\]/g, "").trim().slice(0, 400) || null;
+}
 
 /**
  * Read a question before answering it: what it asks once the conversation is
@@ -398,6 +426,7 @@ export async function analyseQuestion(
   courseTitle: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
 ): Promise<QuestionPlan> {
+  const item = itemMeant(question, history);
   const past = history
     .slice(-4)
     .map((h) => `${h.role === "user" ? "Learner" : "Assistant"}: ${h.content.replace(/\[S[^\]]*\]/g, "").slice(0, 900)}`)
@@ -431,17 +460,34 @@ export async function analyseQuestion(
       { timeout: 15_000, maxRetries: 0 },
     );
     const j = firstJson(res.choices[0]?.message?.content ?? "") as Record<string, unknown>;
-    const alone = typeof j.question === "string" && j.question.trim() ? j.question.trim().slice(0, 800) : question;
+    const asked = typeof j.question === "string" && j.question.trim() ? j.question.trim().slice(0, 800) : question;
+    const alone = item ? `${question}: "${item}"` : asked;
     return {
       question: alone,
       terms: `${question} ${alone} ${typeof j.keywords === "string" ? j.keywords : ""}`,
       companySpecific: j.company_specific === true,
       smallTalk: j.small_talk === true,
+      pointsBack: item !== null,
       scope: j.scope === "moment" || j.scope === "whole" ? j.scope : "topic",
     };
   } catch {
-    return { question, terms: question, companySpecific: false, smallTalk: false, scope: "topic" };
+    const alone = item ? `${question}: "${item}"` : question;
+    return { question: alone, terms: alone, companySpecific: false, smallTalk: false, pointsBack: item !== null, scope: "topic" };
   }
+}
+
+const COMMON = /^(?:what|which|when|where|does|mean|means|meaning|that|this|with|from|about|should|would|could|have|your|they|them|their|there|then|than|into|explain|tell|more|and|the|are|how|why|who|can|for|you|not|was|did)$/i;
+
+/**
+ * Are the question's own terms all in the sources? What is left to go by when
+ * the model that judges it does not answer in time: "blocker and nit" found
+ * word for word is in what they have studied. Thai has no spaces to take words
+ * by, so only Latin terms count, which is how technical ones are written.
+ */
+export function termsIn(question: string, sourceText: string): boolean {
+  const terms = (question.match(/[a-z][a-z0-9+#.-]{2,}/gi) ?? []).filter((w) => !COMMON.test(w));
+  const text = sourceText.toLowerCase();
+  return terms.length > 0 && terms.every((w) => text.includes(w.toLowerCase().replace(/[.-]+$/, "")));
 }
 
 /**
