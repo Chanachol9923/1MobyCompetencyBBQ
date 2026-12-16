@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BarChart3,
   Check,
   ClipboardCheck,
   Pencil,
@@ -16,7 +15,6 @@ import {
   Card,
   EmptyState,
   Modal,
-  PageHeading,
   Pill,
   Progress,
   ResponsiveTable,
@@ -116,14 +114,12 @@ export type TeamGoal = {
 type LearningFilter = "all" | "learning" | "completed";
 
 export function TeamProfileView({
-  managerName,
   members,
   competencies,
   rowsByMember,
   goalsByMember,
   courses,
 }: {
-  managerName: string;
   members: TeamProfileMember[];
   competencies: (HeatCompetency & { group: CompetencyGroup })[];
   rowsByMember: Record<string, GapRow[]>;
@@ -325,8 +321,6 @@ export function TeamProfileView({
   /* --------------------------------------------------------------- empty */
   if (!selected || !activeGroup) {
     return (
-      <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-        <PageHeading title={t("nav.teamProfile")} />
         <Card>
           <EmptyState
             title={tt("No direct reports", "ยังไม่มีผู้ใต้บังคับบัญชาโดยตรง")}
@@ -335,27 +329,13 @@ export function TeamProfileView({
             )}
           />
         </Card>
-      </div>
     );
   }
 
   const firstName = selected.nickname || selected.name.split(" ")[0] || selected.name;
 
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      <PageHeading
-        title={t("nav.teamProfile")}
-        subtitle={tt(
-          `${members.length} direct reports of ${managerName}`,
-          `ผู้ใต้บังคับบัญชาโดยตรงของ ${managerName} จำนวน ${members.length} คน`,
-        )}
-        right={
-          <Button variant="outline" onClick={() => router.push("/reports")}>
-            <BarChart3 size={16} />
-            {tt("View full report", "ดูรายงานฉบับเต็ม")}
-          </Button>
-        }
-      />
+    <div>
 
       {/* ------------------------------------------------------- stat cards */}
       <div className="grid items-stretch gap-6 sm:grid-cols-3">

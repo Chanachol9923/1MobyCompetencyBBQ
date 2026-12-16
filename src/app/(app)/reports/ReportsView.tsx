@@ -67,7 +67,10 @@ export function ReportsView({
   peopleLimit,
   canSeeTeam,
   canWorkIdp,
+  inTeamProfile,
 }: {
+  /** the Team Profile page supplies the heading and the tabs around it */
+  inTeamProfile: boolean;
   scope: Scope;
   scopes: Scope[];
   departments: { id: string; name: string; employees: number }[];
@@ -99,7 +102,7 @@ export function ReportsView({
     const div = next.div !== undefined ? next.div : (divisionId ?? "");
     if (s === "company" && dept) query.set("dept", dept);
     if (s === "company" && div) query.set("div", div);
-    router.push(`/reports?${query.toString()}`);
+    router.push(`${inTeamProfile ? "/team-profile/reports" : "/reports"}?${query.toString()}`);
   };
 
   const divisionChoices = divisions.filter(
@@ -264,20 +267,24 @@ export function ReportsView({
     });
   };
 
+  const exportButton = (
+    <Button onClick={exportCsv}>
+      <Download size={16} /> {t("action.export")}
+    </Button>
+  );
+
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      <PageHeading
-        title={tt("Gap analysis report", "รายงานวิเคราะห์ช่องว่างสมรรถนะ")}
-        subtitle={tt(
-          "Manager score against the expected level from the competency map",
-          "คะแนนจากหัวหน้าเทียบกับระดับที่คาดหวังตามผังสมรรถนะ",
-        )}
-        right={
-          <Button onClick={exportCsv}>
-            <Download size={16} /> {t("action.export")}
-          </Button>
-        }
-      />
+    <div className={inTeamProfile ? undefined : "mx-auto max-w-[1200px] p-6 lg:p-10"}>
+      {inTeamProfile ? null : (
+        <PageHeading
+          title={tt("Gap analysis report", "รายงานวิเคราะห์ช่องว่างสมรรถนะ")}
+          subtitle={tt(
+            "Manager score against the expected level from the competency map",
+            "คะแนนจากหัวหน้าเทียบกับระดับที่คาดหวังตามผังสมรรถนะ",
+          )}
+          right={exportButton}
+        />
+      )}
 
       {/* --------------------------------------------------- scope switcher */}
       <div className="flex flex-wrap items-center gap-3">
@@ -343,6 +350,7 @@ export function ReportsView({
             ) : null}
           </div>
         ) : null}
+        {inTeamProfile ? <span className="ml-auto">{exportButton}</span> : null}
       </div>
 
       {notice ? (
@@ -652,7 +660,7 @@ export function ReportsView({
             {tt("Back to dashboard", "กลับสู่แดชบอร์ด")}
           </Button>
         ) : null}
-        {canSeeTeam ? (
+        {canSeeTeam && !inTeamProfile ? (
           <Button variant="outline" onClick={() => router.push("/team-profile")}>
             {t("nav.teamProfile")}
           </Button>

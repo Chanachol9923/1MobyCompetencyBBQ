@@ -36,7 +36,6 @@ export default async function TeamProfilePage() {
   if (!viewer.employeeId) {
     return (
       <TeamProfileView
-        managerName={viewer.name}
         members={[]}
         competencies={[]}
         rowsByMember={{}}
@@ -98,7 +97,6 @@ export default async function TeamProfilePage() {
 
   return (
     <TeamProfileView
-      managerName={viewer.employeeName ?? viewer.name}
       members={teamMembers}
       competencies={matrix.competencies.map((c) => ({
         id: c.id,
