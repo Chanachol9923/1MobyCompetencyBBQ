@@ -30,7 +30,11 @@ function wrapName(name: string, max: number) {
       ? Array.from(new Intl.Segmenter("th", { granularity: "word" }).segment(name), (w) => w.segment)
       : name.split(/(?<= )/);
   const lines = [""];
-  for (const word of words) {
+  // a word longer than the room itself is cut, between whole Thai clusters
+  const pieces = words.flatMap((w) =>
+    letters(w) > max ? (w.match(new RegExp(`(?:\\P{M}\\p{M}*){1,${max}}`, "gu")) ?? [w]) : [w],
+  );
+  for (const word of pieces) {
     const at = lines.length - 1;
     if (lines[at] && letters((lines[at] + word).trimEnd()) > max) lines.push(word.trimStart());
     else lines[at] += word;
@@ -81,7 +85,7 @@ export default function CompetencyRadarChart({
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={data} outerRadius={height < 260 ? "62%" : "72%"}>
+        <RadarChart data={data} outerRadius={height < 260 ? "58%" : "72%"}>
           <PolarGrid stroke="#dde1e6" />
           <PolarAngleAxis
             dataKey="skill"
