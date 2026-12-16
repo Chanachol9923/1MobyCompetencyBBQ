@@ -103,7 +103,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0025_badge_pins`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0027_point_switches`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -167,14 +167,17 @@ Signing in from a script on the localhost page:
   - Missing more than 3 days turns it to stone: the run is lost and starts again at 1.
   - On the dashboard and Achievements the flame then flies into the streak card (`streak-flight.ts`); on any other page the scene simply closes. There is no flame in the menu; the owner removed it on 2026-12-16.
   - Each day fed pays 1 point. Milestones on the way pay more: plain points on days 3, 14, 60 and 180 and then every 100 days from 500 (`pointMilestones`), badges on days 7, 30, 100 and 365. A milestone is paid once per run, keyed by the day the run started.
-- **The page is called Achievements (ความสำเร็จ); the things on it are badges.** It lives at `/badges` (`/admin/badges`) and the old `/achievements` addresses redirect there for good, so do not swap them back.
+- **The page is called Achievements (ความสำเร็จ); the things on it are badges.** It lives at `/badges` and the old `/achievements` addresses redirect there for good, so do not swap them back. An administrator has no such menu item: badges and issued certificates are tabs of `/admin/reward` (`?tab=badges`, `?tab=certificates`; owner, 2026-12-16).
 - **The ranking starts over with each assessment cycle**: the podium and the leaderboard count points, courses and certificates since the cycle's `startsAt`, and `CycleTimer`, on the line of the page's name, shows how long is left. Balances and the learning streak do not reset.
 - **The podium is calm on purpose.** The owner found a 3.5-second rotation with quick moves rushed; it is 9 seconds with slow, soft curves.
 - **The streak card stands in two places, the dashboard and Achievements** (`src/components/streak/StreakCard.tsx`). On the dashboard it replaced the Core / Functional / Goals met tiles for everyone (owner, 2026-12-16). It shows seven days with today in the middle, so only three days ahead. Today is the biggest circle; a day with a reward stands between it and an ordinary day, a grey dashed circle until it is collected and coloured after, with **no animation**; the owner had it removed on 2026-12-16 (`StreakDays.tsx`).
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
-- **What pays points** (`LMS_POINTS` in `src/components/learning/model.ts`, `STREAK_DAY_POINTS` in `src/lib/streak.ts`, `Badge.points`): a chapter finished 10, pre-test 5, post-test passed 20, document read 10, IDP goal 20, a day on the fire 1, milestones 5 to 150, a badge whatever the administrator sets.
+- **What pays points is set by an administrator** under Rewards → "Edit How to earn points" (tables `PointRule` and `LearningPath.projectPoints`; the defaults are in `src/lib/point-rules.ts`). Each has an amount and an on/off switch.
+  - Read amounts only through `src/server/point-rules.ts` (`getPointRules`, `getBadgePay`, `projectPay`), for awards and for screens alike. Something switched off reads as 0, and a screen must say nothing about points that are 0, never "+0".
+  - Badges carry their own points (`Badge.points`) under one shared switch; the self assessment badge has its own. A badge is still given while its points are off.
+  - A change counts from the next award. The ledger is never rewritten.
   - **Shorts pay nothing.** A self assessment pays through its badge (Self Aware, 30, every cycle).
   - Each is paid once; the unique index `PointLedger_award_once` enforces it. A new kind of point needs its `refType` added there.
 - **Shorts have one big button above "Assigned to you"** (`ShortsButton` in `src/app/(app)/lms/MediaViews.tsx`), with no thumbnail and no clip. The owner replaced the small auto-playing window with it on 2026-12-15. **Shorts cannot be shared:** no copy-link button in the feed.
@@ -192,6 +195,18 @@ Signing in from a script on the localhost page:
   - `Employee.featuredBadgeId` is the single pin from before; nothing reads it. Drop it in a later migration, after this code is live.
 - **Reports is a tab of Team Profile** for a manager (`/team-profile/reports`), not a menu item (owner, 2026-12-16). `/reports` serves an employee's own report and an administrator, who has no Team Profile and so keeps the menu item.
 - **The dashboard and "Your result" on Assessment draw scores with one component** (`src/components/profile/CompetencyPanel.tsx`). A group with three or more competencies has the radar; with one or two, which cannot make a radar, the list takes the full width. The result in Reports and at the end of an assessment (`GroupResults`) follows the same rule.
+- **An administrator edits a course in one place** (`/admin/lms` → `/admin/lms/[courseId]`, `src/components/admin/studio/`), in the manner of YouTube Studio: details, chapters, test questions, Shorts and documents are sections of the course, not pages of their own.
+  - The cover is a gradient or a picture: uploaded, or a frame of one of the course's clips.
+  - Every document belongs to a course too (`LearningDocument.courseId`). One without a course waits at the top of `/admin/lms` until it is given one.
+- **Dependent choices are a waterfall of numbered steps** (`Step` and `Locked` in `src/components/ui/steps.tsx`), like the employee form: a step that cannot be used yet is a grey locked box. Use it for any new form where one choice narrows the next.
+- **Every admin action can be taken back** (`src/lib/undo.tsx`), with the button on the toast or Ctrl+Z, and a new one must follow suit:
+  - It has an opposite: run it through `undoable(action, opposite)`.
+  - It has none (a delete, a refund): `hold(...)` waits 8 seconds before sending it, and lists show `held` items as already changed.
+  - It already reached somebody (a reminder, an access link, an import): no undo is offered.
+  - The course editor has its own undo and redo over the whole draft (`useCourseHistory.ts`).
+- **The test bank of a course** (`CourseQuestion`) is drawn from for the pre-test and post-test. The questions are kept out of this public repo; `scripts/load-question-banks.ts` loads them from a local file.
+  - After a failed post-test, each wrong answer points to the part of the course to look at again, without giving the answer.
+- **The study assistant knows every course but speaks only of what the person has reached**: the current chapter and what came before, never what is still ahead.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

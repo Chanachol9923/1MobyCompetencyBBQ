@@ -5,7 +5,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 ## Overall status
 
 - **Migrations 0001–0023 have been applied to production.**
-- **Pending:** `0025_badge_pins` only adds a table; it runs before its code is pushed. `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns and runs only after the code without weights is live, with its own approval.
+- **Pending, in this order:** run `0025_badge_pins`, `0026_point_rules` and `0027_point_switches` (all only add), load the question banks (`npx tsx scripts/load-question-banks.ts --write`), then push `main`. `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns and runs only after the code without weights is live, with its own approval.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
 
@@ -13,6 +13,10 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 
 | Topic | Main files |
 |---|---|
+| One-page course editor with cover pictures, test bank, Shorts and documents | `src/components/admin/studio/`, `CourseCascade.tsx` |
+| Undo (toast button and Ctrl+Z) for admin actions; undo and redo in the course editor | `src/lib/undo.tsx`, `studio/useCourseHistory.ts` |
+| Badges and issued certificates under Rewards; each way of earning points has an amount and a switch | `RewardAdminScreen.tsx`, `PointRulesPanel.tsx`, `src/server/point-rules.ts`, migrations 0026, 0027 |
+| Question banks for 40 courses; wrong answers point to the part to review; certificate redrawn | `scripts/load-question-banks.ts`, `src/components/learning/Certificate.tsx` |
 | Points, badges and the learning fire:<br>• badges permanent or per cycle<br>• daily point and milestones<br>• podium and streak card | `src/server/badges.ts`, `streak-actions.ts`, `src/lib/streak.ts`, `src/app/(app)/badges/`, migration 0023 |
 | Learning history tab (the Documents tab is gone) | `src/app/(app)/lms/HistoryView.tsx`, `src/server/learning-history.ts` |
 | Big Shorts button above the assigned courses (the small auto-playing window is gone) | `ShortsButton` in `src/app/(app)/lms/MediaViews.tsx` |
