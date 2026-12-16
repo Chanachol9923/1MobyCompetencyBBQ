@@ -125,7 +125,6 @@ function TagFields({
   courseId,
   onCompetency,
   onCourse,
-  courseRequired = false,
 }: {
   competencies: MediaOption[];
   courses: MediaOption[];
@@ -133,8 +132,6 @@ function TagFields({
   courseId: string;
   onCompetency: (id: string) => void;
   onCourse: (id: string) => void;
-  /** a short always belongs to a course; a document may stand alone */
-  courseRequired?: boolean;
 }) {
   const { tt, lang } = useT();
   const name = (o: MediaOption) => (lang === "th" ? (o.nameTh ?? o.nameEn) : o.nameEn);
@@ -154,15 +151,11 @@ function TagFields({
         </Select>
       </Field>
       <Field
-        label={courseRequired ? tt("Course", "หลักสูตร") : tt("Related course", "หลักสูตรที่เกี่ยวข้อง")}
-        hint={
-          courseRequired
-            ? tt("The short is listed inside this course.", "คลิปนี้จะแสดงอยู่ในหลักสูตรที่เลือก")
-            : tt("Learners get a link to go deeper.", "ผู้เรียนจะเห็นลิงก์ไปเรียนต่อในหลักสูตรนี้")
-        }
+        label={`${tt("Course", "หลักสูตร")} *`}
+        hint={tt("Learners find it inside this course.", "ผู้เรียนจะเห็นอยู่ในหลักสูตรที่เลือก")}
       >
         <Select value={courseId} onChange={(e) => onCourse(e.target.value)}>
-          <option value="">{courseRequired ? tt("Choose a course", "เลือกหลักสูตร") : tt("None", "ไม่ระบุ")}</option>
+          <option value="">{tt("Choose a course", "เลือกหลักสูตร")}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {name(c)}
@@ -623,7 +616,6 @@ export function ShortsAdmin({ data }: { data: MediaAdminData }) {
               courseId={draft.courseId}
               onCompetency={(id) => set("competencyId", id)}
               onCourse={(id) => set("courseId", id)}
-              courseRequired
             />
           </div>
         </div>
@@ -735,6 +727,10 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
       ed.setFormError(tt("Upload a PDF first.", "กรุณาอัปโหลดไฟล์ PDF ก่อน"));
       return;
     }
+    if (!draft.courseId) {
+      ed.setFormError(tt("Choose the course this document belongs to.", "กรุณาเลือกหลักสูตรที่เอกสารนี้สังกัด"));
+      return;
+    }
     const payload = {
       id: draft.id,
       titleEn: draft.titleEn,
@@ -806,6 +802,7 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
               <tr className="border-y border-line/70 bg-surface/60">
                 <Th>{tt("Document", "เอกสาร")}</Th>
                 <Th>{tt("Competency", "สมรรถนะ")}</Th>
+                <Th>{tt("Course", "หลักสูตร")}</Th>
                 <Th>{tt("Readers", "ผู้อ่าน")}</Th>
                 <Th>{tt("Read to end", "อ่านจนจบ")}</Th>
                 <Th>{t("label.status")}</Th>
@@ -848,6 +845,13 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
                         ? (d.competency.nameTh ?? d.competency.nameEn)
                         : d.competency.nameEn
                       : "—"}
+                  </Td>
+                  <Td className={d.course ? "text-muted" : "text-accent"}>
+                    {d.course
+                      ? lang === "th"
+                        ? (d.course.titleTh ?? d.course.titleEn)
+                        : d.course.titleEn
+                      : tt("Choose a course", "ยังไม่ได้เลือกหลักสูตร")}
                   </Td>
                   <Td className="text-muted">{d.readers}</Td>
                   <Td className="text-muted">{d.completions}</Td>
@@ -906,7 +910,7 @@ export function DocumentsAdmin({ data }: { data: MediaAdminData }) {
               ))}
               {visible.length === 0 ? (
                 <tr>
-                  <Td colSpan={6} className="py-10 text-center text-muted">
+                  <Td colSpan={7} className="py-10 text-center text-muted">
                     {documents.length
                       ? t("admin.noMatch")
                       : tt(

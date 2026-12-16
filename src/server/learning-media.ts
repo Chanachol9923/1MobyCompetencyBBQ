@@ -246,11 +246,32 @@ const DOC_SELECT = {
   ...refs,
 } as const;
 
+/** A document whose course is hidden is hidden with it, as a short is. */
+const DOC_OPEN = {
+  status: "PUBLISHED" as const,
+  // one from before every document had a course, or whose course was deleted
+  OR: [{ courseId: null }, { course: { status: "PUBLISHED" as const } }],
+};
+
+/** The documents of one course, listed beside its chapters. */
+export async function getCourseDocuments(courseSlug: string): Promise<DocumentCard[]> {
+  const viewer = await assertEmployee();
+  const rows = await db.learningDocument.findMany({
+    where: { status: "PUBLISHED", course: { slug: courseSlug, status: "PUBLISHED" } },
+    orderBy: [{ publishedAt: "asc" }, { createdAt: "asc" }],
+    select: {
+      ...DOC_SELECT,
+      reads: { where: { employeeId: viewer.employeeId }, select: { lastPage: true, completedAt: true } },
+    },
+  });
+  return rows.map((r) => toDocumentCard(r, r.reads[0]));
+}
+
 export async function getDocument(id: string): Promise<DocumentCard | null> {
   const viewer = await assertEmployee();
   if (typeof id !== "string" || id.length > 64) return null;
   const r = await db.learningDocument.findFirst({
-    where: { id, status: "PUBLISHED" },
+    where: { id, ...DOC_OPEN },
     select: {
       ...DOC_SELECT,
       reads: { where: { employeeId: viewer.employeeId }, select: { lastPage: true, completedAt: true } },
@@ -272,7 +293,7 @@ export async function saveDocumentPage(
   const parsed = pageSchema.safeParse(input);
   if (!parsed.success) return { completed: false, points: 0 };
   const doc = await db.learningDocument.findFirst({
-    where: { id: parsed.data.documentId, status: "PUBLISHED" },
+    where: { id: parsed.data.documentId, ...DOC_OPEN },
     select: { id: true, pages: true },
   });
   if (!doc) return { completed: false, points: 0 };
@@ -563,14 +584,18 @@ const documentSchema = z.object({
   fileBytes: z.number().int().min(0).max(MEDIA_LIMITS.pdf.maxMB * 1024 * 1024),
   pages: z.number().int().min(1).max(5000),
   competencyId: z.string().max(64).optional().default(""),
-  courseId: z.string().max(64).optional().default(""),
+  courseId: z.string().min(1).max(64),
   publish: z.boolean(),
 });
 
 export async function saveDocument(input: z.input<typeof documentSchema>): Promise<MediaResult> {
   return guarded(async (viewer) => {
     const parsed = documentSchema.safeParse(input);
-    if (!parsed.success) return fail("Add a title and a PDF.", "กรุณาใส่ชื่อและไฟล์ PDF");
+    if (!parsed.success) {
+      return parsed.error.issues.every((i) => i.path[0] === "courseId")
+        ? fail("Choose the course this document belongs to.", "กรุณาเลือกหลักสูตรที่เอกสารนี้สังกัด")
+        : fail("Add a title and a PDF.", "กรุณาใส่ชื่อและไฟล์ PDF");
+    }
     const d = parsed.data;
     const existing = d.id
       ? await db.learningDocument.findUnique({
@@ -579,6 +604,9 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
         })
       : null;
     if (d.id && !existing) return fail("That document no longer exists.", "ไม่พบเอกสารนี้แล้ว");
+
+    const course = await db.course.findUnique({ where: { id: d.courseId }, select: { id: true } });
+    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
 
     const data = {
       titleEn: d.titleEn,
@@ -589,7 +617,7 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
       fileBytes: d.fileBytes,
       pages: d.pages,
       competencyId: d.competencyId || null,
-      courseId: d.courseId || null,
+      courseId: course.id,
       status: d.publish ? ("PUBLISHED" as const) : ("DRAFT" as const),
       publishedAt: d.publish ? (existing?.publishedAt ?? new Date()) : null,
     };
@@ -615,7 +643,7 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
     });
     revalidateMedia();
     return d.publish
-      ? done(`"${d.titleEn}" is in the document library.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ในคลังเอกสารแล้ว`)
+      ? done(`"${d.titleEn}" is live in its course.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ในหลักสูตรแล้ว`)
       : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`);
   });
 }
@@ -626,10 +654,16 @@ export async function setDocumentPublished(input: z.input<typeof statusSchema>):
     if (!parsed.success) return fail("Unknown document.", "ไม่พบเอกสารที่ระบุ");
     const row = await db.learningDocument.findUnique({
       where: { id: parsed.data.id },
-      select: { id: true, titleEn: true, titleTh: true, publishedAt: true },
+      select: { id: true, titleEn: true, titleTh: true, publishedAt: true, courseId: true },
     });
     if (!row) return fail("That document no longer exists.", "ไม่พบเอกสารนี้แล้ว");
     const publish = parsed.data.publish;
+    if (publish && !row.courseId) {
+      return fail(
+        "Edit it and choose the course it belongs to first.",
+        "กรุณากดแก้ไขแล้วเลือกหลักสูตรที่เอกสารนี้สังกัดก่อน",
+      );
+    }
     await db.learningDocument.update({
       where: { id: row.id },
       data: {
@@ -646,8 +680,8 @@ export async function setDocumentPublished(input: z.input<typeof statusSchema>):
     });
     revalidateMedia();
     return publish
-      ? done(`"${row.titleEn}" is in the document library.`, `เผยแพร่ "${row.titleTh ?? row.titleEn}" แล้ว`)
-      : done(`"${row.titleEn}" is hidden from the library.`, `ซ่อน "${row.titleTh ?? row.titleEn}" จากคลังเอกสารแล้ว`);
+      ? done(`"${row.titleEn}" is live in its course.`, `เผยแพร่ "${row.titleTh ?? row.titleEn}" แล้ว`)
+      : done(`"${row.titleEn}" is hidden from its course.`, `ซ่อน "${row.titleTh ?? row.titleEn}" จากหลักสูตรแล้ว`);
   });
 }
 

@@ -5,7 +5,7 @@ import {
   getCourseIdBySlug,
   getPlayerView,
 } from "@/server/learning";
-import { getShortsFeed } from "@/server/learning-media";
+import { getCourseDocuments, getShortsFeed } from "@/server/learning-media";
 import { MissingCard } from "../MissingCard";
 import { PlayerView } from "./PlayerView";
 
@@ -35,11 +35,11 @@ export default async function CoursePlayerPage({
 
   const courseId = await getCourseIdBySlug(slug);
   // a course still locked behind its prerequisites is shown, not joined
-  const [view, { shorts }] = courseId
-    ? await Promise.all([getPlayerView(viewer.employeeId, slug), getShortsFeed(slug)])
-    : [null, { shorts: [] }];
+  const [view, { shorts }, documents] = courseId
+    ? await Promise.all([getPlayerView(viewer.employeeId, slug), getShortsFeed(slug), getCourseDocuments(slug)])
+    : [null, { shorts: [] }, []];
   if (!view) return <MissingCard kind="course" />;
   if (!view.lock?.locked) await ensureEnrollment(viewer.employeeId, view.courseId);
 
-  return <PlayerView view={view} shorts={shorts} />;
+  return <PlayerView view={view} shorts={shorts} documents={documents} />;
 }

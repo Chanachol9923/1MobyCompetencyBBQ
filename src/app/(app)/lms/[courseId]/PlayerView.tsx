@@ -11,6 +11,7 @@ import {
   Clapperboard,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   Loader2,
   Lock,
   Sparkles,
@@ -26,7 +27,7 @@ import {
   CourseTestModal,
   TestResultPanel,
 } from "@/components/learning/CourseTest";
-import { formatDuration, type ShortCard } from "@/components/learning/media-types";
+import { formatDuration, type DocumentCard, type ShortCard } from "@/components/learning/media-types";
 import type { TestVariant } from "@/components/learning/testEngine";
 import {
   FALLBACK_COVER,
@@ -48,10 +49,12 @@ import {
 } from "../actions";
 import { SEEK_EVENT, type SeekRequest } from "@/components/learning/lesson-seek";
 
-export function PlayerView({ view, shorts }: { view: PlayerData; shorts: ShortCard[] }) {
+type PlayerProps = { view: PlayerData; shorts: ShortCard[]; documents: DocumentCard[] };
+
+export function PlayerView({ view, shorts, documents }: PlayerProps) {
   return (
     <Suspense fallback={<PlayerFallback />}>
-      <Player view={view} shorts={shorts} />
+      <Player view={view} shorts={shorts} documents={documents} />
     </Suspense>
   );
 }
@@ -75,7 +78,7 @@ function PlayerFallback() {
  * agree within one round trip rather than diverging the way a `localStorage`
  * copy used to.
  */
-function Player({ view, shorts }: { view: PlayerData; shorts: ShortCard[] }) {
+function Player({ view, shorts, documents }: PlayerProps) {
   const { t, tt, lang } = useT();
   const router = useRouter();
   const search = useSearchParams();
@@ -614,6 +617,35 @@ function Player({ view, shorts }: { view: PlayerData; shorts: ShortCard[] }) {
                         <Check size={15} className="shrink-0 text-white" />
                       ) : (
                         <span className="shrink-0 text-xs tabular-nums text-white/80">{formatDuration(s.durationSec)}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
+          {/* and its documents */}
+          {documents.length ? (
+            <>
+              <p className="mt-4 border-t border-white/20 px-1 pb-2 pt-3 text-[11px] font-bold uppercase tracking-wide text-white/70">
+                {tt("Documents", "เอกสาร")}
+              </p>
+              <ul className="space-y-2">
+                {documents.map((d) => (
+                  <li key={d.id}>
+                    <Link
+                      href={`/lms/documents/${d.id}`}
+                      className="flex w-full items-center gap-2 rounded-lg border-2 border-transparent bg-brand-dark/70 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark max-lg:min-h-11"
+                    >
+                      <FileText size={14} className="shrink-0 text-white/80" />
+                      <span className="min-w-0 flex-1">{pick(lang, d.titleEn, d.titleTh)}</span>
+                      {d.completed ? (
+                        <Check size={15} className="shrink-0 text-white" />
+                      ) : (
+                        <span className="shrink-0 text-xs tabular-nums text-white/80">
+                          {tt(`${d.pages} pages`, `${d.pages} หน้า`)}
+                        </span>
                       )}
                     </Link>
                   </li>
