@@ -56,7 +56,8 @@ export function GoalTimeline({
   const win = planWindow(goals, now);
   const ticks = monthTicks(win);
   const span = Math.max(win.end - win.start, 1);
-  const todayAt = Math.max(0, Math.min(100, ((now - win.start) / span) * 100));
+  // rounded, so the server and the browser, a moment apart, draw the same
+  const todayAt = Math.round(Math.max(0, Math.min(100, ((now - win.start) / span) * 100)) * 10) / 10;
   const locale = lang === "th" ? "th-TH" : "en-GB";
 
   const fmt = (iso: string) =>
