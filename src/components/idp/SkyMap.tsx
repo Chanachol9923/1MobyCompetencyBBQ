@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { categoryDictKey, pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
@@ -8,71 +8,90 @@ import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem } from "./biomes";
-import { IslandArt, Islets, SEA } from "./BiomeScene";
 import { KeepArt } from "./KeepArt";
 import { road, wide } from "./places";
 import { flagOf } from "./StatusFlag";
+import { Clouds, DEEP, Islet, Serpent, Volcano, ZoneIsland } from "./WorldArt";
 
-/** Where each island lies on the map of all of them, in the 1200 x 760 drawing: x, y, width. */
+/** The world is drawn in a 1600 x 1000 box; each zone's island in it: x, y, width (its height follows the 1200 x 760 island box). */
+const WORLD_W = 1600;
+const WORLD_H = 1000;
+const ISLE = 760 / 1200;
 const THREE: Record<CourseCategory, [number, number, number]> = {
-  MANAGERIAL: [330, 10, 540],
-  CORE: [20, 300, 560],
-  FUNCTIONAL: [620, 320, 560],
+  MANAGERIAL: [470, 150, 660],
+  CORE: [60, 470, 720],
+  FUNCTIONAL: [820, 480, 720],
 };
-/** with two, side by side and a little larger, one a little higher than the other */
 const TWO: [number, number, number][] = [
-  [10, 150, 600],
-  [600, 210, 600],
+  [70, 330, 760],
+  [790, 380, 760],
 ];
-const H = 760 / 1200;
 const isLate = (k: Keep) => k.dueDate !== null && k.dueDate < new Date().toISOString().slice(0, 10);
 
 /**
- * The plan seen from the sky (owner, 2026-12-18): every island at once, each
- * with how far along it is. Pressing one flies down into it; the map of that
- * island then takes over (`WorldMap`).
+ * The plan seen from the sky (owner, 2026-12-18), drawn like a game world map:
+ * a deep sea with every side of competencies as its own island, each with its
+ * own ground and every landmark already standing on it, and scenery between
+ * them. Pressing an island flies down into it; the map of that island then
+ * takes over (`WorldMap`).
  */
 export function SkyMap({ groups, keeps, onPick }: { groups: CourseCategory[]; keeps: Keep[]; onPick: (g: CourseCategory) => void }) {
   const { t, tt, lang } = useT();
-  const place = (g: CourseCategory) => (groups.length === 2 ? TWO[groups.indexOf(g)]! : THREE[g]);
   const [down, setDown] = useState<CourseCategory | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const place = (g: CourseCategory) => (groups.length === 2 ? TWO[groups.indexOf(g)]! : THREE[g]);
   const pickIsland = (g: CourseCategory) => {
     if (down) return;
     if (reducedMotion()) return onPick(g);
     setDown(g);
-    timer.current = window.setTimeout(() => onPick(g), 820);
+    timer.current = window.setTimeout(() => onPick(g), 900);
   };
   /** fly down: the picked island grows until it fills the frame, centred */
-  const zoom = (g: CourseCategory) => {
+  const zoom = (g: CourseCategory): CSSProperties => {
     const [x, y, w] = place(g);
-    const cx = ((x + w / 2) / 1200) * 100;
-    const cy = ((y + (w * H) / 2) / 760) * 100;
-    return { transformOrigin: `${cx}% ${cy}%`, transform: `translate(${50 - cx}%, ${50 - cy}%) scale(${(1200 / w) * 0.98})` };
+    const cx = ((x + w / 2) / WORLD_W) * 100;
+    const cy = ((y + (w * ISLE) / 2) / WORLD_H) * 100;
+    return { transformOrigin: `${cx}% ${cy}%`, transform: `translate(${50 - cx}%, ${50 - cy}%) scale(${(WORLD_W / w).toFixed(3)})` };
   };
+  const box = (x: number, y: number, w: number): CSSProperties => ({
+    left: `${(x / WORLD_W) * 100}%`,
+    top: `${(y / WORLD_H) * 100}%`,
+    width: `${(w / WORLD_W) * 100}%`,
+    height: `${((w * ISLE) / WORLD_H) * 100}%`,
+  });
 
   return (
     <div
-      className="relative overflow-hidden pb-2 pt-14 md:flex md:h-(--sky) md:items-center md:pt-10"
-      style={{ background: SEA.deep, "--sky": "clamp(480px, calc(100dvh - 260px), 820px)" } as React.CSSProperties}
+      className="relative overflow-hidden md:flex md:h-(--sky) md:items-center"
+      style={{ background: DEEP.sea, "--sky": "clamp(480px, calc(100dvh - 230px), 860px)" } as CSSProperties}
     >
-      {/* the drawing and the buttons over it keep the same shape, so each label stays on its island */}
+      {/* the world and the buttons over it keep one shape, so each name stays on its island */}
       <div
-        className="relative mx-auto aspect-[1200/760] w-full transition-transform md:w-[min(100%,calc((var(--sky)-48px)*1.5789))] duration-[820ms] ease-[cubic-bezier(.6,0,.3,1)] motion-reduce:transition-none"
+        className="relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]"
         style={down ? zoom(down) : undefined}
       >
-        <svg viewBox="0 0 1200 760" aria-hidden className="absolute inset-0 size-full">
-          <g stroke="#fff" strokeWidth="4" strokeLinecap="round" fill="none" opacity=".7">
-            {[[90, 80], [240, 230], [1010, 120], [1120, 300], [560, 300], [120, 720], [1080, 730], [600, 740]].map(([x, y]) => (
-              <path key={`${x}-${y}`} d={`M${x} ${y} q8 -7 16 0 q8 7 16 0`} />
+        <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full">
+          <g stroke={DEEP.wave} strokeWidth="4" strokeLinecap="round" fill="none" opacity=".6">
+            {[[120, 120], [380, 260], [1300, 90], [1460, 330], [760, 420], [140, 900], [1420, 920], [760, 960], [1180, 300], [300, 420]].map(([x, y]) => (
+              <path key={`${x}-${y}`} d={`M${x} ${y} q10 -8 20 0 q10 8 20 0`} />
             ))}
           </g>
-          <Islets spots={[[110, 150, 1.1], [1080, 200, 0.9], [590, 330, 0.7], [1140, 700, 0.8], [40, 700, 0.7]]} />
+          {/* scenery far off: no side of competencies, only the world around them */}
+          {groups.length === 2 ? <Volcano x={800} y={170} s={0.9} /> : <Volcano x={1420} y={150} s={0.6} />}
+          <Islet x={150} y={150} s={1.2} kind="ice" />
+          <Islet x={260} y={210} s={0.7} kind="ice" />
+          <Islet x={1460} y={560} s={0.9} kind="sand" />
+          <Islet x={1520} y={860} s={1.1} kind="green" />
+          <Islet x={90} y={880} s={0.9} kind="green" />
+          <Islet x={600} y={300} s={0.6} kind="rock" />
+          <Islet x={1120} y={180} s={0.7} kind="rock" />
+          <Islet x={780} y={930} s={0.8} kind="sand" />
+          <Serpent x={groups.length === 2 ? 560 : 760} y={groups.length === 2 ? 880 : 420} />
         </svg>
 
-        {/* each island is one button: the island with every landmark on it, as it is when you are there */}
+        {/* each zone is one button: its island, its landmarks and its name */}
         {groups.map((g, i) => {
           const b = BIOMES[g];
           const [x, y, w] = place(g);
@@ -87,17 +106,15 @@ export function SkyMap({ groups, keeps, onPick }: { groups: CourseCategory[]; ke
               onClick={() => pickIsland(g)}
               aria-label={`${t(categoryDictKey(g))}, ${pick(lang, b.nameEn, b.nameTh)}, ${tt(`${done} of ${all.length} done`, `ผ่านแล้ว ${done} จาก ${all.length}`)}`}
               className="group absolute rounded-[40%] outline-offset-4 focus-visible:outline-4 focus-visible:outline-white max-md:pointer-events-none"
-              style={{ left: `${(x / 1200) * 100}%`, top: `${(y / 760) * 100}%`, width: `${(w / 1200) * 100}%`, height: `${((w * H) / 760) * 100}%` }}
+              style={box(x, y, w)}
             >
-              <span className="absolute inset-0 block transition-transform duration-300 ease-out group-hover:-translate-y-1.5">
+              <span className="absolute inset-0 block transition-transform duration-300 ease-out md:group-hover:-translate-y-2">
                 <svg viewBox="0 0 1200 760" aria-hidden className="absolute inset-0 size-full overflow-visible">
-                  <g transform="translate(600 400) scale(.92) translate(-600 -400)">
-                    <IslandArt id={b.id} />
-                  </g>
+                  <ZoneIsland id={b.id} />
                 </svg>
                 {spots.length > 1 ? (
                   <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
-                    <path d={road(spots.map(([sx, sy]) => [sx, sy + 7]))} fill="none" stroke="#fff" strokeWidth="2.5" strokeDasharray="6 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                    <path d={road(spots.map(([sx, sy]) => [sx, sy + 7]))} fill="none" stroke="#fff6dc" strokeWidth="3" strokeDasharray="7 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                   </svg>
                 ) : null}
                 {all.map((k, n) => {
@@ -115,13 +132,16 @@ export function SkyMap({ groups, keeps, onPick }: { groups: CourseCategory[]; ke
                   );
                 })}
               </span>
-              {/* the island's name sits at its shore, out of the way of its landmarks */}
+              {/* the zone's name: a tag pinned into its shore */}
               <span
-                className={cn("animate-keep-rise absolute left-1/2 top-[2%] flex items-center gap-2 whitespace-nowrap rounded-2xl bg-white py-1.5 pl-1.5 pr-3 text-left text-ink shadow-[0_8px_20px_rgb(16_24_40/.22)] transition-transform duration-200 max-md:hidden md:group-hover:scale-105", down && "invisible")}
+                className={cn(
+                  "animate-keep-rise absolute left-1/2 top-[3%] flex items-center gap-2 whitespace-nowrap rounded-full bg-white py-1.5 pl-1.5 pr-3.5 text-left text-ink shadow-[0_10px_24px_rgb(5_20_45/.35)] transition-transform duration-200 max-md:hidden md:group-hover:scale-105",
+                  down && "invisible",
+                )}
                 style={{ animationDelay: `${0.15 + i * 0.1}s` }}
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl text-white" style={{ background: b.main }}>
-                  <Emblem id={b.id} size={18} />
+                <span className="grid size-8 shrink-0 place-items-center rounded-full text-white" style={{ background: b.main }}>
+                  <Emblem id={b.id} size={17} />
                 </span>
                 <span>
                   <span className="block text-sm font-bold leading-tight">{t(categoryDictKey(g))}</span>
@@ -132,14 +152,23 @@ export function SkyMap({ groups, keeps, onPick }: { groups: CourseCategory[]; ke
                   {done}/{all.length}
                 </span>
                 <ArrowRight size={15} className="text-muted transition-transform group-hover:translate-x-0.5" />
+                <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
               </span>
             </button>
           );
         })}
+
+        {/* low clouds drift over everything, the way they do in the picture the owner sent */}
+        <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="pointer-events-none absolute inset-0 size-full">
+          <Clouds spots={[[700, 380, 1.2], [790, 420, 0.9], [1250, 700, 1], [300, 760, 0.8], [1100, 250, 0.9]]} />
+        </svg>
       </div>
 
+      {/* the edge of the world darkens, so the eye stays on the islands */}
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 55%, ${DEEP.far} 100%)` }} />
+
       {/* on a phone the islands are small: the same choices as a list under them */}
-      <div className="space-y-2 px-3 pb-2 md:hidden">
+      <div className="relative space-y-2 px-3 pb-3 md:hidden">
         {groups.map((g) => {
           const b = BIOMES[g];
           const all = keeps.filter((k) => k.group === g);

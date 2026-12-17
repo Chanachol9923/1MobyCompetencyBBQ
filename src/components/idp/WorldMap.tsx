@@ -12,7 +12,8 @@ import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem, type Biome } from "./biomes";
-import { BiomeAir, BiomeScene, SEA } from "./BiomeScene";
+import { BiomeAir, BiomeScene } from "./BiomeScene";
+import { DEEP } from "./WorldArt";
 import { CloudBank } from "./CloudBank";
 import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
@@ -165,7 +166,7 @@ export function WorldMap({
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
       className="relative isolate overflow-hidden rounded-[28px] text-white shadow-[0_18px_44px_rgb(16_24_40/.14)]"
-      style={{ background: SEA.deep }}
+      style={{ background: DEEP.sea }}
     >
       {/* ------------------------------------------------ the lands themselves */}
       <div aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 flex", strip.className)} style={strip.style}>

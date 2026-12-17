@@ -1,3 +1,4 @@
+import { DEEP, ZoneIsland } from "./WorldArt";
 import { memo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { Biome } from "./biomes";
@@ -238,15 +239,16 @@ export function Islets({ spots }: { spots: [number, number, number][] }) {
 }
 
 export const BiomeScene = memo(function BiomeScene({ id, className }: { id: Biome["id"]; className?: string }) {
-  const Scene = SCENES[id];
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden className={cn("absolute inset-0 h-full w-full", className)}>
-      <Sea />
-      <Islets spots={[[70, 690, 1], [1150, 250, 0.8]]} />
-      {/* a little smaller than the box, so the sea is seen all round it */}
-      <g transform="translate(600 400) scale(.92) translate(-600 -400)">
-        <Scene />
+      {/* the same island as seen from the sky (`SkyMap`), so flying down into it is one picture growing */}
+      <rect width={W} height={H} fill={DEEP.sea} />
+      <g stroke={DEEP.wave} strokeWidth="4" strokeLinecap="round" fill="none" opacity=".6">
+        {[[40, 60], [1010, 40], [1130, 700], [30, 640], [600, 745]].map(([x, y]) => (
+          <path key={`${x}-${y}`} d={`M${x} ${y} q10 -8 20 0 q10 8 20 0`} />
+        ))}
       </g>
+      <ZoneIsland id={id} />
     </svg>
   );
 });
