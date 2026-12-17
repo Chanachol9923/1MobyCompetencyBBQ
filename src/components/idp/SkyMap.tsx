@@ -13,7 +13,7 @@ import { KeepArt } from "./KeepArt";
 import { road, wide } from "./places";
 import { flagOf } from "./StatusFlag";
 import type { IsleCourse, SideIsles } from "@/server/side-isles";
-import { BeachIsland, Clouds, DEEP, Desert, Islet, Ship, SmallIsland, Turtle, ZoneIsland } from "./WorldArt";
+import { BeachIsland, Clouds, DEEP, Desert, Islet, Ship, SmallIsland, Turtle, ZoneIsland, KrakenArms } from "./WorldArt";
 
 /** The world is drawn in a 1600 x 1000 box; each zone's island in it: x, y, width (its height follows the 1200 x 760 island box). */
 const WORLD_W = 1600;
@@ -25,12 +25,12 @@ const THREE: Record<CourseCategory, [number, number, number]> = {
   FUNCTIONAL: [720, 450, 660],
 };
 const TWO: [number, number, number][] = [
-  [90, 350, 690],
+  [90, 400, 690],
   [820, 310, 690],
 ];
 /** the two small islands: what the manager assigned (top left) and what the person took up (bottom right); x, y, width of a 600 x 380 box */
 const SMALL = 380 / 600;
-const FROM_BOSS: [number, number, number] = [70, 30, 390];
+const FROM_BOSS: [number, number, number] = [60, 90, 390];
 const OWN: [number, number, number] = [1190, 770, 330];
 /** where the courses stand on a small island, in percent of its box: no path, just places on the grass */
 const PINS: [number, number][] = [[30, 48], [52, 38], [72, 52], [40, 68], [62, 72], [50, 55]];
@@ -90,11 +90,10 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
           </g>
           {/* scenery far off: no side of competencies, only the world around them */}
           {/* balanced round the two (or three) zones: ship top left, desert top centre, boat top right, beach bottom right, an islet bottom left */}
-          {groups.length === 2 ? <Desert x={800} y={200} s={0.85} /> : <Desert x={1380} y={170} s={0.65} />}
+          {groups.length === 2 ? <Desert x={760} y={190} s={1.15} /> : <Desert x={1380} y={170} s={0.65} />}
           <Islet x={1420} y={120} s={0.6} kind="ice" />
           <Islet x={220} y={890} s={1.2} kind="green" />
           <Islet x={960} y={930} s={0.8} kind="sand" />
-          <Islet x={560} y={130} s={0.5} kind="rock" />
           <g className="sea-swim">
             <Turtle x={groups.length === 2 ? 640 : 660} y={groups.length === 2 ? 880 : 400} s={0.9} />
           </g>
@@ -121,6 +120,27 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
             ))}
           </g>
         </svg>
+        {/* clouds drifting over the sea, under the islands and their names; spread out in time so some are always in view */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          {[
+            [8, 150, 70, -10],
+            [30, 110, 85, -40],
+            [52, 170, 95, -75],
+            [72, 120, 80, -20],
+            [18, 90, 75, -55],
+            [86, 140, 90, -5],
+          ].map(([top, w, t, d]) => (
+            <svg
+              key={top}
+              viewBox="0 0 120 50"
+              className="sky-drift absolute left-0 opacity-80 drop-shadow-[0_6px_8px_rgb(0_30_80/.18)]"
+              style={{ top: `${top}%`, width: `${w / 14}%`, "--t": `${t}s`, "--d": `${d}s` } as CSSProperties}
+            >
+              <path d="M14 44 C2 44 2 28 16 28 C16 14 36 10 44 22 C50 6 78 6 82 24 C96 18 112 28 104 44 Z" fill="#fff" />
+              <path d="M14 44 H104" stroke="#d6e6f7" strokeWidth="5" strokeLinecap="round" />
+            </svg>
+          ))}
+        </div>
 
         {/* each zone is one button: its island, its landmarks and its name */}
         {groups.map((g, i) => {
@@ -202,22 +222,6 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
         </svg>
       </div>
 
-      {/* thin clouds drifting over the sea */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {[
-          [12, 380, 120, 95, -10],
-          [44, 260, 80, 120, -55],
-          [70, 420, 140, 105, -30],
-          [28, 200, 60, 80, -70],
-        ].map(([top, w, h, t, d]) => (
-          <span
-            key={top}
-            className="sky-drift absolute left-0 rounded-[50%] bg-white/45 blur-2xl"
-            style={{ top: `${top}%`, width: w, height: h, "--t": `${t}s`, "--d": `${d}s` } as CSSProperties}
-          />
-        ))}
-      </div>
-
       {/* the edge of the world darkens, so the eye stays on the islands */}
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 68%, ${DEEP.far} 105%)` }} />
 
@@ -292,9 +296,13 @@ function Isle({
     >
       <svg viewBox="0 0 600 380" aria-hidden className="absolute inset-0 size-full overflow-visible">
         {ship ? (
-          <g className="sea-rock sea-svg-anim" style={{ animationDuration: "6s" }}>
-            <Ship />
-          </g>
+          <>
+            <KrakenArms behind />
+            <g className="sea-rock sea-svg-anim" style={{ animationDuration: "6s" }}>
+              <Ship />
+            </g>
+            <KrakenArms />
+          </>
         ) : tone === "garden" ? (
           <BeachIsland />
         ) : (

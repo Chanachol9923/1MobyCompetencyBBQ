@@ -414,3 +414,31 @@ export function BeachIsland() {
     </g>
   );
 }
+
+/** One arm of a kraken rising out of the sea beside the ship, curling at the tip; it sways from its base. */
+function Arm({ x, y, s = 1, flip = false, delay = 0 }: { x: number; y: number; s?: number; flip?: boolean; delay?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
+      <g className="kraken-sway sea-svg-anim" style={{ animationDelay: `${delay}s` }}>
+        <path d="M-16 0 C-22 -50 -2 -90 -18 -130 C-28 -156 -8 -176 12 -168 C26 -162 24 -144 10 -146 C-2 -148 0 -134 6 -124 C22 -92 14 -48 16 0 Z" fill="#d8443a" />
+        <path d="M-4 0 C-8 -46 8 -88 -4 -124" stroke="#f07a6a" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".7" />
+        {[-20, -44, -68, -92].map((cy, i) => (
+          <circle key={i} cx={10 - i * 2} cy={cy} r={4.5 - i * 0.6} fill="#ffd2c8" />
+        ))}
+      </g>
+      <ellipse cx="0" cy="2" rx="30" ry="7" fill="#fff" opacity=".55" />
+    </g>
+  );
+}
+
+/** A kraken's arms round the manager's ship: two in front, one behind (drawn first). */
+export function KrakenArms({ behind = false }: { behind?: boolean }) {
+  return behind ? (
+    <Arm x={470} y={250} s={1.1} flip delay={-1.6} />
+  ) : (
+    <>
+      <Arm x={120} y={335} s={1.35} delay={0} />
+      <Arm x={560} y={325} s={1.2} flip delay={-2.4} />
+    </>
+  );
+}
