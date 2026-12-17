@@ -25,7 +25,7 @@ const THREE: Record<CourseCategory, [number, number, number]> = {
   FUNCTIONAL: [720, 450, 660],
 };
 const TWO: [number, number, number][] = [
-  [90, 290, 690],
+  [90, 350, 690],
   [820, 310, 690],
 ];
 /** the two small islands: what the manager assigned (top left) and what the person took up (bottom right); x, y, width of a 600 x 380 box */
@@ -89,18 +89,18 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
             ))}
           </g>
           {/* scenery far off: no side of competencies, only the world around them */}
-          {/* balanced round the two (or three) zones: ship top left, desert top right, beach bottom right, an islet bottom left */}
-          {groups.length === 2 ? <Desert x={1240} y={150} s={0.85} /> : <Desert x={1380} y={170} s={0.65} />}
-          <Islet x={560} y={110} s={0.6} kind="ice" />
+          {/* balanced round the two (or three) zones: ship top left, desert top centre, boat top right, beach bottom right, an islet bottom left */}
+          {groups.length === 2 ? <Desert x={800} y={200} s={0.85} /> : <Desert x={1380} y={170} s={0.65} />}
+          <Islet x={1420} y={120} s={0.6} kind="ice" />
           <Islet x={220} y={890} s={1.2} kind="green" />
           <Islet x={960} y={930} s={0.8} kind="sand" />
-          <Islet x={790} y={290} s={0.5} kind="rock" />
+          <Islet x={560} y={130} s={0.5} kind="rock" />
           <g className="sea-swim">
             <Turtle x={groups.length === 2 ? 640 : 660} y={groups.length === 2 ? 880 : 400} s={0.9} />
           </g>
           {/* a small sailing boat going to and fro between the islands */}
           <g className="sea-sail">
-            <g transform={`translate(${groups.length === 2 ? 720 : 1140} ${groups.length === 2 ? 190 : 330})`}>
+            <g transform={`translate(${groups.length === 2 ? 1180 : 1140} ${groups.length === 2 ? 190 : 330})`}>
               <g className="sea-rock sea-svg-anim">
                 <ellipse cx="0" cy="26" rx="56" ry="9" fill="#0b2a4f" opacity=".3" />
                 <path d="M-46 4 H46 L32 22 H-34 Z" fill="#7a4a2c" />
