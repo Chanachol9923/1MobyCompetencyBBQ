@@ -1097,3 +1097,22 @@ video::cue {
     background-image: none;
   }
 }
+
+/* a Word file opened beside a lesson */
+.doc-page { min-height: 60dvh; padding: clamp(20px, 7cqw, 72px); background: #fff; outline: none; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 8px 24px rgba(16,24,40,.1); font-size: clamp(14px, 2.2cqw, 16px); line-height: 1.75; color: var(--color-ink); overflow-wrap: anywhere; }
+.doc-page > * + * { margin-top: .7em; }
+.doc-page h1 { font-size: 1.65em; font-weight: 700; line-height: 1.35; }
+.doc-page h2 { font-size: 1.3em; font-weight: 700; line-height: 1.4; }
+.doc-page h3 { font-size: 1.1em; font-weight: 700; line-height: 1.45; }
+.doc-page > * + :is(h1, h2, h3) { margin-top: 1.2em; }
+.doc-page ul { list-style: disc; padding-left: 1.5em; }
+.doc-page ol { list-style: decimal; padding-left: 1.5em; }
+.doc-page li + li { margin-top: .25em; }
+.doc-page a { color: var(--color-brand); text-decoration: underline; }
+.doc-page mark { background: #ffe66b; border-radius: 2px; }
+.doc-page blockquote { border-left: 3px solid var(--color-line); padding-left: 1em; color: var(--color-muted); }
+.doc-page img { display: inline-block; max-width: 100%; height: auto; }
+.doc-page table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.doc-page :is(td, th) { border: 1px solid var(--color-line); padding: .4em .6em; vertical-align: top; text-align: left; }
+.doc-page th { background: var(--color-surface); font-weight: 700; }
+.doc-page .selectedCell { background: var(--color-brand-tint); }

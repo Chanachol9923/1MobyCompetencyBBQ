@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import {
   Check,
@@ -31,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { formatDateLocale } from "@/lib/datetime";
 import { listBoards, openBoard, readBoard, saveBoardPage, type Ahead, type BoardRow, type OpenedBoard, type Section } from "@/server/whiteboard";
 import { asFileName, handsOver, save, share } from "../take-away";
+import { Guide } from "./Guide";
 import { Dock, FIRST_KIT, holdOf, SIZES, type Kit, type Tool } from "./Dock";
 import { boardPdf, groundOf, pagePng, type Ground } from "./export";
 import { BLANK_H, MAX_BOARD_PAGES, moved, newId, PAPERS, type Item, type Paper } from "./model";
@@ -136,8 +138,9 @@ export function SmallBoard({
   onSaved: (key: string) => void;
   onExpand: (key: string) => void;
 }) {
-  const { key, open, ...rest } = useBoardKey(boardKey, memory);
-  return <Board key={key} boardKey={key} lesson={lesson} finished={finished} memory={memory} {...rest} frame={null} onOpen={open} onClose={() => onExpand(key)} onSaved={onSaved} />;
+  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory);
+  const same = { boardKey: key, lesson, pair, onPair, frame: null, onOpen: open, onClose: () => onExpand(key), onSaved };
+  return key.startsWith("doc:") ? <DocBoard key={key} {...same} /> : <Board key={key} {...same} finished={finished} memory={memory} find={find} />;
 }
 
 type Frame = {
@@ -356,7 +359,11 @@ export function Whiteboard({
           />
         </span>
       ) : null}
-      <Board key={key} boardKey={key} lesson={lesson} finished={finished} memory={memory} pair={pair} onPair={onPair} find={find} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
+      {key.startsWith("doc:") ? (
+        <DocBoard key={key} boardKey={key} lesson={lesson} pair={pair} onPair={onPair} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
+      ) : (
+        <Board key={key} boardKey={key} lesson={lesson} finished={finished} memory={memory} pair={pair} onPair={onPair} find={find} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
+      )}
       {floating
         ? (["nw", "ne", "sw", "se"] as const).map((c) => (
             <span
@@ -566,21 +573,26 @@ function Board({
 
   // Another chapter, or one more finished, may open the slides that follow. The
   // ones that are here stay as they are; the new ones come after them.
-  const stops = Boolean(board?.ahead.length);
+  const opened = Boolean(board);
   const asked = useRef(`${lesson} ${finished}`);
   useEffect(() => {
     const ask = `${lesson} ${finished}`;
-    if (!stops || asked.current === ask) return;
+    if (!opened || asked.current === ask) return;
     asked.current = ask;
     let gone = false;
     openBoard(boardKey, lesson).then(
-      (b) => void (!gone && b?.book && b.ahead.length < open.current!.ahead.length && setBoard(b)),
+      (b) => {
+        if (gone || !b) return;
+        // the Word file it can turn to is the one of this chapter
+        onPair(b.pair);
+        if (b.book && b.ahead.length < open.current!.ahead.length) setBoard(b);
+      },
       () => {},
     );
     return () => {
       gone = true;
     };
-  }, [boardKey, lesson, finished, stops]);
+  }, [boardKey, lesson, finished, opened, onPair]);
 
   const fetching = useRef(new Map<number, Promise<Loaded>>());
   /** The file and the ink of one section; asked for twice, it is fetched once. */
@@ -888,69 +900,13 @@ function Board({
 
   /* ------------------------------------------------------------ the words */
 
-  const turned = pair && (boardKey === pair.notes ? "notes" : "slides");
   const trouble = state === "offline" || state === "full";
   const name = board ? (lang === "th" && board.titleTh) || board.titleEn : "";
-  const status =
-    state === "saving" ? (
-      <>
-        <Loader2 size={12} className="animate-spin" /> {tt("Saving…", "กำลังบันทึก…")}
-      </>
-    ) : state === "offline" ? (
-      <span className="inline-flex items-center gap-1 text-accent">
-        <CloudOff size={12} /> {tt("Kept on this device, will send again", "เก็บไว้ในเครื่องนี้ก่อน จะส่งใหม่ให้เอง")}
-      </span>
-    ) : state === "full" ? (
-      <span className="text-accent">{tt("This page is full. Go on with a new one.", "หน้านี้เต็มแล้ว ใช้หน้าใหม่ได้เลย")}</span>
-    ) : (
-      <>
-        <Check size={12} className="text-success" /> {tt("Saved. Only you can see it.", "บันทึกแล้ว เห็นคนเดียว")}
-      </>
-    );
-
+  const status = <Status state={state} />;
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
-      <header
-        {...frame?.bar}
-        className={cn("@container relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pr-1.5", pair ? "pl-2" : "pl-4", frame?.floating && "cursor-grab touch-none active:cursor-grabbing")}
-      >
-        {pair ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <div className="flex shrink-0 rounded-lg bg-surface p-0.5" role="group" aria-label={tt("What to write on", "เขียนบนอะไร")}>
-              {(
-                [
-                  ["slides", Presentation, tt("Slides", "สไลด์")],
-                  ["notes", NotebookPen, tt("Notebook", "สมุดเปล่า")],
-                ] as const
-              ).map(([to, Icon, label]) => (
-                <button
-                  key={to}
-                  type="button"
-                  aria-pressed={turned === to}
-                  onClick={() => turned !== to && onOpen(to === "notes" ? pair.notes : pair.slides)}
-                  className={cn(
-                    "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9",
-                    turned === to && "bg-white text-ink shadow-sm",
-                  )}
-                >
-                  <Icon size={15} className="@max-[430px]:hidden" /> {label}
-                </button>
-              ))}
-            </div>
-            <p className="min-w-0 truncate text-xs text-muted @max-[620px]:sr-only" aria-live="polite">
-              <span className="flex items-center gap-1 truncate">{board ? status : tt("Opening…", "กำลังเปิด…")}</span>
-            </p>
-          </div>
-        ) : (
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold leading-tight">{name || tt("Whiteboard", "กระดานโน้ต")}</p>
-          <p className="flex items-center gap-1 truncate text-xs text-muted" aria-live="polite">
-            {board ? status : tt("Opening…", "กำลังเปิด…")}
-          </p>
-        </div>
-        )}
-        <Boards current={boardKey} onOpen={onOpen} />
+    <div data-board-box className="@container flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
+      <Head frame={frame} pair={pair} boardKey={boardKey} name={name} status={board ? status : null} onOpen={onOpen} onClose={onClose}>
         {board && spot && isReady(section) ? (
           <Take
             key={board.book ? "book" : "one"}
@@ -975,43 +931,7 @@ function Board({
             }}
           />
         ) : null}
-        {frame ? (
-        <>
-        <div className="mx-1 flex rounded-lg bg-surface p-0.5" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
-          {frame.modes.map((m) => {
-            const [Icon, label] = {
-              beside: [frame.tall ? PanelBottom : PanelRight, frame.tall ? tt("Under the lesson", "ใต้บทเรียน") : tt("Beside the lesson", "ข้างบทเรียน")] as const,
-              float: [PictureInPicture2, tt("Floating", "ลอย")] as const,
-              full: [Maximize, tt("Full screen", "เต็มจอ")] as const,
-            }[m];
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={frame.mode === m}
-                aria-label={label}
-                title={label}
-                onClick={() => frame.setMode(m)}
-                className={cn(
-                  "grid h-7 w-8 place-items-center rounded-md text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9 pointer-coarse:w-10",
-                  frame.mode === m && "bg-white text-ink shadow-sm",
-                )}
-              >
-                <Icon size={16} />
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" className={tool} onClick={onClose} aria-label={tt("Close the whiteboard", "ปิดกระดาน")}>
-          <X size={19} />
-        </button>
-        </>
-        ) : (
-          <button type="button" className={tool} onClick={onClose} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
-            <Maximize2 size={17} />
-          </button>
-        )}
-      </header>
+      </Head>
 
       {failed ? (
         <div className="grid flex-1 place-items-center bg-[#e6eaf1] p-6 text-center">
@@ -1041,6 +961,7 @@ function Board({
             show={show}
             commit={commit}
           />
+          <Guide />
           {pair && trouble ? (
             <p role="status" className="animate-board-in absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-xs font-medium shadow-[0_4px_14px_rgba(16,24,40,.2)]">
               {status}
@@ -1118,6 +1039,241 @@ function Board({
         redo={steps.current.future.length ? redo : null}
       />
     </div>
+  );
+}
+
+function Status({ state, words }: { state: Saving; words?: boolean }) {
+  const { tt } = useT();
+  return state === "saving" ? (
+    <>
+      <Loader2 size={12} className="animate-spin" /> {tt("Saving…", "กำลังบันทึก…")}
+    </>
+  ) : state === "offline" ? (
+    <span className="inline-flex items-center gap-1 text-accent">
+      <CloudOff size={12} /> {tt("Kept on this device, will send again", "เก็บไว้ในเครื่องนี้ก่อน จะส่งใหม่ให้เอง")}
+    </span>
+  ) : state === "full" ? (
+    <span className="text-accent">
+      {words ? tt("This document is too long to save.", "เอกสารยาวเกินกว่าจะบันทึกได้") : tt("This page is full. Go on with a new one.", "หน้านี้เต็มแล้ว ใช้หน้าใหม่ได้เลย")}
+    </span>
+  ) : (
+    <>
+      <Check size={12} className="text-success" /> {tt("Saved. Only you can see it.", "บันทึกแล้ว เห็นคนเดียว")}
+    </>
+  );
+}
+
+/** What is open, how it is saved, and where it stands. */
+function Head({
+  frame,
+  pair,
+  boardKey,
+  name,
+  status,
+  onOpen,
+  onClose,
+  children,
+}: {
+  frame: Frame | null;
+  pair: Pair;
+  boardKey: string;
+  name: string;
+  /** null while it opens */
+  status: ReactNode;
+  onOpen: (key: string) => void;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const { tt } = useT();
+  const turned = boardKey === pair?.notes ? "notes" : boardKey.startsWith("doc:") ? "doc" : "slides";
+  const sides = pair
+    ? (
+        [
+          ["slides", Presentation, pair.notes ? tt("Slides", "สไลด์") : tt("Board", "กระดาน")],
+          ["notes", NotebookPen, tt("Notebook", "สมุดเปล่า")],
+          ["doc", FileText, tt("Doc", "เอกสาร")],
+        ] as const
+      ).filter(([to]) => pair[to])
+    : [];
+  return (
+    <header
+      {...frame?.bar}
+      className={cn("@container relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pr-1.5", pair ? "pl-2" : "pl-4", frame?.floating && "cursor-grab touch-none active:cursor-grabbing")}
+    >
+      {pair ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex shrink-0 rounded-lg bg-surface p-0.5" role="group" aria-label={tt("What to write on", "เขียนบนอะไร")}>
+            {sides.map(([to, Icon, label]) => (
+              <button
+                key={to}
+                type="button"
+                aria-pressed={turned === to}
+                onClick={() => turned !== to && onOpen(pair[to]!)}
+                className={cn(
+                  "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 @max-[430px]:px-2 text-[13px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9",
+                  turned === to && "bg-white text-ink shadow-sm",
+                )}
+              >
+                {/* with the window buttons beside it on a phone, only the side that is open has room for its name */}
+                <Icon size={15} className={frame && sides.length > 2 ? cn(turned === to && "@max-[520px]:hidden") : "@max-[520px]:hidden"} />
+                <span className={cn(frame && sides.length > 2 && turned !== to && "@max-[520px]:sr-only")}>{label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="min-w-0 truncate text-xs text-muted @max-[620px]:sr-only" aria-live="polite">
+            <span className="flex items-center gap-1 truncate">{status ?? tt("Opening…", "กำลังเปิด…")}</span>
+          </p>
+        </div>
+      ) : (
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold leading-tight">{name || tt("Whiteboard", "กระดานโน้ต")}</p>
+        <p className="flex items-center gap-1 truncate text-xs text-muted" aria-live="polite">
+          {status ?? tt("Opening…", "กำลังเปิด…")}
+        </p>
+      </div>
+      )}
+      <Boards current={boardKey} onOpen={onOpen} />
+      {children}
+      {frame ? (
+      <>
+      <div className="mx-1 flex rounded-lg bg-surface p-0.5" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
+        {frame.modes.map((m) => {
+          const [Icon, label] = {
+            beside: [frame.tall ? PanelBottom : PanelRight, frame.tall ? tt("Under the lesson", "ใต้บทเรียน") : tt("Beside the lesson", "ข้างบทเรียน")] as const,
+            float: [PictureInPicture2, tt("Floating", "ลอย")] as const,
+            full: [Maximize, tt("Full screen", "เต็มจอ")] as const,
+          }[m];
+          return (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={frame.mode === m}
+              aria-label={label}
+              title={label}
+              onClick={() => frame.setMode(m)}
+              className={cn(
+                "grid h-7 w-8 place-items-center rounded-md text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9 pointer-coarse:w-10",
+                frame.mode === m && "bg-white text-ink shadow-sm",
+              )}
+            >
+              <Icon size={16} />
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" className={tool} onClick={onClose} aria-label={tt("Close the whiteboard", "ปิดกระดาน")}>
+        <X size={19} />
+      </button>
+      </>
+      ) : (
+        <button type="button" className={tool} onClick={onClose} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
+          <Maximize2 size={17} />
+        </button>
+      )}
+    </header>
+  );
+}
+
+/** A Word file of the lesson, opened to write in, with the same head as a board. */
+function DocBoard({
+  boardKey,
+  lesson,
+  pair,
+  onPair,
+  frame,
+  onOpen,
+  onClose,
+  onSaved,
+}: {
+  boardKey: string;
+  lesson: string | null;
+  pair: Pair;
+  onPair: (pair: Pair) => void;
+  frame: Frame | null;
+  onOpen: (key: string) => void;
+  onClose: () => void;
+  onSaved: (key: string) => void;
+}) {
+  const { tt } = useT();
+  const [board, setBoard] = useState<OpenedBoard | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<Saving>("saved");
+  const [make, setMake] = useState<((name: string) => Promise<File>) | null>(null);
+  const writer = useCallback((m: ((name: string) => Promise<File>) | null) => setMake(() => m), []);
+  const at = useRef(lesson);
+  useEffect(() => {
+    let gone = false;
+    openBoard(boardKey, at.current).then(
+      (b) => {
+        if (gone) return;
+        if (!b) return setFailed(true);
+        onPair(b.pair);
+        setBoard(b);
+      },
+      () => !gone && setFailed(true),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [boardKey, onPair]);
+  return (
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <Head frame={frame} pair={pair} boardKey={boardKey} name={board?.titleEn ?? ""} status={board ? <Status state={state} words /> : null} onOpen={onOpen} onClose={onClose}>
+        {make && board ? <TakeWord name={board.titleEn} make={make} /> : null}
+      </Head>
+      {failed ? (
+        <div className="grid flex-1 place-items-center bg-[#e6eaf1] p-6 text-center text-sm">{tt("This document could not be opened.", "เปิดเอกสารนี้ไม่ได้")}</div>
+      ) : board ? (
+        <DocPad boardKey={boardKey} owner={board.owner} onState={setState} onSaved={onSaved} writer={writer} />
+      ) : (
+        <Leaf />
+      )}
+    </div>
+  );
+}
+
+/** The sheet of a document that is still on its way. */
+function Leaf() {
+  return (
+    <div className="flex-1 bg-[#e6eaf1] p-3 @min-[560px]:p-6">
+      <div className="skeleton mx-auto h-full max-w-[772px] rounded-sm" />
+    </div>
+  );
+}
+const DocPad = dynamic(() => import("./DocPad").then((m) => m.DocPad), { ssr: false, loading: Leaf });
+
+/** The text as a Word file again, with what was written in it. */
+function TakeWord({ name, make }: { name: string; make: (name: string) => Promise<File> }) {
+  const { tt } = useT();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const label = failed ? tt("The Word file could not be made. Try again.", "สร้างไฟล์ Word ไม่สำเร็จ ลองใหม่") : tt("Download my copy as Word", "ดาวน์โหลดฉบับของฉันเป็น Word");
+  return (
+    <button
+      type="button"
+      className={cn(tool, failed && "text-accent")}
+      disabled={busy}
+      aria-label={label}
+      title={label}
+      onClick={async () => {
+        setBusy(true);
+        setFailed(false);
+        try {
+          const file = await make(name);
+          if (handsOver()) {
+            const how = await share(file);
+            if (how !== "refused" && how !== "again") return;
+          }
+          save(file, file.name);
+        } catch {
+          setFailed(true);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+    </button>
   );
 }
 

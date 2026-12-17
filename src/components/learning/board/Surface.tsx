@@ -220,7 +220,7 @@ export function Surface({
     const key = (e: KeyboardEvent) => {
       if (e.code !== "Space" || (e.target as Element).closest?.("input, textarea, button, video")) return;
       space.current = e.type === "keydown";
-      if (el.closest("[role=dialog]")?.contains(document.activeElement)) e.preventDefault();
+      if (el.closest("[data-board-box]")?.contains(document.activeElement)) e.preventDefault();
     };
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("touchstart", still, { passive: false });

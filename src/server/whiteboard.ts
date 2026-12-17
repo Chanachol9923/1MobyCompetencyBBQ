@@ -7,16 +7,19 @@
  *
  * A board is named by what it is about, `lesson:<chapter id>`,
  * `file:<address>` or `notes:<course id>` (the plain notebook of a course), so
- * the same button always opens the same board.
+ * the same button always opens the same board. `doc:<address>` is a Word file
+ * the person writes in: its one page holds text in place of ink.
  */
 
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertEmployee } from "@/server/session";
 import { fileType } from "@/components/learning/model";
 import { MAX_BOARD_PAGES, MAX_PAGE_CHARS, PAPERS, type Item, type Paper } from "@/components/learning/board/model";
 
 const keySchema = z.string().max(640).regex(/^((?:lesson|notes):[\w-]{1,64}|file:(https:\/\/|http:\/\/localhost:)\S+)$/);
+const docSchema = z.string().max(640).regex(/^doc:(https:\/\/|http:\/\/localhost:)\S+$/);
 const num = z.number().min(-20000).max(20000);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const id = z.string().min(1).max(40);
@@ -57,6 +60,13 @@ async function aboutOf(key: string): Promise<About | null> {
     const course = await db.course.findFirst({ where: { id: key.slice(6), status: "PUBLISHED" }, select: { id: true } });
     return course && { titleEn: "Notebook", titleTh: "สมุดจด", courseId: course.id, chapterId: null, file: null };
   }
+  if (key.startsWith("doc:")) {
+    const file = await db.chapterFile.findFirst({
+      where: { url: key.slice(4), chapter: open },
+      select: { name: true, chapterId: true, chapter: { select: { courseId: true } } },
+    });
+    return file && isWord(file.name) ? { titleEn: file.name, titleTh: null, courseId: file.chapter.courseId, chapterId: file.chapterId, file: null } : null;
+  }
   const url = key.slice(5);
   const [file, chapter, doc] = await Promise.all([
     db.chapterFile.findFirst({ where: { url, chapter: open }, select: { name: true, chapterId: true, chapter: { select: { courseId: true } } } }),
@@ -95,6 +105,8 @@ export type Section = {
 
 export type Ahead = { chapter: number; titleEn: string; titleTh: string | null };
 
+/** The old .doc cannot be read here. */
+const isWord = (name: string) => /\.docx$/i.test(name);
 const isPdf = (name: string) => fileType(name)?.mime === "application/pdf";
 
 const bookSelect = {
@@ -158,8 +170,8 @@ export type OpenedBoard = {
   titleTh: string | null;
   /** the slides of a course, rather than one board */
   book: boolean;
-  /** a course with slides also has a plain notebook, and one turns into the other */
-  pair: { slides: string; notes: string } | null;
+  /** what it can turn to: the slides or the board, the notebook of a course with slides, the Word file of the lesson */
+  pair: { slides: string; notes: string | null; doc: string | null } | null;
   /** chapters still to come; their slides are not sent */
   ahead: Ahead[];
   sections: Section[];
@@ -174,7 +186,7 @@ export type OpenedBoard = {
  */
 export async function openBoard(input: string, lesson?: string | null): Promise<OpenedBoard | null> {
   const { employeeId } = await assertEmployee();
-  const parsed = keySchema.safeParse(input);
+  const parsed = z.union([keySchema, docSchema]).safeParse(input);
   if (!parsed.success) return null;
   const key = parsed.data;
   const about = await aboutOf(key);
@@ -192,14 +204,21 @@ export async function openBoard(input: string, lesson?: string | null): Promise<
     select: { key: true, titleEn: true, titleTh: true, pages: { orderBy: { page: "desc" }, take: 1, select: { page: true } } },
   });
   const used = new Map(boards.map((b) => [b.key, b.pages[0]?.page ?? 0]));
-  const pair = book && { slides: `lesson:${course.chapters[0]!.id}`, notes: `notes:${about!.courseId}` };
-  if (book && course && about!.chapterId) {
+  const now = course?.chapters.find((c) => c.id === lesson)?.id ?? about?.chapterId ?? undefined;
+  const word = key.startsWith("doc:") ? key.slice(4) : course?.chapters.find((c) => c.id === now)?.files.find((f) => isWord(f.name))?.url;
+  const first = course?.chapters[0]?.id;
+  const pair =
+    first && (book || word)
+      ? { slides: `lesson:${book ? first : (now ?? first)}`, notes: book ? `notes:${about!.courseId}` : null, doc: word ? `doc:${word}` : null }
+      : null;
+  if (book && course && about!.chapterId && !key.startsWith("doc:")) {
     const written = book.filter((s) => used.get(s.key)).map((s) => s.chapterIds[0]!);
-    const now = [lesson, about!.chapterId].find((c) => course.chapters.some((o) => o.id === c)) ?? undefined;
     const reach = await reachOf(employeeId, about!.courseId!, course.chapters, now, written);
     const sections: Section[] = book.filter((s) => s.chapter! - 1 <= reach).map((s) => ({ ...s, used: used.get(s.key) ?? 0 }));
     const ahead = course.chapters.slice(reach + 1).map((c, n) => ({ chapter: reach + 2 + n, titleEn: c.titleEn, titleTh: c.titleTh }));
     if (ahead[0]) sections.push({ ...ahead[0], key: "", file: null, chapterIds: [], extra: false, used: 0, locked: true });
+    // turning back to the slides goes to the chapter in front of the person
+    const to = key === pair?.slides ? now! : about!.chapterId;
     const exact = key.startsWith("file:") ? sections.findIndex((s) => s.key === key) : -1;
     return {
       owner: employeeId,
@@ -209,7 +228,7 @@ export async function openBoard(input: string, lesson?: string | null): Promise<
       pair,
       ahead,
       sections,
-      start: Math.max(0, exact >= 0 ? exact : sections.findIndex((s) => s.chapterIds.includes(about!.chapterId!))),
+      start: Math.max(0, exact >= 0 ? exact : sections.findIndex((s) => s.chapterIds.includes(to))),
     };
   }
   const board = boards[0];
@@ -258,8 +277,32 @@ export async function saveBoardPage(input: z.input<typeof pageSchema>): Promise<
     }
     return { ok: true };
   }
+  return { ok: await keepPage(employeeId, key, page, items, paper) };
+}
+
+/** What is written into a Word file here; nothing as long as it is untouched. */
+export async function readDoc(input: string): Promise<object | null> {
+  const { employeeId } = await assertEmployee();
+  const key = docSchema.parse(input);
+  const page = await db.whiteboardPage.findFirst({ where: { page: 1, board: { employeeId, key } }, select: { items: true } });
+  return page?.items && typeof page.items === "object" && !Array.isArray(page.items) ? page.items : null;
+}
+
+export async function saveDoc(input: { key: string; doc: object }): Promise<{ ok: boolean; full?: boolean }> {
+  const { employeeId } = await assertEmployee();
+  const parsed = z.object({ key: docSchema, doc: z.object({ type: z.literal("doc"), content: z.array(z.json()).max(20000) }) }).safeParse(input);
+  if (!parsed.success) return { ok: false };
+  const { key, doc } = parsed.data;
+  if (JSON.stringify(doc).length > MAX_PAGE_CHARS) return { ok: false, full: true };
+  return { ok: await keepPage(employeeId, key, 1, doc as Prisma.InputJsonObject, "plain") };
+}
+
+/** Writes one page of the person's own board, which is made if it is not there yet. */
+async function keepPage(employeeId: string, key: string, page: number, items: Prisma.InputJsonValue, paper: Paper): Promise<boolean> {
+  const mine = { employeeId_key: { employeeId, key } };
+  const board = await db.whiteboard.findUnique({ where: mine, select: { id: true } });
   const about = await aboutOf(key);
-  if (!about && !board) return { ok: false };
+  if (!about && !board) return false;
   const named = about ? { titleEn: about.titleEn, titleTh: about.titleTh, courseId: about.courseId } : {};
   const { id: boardId } = await db.whiteboard.upsert({
     where: mine,
@@ -272,7 +315,7 @@ export async function saveBoardPage(input: z.input<typeof pageSchema>): Promise<
     create: { boardId, page, items },
     update: { items },
   });
-  return { ok: true };
+  return true;
 }
 
 export type BoardRow = {

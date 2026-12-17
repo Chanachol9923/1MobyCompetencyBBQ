@@ -133,7 +133,8 @@ export function LessonFiles({
               key={f.url}
               file={f}
               opens={f === deck ? opens : null}
-              about={since(key) ?? (own?.url === f.url ? tt("The document of this lesson", "เอกสารของบทนี้") : null)}
+              about={since(key) ?? since(`doc:${f.url}`) ?? (own?.url === f.url ? tt("The document of this lesson", "เอกสารของบทนี้") : null)}
+              onEdit={board && /\.docx$/i.test(f.name) ? () => onBoard(`doc:${f.url}`) : null}
               // the slides are on the board already
               onWrite={(isPdf(f) && !slides) || fileType(f.name)?.mime.startsWith("image/") ? () => onBoard(key) : null}
             />
@@ -151,12 +152,15 @@ function FileRow({
   file,
   opens,
   about,
+  onEdit,
   onWrite,
 }: {
   file: LessonFile;
   /** the button to the board, on the slides of the lesson */
   opens: ReactNode;
   about: string | null;
+  /** open a Word file to write in */
+  onEdit: (() => void) | null;
   /** open it on a whiteboard; null for a kind that cannot be shown here */
   onWrite: (() => void) | null;
 }) {
@@ -229,14 +233,19 @@ function FileRow({
       </div>
       <div className={actionsClass}>
         {opens}
+        {onEdit ? (
+          <Button variant="outline" className="grow-me" onClick={onEdit} aria-label={tt(`Open ${file.name} to write in`, `เปิด ${file.name} เพื่อเขียน`)}>
+            <PencilLine size={16} /> {tt("Open Doc", "เปิดเอกสาร")}
+          </Button>
+        ) : null}
         {onWrite ? (
           <Button variant="outline" className="grow-me" onClick={onWrite} aria-label={tt(`Write on ${file.name}`, `เขียนบน ${file.name}`)}>
             <PencilLine size={16} /> {tt("Write on it", "เขียนบนไฟล์")}
           </Button>
         ) : null}
-        <Button variant="outline" className={opens ? "max-sm:px-3" : "grow-me"} onClick={() => void download()} aria-label={tt(`Download ${file.name}`, `ดาวน์โหลด ${file.name}`)}>
+        <Button variant="outline" className={opens || onEdit ? "max-sm:px-3" : "grow-me"} onClick={() => void download()} aria-label={tt(`Download ${file.name}`, `ดาวน์โหลด ${file.name}`)}>
           {busy("download") ?? (done ? <Check size={16} className="text-success" /> : <Download size={16} />)}
-          <span className={cn(opens && "max-sm:hidden")}>{tt("Download", "ดาวน์โหลด")}</span>
+          <span className={cn((opens || onEdit) && "max-sm:hidden")}>{tt("Download", "ดาวน์โหลด")}</span>
         </Button>
         <Button variant="outline" className="px-3" onClick={() => void pass()} aria-label={tt(`Share ${file.name}`, `แชร์ ${file.name}`)} title={tt("Share", "แชร์")}>
           {busy("share") ?? <Share size={17} />}

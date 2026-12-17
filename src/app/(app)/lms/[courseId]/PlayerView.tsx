@@ -1008,7 +1008,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             {side === "note" && !board ? (
               <div className="animate-board-in absolute inset-0 flex flex-col overflow-hidden rounded-xl border border-line bg-white">
                 <SmallBoard
-                  boardKey={memory.current.key?.startsWith("notes:") ? memory.current.key : `lesson:${chapter.id}`}
+                  boardKey={/^(notes|doc):/.test(memory.current.key ?? "") ? memory.current.key! : `lesson:${chapter.id}`}
                   lesson={item.kind === "chapter" ? chapter.id : null}
                   finished={doneCount}
                   memory={memory.current}
