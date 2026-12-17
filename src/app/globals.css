@@ -1132,3 +1132,25 @@ video::cue {
 .doc-page :is(td, th) { border: 1px solid var(--color-line); padding: .4em .6em; vertical-align: top; text-align: left; }
 .doc-page th { background: var(--color-surface); font-weight: 700; }
 .doc-page .selectedCell { background: var(--color-brand-tint); }
+
+/* ------------------------------------------------- the world map is alive (owner, 2026-12-18)
+   Slow and small on purpose: thin clouds drift across, the water swells, a boat
+   sails to and fro, a turtle swims and gulls cross. Nothing a person needs moves. */
+.sea-svg-anim { transform-box: fill-box; transform-origin: center; }
+@keyframes sky-drift { from { transform: translateX(-40vw); } to { transform: translateX(140vw); } }
+.sky-drift { animation: sky-drift var(--t, 90s) linear infinite; animation-delay: var(--d, 0s); }
+@keyframes sea-swell { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+.sea-swell { animation: sea-swell 4.5s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes sea-sail { 0% { transform: translateX(0) rotate(-2deg); } 50% { transform: translateX(160px) rotate(2deg); } 100% { transform: translateX(0) rotate(-2deg); } }
+.sea-sail { animation: sea-sail 46s ease-in-out infinite; }
+@keyframes sea-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.sea-rock { animation: sea-rock 3.2s ease-in-out infinite; }
+@keyframes sea-swim { 0% { transform: translate(0, 0); } 25% { transform: translate(40px, -14px); } 50% { transform: translate(80px, 0); } 75% { transform: translate(40px, 14px); } 100% { transform: translate(0, 0); } }
+.sea-swim { animation: sea-swim 26s ease-in-out infinite; }
+@keyframes gulls { from { transform: translate(-200px, 40px); } to { transform: translate(1900px, -60px); } }
+.gulls { animation: gulls 38s linear infinite; }
+@keyframes flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.4); } }
+.flap { animation: flap .7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-drift, .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap { animation: none; }
+}

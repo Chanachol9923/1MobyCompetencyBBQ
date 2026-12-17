@@ -1,5 +1,7 @@
 "use client";
 
+import type { SideIsles } from "@/server/side-isles";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Modal, PageHeading, Progress } from "@/components/ui";
@@ -40,6 +42,7 @@ export function IdpView({
   keeps,
   land: asked,
   headFor,
+  isles,
 }: {
   goals: IdpGoalView[];
   certificates: CertificateOption[];
@@ -53,6 +56,8 @@ export function IdpView({
   headFor: string | null;
   /** the course studied most recently, chosen on the server */
   resume: ResumeCourse | null;
+  /** courses from the manager and of the person's own choosing, for the two small islands */
+  isles?: SideIsles;
 }) {
   const { tt, lang } = useT();
   const router = useRouter();
@@ -134,6 +139,7 @@ export function IdpView({
           onLand={goTo}
           headFor={onTo}
           overview={!asked && !onTo}
+          isles={isles}
           hud={<PlanHud goals={goals} land={land} resume={resume} next={firstOf(keeps, land)} onTimeline={() => setTimeline(true)} />}
         />
       ) : (

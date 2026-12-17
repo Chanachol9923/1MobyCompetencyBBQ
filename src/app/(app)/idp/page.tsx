@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireEmployee } from "@/server/session";
 import { getPlanWorld } from "@/server/plan-world";
+import { getSideIsles } from "@/server/side-isles";
 import { IdpView } from "./IdpView";
 
 export const metadata: Metadata = { title: "IDP" };
@@ -23,7 +24,7 @@ export const metadata: Metadata = { title: "IDP" };
 export default async function IdpPage({ searchParams }: { searchParams: Promise<{ goal?: string; land?: string; to?: string }> }) {
   const viewer = await requireEmployee();
   const { goal, land, to } = await searchParams;
-  const { view, insides } = await getPlanWorld(viewer.employeeId);
+  const [{ view, insides }, isles] = await Promise.all([getPlanWorld(viewer.employeeId), getSideIsles(viewer.employeeId)]);
 
   const home = goal ? insides.find((i) => i.keep.goalIds.includes(goal)) : undefined;
   if (home) redirect(`/idp/${home.keep.key}?goal=${encodeURIComponent(goal!)}`);
@@ -37,6 +38,7 @@ export default async function IdpPage({ searchParams }: { searchParams: Promise<
       keeps={insides.map((i) => i.keep)}
       land={land ?? null}
       headFor={to ?? null}
+      isles={isles}
     />
   );
 }

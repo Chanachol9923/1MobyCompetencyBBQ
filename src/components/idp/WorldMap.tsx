@@ -21,6 +21,7 @@ import { FLAG_KINDS, flagLabel, flagOf, StatusFlag } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
 import { road, wide } from "./places";
 import { SkyMap } from "./SkyMap";
+import type { SideIsles } from "@/server/side-isles";
 
 export const keepHref = (key: string) => `/idp/${key}`;
 
@@ -57,6 +58,7 @@ export function WorldMap({
   onLand,
   headFor,
   overview,
+  isles,
   hud,
 }: {
   keeps: Keep[];
@@ -67,6 +69,8 @@ export function WorldMap({
   headFor?: CourseCategory | null;
   /** nothing was chosen yet: start from the sky, with every island in view */
   overview?: boolean;
+  /** the two small islands of courses outside the sides: from the manager, and of the person's own choosing */
+  isles?: SideIsles;
   hud?: ReactNode;
 }) {
   const { t, tt, lang } = useT();
@@ -152,6 +156,7 @@ export function WorldMap({
         <SkyMap
           groups={groups}
           keeps={keeps}
+          isles={isles}
           onPick={(g) => {
             setSettled(false);
             onLand(g);
