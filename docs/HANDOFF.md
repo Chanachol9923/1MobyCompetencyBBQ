@@ -6,7 +6,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief â†
 
 - **Migrations 0001â€“0023 have been applied to production.**
 - **Live since 2026-12-16:** migrations 0025 to 0027, the question banks (203 questions, 40 courses) and all code up to `2a0a2d1`.
-- **Committed, not live yet:** everything after `fd86471` on `main`, with migrations `0028_journey_chests`, `0029_plan_chests`, `0030_chapter_files` and `0031_whiteboards`. All only add. Migrate first (owner's approval), then push.
+- **Live since 2026-12-17:** everything up to `63c55be` on `main`, with migrations up to `0031_whiteboards` run on production (`0024_drop_score_weights` still waits on its branch).
 - **Pending:** `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns. The code without weights is live, so it can run once the owner approves it separately.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
