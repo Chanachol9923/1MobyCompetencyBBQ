@@ -410,6 +410,7 @@ export function KeepWalk({
                 {spot.kind === "end" ? null : (
                   <Link
                     href={`/lms/${spot.step.slug}`}
+                    data-travel={biome.id}
                     title={tt("Open the course", "เปิดหน้าคอร์ส")}
                     className="flex items-center gap-1.5 text-xs text-muted hover:text-ink hover:underline"
                   >
@@ -484,7 +485,7 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
         first ? (
           <>
             {tt("First finish", "ต้องเรียนให้จบก่อน:")}{" "}
-            <Link href={`/lms/${first.slug}`} className="font-medium text-brand hover:underline">
+            <Link href={`/lms/${first.slug}`} data-travel={biome.id} className="font-medium text-brand hover:underline">
               {pick(lang, first.titleEn, first.titleTh)}
             </Link>
           </>

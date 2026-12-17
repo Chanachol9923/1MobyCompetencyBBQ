@@ -39,12 +39,12 @@ function outline(cx: number, cy: number, rx: number, ry: number, seed: number, n
 const LAND: Record<Biome["id"], { top: string; dark: string; seed: number }> = {
   forest: { top: "#86d957", dark: "#5fbf3c", seed: 11 },
   forge: { top: "#f2fbff", dark: "#d4ecfa", seed: 23 },
-  peaks: { top: "#c9d3df", dark: "#a8b4c4", seed: 37 },
+  peaks: { top: "#f6dc9a", dark: "#eccb7c", seed: 37 },
 };
 
 /** Earth under the grass: a thick cliff in bands, then the sea's light round the foot. */
-function Cliff({ d, depth = 64, ice }: { d: string; depth?: number; ice?: boolean }) {
-  const c = ice ? ["#3f86c2", "#5ea9d9", "#8fcbef", "#d9f0fc"] : ["#6e3a22", "#9b5530", "#c0713f", "#e2c27c"];
+function Cliff({ d, depth = 64, ice, sand }: { d: string; depth?: number; ice?: boolean; sand?: boolean }) {
+  const c = ice ? ["#3f86c2", "#5ea9d9", "#8fcbef", "#d9f0fc"] : sand ? ["#8e4a2b", "#b8673a", "#d9934f", "#f0cf86"] : ["#6e3a22", "#9b5530", "#c0713f", "#e2c27c"];
   return (
     <>
       <path d={d} fill={DEEP.glow} opacity=".35" transform={`translate(0 ${depth + 10}) translate(600 400) scale(1.05) translate(-600 -400)`} />
@@ -116,27 +116,45 @@ export function ZoneIsland({ id }: { id: Biome["id"] }) {
       </>
     );
   } else {
+    // the desert island: dunes, an oasis, palms and small far pyramids; the landmarks stand among them
+    const pyr = (x: number, y: number, k: number) => (
+      <g key={`py${x}`} transform={`translate(${x} ${y}) scale(${k})`}>
+        <ellipse cx="14" cy="4" rx="60" ry="9" fill="#000" opacity=".1" />
+        <path d="M-50 0 L0 -68 L50 0 Z" fill="#f2c46b" />
+        <path d="M0 -68 L50 0 H10 Z" fill="#d49a42" />
+      </g>
+    );
     terrain = (
       <>
-        {spots.map(([x, y, k], i) => {
-          const s = 0.8 + k * 0.9;
-          return (
-            <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${s.toFixed(2)})`}>
-              <ellipse cy="4" rx="40" ry="9" fill="#000" opacity=".14" />
-              <path d="M-40 4 L-6 -58 L40 4 Z" fill="#8d97a8" />
-              <path d="M-6 -58 L40 4 H6 Z" fill="#6f7a8d" />
-              <path d="M-18 -36 L-6 -58 L8 -34 L0 -40 L-8 -30 Z" fill="#fff" />
+        <g fill="#eccb7c">
+          <path d="M120 300 C200 250 280 252 360 300 Z M700 200 C780 160 860 164 940 210 Z M560 620 C650 570 760 572 840 624 Z M180 560 C240 526 300 528 350 560 Z" />
+        </g>
+        <ellipse cx="900" cy="470" rx="120" ry="44" fill="#4fc3f7" />
+        <ellipse cx="900" cy="464" rx="98" ry="30" fill="#8fdcfb" />
+        {pyr(230, 250, 1.3)}
+        {pyr(1000, 300, 0.8)}
+        {/* fewer things, of mixed sizes: a few big palms, small cacti between */}
+        {spots.filter((_, i) => i % 3 === 0).map(([x, y, k], i) =>
+          i % 3 === 0 ? (
+            <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.7 + k * 0.5).toFixed(2)})`}>
+              <ellipse cy="2" rx="16" ry="5" fill="#000" opacity=".1" />
+              <path d="M-4 0 V-30 M-4 -18 H-14 V-26 M-4 -12 H6 V-22" stroke="#4f9a4a" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </g>
-          );
-        })}
-        <ellipse cx="330" cy="560" rx="80" ry="36" fill="#9fdcf5" />
+          ) : (
+            <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.9 + k * 1.1).toFixed(2)})`}>
+              <ellipse cy="2" rx="22" ry="6" fill="#000" opacity=".1" />
+              <path d="M0 0 C2 -20 -2 -36 5 -54" stroke="#9b6a3a" strokeWidth="6" fill="none" strokeLinecap="round" />
+              <path d="M5 -54 c-16 -5 -26 3 -30 10 M5 -54 c16 -6 26 0 30 6 M5 -54 c-5 -14 -18 -18 -26 -14 M5 -54 c8 -13 21 -13 26 -8" stroke="#3a9a4a" strokeWidth="7" fill="none" strokeLinecap="round" />
+            </g>
+          ),
+        )}
       </>
     );
   }
 
   return (
     <g>
-      <Cliff d={d} ice={id === "forge"} />
+      <Cliff d={d} ice={id === "forge"} sand={id === "peaks"} />
       <path d={d} fill={land.top} />
       <clipPath id={clip}>
         <path d={d} />

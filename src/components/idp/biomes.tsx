@@ -1,4 +1,4 @@
-import { Snowflake, Mountain, Trees } from "lucide-react";
+import { Pyramid, Snowflake, Trees } from "lucide-react";
 import type { CourseCategory } from "@/components/learning/model";
 import type { Tone } from "@/components/learning/journey/JourneyTrail";
 
@@ -89,19 +89,20 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
   MANAGERIAL: {
     id: "peaks",
-    nameEn: "Mountain Island",
-    nameTh: "เกาะภูเขา",
-    guardianEn: "Mountain guide",
-    guardianTh: "ไกด์ประจำภูเขา",
-    main: "#4a52b8",
-    edge: "#333a8a",
-    bright: "#bcc3ff",
-    deep: "#1e234f",
-    wash: "#f4f5fc",
+    // the desert island (owner, 2026-12-18: Managerial took the desert with the pyramids)
+    nameEn: "Desert Island",
+    nameTh: "เกาะทะเลทราย",
+    guardianEn: "Desert guide",
+    guardianTh: "ไกด์ประจำทะเลทราย",
+    main: "#b5650f",
+    edge: "#7f4508",
+    bright: "#ffd99a",
+    deep: "#4a2a0a",
+    wash: "#fdf7ec",
     tones: [
-      { face: "#5560c9", edge: "#3a4394", pale: "#e3e6fb", paleEdge: "#bcc2f2" },
-      { face: "#2f78c4", edge: "#1f5690", pale: "#dceafa", paleEdge: "#aacbef" },
-      { face: "#7a55b8", edge: "#563b85", pale: "#ece3f8", paleEdge: "#cfbdec" },
+      { face: "#c27a1e", edge: "#8a520f", pale: "#fbeed6", paleEdge: "#efd3a3" },
+      { face: "#d0892e", edge: "#94591a", pale: "#fcf1dc", paleEdge: "#f1d8ab" },
+      { face: "#a8662a", edge: "#73441a", pale: "#f8ead8", paleEdge: "#e8cba5" },
     ],
     build: {
       stone: "#f1f2ff",
@@ -119,6 +120,6 @@ export const BIOMES: Record<CourseCategory, Biome> = {
 
 /** The sign of an island: trees, buildings, a mountain. */
 export function Emblem({ id, size = 24, className }: { id: Biome["id"]; size?: number; className?: string }) {
-  const Icon = id === "forest" ? Trees : id === "forge" ? Snowflake : Mountain;
+  const Icon = id === "forest" ? Trees : id === "forge" ? Snowflake : Pyramid;
   return <Icon size={size} className={className} aria-hidden strokeWidth={2.2} />;
 }

@@ -15,14 +15,18 @@ import { flagOf } from "./StatusFlag";
 import type { IsleCourse, SideIsles } from "@/server/side-isles";
 import { BeachIsland, Clouds, DEEP, Desert, Islet, Ship, SmallIsland, Turtle, ZoneIsland, KrakenArms } from "./WorldArt";
 
+/** The gate a course opens through: the land of its group. */
+const gateOf = (c: IsleCourse) => BIOMES[c.category].id;
+
 /** The world is drawn in a 1600 x 1000 box; each zone's island in it: x, y, width (its height follows the 1200 x 760 island box). */
 const WORLD_W = 1600;
 const WORLD_H = 1000;
 const ISLE = 760 / 1200;
 const THREE: Record<CourseCategory, [number, number, number]> = {
-  MANAGERIAL: [480, 110, 620],
-  CORE: [60, 430, 660],
-  FUNCTIONAL: [720, 450, 660],
+  // like the two-island map: the desert (Managerial) where the desert stood, top centre
+  MANAGERIAL: [500, 40, 560],
+  CORE: [90, 400, 690],
+  FUNCTIONAL: [830, 330, 670],
 };
 const TWO: [number, number, number][] = [
   [90, 400, 690],
@@ -90,16 +94,17 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
           </g>
           {/* scenery far off: no side of competencies, only the world around them */}
           {/* balanced round the two (or three) zones: ship top left, desert top centre, boat top right, beach bottom right, an islet bottom left */}
-          {groups.length === 2 ? <Desert x={760} y={190} s={1.15} /> : <Desert x={1380} y={170} s={0.65} />}
+          {/* Managerial is the desert island itself; without it, the desert stays as scenery */}
+          {groups.includes("MANAGERIAL") ? null : <Desert x={760} y={190} s={1.15} />}
           <Islet x={1420} y={120} s={0.6} kind="ice" />
           <Islet x={220} y={890} s={1.2} kind="green" />
           <Islet x={960} y={930} s={0.8} kind="sand" />
           <g className="sea-swim">
-            <Turtle x={groups.length === 2 ? 640 : 660} y={groups.length === 2 ? 880 : 400} s={0.9} />
+            <Turtle x={640} y={880} s={0.9} />
           </g>
           {/* a small sailing boat going to and fro between the islands */}
           <g className="sea-sail">
-            <g transform={`translate(${groups.length === 2 ? 1180 : 1140} ${groups.length === 2 ? 190 : 330})`}>
+            <g transform="translate(1180 190)">
               <g className="sea-rock sea-svg-anim">
                 <ellipse cx="0" cy="26" rx="56" ry="9" fill="#0b2a4f" opacity=".3" />
                 <path d="M-46 4 H46 L32 22 H-34 Z" fill="#7a4a2c" />
@@ -157,7 +162,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
               onClick={() => pickIsland(g)}
               aria-label={`${t(categoryDictKey(g))}, ${pick(lang, b.nameEn, b.nameTh)}, ${tt(`${done} of ${all.length} done`, `ผ่านแล้ว ${done} จาก ${all.length}`)}`}
               className="group absolute rounded-[40%] outline-offset-4 focus-visible:outline-4 focus-visible:outline-white max-md:pointer-events-none"
-              style={box(x, y, w)}
+              style={{ ...box(x, y, w), zIndex: Math.round(y / 10) }}
             >
               <span className="absolute inset-0 block transition-transform duration-300 ease-out md:group-hover:-translate-y-2">
                 <svg viewBox="0 0 1200 760" aria-hidden className="absolute inset-0 size-full overflow-visible">
@@ -249,7 +254,30 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
         })}
       </div>
 
-      <p className="pointer-events-none absolute inset-x-0 top-4 text-center">
+      {isles && isles.fromManager.length + isles.ownChoice.length ? (
+        <div className="relative space-y-2 px-3 pb-3 md:hidden">
+          {([
+            [isles.fromManager, tt("From your manager", "หัวหน้ามอบหมาย"), <UserCheck key="m" size={20} />],
+            [isles.ownChoice, tt("Your own picks", "คอร์สที่เลือกเรียนเอง"), <Compass key="o" size={20} />],
+          ] as const).map(([list, name, mark]) =>
+            list.length ? (
+              <details key={name} className="group rounded-2xl bg-white px-3 py-1 text-ink shadow">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-white">{mark}</span>
+                  <span className="min-w-0 flex-1 font-bold">{name}</span>
+                  <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold tabular-nums">
+                    {list.filter((c) => c.complete).length}/{list.length}
+                  </span>
+                  <ArrowRight size={16} className="text-muted transition-transform group-open:rotate-90" />
+                </summary>
+                <IsleList inline courses={[...list]} />
+              </details>
+            ) : null,
+          )}
+        </div>
+      ) : null}
+
+      <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[60] text-center max-md:hidden">
         <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-ink shadow">{tt("Pick an island to fly down to it", "เลือกเกาะที่จะบินลงไป")}</span>
       </p>
     </div>
@@ -289,9 +317,13 @@ function Isle({
   const shown = courses.slice(0, PINS.length);
   const more = courses.length - shown.length;
   const done = courses.filter((c) => c.complete).length;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (hidden) setOpen(false);
+  }, [hidden]);
   return (
     <div
-      className={cn("absolute max-md:pointer-events-none", hidden && "invisible")}
+      className={cn("absolute z-50 max-md:pointer-events-none", hidden && "invisible")}
       style={{ left: `${(x / WORLD_W) * 100}%`, top: `${(y / WORLD_H) * 100}%`, width: `${(w / WORLD_W) * 100}%`, height: `${((w * SMALL) / WORLD_H) * 100}%` }}
     >
       <svg viewBox="0 0 600 380" aria-hidden className="absolute inset-0 size-full overflow-visible">
@@ -309,11 +341,18 @@ function Isle({
           <SmallIsland tone={tone} />
         )}
       </svg>
-      <span className="absolute left-1/2 top-[2%] flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white py-1 pl-1 pr-3 text-xs font-bold text-ink shadow-[0_8px_20px_rgb(5_20_45/.35)] max-md:hidden">
+      <button
+        type="button"
+        disabled={!courses.length}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="absolute left-1/2 top-[2%] z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white py-1 pl-1 pr-3 text-xs font-bold text-ink shadow-[0_8px_20px_rgb(5_20_45/.35)] transition-transform enabled:hover:scale-105 max-md:hidden"
+      >
         <span className="grid size-6 place-items-center rounded-full bg-ink text-white">{icon}</span>
         {title}
         <span className="rounded-full bg-surface px-1.5 tabular-nums">{courses.length ? `${done}/${courses.length}` : "0"}</span>
-      </span>
+      </button>
+      {open ? <IsleList courses={courses} up={!ship} onClose={() => setOpen(false)} /> : null}
       {shown.length === 0 ? (
         emptyHref ? (
           <Link href={emptyHref} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-brand shadow max-md:hidden">
@@ -330,6 +369,7 @@ function Isle({
           <Link
             key={c.slug}
             href={`/lms/${c.slug}`}
+            data-travel={gateOf(c)}
             aria-label={`${name}, ${c.complete ? tt("done", "เรียนจบแล้ว") : `${c.progress}%`}`}
             className="group/pin absolute -translate-x-1/2 -translate-y-full max-md:hidden"
             style={{ left: `${px}%`, top: `${py}%` }}
@@ -353,8 +393,60 @@ function Isle({
         );
       })}
       {more > 0 ? (
-        <span className="absolute bottom-[14%] right-[12%] rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-ink shadow max-md:hidden">+{more}</span>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title={tt("See every course", "ดูทุกคอร์ส")}
+          className="absolute bottom-[14%] right-[12%] min-h-7 rounded-full bg-white px-2.5 text-[11px] font-bold text-ink shadow transition-transform hover:scale-105 max-md:hidden"
+        >
+          +{more}
+        </button>
       ) : null}
+    </div>
+  );
+}
+
+/** Every course of a small island in one list, each opening through its land's gate. */
+function IsleList({ courses, onClose, inline, up }: { courses: IsleCourse[]; onClose?: () => void; inline?: boolean; /** open above, for an island low and to the right */ up?: boolean }) {
+  const { tt, lang } = useT();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (inline || !onClose) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const away = (e: PointerEvent) => !box.current?.parentElement?.contains(e.target as Node) && onClose();
+    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", away);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("pointerdown", away);
+    };
+  }, [inline, onClose]);
+  return (
+    <div
+      ref={box}
+      className={cn(
+        "rounded-2xl bg-white p-1.5 text-ink",
+        inline ? "mt-1" : cn("absolute z-20 w-[280px] shadow-[0_16px_36px_rgb(5_20_45/.4)]", up ? "bottom-[100%] right-0" : "left-[6%] top-[12%]"),
+      )}
+    >
+      <ul className="max-h-[220px] overflow-y-auto">
+        {courses.map((c) => (
+          <li key={c.slug}>
+            <Link href={`/lms/${c.slug}`} data-travel={gateOf(c)} className="flex min-h-11 items-center gap-2.5 rounded-xl px-2 transition-colors hover:bg-surface">
+              <span
+                className="grid size-7 shrink-0 place-items-center rounded-full p-[2px]"
+                style={{ background: c.complete ? "#ffc21a" : `conic-gradient(${BIOMES[c.category].main} ${c.progress}%, #e6ebf1 ${c.progress}%)` }}
+              >
+                <span className="grid size-full place-items-center rounded-full bg-white" style={{ color: BIOMES[c.category].main }}>
+                  {c.complete ? <Check size={13} strokeWidth={3.4} className="text-[#b07d00]" /> : <BookOpen size={12} />}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{pick(lang, c.titleEn, c.titleTh)}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted">{c.complete ? tt("Done", "จบแล้ว") : `${c.progress}%`}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

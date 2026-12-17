@@ -195,7 +195,7 @@ export function KeepView({
                     <ArrowRight size={18} className="shrink-0" />
                   </Link>
                 ) : blocked ? (
-                  <Link href={`/lms/${blocked.slug}`} className={big} style={{ background: biome.main }}>
+                  <Link href={`/lms/${blocked.slug}`} data-travel={biome.id} className={big} style={{ background: biome.main }}>
                     <span className="min-w-0">
                       <span className="block text-xs font-normal text-white/85">{tt("First finish", "ต้องเรียนให้จบก่อน")}</span>
                       <span className="block truncate">{pick(lang, blocked.titleEn, blocked.titleTh)}</span>

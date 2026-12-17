@@ -127,9 +127,104 @@ function Ice({ s, lit }: { s: number; lit: boolean }): [ReactNode, [number, numb
   ];
 }
 
+const SAND = { face: "#f2c46b", side: "#d49a42", line: "#c58a38", stone: "#e8cf98", stoneSide: "#c9a865" };
+
+/**
+ * The desert island's landmarks (owner, 2026-12-18: Managerial became the
+ * desert island): a pyramid, the sphinx, an oasis with palms, an obelisk,
+ * a caravan tent and a temple of columns. Each returns where its flag stands.
+ */
+function Sand({ s, lit }: { s: number; lit: boolean }): [ReactNode, [number, number]] {
+  const palm = (x: number, y: number, k = 1) => (
+    <g key={`palm${x}`} transform={`translate(${x} ${y}) scale(${k})`}>
+      <path d="M0 0 C2 -24 -2 -44 6 -66" stroke="#9b6a3a" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <path d="M6 -66 c-20 -6 -32 4 -38 12 M6 -66 c20 -8 32 0 38 8 M6 -66 c-6 -18 -22 -22 -32 -18 M6 -66 c10 -16 26 -16 32 -10" stroke="#3a9a4a" strokeWidth="8" fill="none" strokeLinecap="round" />
+    </g>
+  );
+  if (s === 0)
+    return [
+      <g key="pyramid">
+        <path d="M22 156 L100 46 L178 156 Z" fill={SAND.face} />
+        <path d="M100 46 L178 156 H118 Z" fill={SAND.side} />
+        <g stroke={SAND.line} strokeWidth="2.5" opacity=".55">
+          <path d="M44 126 H112 M66 96 H108 M84 70 H104" />
+        </g>
+        <path d="M88 156 V138 A12 12 0 0 1 112 138 V156 Z" fill={lit ? "#ffd86b" : "#8a5a28"} />
+      </g>,
+      [100, 44],
+    ];
+  if (s === 1)
+    return [
+      <g key="sphinx">
+        <path d="M20 156 C20 120 54 108 100 108 L140 108 L146 156 Z" fill="#e0b25e" />
+        <path d="M140 132 H186 V156 H140 Z" fill="#d6a552" />
+        <path d="M120 110 C120 52 180 52 180 110 Z" fill="#3c6fb8" />
+        <path d="M130 110 C130 66 170 66 170 110 Z" fill="#e8bd68" />
+        <g stroke="#f2d27c" strokeWidth="4"><path d="M122 86 H130 M170 86 H178 M121 98 H130 M170 98 H179" /></g>
+        <circle cx="142" cy="86" r="3.5" fill="#5a3b18" />
+        <circle cx="158" cy="86" r="3.5" fill="#5a3b18" />
+        <rect x="140" y="98" width="20" height="5" rx="2.5" fill={lit ? "#ffd86b" : "#b07c3a"} />
+      </g>,
+      [150, 54],
+    ];
+  if (s === 2)
+    return [
+      <g key="oasis">
+        <ellipse cx="100" cy="140" rx="74" ry="20" fill="#4fc3f7" />
+        <ellipse cx="100" cy="136" rx="58" ry="12" fill="#8fdcfb" />
+        {palm(52, 134, 1.2)}
+        {palm(146, 132, 1)}
+        {palm(100, 124, 1.45)}
+        {lit ? <circle cx="100" cy="136" r="10" fill="#ffe98a" opacity=".6" /> : null}
+      </g>,
+      [110, 26],
+    ];
+  if (s === 3)
+    return [
+      <g key="obelisk">
+        <rect x="62" y="140" width="76" height="16" fill={SAND.stoneSide} />
+        <path d="M84 140 L90 40 H110 L116 140 Z" fill={SAND.stone} />
+        <path d="M100 40 H110 L116 140 H100 Z" fill={SAND.stoneSide} />
+        <path d="M90 40 L100 22 L110 40 Z" fill={lit ? "#ffd86b" : "#e0b25e"} />
+        <g stroke={SAND.line} strokeWidth="2.5" opacity=".6"><path d="M95 60 H103 M94 78 H104 M95 96 H103 M94 114 H104" /></g>
+        {palm(36, 156, 0.8)}
+      </g>,
+      [100, 20],
+    ];
+  if (s === 4)
+    return [
+      <g key="tent">
+        <path d="M26 156 L100 66 L174 156 Z" fill="#e65a43" />
+        <path d="M100 66 L174 156 H120 Z" fill="#b8402e" />
+        <path d="M60 114 L140 114" stroke="#ffd27a" strokeWidth="6" />
+        <path d="M86 156 L100 112 L114 156 Z" fill={lit ? "#ffd86b" : "#6e2a1e"} />
+        <path d="M100 66 V44" stroke="#7b5a3c" strokeWidth="4" />
+        {palm(186, 156, 0.75)}
+      </g>,
+      [100, 42],
+    ];
+  return [
+    <g key="temple">
+      <rect x="34" y="140" width="132" height="16" fill={SAND.stoneSide} />
+      <rect x="40" y="132" width="120" height="10" fill={SAND.stone} />
+      {[52, 80, 108, 136].map((x) => (
+        <g key={x}>
+          <rect x={x} y="70" width="14" height="62" fill={SAND.stone} />
+          <rect x={x + 8} y="70" width="6" height="62" fill={SAND.stoneSide} />
+        </g>
+      ))}
+      <rect x="40" y="58" width="120" height="14" fill={SAND.stone} />
+      <path d="M36 58 L100 30 L164 58 Z" fill={SAND.face} />
+      <circle cx="100" cy="48" r="7" fill={lit ? "#ffd86b" : SAND.side} />
+    </g>,
+    [100, 28],
+  ];
+}
+
 function Landmark({ id, shape, lit }: { id: Biome["id"]; shape: number; lit: boolean }): [ReactNode, [number, number]] {
   const s = shape % 6;
   if (id === "forge") return Ice({ s, lit });
+  if (id === "peaks") return Sand({ s, lit });
   if (s >= 3) return More({ id, s, lit });
   if (id === "forest") {
     if (s === 0)
