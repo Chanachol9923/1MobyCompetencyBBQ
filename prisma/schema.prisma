@@ -237,6 +237,7 @@ model Employee {
   reports   Employee[] @relation("Reports")
 
   badgePins BadgePin[]
+  whiteboards Whiteboard[]
   /// the single pin from before `BadgePin`; nothing reads it, to be dropped later
   featuredBadgeId String?
   featuredBadge   Badge?  @relation("FeaturedBadge", fields: [featuredBadgeId], references: [id], onDelete: SetNull)
@@ -545,6 +546,7 @@ model Course {
   assignments CourseAssignment[]
   questions   CourseQuestion[]
   /// the courses this one requires first, and the ones that require it
+  whiteboards   Whiteboard[]
   prerequisites CoursePrerequisite[] @relation("PrereqOf")
   requiredBy    CoursePrerequisite[] @relation("PrereqRequired")
 
@@ -808,6 +810,39 @@ model Badge {
   holders    EmployeeBadge[]
   featuredBy Employee[]      @relation("FeaturedBadge")
   pins       BadgePin[]
+}
+
+/// What a person draws and writes beside a lesson or on one of its files.
+/// Private: only `src/server/whiteboard.ts` reads it, for its owner.
+model Whiteboard {
+  id         String   @id @default(cuid())
+  employeeId String
+  courseId   String?
+  /// `lesson:<chapter id>` or `file:<address>`
+  key        String
+  titleEn    String
+  titleTh    String?
+  paper      String   @default("dots")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  course   Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  pages    WhiteboardPage[]
+
+  @@unique([employeeId, key])
+  @@index([courseId])
+}
+
+model WhiteboardPage {
+  boardId   String
+  page      Int
+  items     Json
+  updatedAt DateTime @updatedAt
+
+  board Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, page])
 }
 
 /// Up to three badges a person shows beside their name, each in its own place

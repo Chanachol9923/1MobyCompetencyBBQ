@@ -319,6 +319,8 @@ export type PlayerView = {
   goals: LinkedGoal[];
   /** the courses it requires first; null when it requires none */
   lock: CourseLock | null;
+  /** the person's own whiteboards in this course, by what they are about */
+  boards: { key: string; updatedAt: string }[];
 };
 
 /**
@@ -392,7 +394,7 @@ export async function getPlayerView(
   });
   if (!course || course.status !== "PUBLISHED") return null;
 
-  const [enrollment, tests, certificate, goals, locks] = await Promise.all([
+  const [enrollment, tests, certificate, goals, locks, boards] = await Promise.all([
     db.enrollment.findUnique({
       where: { employeeId_courseId: { employeeId, courseId: course.id } },
       select: {
@@ -421,6 +423,7 @@ export async function getPlayerView(
       },
     }),
     getCourseLocks(employeeId, [course.id]),
+    db.whiteboard.findMany({ where: { employeeId, courseId: course.id }, select: { key: true, updatedAt: true } }),
   ]);
 
   const done = new Set(enrollment?.chapters.map((c) => c.chapterId) ?? []);
@@ -485,6 +488,7 @@ export async function getPlayerView(
       transcript: ch.mediaUrl ? (transcriptByUrl.get(ch.mediaUrl) ?? null) : null,
       done: done.has(ch.id),
     })),
+    boards: boards.map((b) => ({ key: b.key, updatedAt: b.updatedAt.toISOString() })),
     progress,
     complete: progress >= 100,
     preScore: tests.find((t) => t.kind === "PRE")?.score ?? null,

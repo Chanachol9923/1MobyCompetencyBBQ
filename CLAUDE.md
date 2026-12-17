@@ -104,7 +104,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0030_chapter_files`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0031_whiteboards`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -223,7 +223,12 @@ Signing in from a script on the localhost page:
 - **A training journey is built like a playlist** (`/admin/lms/journeys`): courses in order, chests between them with points of their own.
 - **There are no article chapters.** A chapter is a video or a document; text written in the editor is a document too.
 - **A chapter can carry files to take away** (`ChapterFile`, up to 20 of any usual kind; `ChapterFiles` in the course editor, `LessonFiles` under the lesson). The chapter's own PDF is offered there by itself.
-  - On a tablet or phone there is also a "Note app" button. It opens the system's list of apps and the person picks their own; the owner did not want GoodNotes named on the button (2026-12-17).
+  - On a tablet or phone there is also a share icon. It opens the system's own list, so the file goes to a person or to any note app; no app is named (owner, 2026-12-17). A web page cannot open GoodNotes by itself.
+- **Everyone has a whiteboard of their own for each lesson, and on top of each PDF or picture** (`src/components/learning/board/`, `src/server/whiteboard.ts`; owner, 2026-12-17). It is there so people can write while they watch.
+  - It opens beside the lesson, or under it on an upright tablet or a phone, and **the lesson makes room**: the video is never covered. It can also float or fill the screen, and stays the way it was left.
+  - It has the manners of GoodNotes: once a stylus is seen a finger only moves the paper, two fingers zoom, a double tap with two fingers undoes and with three redoes, holding still at the end of a stroke makes it a neat shape, a loop selects.
+  - While it moves only a transform changes (`useCamera`); at rest the page is laid out at its real size, so lines are always sharp. Keep React out of the way of a moving pointer.
+  - It saves itself and only its owner can read it. Notes are not progress, so god mode leaves them alone (not in `ROOTS`).
 - **After a failed post-test, `ReviewList` groups the missed questions by chapter**, each with one button to the very minute or page, and ticks off the ones reviewed.
 - **God mode is for debugging, and only where nothing can be harmed** (`src/server/god-gate.ts`): login `dev` / `dev` exists on a development server whose database is on this machine, never on the live site or against its database. The password is public, so do not loosen that.
   - It stands in for anybody through `getViewer`, so `god` on the viewer is the only trace. It goes forward with the learner's own actions and goes back by restoring everything the person has (`src/server/god.ts`). A new table of what a person did belongs in `ROOTS` or `KIDS` there.

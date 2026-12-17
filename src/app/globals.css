@@ -1054,6 +1054,21 @@ video::cue {
 @keyframes guardian-zz { 0%, 100% { opacity: .35; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
 .guardian-zz { animation: guardian-zz 3s ease-in-out infinite; }
 
+/* the whiteboard and its menus: up from where they belong, no bounce */
+@keyframes board-in { from { opacity: 0; scale: .97; translate: 0 10px; } }
+.animate-board-in { animation: board-in .32s cubic-bezier(.2,.85,.3,1); }
+
+/* a whiteboard beside or under the lesson: the page makes room for it, and on a
+   narrower screen the menu steps aside as well */
+.app-body { transition: padding .46s cubic-bezier(.22,.9,.28,1); }
+.app-menu { transition: margin .46s cubic-bezier(.22,.9,.28,1); }
+[data-board="right"] .app-body { padding-right: var(--board); }
+[data-board="bottom"] .app-body { padding-bottom: var(--board); }
+[data-board-pull] .app-body { transition: none; }
+@media (min-width: 1024px) and (max-width: 1599px) {
+  [data-board="right"] .app-menu { margin-left: -250px; }
+}
+
 /* god mode: the page makes room for the tools on a wide screen */
 @media (min-width: 1680px) {
   .god-out .app-body { padding-left: 390px; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -25,6 +25,8 @@ import { ChapterContent, TranscriptList } from "@/components/learning/ChapterCon
 import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
+import dynamic from "next/dynamic";
+import type { BoardEdge } from "@/components/learning/board/Whiteboard";
 import { LessonFiles } from "@/components/learning/LessonFiles";
 import { placeOfSpot, ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
 import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
@@ -58,6 +60,9 @@ import {
   type TestOutcome,
   type LmsError,
 } from "../actions";
+
+/** Only loaded by someone who opens it. */
+const Whiteboard = dynamic(() => import("@/components/learning/board/Whiteboard").then((m) => m.Whiteboard), { ssr: false });
 
 type PlayerProps = {
   view: PlayerData;
@@ -331,9 +336,42 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     lang,
   });
 
+  /* ------------------------------------------------------- the whiteboard */
+
+  /** the one that is open; it stays open from one lesson to the next */
+  const [board, setBoard] = useState<string | null>(null);
+  /** where it stands: on the right, the lesson has one column to itself */
+  const [edge, setEdge] = useState<BoardEdge>(null);
+  const [drawn, setDrawn] = useState<Record<string, string>>({});
+  const boards = useMemo(() => ({ ...Object.fromEntries(view.boards.map((b) => [b.key, b.updatedAt])), ...drawn }), [view.boards, drawn]);
+
+  const column = useRef<HTMLDivElement>(null);
+  const beside = useRef<HTMLElement>(null);
+  const edgeWas = useRef<BoardEdge>(null);
+  // The second column comes and goes at once; the lesson gives up or takes back
+  // its width little by little, at the pace of the board.
+  useLayoutEffect(() => {
+    const was = edgeWas.current;
+    edgeWas.current = edge;
+    if (was === edge) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (edge && !was && item.kind === "chapter" && chapter.kind === "VIDEO") {
+      // writing while watching: the picture has to be in sight
+      const top = stage.current?.getBoundingClientRect().top ?? 0;
+      if (top < 64 || top > 160) scrollTo({ top: scrollY + top - 72, behavior: calm ? "auto" : "smooth" });
+    }
+    if (calm || (edge !== "right" && was !== "right") || !matchMedia("(min-width: 1024px)").matches) return;
+    const time = { duration: 460, easing: "cubic-bezier(.22,.9,.28,1)" };
+    const aside = 380 + 24;
+    column.current?.animate([{ marginRight: `${edge === "right" ? aside : -aside}px` }, { marginRight: "0px" }], time);
+    beside.current?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 620, easing: "ease-out" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edge]);
+
   /* ------------------------------------------------------------ the tests */
 
   /** The server has graded and recorded the paper; say what it means. */
+
   /** To the place that explains a missed question, which then counts as reviewed. */
   const review = (note: ReviewNote) => {
     keepNotes(notes.map((n) => (n.no === note.no ? { ...n, seen: true } : n)));
@@ -629,12 +667,20 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   return (
     <Ground biome={biome}>
       {bar}
+      {board ? (
+        <Whiteboard
+          boardKey={board}
+          onClose={() => setBoard(null)}
+          onEdge={setEdge}
+          onSaved={(key) => setDrawn((d) => ({ ...d, [key]: new Date().toISOString() }))}
+        />
+      ) : null}
 
       {/* Wide: the lesson on the left, the contents and the assistant beside it.
           On a phone the same parts follow one another, the assistant right
           under the lesson it talks about. */}
-      <div className="mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
-        <div className="max-lg:contents">
+      <div className={cn("mt-4 flex flex-col gap-4 lg:grid lg:items-start lg:gap-6", edge === "right" ? "lg:grid-cols-1" : "lg:grid-cols-[minmax(0,1fr)_380px]")}>
+        <div ref={column} className="max-lg:contents">
           <div
             ref={stage}
             className={cn(
@@ -816,13 +862,16 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           <div className="min-w-0 space-y-5 max-lg:order-4 lg:mt-6">
             {item.kind !== "test" ? <ReviewList notes={notes} onGo={review} onRetake={() => pickItem({ kind: "test" })} /> : null}
             {openDoc ? (
-              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} />
+              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={setBoard} />
             ) : item.kind === "chapter" ? (
               <LessonFiles
                 key={`files-${chapter.id}`}
                 title={title}
                 own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
                 files={chapter.files}
+                board={`lesson:${chapter.id}`}
+                boards={boards}
+                onBoard={setBoard}
               />
             ) : null}
             {summed ? (
@@ -865,7 +914,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         </div>
 
         {/* -------------------------------------- contents and the assistant */}
-        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]">
+        <aside ref={beside} className={cn("flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)]", edge === "right" ? "lg:h-[620px]" : "lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]")}>
           <Tabs
             value={side}
             onChange={setSide}

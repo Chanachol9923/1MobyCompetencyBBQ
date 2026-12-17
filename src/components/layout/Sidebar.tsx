@@ -128,7 +128,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen lg:block">{body(false)}</aside>
+      <aside className="app-menu sticky top-0 hidden h-screen shrink-0 lg:block">{body(false)}</aside>
 
       {/* the trigger lives in the top bar; this is just the drawer */}
       {open ? (

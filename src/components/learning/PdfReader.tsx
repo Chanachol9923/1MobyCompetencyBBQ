@@ -13,7 +13,7 @@ type PdfDoc = import("pdfjs-dist").PDFDocumentProxy;
 
 /** pdf.js is large: load it once, and only when somebody opens a PDF. */
 let pdfjsPromise: Promise<PdfJs> | null = null;
-function loadPdfjs() {
+export function loadPdfjs() {
   pdfjsPromise ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((mod) => {
     const pdfjs = mod as unknown as PdfJs;
     pdfjs.GlobalWorkerOptions.workerSrc = new URL(
