@@ -45,6 +45,8 @@ type QuizQuestion = {
   /** where in the chapter the answer is, and the line that says it */
   sec?: number | null;
   page?: number | null;
+  /** the PDF that comes with the chapter, when the page is in one */
+  file?: { url: string; name: string } | null;
   quote?: string | null;
 };
 
@@ -676,7 +678,7 @@ function Writing() {
  */
 function Thinking({ sources, lang }: { sources: AnswerSource[]; lang: ChatLang }) {
   const say = (en: string, th: string) => (lang === "th" ? th : en);
-  const places = [...new Map(sources.map((s) => [s.documentId ?? s.chapterId, s])).values()];
+  const places = [...new Map(sources.map((s) => [partOf(s), s])).values()];
   const found = sources.length > 0;
   const step = "flex items-center gap-2.5 text-sm transition-colors duration-300";
   return (
@@ -696,12 +698,12 @@ function Thinking({ sources, lang }: { sources: AnswerSource[]; lang: ChatLang }
               const Icon = s.documentId || s.sec === null ? FileText : PlayCircle;
               return (
                 <li
-                  key={s.documentId ?? s.chapterId}
+                  key={partOf(s)}
                   className="animate-chat-in inline-flex max-w-full items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs text-muted"
                   style={{ animationDelay: `${i * 80}ms` }}
                 >
                   <Icon size={12} className="shrink-0 text-brand" />
-                  <span className="max-w-[12rem] truncate">{s.title}</span>
+                  <span className="max-w-[12rem] truncate">{s.file ? bare(s.file.name) : s.title}</span>
                 </li>
               );
             })}
@@ -862,7 +864,7 @@ function QuizItem({
           {question.quote || question.sec != null ? (
             <button
               type="button"
-              onClick={() => onGo({ chapterId, sec: question.sec, page: question.page, quote: question.quote })}
+              onClick={() => onGo({ chapterId, file: question.file?.url, sec: question.sec, page: question.page, quote: question.quote })}
               className="mt-1.5 inline-flex min-h-7 items-center gap-1 rounded-full bg-brand-tint px-2.5 text-xs font-bold text-brand transition-colors hover:bg-brand hover:text-white max-lg:min-h-11"
             >
               {question.sec != null ? <PlayCircle size={13} /> : <FileText size={13} />}
@@ -925,7 +927,9 @@ function AnswerText({
   // every place the answer rests on, once, in the order it was cited
   const cited = message.streaming
     ? []
-    : [...new Map(parts.flatMap((p) => ("cite" in p ? placesOf(p.cite, byId) : [])).map((s) => [s.id, s])).values()].slice(0, 4);
+    : [...new Map(parts.flatMap((p) => ("cite" in p ? placesOf(p.cite, byId) : []))
+          // a slide is short: one card takes you to all of it
+          .map((s) => [s.file ? `${s.file.url} ${s.page}` : s.id, s])).values()].slice(0, 4);
 
   return (
     <div>
@@ -995,6 +999,12 @@ function AnswerText({
   );
 }
 
+/** the name of a file without its ending */
+const bare = (name: string) => name.replace(/\.[^.]+$/, "");
+
+/** The thing a source is in: a chapter, a file that comes with it, or a document. */
+const partOf = (s: AnswerSource) => s.file?.url ?? s.documentId ?? s.chapterId;
+
 /** "1:12" for a video, "p. 3" for a document, or nothing. */
 const spotOf = (s: AnswerSource, say: (en: string, th: string) => string) =>
   s.sec !== null ? clock(s.sec) : s.page !== null ? say(`p. ${s.page}`, `หน้า ${s.page}`) : "";
@@ -1002,6 +1012,7 @@ const spotOf = (s: AnswerSource, say: (en: string, th: string) => string) =>
 const placeOf = (s: AnswerSource): LessonPlace => ({
   chapterId: s.chapterId || null,
   documentId: s.documentId,
+  file: s.file?.url,
   sec: s.sec,
   page: s.page,
   quote: s.quote,
@@ -1012,6 +1023,7 @@ const hrefOf = (s: AnswerSource) => {
   const q = new URLSearchParams({ chapter: s.chapterId });
   if (s.sec !== null) q.set("t", String(s.sec));
   if (s.page !== null) q.set("page", String(s.page));
+  if (s.file) q.set("file", s.file.name);
   return `/lms/${s.courseSlug}?${q}`;
 };
 
@@ -1056,7 +1068,7 @@ function Citation({
     <ToSource
       source={s}
       onGo={onGo}
-      title={`${s.title}\n“${s.quote}”`}
+      title={`${s.file ? bare(s.file.name) : s.title}\n“${s.quote}”`}
       className="mx-0.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-brand-tint px-2 align-baseline text-xs font-bold leading-5 text-brand transition-colors hover:bg-brand hover:text-white"
     >
       <Icon size={12} className="shrink-0" />
@@ -1099,7 +1111,9 @@ function SourceCard({
             ? s.courseTitle
             : s.documentId
               ? s.title
-              : `${say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)} ${s.title}`}
+              : s.file
+                ? bare(s.file.name)
+                : `${say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)} ${s.title}`}
         </span>
         <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">“{s.quote}”</span>
       </span>

@@ -129,6 +129,7 @@ export async function POST(request: Request) {
     const what = p.documentId
       ? `Document "${p.title}", page ${first?.page}`
       : `${p.courseTitle ? `Earlier course "${p.courseTitle}", ` : ""}Chapter ${p.chapterNo} "${p.title}"` +
+        (p.file ? `, file "${p.file.name}"` : "") +
         (first?.page != null ? `, page ${first.page}` : first?.sec != null ? `, video from ${mmss(first.sec)}` : "");
     const lines: string[] = [];
     let length = 0;
@@ -140,6 +141,7 @@ export async function POST(request: Request) {
         chapterId: p.chapterId,
         chapterNo: p.chapterNo,
         documentId: p.documentId,
+        file: p.file ?? null,
         title: p.title,
         sec: u.sec,
         page: u.page,

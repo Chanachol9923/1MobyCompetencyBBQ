@@ -16,6 +16,8 @@ export type AnswerSource = {
   chapterId: string;
   chapterNo: number;
   documentId: string | null;
+  /** a PDF that comes with the chapter; the page is then one of its own */
+  file?: { url: string; name: string } | null;
   /** the chapter's or the document's name */
   title: string;
   /** seconds into the chapter's video */
@@ -86,8 +88,8 @@ export function readAnswer(raw: string, streaming: boolean): AnswerBody {
       continue;
     }
     const prev = parts.at(-1);
-    // marks side by side are one group
-    if (prev && "cite" in prev && !between.trim()) prev.cite.push(...idsOf(m[0]));
+    // marks side by side, or with only a comma between them, are one group
+    if (prev && "cite" in prev && !between.replace(/[\s,]/g, "")) prev.cite.push(...idsOf(m[0]));
     else {
       if (between) parts.push({ text: between });
       parts.push({ cite: idsOf(m[0]) });
@@ -105,7 +107,7 @@ export function placesOf(cite: string[], byId: Map<string, AnswerSource>): Answe
   for (const id of cite) {
     const s = byId.get(id);
     if (!s) continue;
-    const key = `${s.courseSlug}|${s.documentId}|${s.chapterId}|${s.page}|${s.sec === null ? "" : Math.floor(s.sec / 20)}`;
+    const key = `${s.courseSlug}|${s.documentId}|${s.chapterId}|${s.file?.url ?? ""}|${s.page}|${s.sec === null ? "" : Math.floor(s.sec / 20)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(s);

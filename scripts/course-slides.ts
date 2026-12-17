@@ -8,6 +8,7 @@
  *   npx tsx scripts/course-slides.ts --attach-local       local database, served from /public
  *   node --env-file=.env --env-file=.env.local --import tsx scripts/course-slides.ts --publish
  *                                                         uploads them and attaches them; the key of the store is in .env.local
+ *   npx tsx scripts/course-slides.ts --text             only writes down what the slides already there say, for Moby to read
  *
  * Titles come from the database it is pointed at; read which one it prints. A
  * chapter that already has its slides is left alone, so running it again is safe.
@@ -132,6 +133,30 @@ li p{font-size:28px;line-height:1.55;color:#3b4558}
 window.spill=async()=>{await document.fonts.ready;return [...document.querySelectorAll("section")].flatMap((s,i)=>{const b=s.getBoundingClientRect().bottom-70;return [...s.querySelectorAll("ol,.two,.try,h1+p")].some(e=>e.getBoundingClientRect().bottom>b||e.scrollHeight>e.clientHeight+2)?[i+1]:[]})}
 </script></body></html>`;
 
+/** What each page says, as it is printed there. */
+const textOf = (d: Deck) => [
+  [d.course, d.title, d.summary, `บทที่ ${d.chapter} จาก ${d.of}`],
+  [d.title, ...d.ideas.map(([h, t], i) => `${i + 1}. ${h}\n${t}`)],
+  [d.situation, "แบบที่พบบ่อย", ...d.before, "แบบที่ได้ผลกว่า", ...d.after],
+  ["ลองกับงานของคุณ", ...d.tries],
+].map((lines) => lines.filter(Boolean).join("\n"));
+
+/**
+ * The assistant reads a PDF by OCR, minutes for a page at times. These words are
+ * known already, so they are kept as read and nothing has to look at the file.
+ */
+async function keepText(fileUrl: string, d: Deck) {
+  if (await db.documentText.findFirst({ where: { fileUrl, status: "READY" }, select: { id: true } })) return 0;
+  const pages = textOf(d).map((text, i) => ({ page: i + 1, text, source: "text" }));
+  const read = { status: "READY" as const, pageCount: pages.length, cursorPage: pages.length, completedAt: new Date(), error: null, lockedUntil: null };
+  await db.documentText.upsert({
+    where: { fileUrl },
+    create: { fileUrl, ...read, pages: { create: pages } },
+    update: { ...read, pages: { deleteMany: {}, create: pages } },
+  });
+  return 1;
+}
+
 /** A browser without a window, spoken to directly: the project needs no extra library for it. */
 async function browser() {
   const exe = [
@@ -187,10 +212,11 @@ async function main() {
     include: { chapters: { orderBy: { sortOrder: "asc" }, include: { files: true } } },
   });
   mkdirSync(OUT, { recursive: true });
-  const chrome = await browser();
+  const chrome = has("--text") ? null : await browser();
   let made = 0;
   let kept = 0;
   let attached = 0;
+  let read = 0;
   for (const c of courses) {
     const [from, to] = [...(c.cover ?? "").matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0]);
     for (const [n, ch] of c.chapters.entries()) {
@@ -198,17 +224,18 @@ async function main() {
       if (!w) continue;
       const title = ch.titleTh || ch.titleEn;
       const name = `สไลด์บทที่ ${n + 1} ${title.replace(/[\\/:*?"<>|]/g, " ").trim()}.pdf`;
+      const deck: Deck = { ...w, course: c.titleTh || c.titleEn, chapter: n + 1, of: c.chapters.length, title, summary: ch.summaryTh || ch.summaryEn || "", from: from ?? "#006bff", to: to ?? "#0061c8" };
       // whoever uploaded slides of their own has already done this
-      if (ch.files.some((f) => f.name.startsWith(`สไลด์บทที่ ${n + 1} `))) {
-        kept++;
+      const there = ch.files.find((f) => f.name.startsWith(`สไลด์บทที่ ${n + 1} `));
+      if (there || !chrome) {
+        if (there) kept++;
+        // ours are known by their address
+        if (there && has("--text") && there.url.includes(`/${c.slug}-${n + 1}${local ? ".pdf" : "-slides"}`)) read += await keepText(there.url, deck);
         continue;
       }
       const file = join(OUT, `${c.slug}-${n + 1}.pdf`);
       const html = file.replace(/\.pdf$/, ".html");
-      writeFileSync(
-        html,
-        page({ ...w, course: c.titleTh || c.titleEn, chapter: n + 1, of: c.chapters.length, title, summary: ch.summaryTh || ch.summaryEn || "", from: from ?? "#006bff", to: to ?? "#0061c8" }),
-      );
+      writeFileSync(html, page(deck));
       await chrome.send("Page.navigate", { url: `file:///${resolve(html).replace(/\\/g, "/")}` });
       let spill: number[] | undefined;
       for (let i = 0; i < 60 && !spill; i++) {
@@ -239,11 +266,12 @@ async function main() {
       }
       if (!address) continue;
       await db.chapterFile.create({ data: { chapterId: ch.id, name, url: address, bytes: statSync(file).size, sortOrder: ch.files.length } });
+      await keepText(address, deck);
       attached++;
     }
   }
-  chrome.close();
-  console.log(`${made} made in ${OUT}, ${attached} attached, ${kept} already had theirs`);
+  chrome?.close();
+  console.log(`${made} made in ${OUT}, ${attached} attached, ${kept} already had theirs, the words of ${read} written down`);
 }
 
 main()

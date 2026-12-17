@@ -67,6 +67,7 @@ import type {
 import { enqueueTranscript, recheckTranscripts } from "@/server/transcribe";
 import { kickTranscription } from "@/server/transcript-kick";
 import { enqueueDocumentText } from "@/server/pdf-text";
+import { fileType } from "@/components/learning/model";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
 import { findCurrentCycle } from "@/server/competency";
@@ -3140,8 +3141,11 @@ export async function saveCourse(
       }
       await kickTranscription();
     }
-    // and every chapter PDF is read, once per file, for the assistant
-    const pdfs = chapters.filter((c) => c.kind === "PDF" && c.mediaUrl).map((c) => c.mediaUrl);
+    // and every PDF of a chapter is read, once per file, for the assistant
+    const pdfs = chapters.flatMap((c) => [
+      ...(c.kind === "PDF" && c.mediaUrl ? [c.mediaUrl] : []),
+      ...(c.files ?? []).filter((f) => fileType(f.name)?.mime === "application/pdf").map((f) => f.url),
+    ]);
     if (pdfs.length) {
       await Promise.all(pdfs.map((u) => enqueueDocumentText(u)));
       await kickTranscription();

@@ -1,5 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { fileType } from "@/components/learning/model";
+import { BLOB_URL } from "@/server/blob";
 import { ocrPage, typhoonConfigured } from "@/server/typhoon";
 
 /**
@@ -20,6 +22,19 @@ const RENDER_WIDTH = 1400;
 
 export async function enqueueDocumentText(fileUrl: string) {
   await db.documentText.upsert({ where: { fileUrl }, create: { fileUrl }, update: {} });
+}
+
+/**
+ * The PDFs that come with a chapter, such as its slides, are read too. Every run
+ * looks for the ones nobody has queued, so it does not matter how they got there.
+ */
+async function enqueueChapterFiles() {
+  const files = await db.chapterFile.findMany({ distinct: ["url"], select: { name: true, url: true } });
+  const pdfs = files.filter((f) => fileType(f.name)?.mime === "application/pdf" && BLOB_URL.test(f.url)).map((f) => f.url);
+  if (!pdfs.length) return;
+  const known = new Set((await db.documentText.findMany({ where: { fileUrl: { in: pdfs } }, select: { fileUrl: true } })).map((d) => d.fileUrl));
+  const fresh = pdfs.filter((u) => !known.has(u));
+  if (fresh.length) await db.documentText.createMany({ data: fresh.map((fileUrl) => ({ fileUrl })), skipDuplicates: true });
 }
 
 /** Read the file again from scratch. */
@@ -77,6 +92,7 @@ function tidy(markdown: string) {
  */
 export async function runDocumentJobs(stopAt: number): Promise<boolean> {
   if (!typhoonConfigured()) return false;
+  await enqueueChapterFiles();
   // pdf.js is heavy: loaded only when there is a PDF to read
   const { getDocumentProxy, extractText, renderPageAsImage } = await import("unpdf");
 
@@ -99,7 +115,8 @@ export async function runDocumentJobs(stopAt: number): Promise<boolean> {
         const batch = Array.from({ length: Math.min(PARALLEL, totalPages - page) }, (_, i) => page + i + 1);
         const read = await Promise.all(
           batch.map(async (n) => {
-            const fallback = (layer[n - 1] ?? "").replace(/[ \t]+/g, " ").trim();
+            // a letter the font does not name comes out as NUL, which Postgres refuses
+            const fallback = (layer[n - 1] ?? "").replace(/\u0000/g, "").replace(/[ \t]+/g, " ").trim();
             try {
               const png = await renderPageAsImage(bytes.slice(), n, {
                 canvasImport: () => import("@napi-rs/canvas"),

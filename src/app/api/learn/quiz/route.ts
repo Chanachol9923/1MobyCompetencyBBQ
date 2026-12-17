@@ -36,14 +36,18 @@ type QuizQuestionOut = {
   /** where the answer is: seconds into the video, or a page, and the line itself */
   sec: number | null;
   page: number | null;
+  /** the PDF beside the lesson that page is in */
+  file: { url: string; name: string } | null;
   quote: string | null;
 };
 
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
+type Line = Unit & { file?: { url: string; name: string } };
+
 /** Keep only well-formed questions, with the options shuffled (models like putting the answer first). */
-function clean(raw: unknown, lines: Unit[]): QuizQuestionOut[] {
+function clean(raw: unknown, lines: Line[]): QuizQuestionOut[] {
   const list = (raw as { questions?: unknown })?.questions;
   if (!Array.isArray(list)) return [];
   const out: QuizQuestionOut[] = [];
@@ -66,6 +70,7 @@ function clean(raw: unknown, lines: Unit[]): QuizQuestionOut[] {
       explain: typeof q.explain === "string" ? q.explain.trim() : "",
       sec: from?.sec ?? null,
       page: from?.page ?? null,
+      file: from?.file ?? null,
       quote: from?.text.slice(0, 400) ?? null,
     });
   }
@@ -105,9 +110,9 @@ export async function POST(request: Request) {
   // numbered line by line, so the answer can name the one it comes from;
   // a long chapter is thinned out evenly rather than cut off at the end
   const passages = wholeOf(await coursePassages(courseId, pageLang ?? lang), { chapterId }, 24);
-  const lines: Unit[] = [];
+  const lines: Line[] = [];
   let length = 0;
-  for (const u of passages.flatMap((p) => p.units)) {
+  for (const u of passages.flatMap((p) => p.units.map((unit) => ({ ...unit, file: p.file })))) {
     if (length > 20_000) break;
     lines.push(u);
     length += u.text.length;

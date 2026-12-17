@@ -180,7 +180,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const [place, setPlace] = useState<PlaceRequest | null>(() => {
     const sec = numberOf(search?.get("t"));
     const page = numberOf(search?.get("page"));
-    if (sec === null && page === null) return null;
+    // a page of a file is shown in the note, below
+    if ((sec === null && page === null) || search?.get("file")) return null;
     return { chapterId: search?.get("chapter"), documentId: search?.get("doc"), sec, page, n: 1 };
   });
   const here = useRef<Whereabouts>({});
@@ -346,15 +347,16 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   /** the one that is open; it stays open from one lesson to the next */
   const [board, setBoard] = useState<string | null>(null);
   /** the small board and the large one are one and the same */
-  const memory = useRef<BoardMemory>({ left: new Map(), trail: new Map(), pair: null, key: null });
+  const memory = useRef<BoardMemory>({ left: new Map(), trail: new Map(), pair: null, key: null, want: null });
   /** what was asked for from the Files card, counted so that asking again goes there again */
   const [asked, setAsked] = useState({ key: "", item: "", n: 0 });
   /** Small first, beside the lesson; it is the person who makes it large. */
-  const openNote = (key: string) => {
+  const openNote = (key: string, page?: number | null) => {
+    memory.current.want = page ? { key, page } : null;
+    setAsked((a) => ({ key, item: itemId, n: a.n + 1 }));
     // it is large already, floating over the page
     if (board) return setBoard(key);
     memory.current.key = key;
-    setAsked((a) => ({ key, item: itemId, n: a.n + 1 }));
     setSide("note");
     // one under the other: the note comes to stand right under the video, which stays in sight
     if (matchMedia("(max-width: 1023px)").matches)
@@ -364,6 +366,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         window.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
       }, 60);
   };
+  /** A page of the slides opens in the note and the lesson stays; anything else is in the lesson itself. */
+  const goToPlace = (to: LessonPlace) => (to.file ? openNote(`file:${to.file}`, to.page) : goTo(to));
+  // a file asked for in the address, from an answer in another course
+  useEffect(() => {
+    const name = search?.get("file");
+    const file = name && chapter?.files.find((f) => f.name === name);
+    if (file) openNote(`file:${file.url}`, numberOf(search?.get("page")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const noteKey = () => {
     const last = memory.current.key ?? "";
     if (/^(notes|doc):/.test(last)) return last;
@@ -726,6 +737,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           }}
           onSaved={savedNote}
           memory={memory.current}
+          asked={asked.n}
         />
       ) : null}
 
@@ -1034,7 +1046,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               {path}
             </div>
             <div inert={side !== "ai"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
-              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goTo} handle={ai} land={biome.id} />
+              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goToPlace} handle={ai} land={biome.id} />
             </div>
             {/* one board at a time: while the large one is open this waits for it */}
             {side === "note" && !board ? (
@@ -1045,6 +1057,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   lesson={item.kind === "chapter" ? chapter.id : null}
                   finished={doneCount}
                   memory={memory.current}
+                  asked={asked.n}
                   onSaved={savedNote}
                   onExpand={setBoard}
                 />

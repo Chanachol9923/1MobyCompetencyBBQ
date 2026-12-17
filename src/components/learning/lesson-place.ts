@@ -6,6 +6,8 @@
 export type LessonPlace = {
   chapterId?: string | null;
   documentId?: string | null;
+  /** a PDF that comes with the chapter: it opens in the note, and the lesson stays where it is */
+  file?: string | null;
   /** seconds into the video */
   sec?: number | null;
   page?: number | null;

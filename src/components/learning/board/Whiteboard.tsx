@@ -105,17 +105,17 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * What the small board and the large one share, so going from one to the other
  * is the same notes at the same page, with everything still there to undo.
  */
-export type BoardMemory = { left: Map<string, { at: string; lesson: string | null }>; trail: Trail; pair: Pair; key: string | null };
+export type BoardMemory = { left: Map<string, { at: string; lesson: string | null }>; trail: Trail; pair: Pair; key: string | null; /** a page asked for, until a board has gone there */ want: { key: string; page: number } | null };
 
 /** The board that is open, and the two sides of the course it can turn to. */
-function useBoardKey(boardKey: string, memory: BoardMemory) {
+function useBoardKey(boardKey: string, memory: BoardMemory, asked: number) {
   const [key, setKey] = useState(boardKey);
   /** goes to a place in what is open already, if it is there */
   const find = useRef<((key: string) => boolean) | null>(null);
   const open = useCallback((k: string) => {
     if (!find.current?.(k)) setKey(k);
   }, []);
-  useEffect(() => open(boardKey), [boardKey, open]);
+  useEffect(() => open(boardKey), [boardKey, open, asked]);
   useEffect(() => void (memory.key = key), [memory, key]);
   const [pair, setPair] = useState<Pair>(memory.pair);
   const onPair = useCallback((p: Pair) => setPair((memory.pair = p)), [memory]);
@@ -128,17 +128,20 @@ export function SmallBoard({
   lesson,
   finished,
   memory,
+  asked,
   onSaved,
   onExpand,
 }: {
   boardKey: string;
+  /** grows with every asking, so the same place can be asked for again */
+  asked: number;
   lesson: string | null;
   finished: number;
   memory: BoardMemory;
   onSaved: (key: string) => void;
   onExpand: (key: string) => void;
 }) {
-  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory);
+  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory, asked);
   const same = { boardKey: key, lesson, pair, onPair, frame: null, onOpen: open, onClose: () => onExpand(key), onSaved };
   return key.startsWith("doc:") ? <DocBoard key={key} {...same} /> : <Board key={key} {...same} finished={finished} memory={memory} find={find} />;
 }
@@ -163,11 +166,13 @@ export function Whiteboard({
   lesson,
   finished,
   memory,
+  asked,
   onClose,
   onSaved,
   onEdge,
 }: {
   boardKey: string;
+  asked: number;
   /** the chapter on the page now; the slides follow it */
   lesson: string | null;
   /** how many chapters are done; one more may open the next slides */
@@ -178,7 +183,7 @@ export function Whiteboard({
   onEdge: (edge: BoardEdge) => void;
 }) {
   const { tt } = useT();
-  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory);
+  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory, asked);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -558,7 +563,10 @@ function Board({
         steps.current = memory.trail.get(kind.current) ?? steps.current;
         const before = memory.left.get(kind.current);
         const stays = before && before.lesson === lessonNow.current && b.sections[partsOf(before.at)[0]];
-        const first = stays ? before.at : idOf(b.start, 1);
+        const want = memory.want;
+        const wanted = want ? b.sections.findIndex((s) => s.key === want.key) : -1;
+        if (wanted >= 0) memory.want = null;
+        const first = wanted >= 0 ? idOf(wanted, want!.page) : stays ? before.at : idOf(b.start, 1);
         setAnchor(first);
         setActive(first);
         setHere(first);
@@ -757,7 +765,9 @@ function Board({
     const chapter = key.startsWith("lesson:") ? sections.findIndex((s) => s.chapterIds.includes(key.slice(7))) : -1;
     const at = to >= 0 ? to : chapter;
     if (at < 0) return false;
-    if (at !== section) setSeek(idOf(at, 1));
+    const page = memory.want?.key === key ? memory.want.page : null;
+    if (page !== null) memory.want = null;
+    if (at !== section || page !== null) setSeek(idOf(at, page ?? 1));
     return true;
   };
   useEffect(() => () => void (find.current = null), [find]);

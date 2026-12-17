@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { fileType } from "@/components/learning/model";
 
 /**
  * What the study assistant can read of a course, and how it finds the part a
@@ -32,6 +33,8 @@ export type Passage = {
   chapterId: string;
   chapterNo: number;
   documentId: string | null;
+  /** a PDF that comes with the chapter, its slides for one; the pages are then those of the file */
+  file?: { url: string; name: string };
   /** the chapter's or the document's name */
   title: string;
   /** another course, studied before this one, when the passage is from there */
@@ -156,7 +159,7 @@ export function pageLines(markdown: string): string[] {
 /** About how long a stretch of speech is ranked as one. */
 const SPEECH_MS = 45_000;
 
-/** Every passage of a course: the chapters' own text, their videos' speech, and the documents. */
+/** Every passage of a course: the chapters' own text, their videos' speech, the PDFs that come with them, and the documents. */
 export async function coursePassages(courseId: string, lang: Lang): Promise<Passage[]> {
   const [chapters, documents] = await Promise.all([
     db.chapter.findMany({
@@ -174,6 +177,7 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
         bodyTh: true,
         mediaUrl: true,
         kind: true,
+        files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true } },
       },
     }),
     db.learningDocument.findMany({
@@ -183,9 +187,11 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
     }),
   ]);
   const urls = chapters.map((c) => c.mediaUrl).filter((u): u is string => !!u);
+  const pdfsOf = (c: (typeof chapters)[number]) =>
+    c.files.filter((f) => f.url !== c.mediaUrl && fileType(f.name)?.mime === "application/pdf");
   const [pdfText, transcripts] = await Promise.all([
     db.documentText.findMany({
-      where: { fileUrl: { in: [...urls, ...documents.map((d) => d.fileUrl)] }, status: "READY" },
+      where: { fileUrl: { in: [...urls, ...chapters.flatMap(pdfsOf).map((f) => f.url), ...documents.map((d) => d.fileUrl)] }, status: "READY" },
       select: { fileUrl: true, pages: { orderBy: { page: "asc" }, select: { page: true, text: true } } },
     }),
     db.mediaTranscript.findMany({
@@ -272,6 +278,7 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
     flush();
 
     if (c.kind !== "VIDEO" && c.mediaUrl) addPages(base, c.mediaUrl, names);
+    for (const f of pdfsOf(c)) addPages({ ...base, file: f }, f.url, `${names}\n${f.name}`);
   });
 
   for (const d of documents) {
@@ -299,7 +306,8 @@ const isOpen = (p: Passage, here: Here) =>
 
 /** The passage being watched or read right now: the last one that starts at or before this moment or page. */
 export function passageAt(passages: Passage[], here: Here): Passage | null {
-  const open = passages.filter((p) => isOpen(p, here));
+  // the page or the moment is the lesson's own, not one of the files beside it
+  const open = passages.filter((p) => !p.file && isOpen(p, here));
   if (here.page !== undefined) return open.find((p) => p.units[0]?.page === here.page) ?? null;
   if (here.sec !== undefined) {
     return open.filter((p) => p.units[0]?.sec !== null && p.units[0]!.sec! <= here.sec! + 2 && p.units.length > 0).at(-1) ?? null;
@@ -425,8 +433,9 @@ export async function findReviewSpots(courseId: string, texts: string[]): Promis
     db.learningDocument.findMany({ where: { courseId }, select: { id: true, titleEn: true, titleTh: true } }),
   ]);
   const names = new Map([...chapters, ...documents].map((x) => [x.id, { en: x.titleEn, th: x.titleTh }]));
-  // a document that belongs to no course is not part of what this test covers
-  const inCourse = passages.filter((p) => names.has(p.documentId ?? p.chapterId));
+  // a document that belongs to no course is not part of what this test covers, and
+  // the lesson itself is what to go back to, not the slides that sum it up
+  const inCourse = passages.filter((p) => !p.file && names.has(p.documentId ?? p.chapterId));
   return texts.map((text) => {
     const best = rankPassages(inCourse, text, 1)[0];
     if (!best) return null;
