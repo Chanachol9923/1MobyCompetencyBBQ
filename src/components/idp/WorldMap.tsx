@@ -12,7 +12,7 @@ import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem, type Biome } from "./biomes";
-import { BiomeAir, BiomeScene } from "./BiomeScene";
+import { BiomeAir, BiomeScene, SEA } from "./BiomeScene";
 import { CloudBank } from "./CloudBank";
 import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
@@ -165,8 +165,8 @@ export function WorldMap({
   return (
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
-      className="relative isolate overflow-hidden rounded-[28px] text-white shadow-[0_18px_44px_rgb(16_24_40/.2)]"
-      style={{ background: biome.deep }}
+      className="relative isolate overflow-hidden rounded-[28px] text-white shadow-[0_18px_44px_rgb(16_24_40/.14)]"
+      style={{ background: SEA.deep }}
     >
       {/* ------------------------------------------------ the lands themselves */}
       <div aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 flex", strip.className)} style={strip.style}>
@@ -174,9 +174,7 @@ export function WorldMap({
           const b = BIOMES[g];
           return (
             <div key={g} className="relative h-full flex-1 overflow-hidden">
-              {/* a little out of focus, so the strongholds are what the eye lands on */}
-              <BiomeScene id={b.id} className="biome-behind" />
-              <div className="absolute inset-0" style={{ background: `radial-gradient(120% 90% at 50% 45%, transparent 45%, ${b.deep}a6)` }} />
+              <BiomeScene id={b.id} />
               {trip ? null : <BiomeAir biome={b} />}
             </div>
           );
@@ -188,7 +186,7 @@ export function WorldMap({
       </div>
 
       {/* ------------------------------------------------- the three lands */}
-      <div role="tablist" aria-label={tt("Lands", "ดินแดน")} className="relative z-20 grid gap-2 p-3 sm:gap-3 sm:p-4" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+      <div role="tablist" aria-label={tt("Islands", "เกาะ")} className="relative z-20 grid gap-2 p-3 sm:gap-3 sm:p-4" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
         {groups.map((g) => {
           const b = BIOMES[g];
           const all = keeps.filter((k) => k.group === g);
@@ -204,24 +202,24 @@ export function WorldMap({
               onClick={() => go(g)}
               className={cn(
                 "relative flex min-h-[60px] items-center gap-3 overflow-hidden rounded-2xl border-2 px-3 py-2 text-left transition-[transform,border-color,box-shadow] duration-200 max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-center",
-                on ? "border-white shadow-[0_8px_22px_rgb(0_0_0/.35)]" : "border-white/25 hover:-translate-y-0.5 hover:border-white/70",
+                on ? "shadow-[0_8px_22px_rgb(16_24_40/.2)]" : "border-white/0 bg-white/80 text-ink hover:-translate-y-0.5 hover:bg-white",
               )}
-              style={{ background: `linear-gradient(135deg, ${b.main}, ${b.edge})` }}
+              style={on ? { background: b.main, borderColor: "#fff" } : undefined}
             >
-              <Emblem id={b.id} size={30} className={cn("shrink-0 max-sm:size-6", on ? "text-white" : "text-white/80")} />
+              <Emblem id={b.id} size={30} className="shrink-0 max-sm:size-6" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
-                <span className="block truncate text-xs text-white/85 max-sm:hidden">{pick(lang, b.nameEn, b.nameTh)}</span>
+                <span className={cn("block truncate text-xs max-sm:hidden", on ? "text-white/85" : "text-muted")}>{pick(lang, b.nameEn, b.nameTh)}</span>
               </span>
               <span
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums max-sm:py-0.5 max-sm:text-[11px]",
-                  whole ? "bg-[#ffd75e] text-[#4a3200]" : "bg-black/25",
+                  whole ? "bg-[#ffd75e] text-[#4a3200]" : on ? "bg-black/20" : "bg-ink/10",
                 )}
               >
                 {whole ? <Check size={13} strokeWidth={3.4} /> : null}
                 {whole ? <span className="max-sm:hidden">{tt("Cleared", "เคลียร์แล้ว")}</span> : null}
-                <span className="sr-only">{tt("taken", "ยึดได้แล้ว")} </span>
+                <span className="sr-only">{tt("done", "ผ่านแล้ว")} </span>
                 {won}/{all.length}
               </span>
             </button>
@@ -267,7 +265,7 @@ export function WorldMap({
                 <Moby land={biome.id} mood="happy" className="w-[136px] drop-shadow-[0_14px_18px_rgb(0_0_0/.4)] md:w-[168px]" />
               </div>
             </div>
-            <p className="mt-5 flex items-center gap-3 rounded-2xl border-2 px-6 py-3 text-xl font-bold shadow-[0_14px_34px_rgb(0_0_0/.45)] md:text-2xl" style={{ background: biome.deep, borderColor: biome.bright }}>
+            <p className="mt-5 flex items-center gap-3 rounded-2xl border-2 px-6 py-3 text-xl font-bold shadow-[0_14px_34px_rgb(0_0_0/.45)] md:text-2xl" style={{ background: biome.main, borderColor: "#fff" }}>
               <Emblem id={biome.id} size={28} />
               {pick(lang, biome.nameEn, biome.nameTh)}
             </p>
@@ -287,7 +285,7 @@ export function WorldMap({
       {hud}
 
       {/* what the flags mean: the ones flying somewhere in this world */}
-      <ul className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 bg-black/35 px-4 py-2.5 text-xs">
+      <ul className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 bg-white/85 px-4 py-2.5 text-xs text-ink">
         {FLAG_KINDS.filter((f) => flying.has(f)).map((f) => (
           <li key={f} className="flex items-center gap-1.5">
             <StatusFlag kind={f} biome={biome} className="h-6 w-5" />
@@ -343,8 +341,7 @@ function Strongholds({
       {roads.map((set, i) =>
         set.length > 1 ? (
           <svg key={i} aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={cn("absolute inset-0 h-full w-full", i ? "max-md:hidden" : "md:hidden")}>
-            <path d={road(set)} fill="none" stroke="rgb(0 0 0 / .28)" strokeWidth="15" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            <path d={road(set)} fill="none" stroke="#fff3cf" strokeWidth="6" strokeDasharray="1 17" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={road(set)} fill="none" stroke="#fff" strokeWidth="4" strokeDasharray="10 10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
         ) : null,
       )}
@@ -358,14 +355,14 @@ function Strongholds({
           <>
             {k === next ? <Call k={k} biome={biome} shape={i} /> : null}
             {/* light falling on it, and the ground it stands on */}
-            <span aria-hidden className={cn("keep-halo", k === next && "keep-halo-next")} style={{ "--halo": won ? "#ffd75e" : can ? biome.bright : "#ffffff55" } as CSSProperties} />
+            <span aria-hidden className={cn("keep-halo", k === next && "keep-halo-next")} style={{ "--halo": won ? "#ffe58a" : can ? "#ffffff" : "#ffffff00" } as CSSProperties} />
             <span className={cn("relative block transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:scale-[1.07] group-active:scale-95", k === next && "keep-alive")}>
               <KeepArt
                 biome={biome}
                 shape={i}
                 open={can}
                 flag={flagOf(k, late)}
-                className={cn("keep-cut mx-auto w-[172px] md:w-[206px]", k.state === "sealed" && "keep-cut-grey", k.state === "fog" && "keep-cut-mist")}
+                className={cn("keep-cut mx-auto w-[172px] md:w-(--keep)", k.state === "sealed" && "keep-cut-grey", k.state === "fog" && "keep-cut-mist")}
               />
               {k.state === "fog" ? <Mist /> : null}
               {k.state === "sealed" ? (
@@ -376,16 +373,16 @@ function Strongholds({
               {k.chestWaiting ? <ChestArt className="animate-chest-call absolute right-0 bottom-3 w-14" /> : null}
             </span>
             <span
-              className="relative mx-auto -mt-4 block w-[168px] rounded-xl border-2 px-3 py-1.5 text-center shadow-[0_8px_18px_rgb(0_0_0/.35)] md:w-[190px]"
-              style={{ background: won ? "#3a2c05" : biome.deep, borderColor: won ? "#ffd75e" : can ? biome.bright : "#ffffff55" }}
+              className="relative mx-auto -mt-4 block w-[168px] rounded-xl border-2 bg-white px-3 py-1.5 text-center text-ink shadow-[0_6px_16px_rgb(16_24_40/.18)] md:w-[calc(var(--keep)-16px)]"
+              style={{ borderColor: won ? "#f2b705" : can ? biome.main : "#ffffff" }}
             >
               <span className="line-clamp-2 text-[13px] font-bold leading-snug md:text-sm">{pick(lang, k.nameEn, k.nameTh)}</span>
               {can && !won ? (
-                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-white/20">
-                  <i className="block h-full rounded-full" style={{ width: `${Math.max(k.percent, k.done ? 4 : 0)}%`, background: biome.bright }} />
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[#e6ebf1]">
+                  <i className="block h-full rounded-full" style={{ width: `${Math.max(k.percent, k.done ? 4 : 0)}%`, background: biome.main }} />
                 </span>
               ) : null}
-              <span className={cn("mt-1 flex items-center justify-center gap-1 text-xs", won ? "font-bold text-[#ffd75e]" : late ? "font-bold text-[#ffb09a]" : "text-white/85")}>
+              <span className={cn("mt-1 flex items-center justify-center gap-1 whitespace-nowrap text-xs", won ? "font-bold text-[#9a6b00]" : late ? "font-bold text-[#c2410c]" : "text-muted")}>
                 {won ? <Check size={13} strokeWidth={3} /> : k.state === "fog" ? <Hourglass size={12} /> : late ? <Clock size={12} /> : null}
                 {stateText(k, late, tt)}
               </span>
@@ -395,7 +392,7 @@ function Strongholds({
         const shared = {
           ...look.on(k),
           className: cn(
-            "world-keep group absolute block w-[172px] rounded-2xl text-left outline-offset-4 focus-visible:outline-3 focus-visible:outline-white md:w-[206px]",
+            "world-keep group absolute block w-[172px] rounded-2xl text-left outline-offset-4 focus-visible:outline-3 focus-visible:outline-white md:w-(--keep)",
             rise && "animate-keep-rise",
           ),
           style: { "--x": `${x}%`, "--y": `${y}%`, "--mx": `${mx}%`, "--my": `${my}%`, animationDelay: `${0.1 + i * 0.08}s` } as CSSProperties,
@@ -426,7 +423,7 @@ function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
       )}
       style={{ color: biome.main }}
     >
-      {k.chestWaiting ? tt("Open the chest", "เปิดหีบ") : k.state === "battle" ? tt("Fight on", "ลุยต่อ") : tt("Go in", "บุกเลย")}
+      {k.chestWaiting ? tt("Open the chest", "เปิดหีบ") : k.state === "battle" ? tt("Keep going", "เดินต่อ") : tt("Go in", "เข้าไปเลย")}
       <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
     </span>
   );
@@ -441,11 +438,11 @@ function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => strin
     case "sealed":
       return tt("No course yet", "ยังไม่มีคอร์ส");
     case "cleared":
-      return tt("Conquered", "พิชิตแล้ว");
+      return tt("Summit reached", "ถึงยอดแล้ว");
     default: {
       if (late) return tt("Past its due date", "เลยกำหนดแล้ว");
       const left = k.total - k.done;
-      return k.state === "ready" ? tt(`${left} ${left === 1 ? "stop" : "stops"} inside`, `มี ${left} ด่าน`) : tt(`${left} ${left === 1 ? "stop" : "stops"} left`, `เหลืออีก ${left} ด่าน`);
+      return k.state === "ready" ? tt(`${left} ${left === 1 ? "stop" : "stops"} inside`, `มี ${left} จุด`) : tt(`${left} ${left === 1 ? "stop" : "stops"} left`, `เหลืออีก ${left} จุด`);
     }
   }
 }

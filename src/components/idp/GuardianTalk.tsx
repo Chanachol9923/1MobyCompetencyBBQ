@@ -8,69 +8,69 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem, type Biome } from "./biomes";
-import { BiomeAir, BiomeScene } from "./BiomeScene";
-import { GuardianArt, KeepArt } from "./KeepArt";
+import { Moby } from "@/components/learning/Moby";
+import { BiomeScene } from "./BiomeScene";
+import { KeepArt } from "./KeepArt";
 import { flagOf } from "./StatusFlag";
 
 type TT = (en: string, th: string) => string;
 type Told = "fog" | "held" | "sealed";
 
 /**
- * Why there is nothing to do at a stronghold right now, in the words of the
- * one who keeps that land (owner, 2026-12-17). Each has a voice of its own:
- * the Elder is fond of people, the Golem says little, the Sage is calm. The
- * facts are the same for all three, so nothing is lost in the telling.
+ * Why there is nothing to do at a landmark right now, in the words of the guide
+ * of that island (owner, 2026-12-17; plain and friendly since 2026-12-18). The
+ * facts are the same on every island; only the picture of the place changes.
  */
 const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> = {
   forest: {
     fog: (_, tt) =>
       tt(
-        "The mist has not lifted yet, little one. Your supervisor has not scored this competency. Once they do, we will both see whether something waits inside.",
-        "หมอกยังไม่จางเลยหลานเอ๋ย หัวหน้าของเจ้ายังไม่ได้ประเมินด้านนี้ ประเมินเมื่อไร เราค่อยมาดูกันว่าข้างในมีอะไรรออยู่",
+        "The trail is still covered in mist. Your supervisor has not scored this competency yet. Once they do, we will see whether there is a walk to take here.",
+        "เส้นทางนี้ยังมีหมอกคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินเมื่อไร เราจะรู้ว่ามีเส้นทางให้เดินที่นี่ไหม",
       ),
     held: (at, tt) =>
       tt(
-        `The trees here already know you. You are at the level your role expects (${at}), so this place is yours. Rest, or go and help another land.`,
-        `ต้นไม้ที่นี่รู้จักเจ้าดีแล้ว เจ้าถึงระดับที่ตำแหน่งคาดไว้ (${at}) ที่นี่จึงเป็นของเจ้า พักก่อนก็ได้ หรือจะไปลุยที่อื่นต่อก็ตามใจ`,
+        `You already know this part of the forest. You are at the level your role expects (${at}), so there is nothing to walk here for now.`,
+        `คุณรู้จักป่าส่วนนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
       ),
     sealed: (at, tt) =>
       tt(
-        `You have some growing to do here (${at}), but no path has been cut yet: there is no course for it. The gate opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `ด้านนี้เจ้ายังโตได้อีก (${at}) แต่ยังไม่มีใครถางทางไว้ คือยังไม่มีคอร์ส มีเมื่อไรประตูจะเปิดเอง ระหว่างนี้ลองถามหัวหน้าดูว่าฝึกแบบอื่นได้ไหม`,
+        `There is room to grow here (${at}), but no trail has been laid yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
+        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   forge: {
     fog: (_, tt) =>
       tt(
-        "Smoke. Cannot see. Your supervisor has not scored this one. When they do, smoke clears. Then we know if there is work here.",
-        "ควันหนา มองไม่เห็น หัวหน้ายังไม่ได้ประเมินด้านนี้ ประเมินแล้วควันจะจาง ถึงตอนนั้นจะรู้ว่ามีงานให้ทำไหม",
+        "This street is not on the map yet. Your supervisor has not scored this competency. Once they do, we will know whether there is a route here.",
+        "ถนนสายนี้ยังไม่ขึ้นบนแผนที่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วจะรู้ว่ามีเส้นทางให้เดินไหม",
       ),
     held: (at, tt) =>
       tt(
-        `Steel is good. You are at the level your role expects (${at}). This forge is yours. No work here for now.`,
-        `เหล็กดี แข็งแรงแล้ว เจ้าถึงระดับที่ตำแหน่งคาดไว้ (${at}) เตานี้เป็นของเจ้า ตอนนี้ไม่มีงานให้ทำที่นี่`,
+        `You know your way around this part of town. You are at the level your role expects (${at}), so there is no route to walk here for now.`,
+        `คุณคุ้นกับย่านนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
       ),
     sealed: (at, tt) =>
       tt(
-        `Steel still soft (${at}). But no hammer: there is no course for this yet. When one comes, the gate opens by itself. For now, ask your supervisor for other practice.`,
-        `เหล็กยังไม่แข็งพอ (${at}) แต่ยังไม่มีค้อน คือยังไม่มีคอร์สของด้านนี้ มีเมื่อไรประตูเปิดเอง ตอนนี้ไปถามหัวหน้าเรื่องฝึกแบบอื่นก่อน`,
+        `There is room to grow here (${at}), but the road is not built yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
+        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ถนนยังไม่เสร็จ เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   peaks: {
     fog: (_, tt) =>
       tt(
-        "Clouds still cover this summit. Your supervisor has not scored this competency. When they have, the sky clears and you will see what there is to climb.",
-        "เมฆยังคลุมยอดนี้อยู่ หัวหน้ายังไม่ได้ประเมินด้านนี้ เมื่อประเมินแล้วฟ้าจะเปิด ท่านจะเห็นเองว่ามีอะไรให้ปีนบ้าง",
+        "Clouds still cover this peak. Your supervisor has not scored this competency. When they have, the sky clears and you will see what there is to climb.",
+        "ยอดนี้ยังมีเมฆคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วฟ้าจะเปิด แล้วจะเห็นว่ามีอะไรให้ปีนบ้าง",
       ),
     held: (at, tt) =>
       tt(
-        `You already stand on this summit, at the level your role expects (${at}). There is nothing left to climb here for now. Enjoy the view.`,
-        `ท่านยืนอยู่บนยอดนี้แล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้ไม่มีอะไรต้องปีนที่นี่อีก ชมวิวให้สบายใจเถิด`,
+        `You already stand on this peak, at the level your role expects (${at}). There is nothing to climb here for now. Enjoy the view.`,
+        `คุณยืนอยู่บนยอดนี้แล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้ไม่มีอะไรต้องปีนที่นี่ ชมวิวได้เลย`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is still some way up (${at}), but no trail yet: no course covers this. The gate opens by itself once there is one. Meanwhile your supervisor may know another way to practise.`,
-        `ยังเหลือทางให้ขึ้นอีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์สของด้านนี้ มีเมื่อไรประตูจะเปิดเอง ระหว่างนี้หัวหน้าอาจแนะวิธีฝึกแบบอื่นให้ได้`,
+        `There is still some way up (${at}), but no trail yet: no course covers this. It opens by itself once there is one. Meanwhile your supervisor may know another way to practise.`,
+        `ยังขึ้นได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้หัวหน้าอาจแนะวิธีฝึกแบบอื่นได้`,
       ),
   },
 };
@@ -132,11 +132,9 @@ export function GuardianTalk({ keep, shape, late, onClose }: { keep: Keep | null
       title={name}
       hero={
         keep && biome ? (
-          <div className="relative isolate h-[216px] overflow-hidden text-white" style={{ background: biome.deep }}>
+          <div className="relative isolate h-[216px] overflow-hidden">
             <div className="absolute inset-0 -z-10">
-              <BiomeScene id={biome.id} className="biome-behind" />
-              <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${biome.deep}e6, transparent 62%)` }} />
-              <BiomeAir biome={biome} />
+              <BiomeScene id={biome.id} />
             </div>
             <KeepArt
               biome={biome}
@@ -145,8 +143,8 @@ export function GuardianTalk({ keep, shape, late, onClose }: { keep: Keep | null
               flag={flagOf(keep, late)}
               className={cn("keep-cut absolute bottom-3 right-6 w-[150px]", keep.state === "sealed" && "keep-cut-grey", keep.state === "fog" && "keep-cut-mist")}
             />
-            <div className="guardian-arrive absolute bottom-1 left-5">
-              <GuardianArt id={biome.id} asleep={false} className="animate-guardian w-[190px]" />
+            <div className="guardian-arrive absolute bottom-3 left-8">
+              <Moby land={biome.id} mood="talk" className="w-[130px] drop-shadow-[0_8px_12px_rgb(0_0_0/.2)]" />
             </div>
           </div>
         ) : null

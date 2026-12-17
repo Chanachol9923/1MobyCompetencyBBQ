@@ -67,7 +67,7 @@ export function PlanHud({
           under: tt("This one is due first. Shall we start here?", "ที่นี่ครบกำหนดก่อนเพื่อน เริ่มจากตรงนี้กันไหม"),
           percent: null,
           count: null,
-          go: tt("Go in", "บุกเลย"),
+          go: tt("Go in", "เข้าไปเลย"),
         }
       : null;
 
@@ -108,20 +108,20 @@ export function PlanHud({
               </Link>
             </div>
           ) : (
-            <p className="text-sm leading-relaxed">{tt("Nothing is waiting for you in this land. Enjoy the view.", "ดินแดนนี้ไม่มีอะไรค้างแล้ว ชมวิวได้ตามสบาย")}</p>
+            <p className="text-sm leading-relaxed">{tt("Nothing is waiting for you on this island. Enjoy the view.", "เกาะนี้ไม่มีอะไรค้างแล้ว ชมวิวได้เลย")}</p>
           )}
         </div>
       </div>
 
       {/* ------------------------------------------- how this land is doing */}
-      <div className="flex min-w-0 flex-col justify-center rounded-2xl border border-white/20 px-4 py-3" style={{ background: `${biome.deep}d9` }}>
+      <div className="flex min-w-0 flex-col justify-center rounded-2xl bg-white px-4 py-3 text-ink shadow-[0_8px_22px_rgb(16_24_40/.14)]">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-bold">{tt(`Goals in ${biome.nameEn}`, `เป้าหมายใน${biome.nameTh}`)}</p>
           {goals.length ? (
             <button
               type="button"
               onClick={onTimeline}
-              className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white transition-colors hover:bg-white/15 max-sm:min-h-11"
+              className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink transition-colors hover:bg-ink/5 max-sm:min-h-11"
             >
               <CalendarRange size={15} /> {tt("Timeline", "ไทม์ไลน์")}
             </button>
@@ -130,8 +130,8 @@ export function PlanHud({
         {total ? (
           <>
             <div className="mt-1.5 flex items-center gap-3">
-              <span className="h-3 flex-1 overflow-hidden rounded-full bg-black/40">
-                <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(average, 2)}%`, background: biome.bright }} />
+              <span className="h-3 flex-1 overflow-hidden rounded-full bg-[#e6ebf1]">
+                <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(average, 2)}%`, background: biome.main }} />
               </span>
               <b className="text-lg leading-none tabular-nums">{average}%</b>
             </div>
@@ -139,8 +139,8 @@ export function PlanHud({
               {(["onTrack", "atRisk", "overdue", "complete"] as const).map((s) => (
                 <div key={s} className="flex items-center gap-1.5">
                   <i aria-hidden className="size-2 rounded-full" style={{ background: TONE[s] }} />
-                  <dt className={counts[s] ? "text-white" : "text-white/70"}>{statusLabel(s)}</dt>
-                  <dd className="font-bold tabular-nums" style={{ color: counts[s] ? TONE[s] : "rgb(255 255 255 / .7)" }}>
+                  <dt className={counts[s] ? "text-ink" : "text-muted"}>{statusLabel(s)}</dt>
+                  <dd className={cn("font-bold tabular-nums", !counts[s] && "text-muted")}>
                     {counts[s]}
                   </dd>
                 </div>
@@ -148,7 +148,7 @@ export function PlanHud({
             </dl>
           </>
         ) : (
-          <p className="mt-1 text-sm text-white/85">{tt("No goals here. Your result meets what your role expects, or is not in yet.", "ไม่มีเป้าหมายที่นี่ ผลประเมินถึงเกณฑ์แล้ว หรือยังไม่ออก")}</p>
+          <p className="mt-1 text-sm text-muted">{tt("No goals here. Your result meets what your role expects, or is not in yet.", "ไม่มีเป้าหมายที่นี่ ผลประเมินถึงเกณฑ์แล้ว หรือยังไม่ออก")}</p>
         )}
       </div>
     </div>

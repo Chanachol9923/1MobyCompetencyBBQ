@@ -1,11 +1,13 @@
+import { Building2, Mountain, Trees } from "lucide-react";
 import type { CourseCategory } from "@/components/learning/model";
 import type { Tone } from "@/components/learning/journey/JourneyTrail";
 
 /**
- * The three lands of the development plan. A competency group is a place with
- * its own light, ground and buildings, so which one is open is felt before it
- * is read: a green forest for Core, a burning forge for Functional, snowy
- * peaks under a night sky for Managerial.
+ * The three islands of the development plan, drawn flat like a guidebook's
+ * map (owner, 2026-12-18). A competency group is an island with a theme of its
+ * own, so which one is open is felt before it is read: a forest island for
+ * Core, a city island for Functional, a mountain island for Managerial. Each
+ * competency is a landmark on it. The ids stay those of the first drawing.
  */
 export type Biome = {
   id: "forest" | "forge" | "peaks";
@@ -31,19 +33,19 @@ export type Biome = {
 export const BIOMES: Record<CourseCategory, Biome> = {
   CORE: {
     id: "forest",
-    nameEn: "Heartwood Vale",
-    nameTh: "พงไพรแห่งหัวใจ",
-    guardianEn: "Elder of the Wood",
-    guardianTh: "ผู้เฒ่าแห่งพงไพร",
-    main: "#0f7a43",
-    edge: "#08552d",
-    bright: "#5be08e",
-    deep: "#0b3327",
-    wash: "#f0faf3",
+    nameEn: "Forest Island",
+    nameTh: "เกาะป่าไม้",
+    guardianEn: "Forest ranger",
+    guardianTh: "เรนเจอร์ประจำป่า",
+    main: "#11805a",
+    edge: "#0a5d40",
+    bright: "#7ddcb0",
+    deep: "#123d30",
+    wash: "#f2f8f4",
     tones: [
-      { face: "#1a9a55", edge: "#0d6a38", pale: "#d8f5db", paleEdge: "#a9e5bb" },
-      { face: "#0d8a86", edge: "#075f5c", pale: "#d3f3f1", paleEdge: "#a3e0dc" },
-      { face: "#6d8f12", edge: "#4a630a", pale: "#ecf5d0", paleEdge: "#d3e59c" },
+      { face: "#1d9a6a", edge: "#0f6e4a", pale: "#dcf3e7", paleEdge: "#a9dfc4" },
+      { face: "#2b8f8a", edge: "#1b6763", pale: "#d9f1ef", paleEdge: "#a5dcd7" },
+      { face: "#5e9431", edge: "#41691f", pale: "#e8f3dc", paleEdge: "#c3dfa4" },
     ],
     build: {
       stone: "#f1e9cd",
@@ -59,19 +61,19 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
   FUNCTIONAL: {
     id: "forge",
-    nameEn: "Ember Forge",
-    nameTh: "แดนหลอมเพลิง",
-    guardianEn: "Golem of the Forge",
-    guardianTh: "โกเลมแห่งเตาหลอม",
-    main: "#c23a0c",
-    edge: "#882405",
-    bright: "#ffb03a",
-    deep: "#2b0d0c",
-    wash: "#fff5ef",
+    nameEn: "City Island",
+    nameTh: "เกาะเมือง",
+    guardianEn: "City guide",
+    guardianTh: "ไกด์ประจำเมือง",
+    main: "#1667a6",
+    edge: "#0e4a7a",
+    bright: "#8cc6f5",
+    deep: "#14304b",
+    wash: "#f1f6fb",
     tones: [
-      { face: "#d4480f", edge: "#962c06", pale: "#ffe4d9", paleEdge: "#ffc3a6" },
-      { face: "#b07a00", edge: "#7a5400", pale: "#fff0c9", paleEdge: "#f7d98a" },
-      { face: "#a62a3a", edge: "#741827", pale: "#fbdde1", paleEdge: "#f0b1ba" },
+      { face: "#2479bd", edge: "#155786", pale: "#dceafa", paleEdge: "#aacbef" },
+      { face: "#1d8798", edge: "#12616e", pale: "#d8eff2", paleEdge: "#a2d7df" },
+      { face: "#4a64c4", edge: "#33478e", pale: "#e1e6fa", paleEdge: "#b6c1ef" },
     ],
     build: {
       stone: "#c9bab4",
@@ -87,19 +89,19 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
   MANAGERIAL: {
     id: "peaks",
-    nameEn: "Skycrown Peaks",
-    nameTh: "ยอดเขามงกุฎฟ้า",
-    guardianEn: "Sage of the Summit",
-    guardianTh: "ปราชญ์แห่งยอดเขา",
-    main: "#5b45c9",
-    edge: "#3d2c94",
-    bright: "#b9c6ff",
-    deep: "#17153f",
-    wash: "#f5f3ff",
+    nameEn: "Mountain Island",
+    nameTh: "เกาะภูเขา",
+    guardianEn: "Mountain guide",
+    guardianTh: "ไกด์ประจำภูเขา",
+    main: "#4a52b8",
+    edge: "#333a8a",
+    bright: "#bcc3ff",
+    deep: "#1e234f",
+    wash: "#f4f5fc",
     tones: [
-      { face: "#6650d8", edge: "#4533a1", pale: "#e6e1ff", paleEdge: "#c6bcfa" },
-      { face: "#2f74d0", edge: "#1c5099", pale: "#dceaff", paleEdge: "#b3d0f8" },
-      { face: "#a63fb0", edge: "#752a7d", pale: "#f6dff8", paleEdge: "#e4b4e9" },
+      { face: "#5560c9", edge: "#3a4394", pale: "#e3e6fb", paleEdge: "#bcc2f2" },
+      { face: "#2f78c4", edge: "#1f5690", pale: "#dceafa", paleEdge: "#aacbef" },
+      { face: "#7a55b8", edge: "#563b85", pale: "#ece3f8", paleEdge: "#cfbdec" },
     ],
     build: {
       stone: "#f1f2ff",
@@ -115,23 +117,8 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
 };
 
-/** The sign of a land: a leaf with a heart in it, a gear with a hammer, a crown. */
+/** The sign of an island: trees, buildings, a mountain. */
 export function Emblem({ id, size = 24, className }: { id: Biome["id"]; size?: number; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} className={className} aria-hidden fill="currentColor">
-      {id === "forest" ? (
-        <path
-          fillRule="evenodd"
-          d="M12 1.5c5.6 3 8.3 7 8.3 11.2 0 4.3-3 7.5-7.3 8V23h-2v-2.3c-4.3-.5-7.300-3.700-7.300-8C3.700 8.500 6.400 4.500 12 1.500Zm0 16.200 3.900-3.900a2.500 2.500 0 0 0-3.500-3.600l-.4.4-.4-.4a2.500 2.500 0 0 0-3.500 3.600L12 17.700Z"
-        />
-      ) : id === "forge" ? (
-        <path
-          fillRule="evenodd"
-          d="m10.300 1.500-.5 2.700-1.700.7-2.300-1.600L3.300 5.800l1.600 2.300-.7 1.700-2.700.5v3.400l2.700.5.7 1.700-1.600 2.300 2.500 2.500 2.300-1.600 1.700.7.5 2.700h3.400l.5-2.700 1.700-.7 2.300 1.600 2.500-2.500-1.600-2.300.7-1.700 2.700-.5v-3.400l-2.700-.5-.7-1.700 1.600-2.300-2.500-2.500-2.300 1.600-1.700-.7-.5-2.700h-3.400ZM7.200 8.200h8.200c.9 0 1.600.5 2 1.300l.6 1.300h-3.800v1h-1v5.400h-2.600v-5.400h-1v-1H7.200V8.200Z"
-        />
-      ) : (
-        <path d="M3 18.500h18V21H3v-2.500ZM2 6.200l5.300 4.200L12 3l4.700 7.400L22 6.200 20.300 17H3.700L2 6.200Z" />
-      )}
-    </svg>
-  );
+  const Icon = id === "forest" ? Trees : id === "forge" ? Building2 : Mountain;
+  return <Icon size={size} className={className} aria-hidden strokeWidth={2.2} />;
 }

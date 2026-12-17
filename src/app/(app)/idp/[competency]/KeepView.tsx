@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, Gem, Heart } from "lucide-react";
+import { ArrowRight, CalendarDays, Flag, Gem } from "lucide-react";
 import { BIOMES, type Biome } from "@/components/idp/biomes";
 import { GuardianArt } from "@/components/idp/KeepArt";
 import { ConquestScene, conquestSeen } from "@/components/idp/ConquestScene";
@@ -24,9 +24,9 @@ import { StatusPill } from "../GoalTimeline";
 import { daysLeft, goalStatus } from "../status";
 
 /**
- * Inside a stronghold: the way goes from the gate through the plan's courses
- * to the guardian at the far end (`KeepWalk`). Every stop finished is a hit on
- * the guardian; with none left it falls asleep and gives up its chest.
+ * Inside a landmark: the trail goes through the plan's courses up to the
+ * summit at the far end (`KeepWalk`). Every stop finished is a step up; at the
+ * top the big chest is the person's.
  */
 export function KeepView({
   inside,
@@ -132,12 +132,12 @@ export function KeepView({
             <div className="overflow-hidden rounded-2xl bg-white shadow-[0_14px_36px_rgb(0_0_0/.3)]">
               <div className="relative flex items-end gap-3 overflow-hidden p-4 pb-3 text-white" style={{ background: `linear-gradient(150deg, ${biome.main}, ${biome.deep})` }}>
                 <div className="relative w-24 shrink-0">
-                  <div className={cn(fresh.length && !won ? "animate-guardian-hit" : undefined)} key={fresh.length}>
-                    <GuardianArt id={biome.id} asleep={won} className={cn("w-full", !won && "animate-guardian")} />
+                  <div className={cn(fresh.length ? "animate-pop" : undefined)} key={fresh.length}>
+                    <GuardianArt id={biome.id} asleep={won} className="w-full" />
                   </div>
                   {fresh.length ? (
                     <b aria-hidden className="animate-hit-points absolute -top-1 left-1/2 text-2xl text-[#ffe14d] [text-shadow:0_2px_0_rgb(0_0_0/.5)]">
-                      -{fresh.length}
+                      +{fresh.length}
                     </b>
                   ) : null}
                 </div>
@@ -207,7 +207,7 @@ export function KeepView({
             </div>
 
             <div className="rounded-2xl bg-white p-4 shadow-[0_14px_36px_rgb(0_0_0/.3)]">
-              <h2 className="text-sm font-bold text-ink">{tt("Goals in this stronghold", "เป้าหมายในป้อมนี้")}</h2>
+              <h2 className="text-sm font-bold text-ink">{tt("Goals on this trail", "เป้าหมายในเส้นทางนี้")}</h2>
               <ul className="mt-2 divide-y divide-line">
                 {goals.map((g) => (
                   <Goal key={g.id} goal={g} onOpen={() => setDetailsId(g.id)} />
@@ -225,14 +225,14 @@ export function KeepView({
               back={back}
               held={opening !== null || conquest || awaited}
               strip={
-                <div className="flex items-center gap-3 rounded-2xl bg-black/60 px-3.5 py-2 text-white">
+                <div className="flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 text-ink shadow">
                   <b className="min-w-0 flex-1 truncate text-sm">{name}</b>
                   <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
-                    <Heart size={13} fill={won ? "none" : "#ff5a5f"} color="#ff5a5f" />
-                    {keep.total - keep.done}/{keep.total}
+                    <Flag size={13} style={{ color: biome.main }} />
+                    {keep.done}/{keep.total}
                   </span>
                   <span ref={stripCounter} className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
-                    <Gem size={13} className="text-[#ffd45c]" /> {collected}
+                    <Gem size={13} className="text-[#d08a00]" /> {collected}
                   </span>
                 </div>
               }
@@ -247,43 +247,38 @@ export function KeepView({
   );
 }
 
-/** The guardian's strength: one part for every stop, so each one finished is a hit that shows. */
+/** How far up the trail the person is: one part for every stop. */
 function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Biome; total: number; left: number; percent: number; struck: number; won: boolean }) {
-  const { tt, lang } = useT();
-  const before = Math.min(100, 100 - percent + (struck / Math.max(1, total)) * 100);
-  const [life, setLife] = useState(before);
+  const { tt } = useT();
+  const before = Math.max(0, percent - (struck / Math.max(1, total)) * 100);
+  const [up, setUp] = useState(before);
   useEffect(() => {
-    setLife(before);
-    const wait = window.setTimeout(() => setLife(100 - percent), struck ? 800 : 0);
+    setUp(before);
+    const wait = window.setTimeout(() => setUp(percent), struck ? 800 : 0);
     return () => window.clearTimeout(wait);
   }, [before, percent, struck]);
-  const who = pick(lang, biome.guardianEn, biome.guardianTh);
   return (
     <div>
       <p className="flex items-center justify-between gap-3 text-sm">
-        <span className="truncate font-medium text-ink">{who}</span>
-        <b className="flex shrink-0 items-center gap-1 tabular-nums text-ink">
-          <Heart size={14} fill={won ? "none" : "#e5484d"} color={won ? "#8b95a1" : "#e5484d"} />
-          {left}/{total}
+        <span className="truncate font-medium text-ink">{tt("Way to the summit", "ทางขึ้นยอด")}</span>
+        <b className="shrink-0 tabular-nums text-ink">
+          {total - left}/{total}
         </b>
       </p>
       <div
         role="meter"
-        aria-label={tt(`Strength of ${who}`, `พลังของ${who}`)}
+        aria-label={tt("Stops done on the way to the summit", "จุดที่ผ่านแล้วบนทางขึ้นยอด")}
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={left}
+        aria-valuenow={total - left}
         className="mt-1.5 h-3.5 overflow-hidden rounded-full bg-line"
       >
-        <i
-          className="block h-full rounded-full bg-gradient-to-b from-[#ff7a70] to-[#d92f38] transition-[width] duration-700 ease-out"
-          style={{ width: `${life}%` }}
-        />
+        <i className="block h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${up}%`, background: biome.main }} />
       </div>
       <p className="mt-1.5 text-xs text-muted">
         {won
-          ? tt("Beaten. This place is yours.", "พ่ายแล้ว ที่นี่เป็นของคุณ")
-          : tt("Each stop you finish takes one off.", "เคลียร์ 1 ด่าน ลดพลังได้ 1 หน่วย")}
+          ? tt("Summit reached. This competency is done.", "ถึงยอดแล้ว สมรรถนะนี้ผ่านแล้ว")
+          : tt(`${left} ${left === 1 ? "stop" : "stops"} to the top.`, `อีก ${left} จุดถึงยอด`)}
       </p>
     </div>
   );

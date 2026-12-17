@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, Gem, Lock, Swords, Users } from "lucide-react";
+import { CalendarDays, Check, Gem, Footprints, Lock, Users } from "lucide-react";
 import { categoryDictKey, coverClass, coverPicture, pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem } from "./biomes";
 import { guardianLine, Learned } from "./GuardianTalk";
-import { GuardianArt } from "./KeepArt";
+import { Moby } from "@/components/learning/Moby";
 
 const WIDTH = 330;
 const GAP = 14;
@@ -121,7 +121,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
             </>
           ) : null}
           <div className={cn("flex items-end gap-2", k.learned.length && "mt-3 border-t border-line pt-3")}>
-            <GuardianArt id={biome.id} asleep={false} className="w-[74px] shrink-0" />
+            <Moby land={biome.id} mood="talk" className="w-[64px] shrink-0" />
             <div className="relative min-w-0 flex-1 rounded-xl px-3 py-2 text-[13px] leading-relaxed" style={{ background: biome.wash }}>
               <i aria-hidden className="absolute -left-1 bottom-4 size-2.5 rotate-45" style={{ background: biome.wash }} />
               <b className="block text-xs" style={{ color: biome.main }}>
@@ -198,7 +198,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
               </span>
             ) : null}
             <span className="ml-auto flex items-center gap-1.5 font-bold" style={{ color: biome.main }}>
-              <Swords size={13} /> {k.state === "cleared" ? tt("Click to visit", "คลิกเพื่อเข้าชม") : tt("Click to go in", "คลิกเพื่อบุก")}
+              <Footprints size={13} /> {k.state === "cleared" ? tt("Click to visit", "คลิกเพื่อเข้าชม") : tt("Click to go in", "คลิกเพื่อเข้าไป")}
             </span>
           </div>
         </>

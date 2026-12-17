@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, Check, LocateFixed, Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, LocateFixed, Lock, type LucideIcon } from "lucide-react";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { STOP_ICON, stopHref, whyLocked } from "@/components/learning/journey/JourneyTrail";
 import { pick } from "@/components/learning/model";
@@ -12,11 +12,9 @@ import type { JourneyStop, PathStepView } from "@/server/journeys";
 import type { KeepInside } from "@/server/plan-world";
 import { travel } from "@/components/layout/TravelVeil";
 import { Moby, type MobyMood } from "@/components/learning/Moby";
-import { BiomeAir } from "./BiomeScene";
 import type { Biome } from "./biomes";
-import { Banner, Gear, HallDefs, Hanging, Lamp, Mark, Standing, STUFF, Window, type Stuff } from "./hall-parts";
 import { GuardianArt } from "./KeepArt";
-import { ChestStand, Dais, NodeArt } from "./NodeArt";
+
 
 /* The room is measured in its own units: 800 of them from the top of the view
    to the bottom, whatever the screen. Depth runs away from the viewer. */
@@ -66,10 +64,11 @@ function layOut(steps: PathStepView[]): Spot[] {
 }
 
 /**
- * The way through a stronghold, walked rather than read: a passage in true
- * perspective, where scrolling up goes further in (owner, 2026-12-17). Stops
- * stand along a winding path and grow as they come near, arches go by, and
- * the guardian waits at the far end.
+ * The trail of a competency, walked rather than read: an outdoor path in true
+ * perspective, where scrolling up goes further along (owner, 2026-12-17; out
+ * in the open since 2026-12-18). Stops stand along the winding path and grow
+ * as they come near, the island's trees, buildings or rocks go by on either
+ * side, and the summit waits at the far end.
  *
  * What stands in front of the person is told in one card at the bottom, with
  * its one action. Pressing something further away walks there.
@@ -101,7 +100,6 @@ export function KeepWalk({
 }) {
   const { tt, lang } = useT();
   const { steps, hoard, keep } = inside;
-  const m = STUFF[biome.id];
   const room = shape % 3;
   /** a tower's floor climbs, by this much from stop to stop */
   const rise = room === 1 ? 52 : 0;
@@ -331,14 +329,13 @@ export function KeepWalk({
 
   return (
     <div ref={track} className="relative [--stage:calc(100dvh-60px-56px)] lg:[--stage:calc(100dvh-56px)]" style={{ height: `calc(var(--stage) + ${length * PACE}px)` }}>
-      <div ref={stage} className="sticky top-[60px] h-(--stage) select-none overflow-clip lg:top-14" style={{ background: biome.deep }}>
-        <HallDefs m={m} />
+      <div ref={stage} className="sticky top-[60px] h-(--stage) select-none overflow-clip lg:top-14" style={{ background: "#e8f6fc" }}>
         {/* the far end of the passage stands left of the side card */}
         <div className="absolute inset-y-0 left-0 right-0 lg:right-[380px]">
           <div
             aria-hidden
             className="absolute inset-0 lg:-right-[380px]"
-            style={{ background: `radial-gradient(60% 50% at 40% ${(EYE / VIEW) * 100}%, ${m.far}, ${m.wallDeep} 60%, ${biome.deep})` }}
+            style={{ background: `linear-gradient(#a9dcf3, #e3f4fb ${(EYE / VIEW) * 100}%, #cfe9c9 ${(EYE / VIEW) * 100 + 0.5}%, #9fd8a6)` }}
           />
           <div
             ref={view}
@@ -346,7 +343,7 @@ export function KeepWalk({
             style={{ height: VIEW, perspective: LENS, perspectiveOrigin: `0 ${EYE}px` }}
           >
             <div ref={world} className="hall-3d absolute left-0 top-0 will-change-transform">
-              <Passage biome={biome} m={m} room={room} rise={rise} spots={spots} lit={lit} />
+              <Passage biome={biome} room={room} rise={rise} spots={spots} lit={lit} />
               {spots.map((s, i) => (
                 <SpotAt key={s.key} spot={s} y={FLOOR - Math.min(i, last) * rise}>
                   {s.kind === "stop" ? (
@@ -354,8 +351,6 @@ export function KeepWalk({
                       stop={s.stop}
                       name={stopName(s.stop, tt, lang)}
                       biome={biome}
-                      m={m}
-                      tone={biome.tones[s.at % biome.tones.length]!}
                       near={i === near}
                       litAfter={fresh.includes(s.stop.id) ? fresh.indexOf(s.stop.id) : undefined}
                       bubble={s.stop.state !== "current" ? null : began || s.stop.kind !== "PRE" ? tt("Continue", "เรียนต่อ") : tt("Start", "เริ่ม")}
@@ -363,7 +358,7 @@ export function KeepWalk({
                       onReach={() => walkTo(i)}
                     />
                   ) : s.kind === "chest" ? (
-                    <ChestHere step={s.step} biome={biome} m={m} near={i === near} onPress={() => (i === near ? act(s) : walkTo(i))} onReach={() => walkTo(i)} />
+                    <ChestHere step={s.step} near={i === near} onPress={() => (i === near ? act(s) : walkTo(i))} onReach={() => walkTo(i)} />
                   ) : (
                     <Guardian inside={inside} biome={biome} onPress={() => (i === near ? act(s) : walkTo(i))} onReach={() => walkTo(i)} />
                   )}
@@ -377,13 +372,12 @@ export function KeepWalk({
               )}
             </div>
           </div>
-          <BiomeAir biome={biome} />
         </div>
 
         {/* someone who comes in halfway through a course never passes its sign: it is shown once */}
         {first.kind === "stop" && first.stop !== first.step.stops[0] ? (
           <div aria-hidden className="pointer-events-none absolute inset-x-4 top-20 flex justify-center lg:right-[380px] lg:top-24">
-            <div className="hall-title max-w-[min(420px,80vw)] rounded-2xl border-[3px] px-6 py-3 text-center text-white shadow-[0_14px_34px_rgb(0_0_0/.45)]" style={{ background: biome.main, borderColor: biome.bright }}>
+            <div className="hall-title max-w-[min(420px,80vw)] rounded-2xl border-[3px] border-white px-6 py-3 text-center text-white shadow-[0_10px_26px_rgb(16_24_40/.25)]" style={{ background: biome.main }}>
               <p className="text-sm text-white/90">{tt(`Course ${first.at + 1}`, `คอร์สที่ ${first.at + 1}`)}</p>
               <p className="text-xl font-bold leading-snug">{pick(lang, first.step.titleEn, first.step.titleTh)}</p>
             </div>
@@ -397,11 +391,11 @@ export function KeepWalk({
         <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2 lg:bottom-6 lg:left-6 lg:right-[380px]">
           <p
             className={cn(
-              "rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-medium text-white transition-opacity duration-500",
+              "rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-medium text-ink shadow transition-opacity duration-500",
               (walked || near === last) && "opacity-0",
             )}
           >
-            {tt("Scroll up to walk further in", "เลื่อนขึ้นเพื่อเดินเข้าไปข้างใน")}
+            {tt("Scroll up to walk on", "เลื่อนขึ้นเพื่อเดินต่อ")}
           </p>
           <div className="pointer-events-auto relative flex w-full max-w-[700px] items-stretch gap-2">
             {/* Moby comes along and says what stands ahead */}
@@ -477,6 +471,7 @@ function moodAt(s: Spot, { keep, hoard }: KeepInside): MobyMood {
 function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biome: Biome }) {
   const { tt, lang } = useT();
   const { keep, hoard } = inside;
+  void biome;
   let title: string;
   let note: ReactNode;
   if (s.kind === "stop") {
@@ -517,14 +512,13 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
             ? tt("Finish every chapter of this course to open it.", "เรียนครบทุกบทของคอร์สนี้ แล้วเปิดได้เลย")
             : tt("Finish everything up to here to open it.", "เรียนให้ครบทุกจุดก่อนถึงหีบนี้ แล้วเปิดได้เลย");
   } else {
-    const who = pick(lang, biome.guardianEn, biome.guardianTh);
     const won = keep.state === "cleared";
-    title = won ? tt("Conquered", "พิชิตแล้ว") : who;
+    title = won ? tt("Summit reached", "ถึงยอดแล้ว") : tt("The summit", "ยอดเขา");
     note = won
       ? hoard.state === "ready" && hoard.points
-        ? tt(`${who} has fallen asleep. The great chest is yours.`, `${who}หลับไปแล้ว หีบใหญ่เป็นของคุณ`)
-        : tt("Every stop here is done. Well fought.", "เคลียร์ครบทุกด่านแล้ว เยี่ยมมาก")
-      : `${tt(`Clear ${keep.total - keep.done} more stops to win.`, `เคลียร์อีก ${keep.total - keep.done} ด่านเพื่อเอาชนะ`)}${hoard.points ? ` +${hoard.points} ${tt("points", "คะแนน")}` : ""}`;
+        ? tt("You made it to the top. The big chest is yours.", "ถึงยอดแล้ว หีบใหญ่เป็นของคุณ")
+        : tt("Every stop on this trail is done. Well walked.", "ผ่านครบทุกจุดบนเส้นทางนี้แล้ว เยี่ยมมาก")
+      : `${tt(`${keep.total - keep.done} more stops to the top.`, `อีก ${keep.total - keep.done} จุดถึงยอด`)}${hoard.points ? ` +${hoard.points} ${tt("points", "คะแนน")}` : ""}`;
   }
   return (
     <>
@@ -607,13 +601,11 @@ function Bubble({ gold, color, children }: { gold?: boolean; color?: string; chi
   );
 }
 
-/** A stop: its sign on its stand (`NodeArt`), in a beam of light when it is next. */
+/** A stop: a big round marker on the path, its sign inside it. */
 function Medal({
   stop,
   name,
   biome,
-  m,
-  tone,
   near,
   litAfter,
   bubble,
@@ -623,8 +615,6 @@ function Medal({
   stop: JourneyStop;
   name: string;
   biome: Biome;
-  m: Stuff;
-  tone: { face: string; edge: string; pale: string };
   near: boolean;
   litAfter?: number;
   bubble: string | null;
@@ -633,15 +623,11 @@ function Medal({
 }) {
   const { tt } = useT();
   const says = { done: tt("done", "เรียนแล้ว"), current: tt("next up", "ต่อไป"), open: tt("open", "เปิดแล้ว"), locked: tt("locked", "ยังล็อก") };
+  const Icon: LucideIcon = stop.state === "done" ? Check : stop.state === "locked" ? Lock : STOP_ICON[stop.kind];
+  const fill = stop.state === "done" ? "#14a05c" : stop.state === "current" ? "#ffb020" : stop.state === "open" ? "#fff" : "#e3e8ee";
+  const ink = stop.state === "open" ? biome.main : stop.state === "locked" ? "#8592a0" : "#fff";
   return (
     <div className="relative w-[160px]">
-      {stop.state === "current" ? (
-        <span
-          aria-hidden
-          className="hall-light pointer-events-none absolute -inset-x-8 -top-[420px] bottom-2"
-          style={{ background: `linear-gradient(transparent, ${biome.bright}66)`, clipPath: "polygon(38% 0, 62% 0, 100% 100%, 0 100%)" }}
-        />
-      ) : null}
       {bubble ? <Bubble color={biome.main}>{bubble}</Bubble> : null}
       <button
         type="button"
@@ -649,29 +635,32 @@ function Medal({
         title={name}
         onClick={onPress}
         onFocus={reached(onReach)}
-        className="relative block w-full rounded-3xl outline-offset-8 transition-transform duration-200 hover:scale-105 focus-visible:outline-4 focus-visible:outline-white active:scale-95"
+        className="relative mx-auto block size-[150px] rounded-full outline-offset-8 transition-transform duration-200 hover:scale-105 focus-visible:outline-4 focus-visible:outline-white active:scale-95"
       >
-        <NodeArt
-          id={biome.id}
-          m={m}
-          tone={tone}
-          state={stop.state}
-          icon={STOP_ICON[stop.kind]}
-          near={near}
-          lit={litAfter === undefined ? undefined : 0.6 + litAfter * 0.22}
-          className="w-full"
-        />
+        {stop.state === "current" ? <span aria-hidden className="absolute -inset-5 animate-pulse rounded-full bg-[#ffb020]/30 motion-reduce:animate-none" /> : null}
+        <span
+          className={cn("relative grid size-full place-items-center rounded-full border-[10px] border-white transition-[background-color] duration-700", near && "shadow-[0_0_0_8px_rgb(255_255_255/.5)]")}
+          style={{
+            background: fill,
+            color: ink,
+            boxShadow: `${stop.state === "open" ? `inset 0 0 0 5px ${biome.main},` : ""} 0 14px 22px rgb(16 24 40 / .22)`,
+            transitionDelay: litAfter === undefined ? undefined : `${0.6 + litAfter * 0.22}s`,
+          }}
+        >
+          <Icon size={64} strokeWidth={stop.state === "done" ? 3.4 : 2.4} fill={Icon === STOP_ICON.VIDEO && stop.state !== "done" ? "currentColor" : "none"} />
+        </span>
       </button>
     </div>
   );
 }
 
-function ChestHere({ step, biome, m, near, onPress, onReach }: { step: PathStepView; biome: Biome; m: Stuff; near: boolean; onPress: () => void; onReach: () => void }) {
+function ChestHere({ step, near, onPress, onReach }: { step: PathStepView; near: boolean; onPress: () => void; onReach: () => void }) {
   const { tt } = useT();
   const chest = step.chest!;
   const ready = chest.state === "ready";
   return (
     <div className="relative w-[168px]">
+      <span aria-hidden className="absolute -bottom-2 left-4 right-4 h-8 rounded-[50%] bg-[#1f4d2e]/20" />
       {ready ? <span aria-hidden className="journey-rays absolute left-1/2 top-1/2 size-[340px]" /> : null}
       {ready ? <Bubble gold>{tt("Open", "เปิดเลย")}</Bubble> : null}
       <button
@@ -683,35 +672,33 @@ function ChestHere({ step, biome, m, near, onPress, onReach }: { step: PathStepV
       >
         <ChestArt open={chest.state === "opened"} dull={chest.state === "locked"} className={cn("w-full", near && "drop-shadow-[0_0_10px_#fff]")} />
       </button>
-      <ChestStand id={biome.id} m={m} awake={chest.state !== "locked"} className="-mx-4 -mt-5 w-[200px] max-w-none" />
     </div>
   );
 }
 
-/** The guardian before the far wall, its strength over its head, and what it guards. */
+/** The summit at the end of the trail, how far up the person is, and the big chest. */
 function Guardian({ inside, biome, onPress, onReach }: { inside: KeepInside; biome: Biome; onPress: () => void; onReach: () => void }) {
-  const { tt, lang } = useT();
+  const { tt } = useT();
   const { keep, hoard } = inside;
   const won = keep.state === "cleared";
   const ready = hoard.state === "ready" && hoard.points > 0;
   return (
-    <button type="button" onClick={onPress} onFocus={reached(onReach)} className="relative block w-[520px] text-white outline-offset-8 focus-visible:outline-4 focus-visible:outline-white">
-      <span aria-hidden className="absolute -bottom-2 left-6 right-6 h-10 rounded-[50%] bg-black/45" />
+    <button type="button" onClick={onPress} onFocus={reached(onReach)} className="relative block w-[520px] text-ink outline-offset-8 focus-visible:outline-4 focus-visible:outline-white">
       {won ? <span aria-hidden className="journey-rays absolute left-1/2 top-1/2 size-[760px]" /> : null}
       <span className="relative mx-auto mb-3 block w-[360px]">
-        <span className="mx-auto block w-fit rounded-full bg-black/65 px-5 py-1 text-[26px] font-bold leading-tight">
-          {won ? tt("Conquered", "พิชิตแล้ว") : pick(lang, biome.guardianEn, biome.guardianTh)}
+        <span className="mx-auto block w-fit rounded-full bg-white px-5 py-1 text-[26px] font-bold leading-tight shadow-[0_8px_20px_rgb(16_24_40/.2)]">
+          {won ? tt("Summit reached", "ถึงยอดแล้ว") : tt("The summit", "ยอดเขา")}
         </span>
         {won ? null : (
-          <span className="mt-2 block h-5 overflow-hidden rounded-full border-[3px] border-black/50 bg-black/50">
-            <i className="block h-full rounded-full bg-gradient-to-b from-[#ff7a70] to-[#d92f38]" style={{ width: `${100 - keep.percent}%` }} />
+          <span className="mt-2 block h-5 overflow-hidden rounded-full border-[3px] border-white bg-[#e6ebf1]">
+            <i className="block h-full rounded-full" style={{ width: `${keep.percent}%`, background: biome.main }} />
           </span>
         )}
       </span>
       <span className="relative flex items-end justify-center">
-        <GuardianArt id={biome.id} asleep={won} className={cn("w-[390px]", !won && "animate-guardian")} />
+        <GuardianArt id={biome.id} asleep={won} className="w-[420px]" />
         {hoard.points ? (
-          <span className={cn("-ml-16 block w-[180px]", ready && "animate-chest-call")}>
+          <span className={cn("-ml-24 block w-[170px]", ready && "animate-chest-call")}>
             <ChestArt open={hoard.state === "opened"} className="w-full" />
           </span>
         ) : null}
@@ -726,11 +713,11 @@ function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: numb
   return (
     <div data-d={d} data-sign="" aria-hidden className="pointer-events-none" style={{ transform: `translate3d(0, ${y - 344}px, ${-d}px)` }}>
       <div className="absolute bottom-0 left-0 w-[430px]" style={{ transform: "translate(-50%, 0)" }}>
-        <i className="absolute bottom-full left-12 h-[420px] w-1.5 bg-black/60" />
-        <i className="absolute bottom-full right-12 h-[420px] w-1.5 bg-black/60" />
+        <i className="absolute bottom-full left-12 h-[420px] w-2 rounded-full bg-[#8a6a48]" />
+        <i className="absolute bottom-full right-12 h-[420px] w-2 rounded-full bg-[#8a6a48]" />
         <div
           className="rounded-2xl border-4 px-5 py-3 text-center text-white"
-          style={{ background: step.state === "locked" ? "#3b414d" : biome.main, borderColor: done ? "#ffd45c" : step.state === "locked" ? "#6b7280" : biome.bright }}
+          style={{ background: step.state === "locked" ? "#8592a0" : biome.main, borderColor: done ? "#ffd45c" : "#fff" }}
         >
           <p className="flex items-center justify-center gap-1.5 text-base text-white/85">
             {done ? <Check size={18} strokeWidth={3.4} className="text-[#ffd45c]" /> : step.state === "locked" ? <Lock size={15} /> : null}
@@ -743,15 +730,16 @@ function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: numb
   );
 }
 
-/* ----------------------------------------------------------- the passage */
+/* ------------------------------------------------------------- the trail */
 
-const flat = (d: number, y: number) => `translate3d(${-WALL}px, ${y}px, ${-d}px) rotateX(-90deg)`;
+/** The grass reaches this far either side of the middle, past what is ever seen. */
+const SIDE = WALL * 3;
+const ground = (d: number, y: number) => `translate3d(${-SIDE}px, ${y}px, ${-d}px) rotateX(-90deg)`;
 
-/** Walls, floor, roof and arches, two stops to a bay, up to the far wall. */
-const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { biome: Biome; m: Stuff; room: number; rise: number; spots: Spot[]; lit: number }) {
+/** The ground and its path, with the island's own things along both sides, up to the summit. */
+const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome: Biome; room: number; rise: number; spots: Spot[]; lit: number }) {
   const id = biome.id;
   const last = spots.length - 1;
-  // the far wall stands on the first bay line that leaves the guardian room
   const ends = last + (last % 2 ? 1 : 2);
   const level = (s: number) => Math.min(Math.max(s, -8), last) * rise;
   const depth = (s: number) => STAND + s * GAP;
@@ -759,10 +747,10 @@ const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { bi
 
   const strips: ReactNode[] = [];
   for (let s = -4; s < ends; s++) {
-    const a = pathX(s) + WALL;
-    const b = pathX(s + 1) + WALL;
+    const a = pathX(s) + SIDE;
+    const b = pathX(s + 1) + SIDE;
     const climbs = rise > 0 && s < last;
-    // in a tower: half a landing, three steps, and half the next landing
+    // on a climb: half a landing, three steps, and half the next landing
     const edges = climbs ? [0, 132, 160, 188, GAP] : [0, GAP];
     const cuts = edges.length - 1;
     for (let k = 0; k < cuts; k++) {
@@ -775,15 +763,15 @@ const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { bi
           key={`f${s}.${k}`}
           data-d={d}
           data-e={d + long}
-          viewBox={`0 ${from} ${WALL * 2} ${long}`}
+          viewBox={`0 ${from} ${SIDE * 2} ${long}`}
           preserveAspectRatio="none"
-          width={WALL * 2}
-          // a hair longer, so no light comes through between two
+          width={SIDE * 2}
+          // a hair longer, so no sky shows between two
           height={long + 1}
           className="pointer-events-none max-w-none origin-top"
-          style={{ transform: flat(d, y), transformOrigin: "0 0" }}
+          style={{ transform: ground(d, y), transformOrigin: "0 0" }}
         >
-          <FloorPaint m={m} a={a} b={b} odd={s % 2 !== 0} lit={s < lit}  />
+          <FloorPaint color={biome.main} a={a} b={b} odd={s % 2 !== 0} lit={s < lit} />
         </svg>,
       );
       if (climbs && k) {
@@ -793,82 +781,31 @@ const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { bi
             key={`r${s}.${k}`}
             data-d={d}
             className="pointer-events-none"
-            style={{ width: WALL * 2, height: up + 1, background: `linear-gradient(${m.pierLight} 22%, ${m.pierShade} 22%)`, transform: `translate3d(${-WALL}px, ${y}px, ${-d + 0.5}px)` }}
+            style={{ width: SIDE * 2, height: up + 1, background: "linear-gradient(#cdbf95 22%, #b7a77a 22%)", transform: `translate3d(${-SIDE}px, ${y}px, ${-d + 0.5}px)` }}
           />,
         );
       }
     }
   }
 
-  const bays: ReactNode[] = [];
+  // the island's things go by on either side, two stops apart
+  const sides: ReactNode[] = [];
   for (let s = -4; s < ends; s += 2) {
-    const d = depth(s);
-    const low = level(s);
-    const high = level(s + 2);
-    const tall = TALL + high - low;
-    const top = FLOOR - high - TALL;
     const n = (s + 4) / 2;
-    const long = GAP * 2;
     for (const side of [-1, 1]) {
-      bays.push(
+      const d = depth(s) + GAP * (side > 0 ? 0.4 : 1.2);
+      const y = FLOOR - level(s + 1);
+      sides.push(
         <svg
-          key={`w${s}.${side}`}
+          key={`t${s}.${side}`}
           data-d={d}
-          data-e={d + long}
-          viewBox={`0 0 ${long} ${tall}`}
-          width={long + 1}
-          height={tall}
-          className="pointer-events-none max-w-none"
-          style={{ transform: `translate3d(${side * WALL}px, ${top}px, ${-d}px) rotateY(90deg)`, transformOrigin: "0 0" }}
-        >
-          <WallPaint id={id} m={m} room={room} long={long} tall={tall} turn={n + (side > 0 ? 1 : 0)} />
-        </svg>,
-      );
-    }
-    bays.push(
-      <div
-        key={`c${s}`}
-        data-d={d}
-        data-e={d + long}
-        className="pointer-events-none"
-        style={{ width: WALL * 2, height: long + 1, transformOrigin: "0 0", transform: flat(d, top), background: `repeating-linear-gradient(0deg, ${m.wallDeep} 0 70px, ${m.joint} 70px 80px)` }}
-      />,
-      <svg
-        key={`a${s}`}
-        data-d={d + 8}
-        viewBox={`0 0 ${WALL * 2} ${TALL}`}
-        width={WALL * 2}
-        height={TALL}
-        className="pointer-events-none max-w-none overflow-visible"
-        style={{ transform: `translate3d(${-WALL}px, ${FLOOR - low - TALL}px, ${-d - 8}px)` }}
-      >
-        <ArchPaint id={id} m={m} room={room} deep={biome.deep} />
-      </svg>,
-    );
-    // the light of its two lamps, apart from the drawing so it can flicker for nothing
-    for (const side of [-1, 1]) {
-      bays.push(
-        <div key={`g${s}.${side}`} data-d={d} className="pointer-events-none" style={{ transform: `translate3d(${side * 392}px, ${FLOOR - low - 430}px, ${-d + 6}px)` }}>
-          <i
-            className="hall-light absolute -left-[190px] -top-[190px] size-[380px] rounded-full"
-            style={{ background: `radial-gradient(closest-side, ${m.flame}99, ${m.flame}33 40%, transparent)`, animationDelay: side > 0 ? "-1.4s" : undefined }}
-          />
-        </div>,
-      );
-    }
-    if (s >= 0 && s < ends - 2) {
-      const side = n % 2 ? 1 : -1;
-      bays.push(
-        <svg
-          key={`s${s}`}
-          data-d={d + GAP * 1.5}
-          width="220"
-          height="200"
-          viewBox="-110 -190 220 200"
+          width="420"
+          height="420"
+          viewBox="-210 -400 420 420"
           className="pointer-events-none max-w-none overflow-visible"
-          style={{ transform: `translate3d(${side * 350 - 110}px, ${FLOOR - level(s + 1) - rise / 2 - 190}px, ${-(d + GAP * 1.5)}px)` }}
+          style={{ transform: `translate3d(${side * (WALL + 40) - 210}px, ${y - 400}px, ${-d}px)` }}
         >
-          <Standing id={id} m={m} spots={[[0, 0, 1.25]]} />
+          <Roadside id={id} k={n * 2 + (side > 0 ? 1 : 0) + room} flip={side > 0} />
         </svg>,
       );
     }
@@ -878,25 +815,25 @@ const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { bi
   return (
     <div aria-hidden>
       {strips}
-      {bays}
+      {sides}
       <svg
         data-d={back}
-        viewBox={`0 0 ${WALL * 2} ${TALL}`}
-        width={WALL * 2}
+        viewBox={`0 0 ${WALL * 4} ${TALL}`}
+        width={WALL * 4}
         height={TALL}
         className="pointer-events-none max-w-none"
-        style={{ transform: `translate3d(${-WALL}px, ${FLOOR - level(ends) - TALL}px, ${-back}px)` }}
+        style={{ transform: `translate3d(${-WALL * 2}px, ${FLOOR - level(ends) - TALL}px, ${-back}px)` }}
       >
-        <FarWall id={id} m={m} room={room} />
+        <FarView id={id} />
       </svg>
-      {/* a round of stone under each stop, lit up to where the person is */}
+      {/* a round patch under each stop, coloured up to where the person is */}
       {spots.map((s, i) =>
         s.kind === "end" ? null : (
           <div key={`o${s.key}`} data-d={s.d} className="pointer-events-none" style={{ transform: `translate3d(${s.x}px, ${FLOOR - i * rise - 2}px, ${-s.d}px) rotateX(-90deg)` }}>
-            <Dais m={m} color={biome.tones[s.at % biome.tones.length]!.face} awake={i <= lit} />
-            {i === lit ? (
-              <i className="hall-light absolute -left-[190px] -top-[190px] size-[380px] rounded-full" style={{ background: `radial-gradient(closest-side, ${biome.bright}cc, ${biome.bright}44 60%, transparent)` }} />
-            ) : null}
+            <i
+              className="absolute -left-[110px] -top-[110px] size-[220px] rounded-full transition-[background-color] duration-700"
+              style={{ background: i <= lit ? `${biome.tones[s.at % biome.tones.length]!.face}40` : "rgb(31 77 46 / .12)" }}
+            />
           </div>
         ),
       )}
@@ -904,139 +841,86 @@ const Passage = memo(function Passage({ biome, m, room, rise, spots, lit }: { bi
   );
 });
 
-/** One stretch of floor seen from above, near edge on top, with the path winding from a to b. */
-function FloorPaint({ m, a, b, odd, lit }: { m: Stuff; a: number; b: number; odd: boolean; lit: boolean }) {
-  const w = WALL * 2;
+/** One stretch of ground seen from above, near edge on top, with the path winding from a to b. */
+function FloorPaint({ color, a, b, odd, lit }: { color: string; a: number; b: number; odd: boolean; lit: boolean }) {
+  const w = SIDE * 2;
   const way = `M${a} -4 C${a} ${GAP / 2} ${b} ${GAP / 2} ${b} ${GAP + 4}`;
-  const rows = 3;
   return (
     <>
-      <rect width={w} height={GAP} fill={m.floor} />
-      {Array.from({ length: rows }, (_, r) => {
-        const y = (r * GAP) / rows;
-        return (
-          <g key={r} stroke={m.joint} strokeWidth="5">
-            <path d={`M0 ${y} H${w}`} />
-            {[0, 1, 2, 3, 4].map((c) => (
-              <path key={c} d={`M${c * 196 + ((r + (odd ? 1 : 0)) % 2 ? 98 : 0)} ${y} v${GAP / rows}`} />
-            ))}
-          </g>
-        );
-      })}
-      <path d={way} stroke={m.joint} strokeWidth="186" fill="none" opacity=".6" />
-      <path d={way} stroke={lit ? m.runEdge : m.pierShade} strokeWidth="168" fill="none" className="transition-[stroke] duration-700" />
-      <path d={way} stroke={lit ? m.run : m.pier} strokeWidth="142" fill="none" className="transition-[stroke] duration-700" />
-      <path d={way} stroke={lit ? m.light : m.pierLight} strokeWidth="26" strokeDasharray="34 46" fill="none" opacity={lit ? 0.8 : 0.5} />
-      <rect width={w} height={GAP} fill="url(#hall-edges)" />
+      <rect width={w} height={GAP} fill={odd ? "#93d79d" : "#8cd396"} />
+      <path d={way} stroke="#e4d8b6" strokeWidth="176" fill="none" />
+      <path d={way} stroke="#fbf5e3" strokeWidth="150" fill="none" />
+      <path d={way} stroke={lit ? color : "#cdbf95"} strokeWidth="18" strokeDasharray="40 44" fill="none" className="transition-[stroke] duration-700" />
     </>
   );
 }
 
-/** A side wall, from the near end to the far one. */
-function WallPaint({ id, m, room, long, tall, turn }: { id: Biome["id"]; m: Stuff; room: number; long: number; tall: number; turn: number }) {
-  const mid = long / 2;
-  const foot = tall - 10;
-  const odd = turn % 2 !== 0;
-  return (
-    <>
-      <rect width={long} height={tall} fill={m.wall} />
-      <g stroke={m.joint} strokeWidth="5" opacity=".8">
-        {Array.from({ length: Math.ceil(tall / 74) }, (_, r) => (
-          <path key={r} d={`M0 ${r * 74} H${long}${[0, 1, 2, 3].map((c) => ` M${c * 160 + (r % 2 ? 80 : 0)} ${r * 74} v74`).join("")}`} />
-        ))}
-      </g>
-      {room === 2 ? (
-        odd ? (
-          <Cell m={m} x={mid} y={foot - 34} k={2.1} />
-        ) : (
-          <Hanging id={id} spots={[[mid - 110, 120, 2], [mid + 110, 120, 1.7]]} />
-        )
-      ) : odd ? (
-        <Window id={id} m={m} x={mid} y={foot - (room === 1 ? 260 : 190)} w={190} h={room === 1 ? 330 : 440} round={room === 1} />
-      ) : id === "forge" ? (
-        <>
-          <Gear x={mid - 70} y={340} r={120} color={m.pier} hub={m.wallDeep} />
-          <Gear x={mid + 96} y={486} r={74} color={m.pierShade} hub={m.wallDeep} />
-        </>
-      ) : (
-        <Banner id={id} m={m} x={mid} y={190} k={2.7} />
-      )}
-      <rect y={tall - 44} width={long} height="44" fill={m.pierShade} />
-      <rect y={tall - 44} width={long} height="9" fill={m.pier} />
-      <rect width={long} height={tall} fill="url(#hall-side)" />
-    </>
-  );
-}
-
-/** Something looks out from behind the bars. */
-function Cell({ m, x, y, k }: { m: Stuff; x: number; y: number; k: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${k})`}>
-      <path d="M-58 0 V-96 A58 58 0 0 1 58 -96 V0 Z" fill="#000" opacity=".6" />
-      <circle cx="-13" cy="-72" r="4.500" fill={m.flame} />
-      <circle cx="7" cy="-72" r="4.500" fill={m.flame} />
-      <path d="M-36 0 V-142 M-12 0 V-153 M12 0 V-153 M36 0 V-142 M-58 -46 H58 M-58 -100 H58" stroke={m.pierShade} strokeWidth="8" />
-      <path d="M-58 0 V-96 A58 58 0 0 1 58 -96 V0" fill="none" stroke={m.pier} strokeWidth="13" />
+/** What stands beside the trail on each island: trees, buildings, or rocks and pines. Its foot at 0,0. */
+function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }) {
+  const pine = (x: number, s: number, dark?: boolean) => (
+    <g key={`p${x}`} transform={`translate(${x} 0) scale(${s})`}>
+      <rect x="-6" y="-24" width="12" height="28" rx="3" fill="#7b5a3c" />
+      <path d="M0 -150 L54 -20 H-54 Z" fill={dark ? "#2c8a52" : "#3caa68"} />
+      <path d="M0 -150 L54 -20 H0 Z" fill="#000" opacity=".09" />
     </g>
   );
-}
-
-/** The way through an arch: pointed in a hall, round in a tower, low and wide in a vault. */
-const OPENING = [
-  `M84 ${TALL} V360 Q84 170 ${WALL} 60 Q${WALL * 2 - 84} 170 ${WALL * 2 - 84} 360 V${TALL}`,
-  `M84 ${TALL} V430 A356 356 0 0 1 ${WALL * 2 - 84} 430 V${TALL}`,
-  `M84 ${TALL} V400 C84 190 ${WALL * 2 - 84} 190 ${WALL * 2 - 84} 400 V${TALL}`,
-];
-
-function ArchPaint({ id, m, room, deep }: { id: Biome["id"]; m: Stuff; room: number; deep: string }) {
-  const w = WALL * 2;
-  const way = OPENING[room]!;
-  return (
-    <>
-      {/* the air gets darker with every arch between here and there */}
-      <path d={`${way} Z`} fill={deep} opacity=".2" />
-      <path fillRule="evenodd" d={`M0 0 H${w} V${TALL} H0 Z ${way} Z`} fill={m.pier} />
-      <path d={way} fill="none" stroke={m.pierLight} strokeWidth="16" />
-      <path d={way} fill="none" stroke={m.pierShade} strokeWidth="6" />
-      <g fill={m.pierShade}>
-        <path d={`M0 ${TALL} V${TALL - 60} H98 V${TALL} Z M${w} ${TALL} V${TALL - 60} H${w - 98} V${TALL} Z`} />
-        <path d={`M0 372 H100 V398 H0 Z M${w} 372 H${w - 100} V398 H${w} Z`} />
-        {[0, 1, 2, 3, 4].map((r) => (
-          <path key={r} d={`M0 ${462 + r * 64} H78 v5 H0 Z M${w} ${462 + r * 64} H${w - 78} v5 H${w} Z`} opacity=".6" />
-        ))}
-      </g>
-      <circle cx={WALL} cy={[34, 44, 176][room]} r="46" fill={m.pierShade} stroke={m.pierLight} strokeWidth="8" />
-      <Mark id={id} x={WALL} y={[34, 44, 176][room]!} size={52} color={m.clothEdge} />
-      <Lamp id={id} m={m} x={48} y={TALL - 430} k={1.15} />
-      <Lamp id={id} m={m} x={w - 48} y={TALL - 430} k={1.15} />
-      <Hanging id={id} spots={[[150, 250, 1], [w - 170, 262, 0.9]]} />
-    </>
+  const round = (x: number, s: number) => (
+    <g key={`r${x}`} transform={`translate(${x} 0) scale(${s})`}>
+      <rect x="-6" y="-30" width="12" height="34" rx="3" fill="#7b5a3c" />
+      <circle cy="-80" r="58" fill="#4bb873" />
+      <circle cx="18" cy="-94" r="24" fill="#78cf93" />
+    </g>
   );
+  let body: ReactNode;
+  if (id === "forest") {
+    body = k % 3 === 0 ? [pine(-60, 1.3), round(60, 1.1), pine(140, 0.9, true)] : k % 3 === 1 ? [round(-40, 1.3), pine(70, 1.5, true)] : [pine(-80, 1, true), pine(10, 1.4), round(120, 0.9)];
+  } else if (id === "forge") {
+    const block = (x: number, w: number, h: number, c: string) => (
+      <g key={`b${x}`}>
+        <rect x={x} y={-h} width={w} height={h} rx="6" fill={c} />
+        <rect x={x + w * 0.64} y={-h} width={w * 0.36} height={h} fill="#000" opacity=".08" />
+        {Array.from({ length: Math.floor((h - 40) / 44) }, (_, r) =>
+          Array.from({ length: Math.max(1, Math.floor((w - 20) / 34)) }, (_, c2) => (
+            <rect key={`${r}-${c2}`} x={x + 16 + c2 * 34} y={-h + 24 + r * 44} width="18" height="24" rx="3" fill="#fff" opacity=".75" />
+          )),
+        )}
+      </g>
+    );
+    body =
+      k % 3 === 0
+        ? [block(-150, 120, 330, "#4f82b8"), block(-20, 100, 230, "#93b8d6"), round(130, 0.9)]
+        : k % 3 === 1
+          ? [round(-120, 0.9), block(-50, 140, 380, "#3b6ea8"), block(100, 90, 200, "#7fa6c9")]
+          : [block(-140, 110, 260, "#5a8fc4"), round(30, 1), block(90, 100, 300, "#2f5f96")];
+  } else {
+    const rock = (x: number, s: number) => (
+      <g key={`k${x}`} transform={`translate(${x} 0) scale(${s})`}>
+        <path d="M-70 0 L-48 -60 L6 -82 L60 -48 L76 0 Z" fill="#b8bec6" />
+        <path d="M6 -82 L60 -48 L76 0 H16 Z" fill="#9aa2ad" />
+      </g>
+    );
+    body = k % 3 === 0 ? [rock(-50, 1.2), pine(80, 1.2, true)] : k % 3 === 1 ? [pine(-70, 1.4), pine(30, 1, true), rock(130, 0.8)] : [rock(-20, 1.5), pine(-130, 1)];
+  }
+  return <g transform={flip ? "scale(-1 1)" : undefined}>{body}</g>;
 }
 
-/** The wall the way ends at, with light coming through. */
-function FarWall({ id, m, room }: { id: Biome["id"]; m: Stuff; room: number }) {
+/** Far away at the end of the trail: the island's skyline, and the summit with its flag. */
+function FarView({ id }: { id: Biome["id"] }) {
+  const w = WALL * 4;
+  const foot = TALL;
   return (
     <>
-      <rect width={WALL * 2} height={TALL} fill={m.far} />
-      {room === 2 ? (
-        <>
-          <path d={`M210 ${TALL - 20} V380 A230 230 0 0 1 670 380 V${TALL - 20} Z`} fill="url(#hall-sky)" stroke={m.pierLight} strokeWidth="26" />
-          <path
-            d={`${[280, 360, 440, 520, 600].map((x, i) => `M${x} ${TALL - 20} V${[220, 168, 152, 168, 220][i]}`).join(" ")} M210 420 H670 M210 600 H670`}
-            stroke={m.pierShade}
-            strokeWidth="18"
-          />
-        </>
-      ) : (
-        <>
-          <Window id={id} m={m} x={440} y={640} w={240} h={560} round={room === 1} />
-          <Window id={id} m={m} x={180} y={620} w={150} h={380} round={room === 1} />
-          <Window id={id} m={m} x={700} y={620} w={150} h={380} round={room === 1} />
-        </>
-      )}
-      <circle cx="440" cy="360" r="430" fill="url(#hall-glow)" />
-      <rect y={TALL - 40} width={WALL * 2} height="40" fill={m.pierShade} />
+      {id === "forge"
+        ? [60, 220, 380, 1180, 1340, 1500].map((x, i) => (
+            <rect key={x} x={x} y={foot - [260, 360, 220, 320, 240, 380][i]!} width={120} height={[260, 360, 220, 320, 240, 380][i]!} rx="8" fill={["#a3c3dd", "#7fa6c9", "#93b8d6"][i % 3]} />
+          ))
+        : null}
+      <path d={`M${w / 2 - 620} ${foot} L${w / 2 - 300} ${foot - 300} L${w / 2 - 100} ${foot - 160} L${w / 2} ${foot - 520} L${w / 2 + 280} ${foot - 220} L${w / 2 + 420} ${foot - 330} L${w / 2 + 680} ${foot} Z`} fill={id === "forest" ? "#7fb98d" : id === "forge" ? "#9cb8cf" : "#6d7fa0"} />
+      <path d={`M${w / 2} ${foot - 520} L${w / 2 + 280} ${foot - 220} L${w / 2 + 120} ${foot - 200} Z`} fill="#000" opacity=".08" />
+      <path d={`M${w / 2 - 70} ${foot - 444} L${w / 2} ${foot - 520} L${w / 2 + 76} ${foot - 438} L${w / 2 + 34} ${foot - 452} L${w / 2} ${foot - 426} L${w / 2 - 30} ${foot - 456} Z`} fill="#fff" />
+      <path d={`M${w / 2} ${foot - 520} V${foot - 620}`} stroke="#5b6b78" strokeWidth="8" strokeLinecap="round" />
+      <path d={`M${w / 2 + 4} ${foot - 620} L${w / 2 + 84} ${foot - 596} L${w / 2 + 4} ${foot - 572} Z`} fill="#ff6b4a" />
+      <rect y={foot - 6} width={w} height="6" fill="#9fd8a6" />
     </>
   );
 }

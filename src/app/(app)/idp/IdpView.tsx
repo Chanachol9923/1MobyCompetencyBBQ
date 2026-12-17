@@ -112,12 +112,12 @@ export function IdpView({
 
   return (
     <div className="-mb-16 min-h-full pb-16 transition-colors duration-700" style={{ background: groups.length ? BIOMES[land].wash : undefined }}>
-    <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">
+    <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:px-10 lg:py-6">
       <PageHeading
         title={tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}
         subtitle={tt(
-          "Every stronghold is a competency. Clear the way inside to raise it.",
-          "ป้อมแต่ละแห่งคือสมรรถนะหนึ่งด้าน บุกเข้าไปเคลียร์ให้ครบเพื่อเพิ่มระดับ",
+          "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
+          "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
         )}
         right={
           <Button variant="outline" onClick={() => router.push("/reports")}>

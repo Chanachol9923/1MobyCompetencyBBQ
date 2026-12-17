@@ -115,7 +115,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
       : null
     : q.nextKeep
       ? {
-          label: tt(`Next: ${q.nextKeep.nameEn}`, `ป้อมต่อไป: ${q.nextKeep.nameTh ?? q.nextKeep.nameEn}`),
+          label: tt(`Next: ${q.nextKeep.nameEn}`, `จุดต่อไป: ${q.nextKeep.nameTh ?? q.nextKeep.nameEn}`),
           color: biome,
           href: `/idp/${q.nextKeep.key}`,
         }
@@ -188,7 +188,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
           {grand ? t(categoryDictKey(q.group)) : landName}
         </p>
         <h2 id="conquest-title" className="conquest-line mt-1 text-balance text-[32px] font-bold leading-tight [text-shadow:0_3px_14px_rgb(0_0_0/.45)] sm:text-[46px]" style={{ animationDelay: ".85s" }}>
-          {grand ? tt(`${biome.nameEn} is cleared`, `เคลียร์${biome.nameTh}แล้ว`) : tt(`${name} is yours`, `พิชิต ${name} แล้ว`)}
+          {grand ? tt(`${biome.nameEn} is done`, `ผ่าน${biome.nameTh}ครบแล้ว`) : tt(`Summit reached: ${name}`, `ถึงยอด ${name} แล้ว`)}
         </h2>
 
         {/* the whole land, a flag on everything that is taken */}
@@ -207,7 +207,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
           ))}
         </ul>
         <p className="conquest-line mt-4 text-sm tabular-nums text-white/90" style={{ animationDelay: `${1.2 + q.land.length * 0.16}s` }}>
-          {tt(`${taken} of ${q.land.length} strongholds taken`, `ยึดได้แล้ว ${taken} จาก ${q.land.length} ป้อม`)}
+          {tt(`${taken} of ${q.land.length} landmarks done`, `ผ่านแล้ว ${taken} จาก ${q.land.length} จุด`)}
         </p>
 
         {q.hoard.points ? (
@@ -239,7 +239,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
               <Emblem id={on.color.id} size={22} /> {on.label} <ArrowRight size={19} />
             </button>
           ) : (
-            <p className="text-base font-bold">{tt("Everything open to you is taken. Well fought.", "พิชิตครบทุกที่ที่เปิดให้แล้ว เยี่ยมมาก")}</p>
+            <p className="text-base font-bold">{tt("Everything open to you is done. Well walked.", "ผ่านครบทุกที่ที่เปิดให้แล้ว เยี่ยมมาก")}</p>
           )}
           <button type="button" onClick={() => go(`/idp?land=${here}`)} className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl px-5 text-sm font-medium text-white hover:bg-white/15">
             <MapIcon size={17} /> {tt("Back to the map", "กลับไปที่แผนที่")}
