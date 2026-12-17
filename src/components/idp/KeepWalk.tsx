@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { JourneyStop, PathStepView } from "@/server/journeys";
 import type { KeepInside } from "@/server/plan-world";
 import { travel } from "@/components/layout/TravelVeil";
+import { Moby, type MobyMood } from "@/components/learning/Moby";
 import { BiomeAir } from "./BiomeScene";
 import type { Biome } from "./biomes";
 import { Banner, Gear, HallDefs, Hanging, Lamp, Mark, Standing, STUFF, Window, type Stuff } from "./hall-parts";
@@ -302,8 +303,13 @@ export function KeepWalk({
           >
             {tt("Scroll up to walk further in", "เลื่อนขึ้นเพื่อเดินเข้าไปข้างใน")}
           </p>
-          <div className="pointer-events-auto flex w-full max-w-[600px] items-stretch gap-2">
-            <div className="flex min-h-[104px] min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white p-3.5 text-ink shadow-[0_14px_36px_rgb(0_0_0/.4)] sm:px-5">
+          <div className="pointer-events-auto relative flex w-full max-w-[700px] items-stretch gap-2">
+            {/* Moby comes along and says what stands ahead */}
+            <div aria-hidden className="pointer-events-none max-sm:absolute max-sm:-top-[52px] max-sm:left-1 sm:relative sm:-mr-1 sm:w-[104px] sm:shrink-0 sm:self-end">
+              <Moby land={biome.id} mood={moodAt(spot, inside)} className="w-[62px] drop-shadow-[0_8px_12px_rgb(0_0_0/.45)] sm:w-full" />
+            </div>
+            <div className="relative flex min-h-[104px] min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white p-3.5 text-ink shadow-[0_14px_36px_rgb(0_0_0/.4)] sm:px-5">
+              <i aria-hidden className="absolute bottom-9 -left-1.5 size-3.5 rotate-45 bg-white max-sm:-top-1.5 max-sm:bottom-auto max-sm:left-7" />
               <div aria-live="polite" className="min-w-0 flex-1">
                 {spot.kind === "end" ? null : (
                   <Link
@@ -360,6 +366,13 @@ const stopName = (stop: JourneyStop, tt: (en: string, th: string) => string, lan
 
 /* ---------------------------------------------------------------- the card */
 
+/** How Moby takes what stands ahead. */
+function moodAt(s: Spot, { keep, hoard }: KeepInside): MobyMood {
+  if (s.kind === "stop") return s.stop.state === "done" ? "happy" : s.stop.state === "locked" ? "look" : "talk";
+  if (s.kind === "chest") return s.step.chest!.state === "locked" ? "look" : "happy";
+  return keep.state === "cleared" || hoard.state === "ready" ? "happy" : "look";
+}
+
 /** What stands in front of the person, in words. */
 function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biome: Biome }) {
   const { tt, lang } = useT();
@@ -382,11 +395,11 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
           whyLocked(s.step, s.stop, s.at > 0, tt)
         )
       ) : s.stop.state === "done" ? (
-        tt("Done. You can go over it again.", "เรียนแล้ว กลับไปทบทวนได้")
+        tt("We cleared this one. You can go over it again.", "เราเคลียร์ด่านนี้แล้ว กลับไปทบทวนได้นะ")
       ) : s.stop.kind === "PRE" ? (
-        tt("See what you know already", "ดูว่ารู้อะไรอยู่แล้วบ้าง")
+        tt("No pass mark here. Just show what you know already.", "ด่านนี้ไม่มีตก แค่ดูว่ารู้อะไรอยู่แล้วบ้าง")
       ) : s.stop.kind === "POST" ? (
-        tt("Pass it for the certificate", "ผ่านแล้วได้ใบรับรอง")
+        tt("The last push. Pass it and the certificate is yours.", "ด่านสุดท้ายแล้ว ผ่านเมื่อไรได้ใบรับรองเลย")
       ) : (
         [s.stop.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร"), s.stop.minutes ? tt(`${s.stop.minutes} min`, `${s.stop.minutes} นาที`) : null]
           .filter(Boolean)

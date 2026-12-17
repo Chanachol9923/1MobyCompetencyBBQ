@@ -872,6 +872,8 @@ video::cue {
 /* ---------------------------------------------------------------
    The plan as a world: three lands, strongholds and guardians
    --------------------------------------------------------------- */
+/* Moby coming up while a page is on its way: only seen when it takes a moment */
+.world-loading { animation: veil-sign-in .3s .25s ease-out both; }
 /* from one land to another: the view flies along the strip they lie on */
 @keyframes world-trip { from { transform: translateX(var(--here)); } to { transform: translateX(var(--there)); } }
 .world-trip { animation: world-trip var(--trip, 1.9s) cubic-bezier(.62, .02, .28, 1) both; will-change: transform; }
@@ -959,14 +961,15 @@ video::cue {
 .moby-talk { animation: moby-talk .38s ease-in-out infinite; transform-origin: 44px 70px; }
 .moby-glass { animation: moby-glass 1.7s ease-in-out infinite; }
 /* from one page of the world to the next: the view closes to a point and opens again */
+@property --hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .veil-close, .veil-open {
-  position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; border-radius: 50%;
-  outline: 300vmax solid var(--veil); box-shadow: inset 0 0 0 10px var(--rim);
+  position: absolute; inset: 0;
+  background: radial-gradient(circle, transparent var(--hole), var(--rim) calc(var(--hole) + .5px) calc(var(--hole) + min(10px, var(--hole))), var(--veil) calc(var(--hole) + min(10px, var(--hole)) + .5px));
 }
-@keyframes veil-close { from { transform: scale(1); } to { transform: scale(.001); } }
-@keyframes veil-open { from { transform: scale(.001); } to { transform: scale(1); } }
-.veil-close { animation: veil-close .34s cubic-bezier(.5, 0, .7, .4) both; }
-.veil-open { animation: veil-open .46s cubic-bezier(.5, 0, .7, .6) both; }
+@keyframes veil-close { from { --hole: 72vmax; } to { --hole: 0px; } }
+.veil-close { animation: veil-close .34s cubic-bezier(.4, .2, .6, 1) both; }
+@keyframes veil-open { from { --hole: 0px; } to { --hole: 72vmax; } }
+.veil-open { animation: veil-open .5s cubic-bezier(.6, 0, .6, .8) both; }
 @keyframes veil-sign-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 @keyframes veil-sign-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.15); } }
 .veil-sign-in { animation: veil-sign-in .24s .18s ease-out both; }

@@ -161,7 +161,7 @@ export function JourneyTrail({
               {waiting && !preview && step.state === "locked" ? (
                 <p className="mb-5 rounded-xl bg-surface px-4 py-2.5 text-center text-sm text-muted">
                   {tt("First finish", "ต้องเรียนให้จบก่อน:")}{" "}
-                  <Link href={`/lms/${waiting.slug}`} className="font-medium text-brand hover:underline">
+                  <Link href={`/lms/${waiting.slug}`} data-travel="sky" className="font-medium text-brand hover:underline">
                     {pick(lang, waiting.titleEn, waiting.titleTh)}
                   </Link>
                 </p>
@@ -218,6 +218,7 @@ export function JourneyTrail({
                       {stop.state === "locked" ? null : (
                         <Link
                           href={stopHref(step, stop)}
+                          data-travel="sky"
                           className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold transition-transform active:translate-y-0.5"
                           style={{ color: tone.edge, boxShadow: "0 3px 0 rgb(0 0 0 / .18)" }}
                         >

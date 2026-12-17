@@ -9,11 +9,11 @@ import {
   Card,
   EmptyState,
   Input,
-  PageHeading,
   Pill,
-  Progress,
   Tabs,
 } from "@/components/ui";
+import { BIOMES } from "@/components/idp/biomes";
+import { LearningBanner } from "@/components/learning/LearningBanner";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { CourseCard } from "@/components/learning/CourseCard";
 import {
@@ -132,42 +132,19 @@ export function CatalogueView({
     })),
   ];
 
+  // what Moby suggests: over the whole catalogue, whatever is filtered below
+  const due = courses
+    .filter((c) => c.assigned && !c.complete && !c.lock?.locked)
+    .sort((a, b) => a.assigned!.dueAt.localeCompare(b.assigned!.dueAt) || (a.level ?? 0) - (b.level ?? 0));
+  const first = due[0] ?? courses.find((c) => c.progress > 0 && !c.complete);
+
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-      <PageHeading
-        title={t("nav.lms")}
-        subtitle={tt(
-          "Courses, one-minute shorts, your learning path and your history — all in one place",
-          "หลักสูตร คลิปสั้น เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ รวมไว้ในที่เดียว",
-        )}
-      />
-      {state.view !== "shorts" ? (
-      <div className="mb-6 grid gap-4 max-sm:grid-cols-3 max-sm:gap-2 sm:grid-cols-3">
-        <Card className="p-4 max-sm:p-3">
-          <p className="text-xs text-muted">
-            {tt("Courses completed", "หลักสูตรที่เรียนจบ")}
-          </p>
-          <p className="mt-1 text-2xl font-bold text-success">
-            {stats.completed}
-            <span className="text-sm font-medium text-muted">
-              {" "}
-              / {stats.total}
-            </span>
-          </p>
-        </Card>
-        <Card className="p-4 max-sm:p-3">
-          <p className="text-xs text-muted">{t("status.inProgress")}</p>
-          <p className="mt-1 text-2xl font-bold text-brand">{stats.inProgress}</p>
-        </Card>
-        <Card className="p-4 max-sm:p-3">
-          <p className="text-xs text-muted">
-            {tt("Overall progress", "ความคืบหน้ารวม")}
-          </p>
-          <p className="mt-1 text-2xl font-bold text-ink">{stats.overall}%</p>
-          <Progress className="mt-2" value={stats.overall} tone="amber" />
-        </Card>
-      </div>
-      ) : null}
+    <div
+      className="-mb-16 min-h-full pb-16 transition-colors duration-700"
+      style={{ background: state.category === "ALL" || state.view !== "courses" ? "#eef6ff" : BIOMES[state.category].wash }}
+    >
+    <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">
+      <LearningBanner stats={stats} category={state.view === "courses" ? state.category : "ALL"} first={first} late={due.filter((c) => c.assigned!.overdue).length} />
 
       <Tabs
         className="mb-6 gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
@@ -331,6 +308,7 @@ export function CatalogueView({
         )}
       </SmoothPanel>
     </div>
+    </div>
   );
 }
 
@@ -390,6 +368,7 @@ function JourneyList({ paths }: { paths: PathView[] }) {
           <Link
             key={path.id}
             href={`/lms/path/${path.slug}`}
+            data-travel="sky"
             className="group flex flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_10px_28px_rgb(16_24_40/.10)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             <span

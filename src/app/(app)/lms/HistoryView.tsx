@@ -128,6 +128,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
           {item.href ? (
             <Link
               href={item.href}
+              data-travel={item.type === "short" ? undefined : "sky"}
               className="line-clamp-2 text-sm font-bold text-ink transition-colors hover:text-brand"
             >
               {title}

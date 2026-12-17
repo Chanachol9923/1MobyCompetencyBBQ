@@ -38,7 +38,7 @@ export function BackTrail() {
 }
 
 /** Is there a page of this visit to go back to? A tab opened on this page has none. */
-const canGoBack = () => trail().length > 1 && window.history.length > 1;
+export const canGoBack = () => trail().length > 1 && window.history.length > 1;
 
 /** Back to the page the person came from; `href` when they came from outside. */
 export function useGoBack() {
@@ -56,6 +56,7 @@ export function BackLink({
   className,
   children,
   bare = false,
+  land,
 }: {
   href: string;
   className?: string;
@@ -63,6 +64,8 @@ export function BackLink({
   children?: ReactNode;
   /** only the behaviour: the look is the caller's */
   bare?: boolean;
+  /** goes back through the gate of this land (`TravelVeil`) */
+  land?: "forest" | "forge" | "peaks" | "sky";
 }) {
   const { tt } = useT();
   const router = useRouter();
@@ -70,6 +73,7 @@ export function BackLink({
     <Link
       href={href}
       data-back=""
+      data-travel={land}
       aria-label={tt("Back", "ย้อนกลับ")}
       onClick={(e) => {
         if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || !canGoBack()) return;

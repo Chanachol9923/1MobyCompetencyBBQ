@@ -137,7 +137,7 @@ export function ShortsGrid({ shorts }: { shorts: ShortCard[] }) {
                 {items[0].reason ? tt(REASON[items[0].reason].en, REASON[items[0].reason].th) : null}
               </span>
               {course ? (
-                <Link href={`/lms/${course.slug}`} className="line-clamp-2 transition-colors hover:text-brand">
+                <Link href={`/lms/${course.slug}`} data-travel="sky" className="line-clamp-2 transition-colors hover:text-brand">
                   {pick(lang, course.titleEn, course.titleTh)}
                 </Link>
               ) : (

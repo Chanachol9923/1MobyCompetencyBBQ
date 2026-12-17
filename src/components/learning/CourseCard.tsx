@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { BookOpen, CalendarClock, Clock, Lock, PlayCircle, Target } from "lucide-react";
-import { Button, Card, Progress } from "@/components/ui";
+import { BIOMES, Emblem } from "@/components/idp/biomes";
+import { StatusFlag } from "@/components/idp/StatusFlag";
+import { Card } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { formatDateLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -11,15 +13,8 @@ import {
   coverClass, coverPicture,
   categoryDictKey,
   pick,
-  type CourseCategory,
 } from "./model";
 import type { CatalogueCourse } from "@/server/learning";
-
-const CATEGORY_TONE: Record<CourseCategory, string> = {
-  CORE: "bg-brand-tint text-brand",
-  FUNCTIONAL: "bg-success/10 text-success border border-success/30",
-  MANAGERIAL: "bg-accent/10 text-accent border border-accent/30",
-};
 
 /**
  * One catalogue card. The percentage is this viewer's own progress, computed on
@@ -28,6 +23,7 @@ const CATEGORY_TONE: Record<CourseCategory, string> = {
  */
 export function CourseCard({ course }: { course: CatalogueCourse }) {
   const { t, tt, lang } = useT();
+  const biome = BIOMES[course.category];
   const progress = course.progress;
   const started = progress > 0;
   const done = progress >= 100;
@@ -41,20 +37,22 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
   const firstMissing = missing[0];
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="flex flex-col overflow-hidden rounded-2xl transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgb(16_24_40/.14)]">
       <Link
         href={href}
+        data-travel={biome.id}
         aria-label={tt(`Open ${course.titleEn}`, `เปิดหลักสูตร ${title}`)}
         className={cn(
-          "relative grid h-32 place-items-center bg-gradient-to-br text-white/90 transition-transform hover:scale-[1.01]",
+          "relative grid h-32 place-items-center bg-gradient-to-br text-white/90",
           coverClass(course.cover),
         )}
         style={coverPicture(course.cover)}
       >
         {firstMissing ? <Lock size={36} strokeWidth={1.5} className="drop-shadow-md" /> : <PlayCircle size={40} strokeWidth={1.5} className="drop-shadow-md" />}
         {done ? (
-          <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-success">
-            {tt("Completed", "เรียนจบแล้ว")}
+          <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white py-0.5 pl-1.5 pr-2.5 text-[11px] font-bold text-[#00800f]">
+            <StatusFlag kind="cleared" biome={biome} className="h-5 w-4" />
+            {tt("Cleared", "เคลียร์แล้ว")}
           </span>
         ) : course.assigned ? (
           <span
@@ -82,10 +80,12 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
           </h3>
           <span
             className={cn(
-              "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium",
-              CATEGORY_TONE[course.category],
+              "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
             )}
+            style={{ background: biome.tones[0]!.pale, color: biome.edge }}
+            title={pick(lang, biome.nameEn, biome.nameTh)}
           >
+            <Emblem id={biome.id} size={12} />
             {t(categoryDictKey(course.category))}
           </span>
         </div>
@@ -129,7 +129,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             <Lock size={12} className="mt-0.5 shrink-0 text-muted" />
             <span>
               {tt("Complete ", "เรียน ")}
-              <Link href={`/lms/${firstMissing.slug}`} className="font-semibold text-brand hover:underline">
+              <Link href={`/lms/${firstMissing.slug}`} data-travel={biome.id} className="font-semibold text-brand hover:underline">
                 {pick(lang, firstMissing.titleEn, firstMissing.titleTh)}
               </Link>
               {missing.length > 1
@@ -160,20 +160,28 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             <span>{t("label.progress")}</span>
             <span className="font-medium text-ink">{progress}%</span>
           </div>
-          <Progress value={progress} tone={done ? "success" : "brand"} />
+          <span className="block h-2 overflow-hidden rounded-full bg-line">
+            <i className="block h-full rounded-full" style={{ width: `${progress}%`, background: done ? "#00a815" : biome.main }} />
+          </span>
         </div>
 
         <div className="mt-4 flex-1" />
-        <Link href={href} className="block">
-          <Button className="w-full" variant={done || firstMissing ? "outline" : "primary"}>
-            {done
-              ? tt("Review course", "ทบทวนหลักสูตร")
-              : firstMissing
-                ? tt("Locked — see what comes first", "ล็อกอยู่ — ดูคอร์สที่ต้องเรียนก่อน")
-                : started
+        <Link
+          href={href}
+          data-travel={biome.id}
+          className={cn(
+            "flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold transition-transform active:translate-y-0.5",
+            done || firstMissing ? "border-2 bg-white" : "text-white",
+          )}
+          style={done || firstMissing ? { borderColor: biome.tones[0]!.paleEdge, color: biome.edge } : { background: biome.main, boxShadow: `0 3px 0 ${biome.edge}` }}
+        >
+          {done
+            ? tt("Review course", "ทบทวนหลักสูตร")
+            : firstMissing
+              ? tt("Locked: see what comes first", "ล็อกอยู่ ดูคอร์สที่ต้องเรียนก่อน")
+              : started
                 ? t("action.continue")
                 : tt("Start course", "เริ่มเรียน")}
-          </Button>
         </Link>
       </div>
     </Card>

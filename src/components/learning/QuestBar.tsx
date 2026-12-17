@@ -24,7 +24,7 @@ export function QuestBar({ biome, quest: q, title, hits, struck }: { biome: Biom
       className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-2.5 text-white"
       style={{ background: `linear-gradient(120deg, ${biome.main}, ${biome.edge} 60%, ${biome.deep})` }}
     >
-      <BackLink href={q ? `/idp/${q.key}` : "/lms"} className="shrink-0 !text-white hover:!text-white/80" />
+      <BackLink land={biome.id} href={q ? `/idp/${q.key}` : "/lms"} className="shrink-0 !text-white hover:!text-white/80" />
       <span aria-hidden className="h-5 w-px shrink-0 bg-white/35" />
       <div className="min-w-0 flex-1 basis-40">
         <p className="truncate text-sm font-bold">{title}</p>
@@ -54,7 +54,7 @@ export function QuestBar({ biome, quest: q, title, hits, struck }: { biome: Biom
               </b>
             ) : null}
           </span>
-          <div className="w-[150px] max-sm:flex-1">
+          <div className="w-[200px] max-sm:flex-1">
             <p className="flex items-center justify-between gap-2 text-xs">
               <span className="truncate">{pick(lang, biome.guardianEn, biome.guardianTh)}</span>
               <b className="flex shrink-0 items-center gap-1 tabular-nums">

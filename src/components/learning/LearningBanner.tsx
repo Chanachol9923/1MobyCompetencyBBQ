@@ -1,13 +1,10 @@
 "use client";
 
-import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { BIOMES } from "@/components/idp/biomes";
 import { BiomeScene } from "@/components/idp/BiomeScene";
-import { CloudBank } from "@/components/idp/CloudBank";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import type { CatalogueCourse, CatalogueStats } from "@/server/learning";
 import { COURSE_CATEGORIES, pick, type CourseCategory } from "./model";
 import { Moby } from "./Moby";
@@ -47,22 +44,22 @@ export function LearningBanner({
       style={{ background: biome?.deep ?? "#14304a" }}
     >
       <div aria-hidden className="absolute inset-0 -z-10 flex">
-        {COURSE_CATEGORIES.map((c, i) => {
-          const open = category === "ALL" || category === c;
-          return (
-            <Fragment key={c}>
-              {i ? (
-                <span className={cn("relative z-10 w-0 transition-opacity duration-500", category !== "ALL" && "opacity-0")}>
-                  <CloudBank className="absolute inset-y-[-12%] left-1/2 h-[124%] w-[70px] -translate-x-1/2" />
-                </span>
-              ) : null}
-              <span className="relative min-w-0 basis-0 overflow-hidden transition-[flex-grow] duration-700 ease-[cubic-bezier(.5,0,.2,1)] motion-reduce:transition-none" style={{ flexGrow: open ? 1 : 0.0001 }}>
-                <BiomeScene id={BIOMES[c].id} className="biome-behind" />
-              </span>
-            </Fragment>
-          );
-        })}
-        <span className="absolute inset-0 z-20 bg-gradient-to-t from-black/65 via-black/25 to-black/20" />
+        {/* side by side, each melting into the next */}
+        {COURSE_CATEGORIES.map((c, i) => (
+          <span
+            key={c}
+            className="relative min-w-0 basis-0 overflow-hidden transition-[flex-grow,opacity] duration-700 ease-[cubic-bezier(.5,0,.2,1)] motion-reduce:transition-none"
+            style={{
+              flexGrow: category === "ALL" || category === c ? 1 : 0.0001,
+              opacity: category === "ALL" || category === c ? 1 : 0,
+              marginLeft: i && category === "ALL" ? "-9%" : undefined,
+              maskImage: i && category === "ALL" ? "linear-gradient(to right, transparent, #000 24%)" : undefined,
+            }}
+          >
+            <BiomeScene id={BIOMES[c].id} className="biome-behind" />
+          </span>
+        ))}
+        <span className="absolute inset-0 z-20 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
         <span className="absolute inset-0 z-20 bg-gradient-to-r from-black/45 to-transparent to-60%" />
       </div>
 
