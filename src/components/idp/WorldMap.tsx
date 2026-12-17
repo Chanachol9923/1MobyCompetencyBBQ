@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Clock, Hourglass, Lock } from "lucide-react";
+import { Check, Clock, Hourglass, Lock, Map as MapIcon } from "lucide-react";
 import { travel } from "@/components/layout/TravelVeil";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { Moby } from "@/components/learning/Moby";
@@ -18,6 +18,7 @@ import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { FLAG_KINDS, flagLabel, flagOf, StatusFlag } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
+import { SkyMap } from "./SkyMap";
 
 export const keepHref = (key: string) => `/idp/${key}`;
 
@@ -76,6 +77,7 @@ export function WorldMap({
   land,
   onLand,
   headFor,
+  overview,
   hud,
 }: {
   keeps: Keep[];
@@ -84,6 +86,8 @@ export function WorldMap({
   onLand: (land: CourseCategory) => void;
   /** a land to travel on to by itself, once the map has been seen */
   headFor?: CourseCategory | null;
+  /** nothing was chosen yet: start from the sky, with every island in view */
+  overview?: boolean;
   hud?: ReactNode;
 }) {
   const { t, tt, lang } = useT();
@@ -94,6 +98,7 @@ export function WorldMap({
   const [told, setTold] = useState<Keep | null>(null);
   const [dive, setDive] = useState<string | null>(null);
   const look = useQuickLook();
+  const [sky, setSky] = useState(Boolean(overview) && groups.length > 1);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -162,6 +167,22 @@ export function WorldMap({
     : { className: "", style: { width: "100%" } as CSSProperties };
   const right = to > at;
 
+  if (sky) {
+    return (
+      <section aria-label={tt("Your islands", "เกาะของคุณ")} className="relative isolate overflow-hidden rounded-[28px] shadow-[0_18px_44px_rgb(16_24_40/.14)]">
+        <SkyMap
+          groups={groups}
+          keeps={keeps}
+          onPick={(g) => {
+            setSettled(false);
+            onLand(g);
+            setSky(false);
+          }}
+        />
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
@@ -186,7 +207,22 @@ export function WorldMap({
       </div>
 
       {/* ------------------------------------------------- the three lands */}
-      <div role="tablist" aria-label={tt("Islands", "เกาะ")} className="relative z-20 grid gap-2 p-3 sm:gap-3 sm:p-4" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+      <div className="relative z-20 flex gap-2 p-3 sm:gap-3 sm:p-4">
+      {groups.length > 1 ? (
+        <button
+          type="button"
+          onClick={() => {
+            look.close();
+            setSky(true);
+          }}
+          title={tt("All islands", "ดูทุกเกาะ")}
+          className="flex min-h-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/80 px-3 text-ink transition-colors hover:bg-white"
+        >
+          <MapIcon size={22} />
+          <span className="text-[11px] font-bold max-sm:sr-only">{tt("All islands", "ทุกเกาะ")}</span>
+        </button>
+      ) : null}
+      <div role="tablist" aria-label={tt("Islands", "เกาะ")} className="grid min-w-0 flex-1 gap-2 sm:gap-3" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
         {groups.map((g) => {
           const b = BIOMES[g];
           const all = keeps.filter((k) => k.group === g);
@@ -225,6 +261,7 @@ export function WorldMap({
             </button>
           );
         })}
+      </div>
       </div>
 
       {/* ----------------------------------------------------- the strongholds */}

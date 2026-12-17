@@ -50,7 +50,11 @@ function Island({ id, children }: { id: Biome["id"]; children?: ReactNode }) {
       {/* shallow water, sand, the cliff, then the top */}
       <path d={d} fill={SEA.light} transform="translate(600 400) scale(1.07) translate(-600 -400)" />
       <path d={d} fill={SEA.shallow} transform="translate(600 400) scale(1.035) translate(-600 -400)" />
-      <path d={d} fill={g.cliff} transform="translate(0 20)" />
+      {/* the cliff: earth under the grass, in two bands, like an island cut out of the sea */}
+      <path d={d} fill="#7a4a2c" transform="translate(0 44)" />
+      <path d={d} fill="#a8693d" transform="translate(0 30)" />
+      <path d={d} fill="#c98b52" transform="translate(0 16)" />
+      <path d={d} fill={g.cliff} transform="translate(0 6)" />
       <path d={d} fill={g.top} />
       {children}
     </>
@@ -210,11 +214,35 @@ function Mountains() {
 const SCENES = { forest: Forest, forge: City, peaks: Mountains };
 
 /** An island in its sea, filling whatever box it is put in. */
+/** The island itself, without its sea, for a map of all of them. */
+export function IslandArt({ id }: { id: Biome["id"] }) {
+  const Scene = SCENES[id];
+  return <Scene />;
+}
+
+/** Small islets dotted about a sea, so it reads as open water between islands. */
+export function Islets({ spots }: { spots: [number, number, number][] }) {
+  return (
+    <g>
+      {spots.map(([x, y, s]) => (
+        <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
+          <ellipse rx="40" ry="16" fill={SEA.light} />
+          <ellipse cy="10" rx="30" ry="12" fill="#a8693d" />
+          <ellipse rx="30" ry="12" fill="#74c983" />
+          <Pine x={-6} y={2} s={0.55} />
+          <Pine x={10} y={4} s={0.42} dark />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 export const BiomeScene = memo(function BiomeScene({ id, className }: { id: Biome["id"]; className?: string }) {
   const Scene = SCENES[id];
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden className={cn("absolute inset-0 h-full w-full", className)}>
       <Sea />
+      <Islets spots={[[70, 690, 1], [1150, 250, 0.8]]} />
       {/* a little smaller than the box, so the sea is seen all round it */}
       <g transform="translate(600 400) scale(.92) translate(-600 -400)">
         <Scene />

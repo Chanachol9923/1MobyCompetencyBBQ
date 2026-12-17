@@ -133,6 +133,7 @@ export function IdpView({
           land={land}
           onLand={goTo}
           headFor={onTo}
+          overview={!asked && !onTo}
           hud={<PlanHud goals={goals} land={land} resume={resume} next={firstOf(keeps, land)} onTimeline={() => setTimeline(true)} />}
         />
       ) : (
