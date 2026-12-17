@@ -17,7 +17,7 @@ import { DEEP } from "./WorldArt";
 import { CloudBank } from "./CloudBank";
 import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
-import { FLAG_KINDS, flagLabel, flagOf, StatusFlag } from "./StatusFlag";
+import { flagOf } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
 import { road, wide } from "./places";
 import { SkyMap } from "./SkyMap";
@@ -86,7 +86,6 @@ export function WorldMap({
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const biome = BIOMES[land];
-  const flying = new Set(keeps.map((k) => flagOf(k, isLate(k))));
   const most = Math.max(...groups.map((g) => keeps.filter((k) => k.group === g).length), 1);
 
   const go = (g: CourseCategory) => {
@@ -110,6 +109,17 @@ export function WorldMap({
       onLand(on);
     }
   };
+  // the trip ends when the strip's animation ends; if that event never comes
+  // (the tab was in the background, the animation was cut short), it ends on
+  // time anyway, or every later press would only queue and the tabs seem dead
+  const arriveRef = useRef(arrive);
+  arriveRef.current = arrive;
+  useEffect(() => {
+    if (!trip) return;
+    const span = groups.indexOf(trip.to) - groups.indexOf(trip.from);
+    const id = window.setTimeout(() => arriveRef.current(), (Math.abs(span) > 1 ? 2700 : 1900) + 400);
+    return () => window.clearTimeout(id);
+  }, [trip, groups]);
   // sent here to go on to the next land: first a look at the one just taken
   const goRef = useRef(go);
   goRef.current = go;
@@ -191,7 +201,7 @@ export function WorldMap({
       </div>
 
       {/* ------------------------------------------------- the three lands */}
-      <div className="relative z-20 flex gap-2 p-3 sm:gap-3 sm:p-4">
+      <div className="relative z-20 flex gap-2 p-3">
       {groups.length > 1 ? (
         <button
           type="button"
@@ -200,13 +210,13 @@ export function WorldMap({
             setSky(true);
           }}
           title={tt("All islands", "ดูทุกเกาะ")}
-          className="flex min-h-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/80 px-3 text-ink transition-colors hover:bg-white"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/85 px-3.5 text-ink transition-colors hover:bg-white"
         >
-          <MapIcon size={22} />
-          <span className="text-[11px] font-bold max-sm:sr-only">{tt("All islands", "ทุกเกาะ")}</span>
+          <MapIcon size={18} />
+          <span className="text-sm font-bold max-sm:sr-only">{tt("All islands", "ทุกเกาะ")}</span>
         </button>
       ) : null}
-      <div role="tablist" aria-label={tt("Islands", "เกาะ")} className="grid min-w-0 flex-1 gap-2 sm:gap-3" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+      <div role="tablist" aria-label={tt("Islands", "เกาะ")} className="flex min-w-0 flex-1 gap-2 max-sm:grid" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
         {groups.map((g) => {
           const b = BIOMES[g];
           const all = keeps.filter((k) => k.group === g);
@@ -221,15 +231,15 @@ export function WorldMap({
               aria-selected={on}
               onClick={() => go(g)}
               className={cn(
-                "relative flex min-h-[60px] items-center gap-3 overflow-hidden rounded-2xl border-2 px-3 py-2 text-left transition-[transform,border-color,box-shadow] duration-200 max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-center",
+                "relative flex min-h-11 items-center gap-2 overflow-hidden rounded-full border-2 py-1 pl-2 pr-1.5 text-left transition-[transform,border-color,box-shadow] duration-200 max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-center",
                 on ? "shadow-[0_8px_22px_rgb(16_24_40/.2)]" : "border-white/0 bg-white/80 text-ink hover:-translate-y-0.5 hover:bg-white",
               )}
               style={on ? { background: b.main, borderColor: "#fff" } : undefined}
             >
-              <Emblem id={b.id} size={30} className="shrink-0 max-sm:size-6" />
+              <Emblem id={b.id} size={20} className="shrink-0" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
-                <span className={cn("block truncate text-xs max-sm:hidden", on ? "text-white/85" : "text-muted")}>{pick(lang, b.nameEn, b.nameTh)}</span>
+                <span className="block truncate text-sm font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
+                <span className={cn("block truncate text-[11px] leading-tight max-sm:hidden", on ? "text-white/85" : "text-muted")}>{pick(lang, b.nameEn, b.nameTh)}</span>
               </span>
               <span
                 className={cn(
@@ -305,15 +315,6 @@ export function WorldMap({
 
       {hud}
 
-      {/* what the flags mean: the ones flying somewhere in this world */}
-      <ul className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 bg-white/85 px-4 py-2.5 text-xs text-ink">
-        {FLAG_KINDS.filter((f) => flying.has(f)).map((f) => (
-          <li key={f} className="flex items-center gap-1.5">
-            <StatusFlag kind={f} biome={biome} className="h-6 w-5" />
-            {tt(...flagLabel(f))}
-          </li>
-        ))}
-      </ul>
 
       {look.at ? <QuickLook keep={look.at.keep} box={look.at.box} says={stateText(look.at.keep, isLate(look.at.keep), tt)} /> : null}
 
@@ -349,7 +350,8 @@ function Strongholds({
 }) {
   const { tt, lang } = useT();
   const biome = BIOMES[land];
-  const places = wide(keeps.length);
+  // in the middle band of the map: the tabs sit above it and the plan's cards below
+  const places = wide(keeps.length).map(([x, y]): [number, number] => [x, 40 + (y - 40) * 0.7]);
   const placesTall = tall(keeps.length);
   const next = firstOf(keeps, land);
   const roads: [number, number][][] = [
