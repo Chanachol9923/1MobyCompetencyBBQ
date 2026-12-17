@@ -947,6 +947,7 @@ function Board({
           <Surface
             stack={stack}
             anchor={anchor}
+            more={counts.some((c, n) => c === null && n >= partsOf(anchor)[0] && loaded[n] !== "failed")}
             sheets={sheets}
             active={active}
             onActive={write}

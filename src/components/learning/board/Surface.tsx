@@ -110,6 +110,7 @@ const Ground = memo(function Ground({ draw, width }: { draw: NonNullable<SheetDa
 export function Surface({
   stack,
   anchor,
+  more,
   sheets,
   active,
   onActive,
@@ -127,6 +128,8 @@ export function Surface({
   /** every page known so far, and the ones near enough to be drawn */
   stack: Placed[];
   anchor: string;
+  /** the pages after these are still being fetched */
+  more: boolean;
   sheets: SheetData[];
   /** the page being written on */
   active: string;
@@ -179,6 +182,7 @@ export function Surface({
     page,
     stack,
     anchor,
+    more,
     onLook,
     onZoom: (z) => {
       if (percent.current) percent.current.textContent = `${Math.round(z * 100)}%`;

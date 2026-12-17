@@ -48,10 +48,10 @@ async function read(file: LessonFile, onPercent: (p: number) => void): Promise<F
   return new File(parts, file.name, { type: fileType(file.name)?.mime ?? "application/octet-stream" });
 }
 
-/** A small easel with a few strokes on it. */
-function Easel() {
+/** A small easel with a few strokes on it: the mark of the board, wherever it opens. */
+export function Easel({ className = "-my-1 h-7 w-6" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 40 48" className="-my-1 h-7 w-6 shrink-0" aria-hidden>
+    <svg viewBox="0 0 40 48" className={cn("shrink-0", className)} aria-hidden>
       <path d="M11 35 7 47M29 35l4 12" stroke="#b8c0cc" strokeWidth="3" strokeLinecap="round" />
       <rect x="1.5" y="4" width="37" height="31" rx="4" fill="#fff" stroke="#c3cad6" strokeWidth="2" />
       <path d="M8 25c3-9 6-9 7-3s4 5 6-2 4-6 6-1" fill="none" stroke="#006bff" strokeWidth="2.600" strokeLinecap="round" />

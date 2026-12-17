@@ -14,7 +14,6 @@ import {
   Loader2,
   Lock,
   Map as MapIcon,
-  PencilLine,
 } from "lucide-react";
 import { Button, Card, IconSwap, PageHeading, Progress, Tabs } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
@@ -29,7 +28,8 @@ import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learni
 import { findQuote } from "@/components/learning/quote-match";
 import dynamic from "next/dynamic";
 import type { BoardEdge, BoardMemory } from "@/components/learning/board/Whiteboard";
-import { LessonFiles } from "@/components/learning/LessonFiles";
+import { Easel, LessonFiles } from "@/components/learning/LessonFiles";
+import { reducedMotion } from "@/lib/motion";
 import { placeOfSpot, ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
 import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
 import { ChestScene } from "@/components/learning/journey/ChestScene";
@@ -346,6 +346,30 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const [board, setBoard] = useState<string | null>(null);
   /** the small board and the large one are one and the same */
   const memory = useRef<BoardMemory>({ left: new Map(), trail: new Map(), pair: null, key: null });
+  /** what was asked for from the Files card, counted so that asking again goes there again */
+  const [asked, setAsked] = useState({ key: "", item: "", n: 0 });
+  /** Small first, beside the lesson; it is the person who makes it large. */
+  const openNote = (key: string) => {
+    // it is large already, floating over the page
+    if (board) return setBoard(key);
+    memory.current.key = key;
+    setAsked((a) => ({ key, item: itemId, n: a.n + 1 }));
+    setSide("note");
+    // one under the other: the note comes to stand right under the video, which stays in sight
+    if (matchMedia("(max-width: 1023px)").matches)
+      window.setTimeout(() => {
+        const video = stage.current && getComputedStyle(stage.current).position === "sticky" ? stage.current.offsetHeight : 0;
+        const top = (beside.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 60 - video - 10;
+        window.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+      }, 60);
+  };
+  const noteKey = () => {
+    const last = memory.current.key ?? "";
+    if (/^(notes|doc):/.test(last)) return last;
+    // a picture or a PDF of its own, for as long as its lesson is open
+    if (last === asked.key && asked.key.startsWith("file:") && asked.item === itemId) return last;
+    return `lesson:${chapter.id}`;
+  };
   const savedNote = useCallback((key: string) => setDrawn((d) => ({ ...d, [key]: new Date().toISOString() })), []);
   /** where it stands: on the right, the lesson has one column to itself */
   const [edge, setEdge] = useState<BoardEdge>(null);
@@ -928,7 +952,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             ) : null}
             <div className={cn("empty:hidden", quiet && "hidden")}>
             {openDoc ? (
-              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={setBoard} />
+              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={openNote} />
             ) : item.kind === "chapter" ? (
               <LessonFiles
                 key={`files-${chapter.id}`}
@@ -938,7 +962,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 board={`lesson:${chapter.id}`}
                 boards={boards}
                 slides={slides}
-                onBoard={setBoard}
+                onBoard={openNote}
               />
             ) : null}
             </div>
@@ -963,7 +987,14 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         {/* -------------------------------------- contents and the assistant */}
         <aside
           ref={beside}
-          className={cn("flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]", quiet && "hidden")}
+          className={cn(
+            "flex min-h-0 flex-col gap-2.5 max-lg:isolate max-lg:order-3 lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]",
+            // the video, the bar above and the menu below leave the note this much, so its tools are in sight
+            side === "note" && item.kind === "chapter" && chapter.kind === "VIDEO"
+              ? "max-lg:h-[clamp(350px,calc(100dvh-56.25vw-190px),620px)]"
+              : "max-lg:h-[min(72dvh,620px)]",
+            quiet && "hidden",
+          )}
         >
           <Tabs
             value={side}
@@ -990,7 +1021,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 value: "note",
                 label: (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <PencilLine size={15} /> {tt("Note", "โน้ต")}
+                    <Easel className="-my-1 h-[22px] w-[18px]" /> {tt("Note", "โน้ต")}
                   </span>
                 ),
               },
@@ -1008,7 +1039,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             {side === "note" && !board ? (
               <div className="animate-board-in absolute inset-0 flex flex-col overflow-hidden rounded-xl border border-line bg-white">
                 <SmallBoard
-                  boardKey={/^(notes|doc):/.test(memory.current.key ?? "") ? memory.current.key! : `lesson:${chapter.id}`}
+                  key={asked.n}
+                  boardKey={noteKey()}
                   lesson={item.kind === "chapter" ? chapter.id : null}
                   finished={doneCount}
                   memory={memory.current}

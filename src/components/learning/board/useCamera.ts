@@ -27,6 +27,7 @@ export function useCamera({
   page,
   stack,
   anchor,
+  more,
   onLook,
   onZoom,
   onRest,
@@ -37,6 +38,8 @@ export function useCamera({
   stack: Placed[];
   /** the sheet all places are counted from, so what is added above it moves nothing */
   anchor: string;
+  /** pages below are still on their way: the end that is known is not the end, so it holds nothing back */
+  more: boolean;
   /** what is in view after every move, in the units of the paper */
   onLook: (from: number, to: number) => void;
   /** every frame of a zoom, for the number that shows it */
@@ -57,7 +60,7 @@ export function useCamera({
 
   const fit = Math.max(160, size.w - EDGE * 2);
   const from = (stack[0]?.top ?? 0) - (stack[0]?.head ?? 0);
-  const to = stack.length ? stack.at(-1)!.top + stack.at(-1)!.height : PAGE_W;
+  const to = stack.length ? stack.at(-1)!.top + stack.at(-1)!.height + (more ? 4000 : 0) : PAGE_W;
   const box = useRef({ ...size, fit, from, to });
   const known = useRef({ anchor, stack });
 
@@ -237,7 +240,7 @@ export function useCamera({
     if (way.current) api.apply();
     else api.home(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, size, stack, anchor, api]);
+  }, [shown, size, stack, anchor, more, api]);
 
   useEffect(
     () => () => {
