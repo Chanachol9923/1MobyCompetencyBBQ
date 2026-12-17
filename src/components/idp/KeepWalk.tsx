@@ -33,6 +33,12 @@ const STAND = 300;
 /** scroll needed per unit walked */
 const PACE = 0.7;
 const SIGHT = 2700;
+/** how far behind its course's first stop a sign hangs: read while standing at
+ *  that stop, it melts away between the other two once the person walks on */
+const SIGN = 190;
+const SIGN_FULL = STAND + SIGN - 20;
+const SIGN_GONE = STAND + SIGN - GAP + 60;
+const WALKED = "1moby-walk:";
 /** Where the stops stand from the middle: to the left and to the right in turn,
  *  like the pillars, so a near one does not hide the next. */
 const BEND = [0, -172, 160, -150, 178, -168, 150, -160];
@@ -75,6 +81,7 @@ export function KeepWalk({
   fresh,
   strip,
   back,
+  held,
   onChest,
   onHoard,
 }: {
@@ -87,6 +94,8 @@ export function KeepWalk({
   /** what a phone shows along the top, where the side card has no room */
   strip: ReactNode;
   back: ReactNode;
+  /** a scene plays over the passage: nothing moves until it is over */
+  held: boolean;
   onChest: (step: PathStepView) => void;
   onHoard: () => void;
 }) {
@@ -109,6 +118,8 @@ export function KeepWalk({
   }, [spots, last, keep.state]);
   const [near, setNear] = useState(here);
   const [walked, setWalked] = useState(false);
+  /** how much of the path is already walked: it lights up as the person goes along it */
+  const [lit, setLit] = useState(here);
 
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -138,6 +149,11 @@ export function KeepWalk({
 
   // the camera: it follows the scroll, a little late, the way a walk does
   const start = useRef(here);
+  const depth = useRef(NaN);
+  /** a walk from one stop to another that goes by itself */
+  const trip = useRef<{ from: number; to: number; began: number; ms: number } | null>(null);
+  const walkOn = useRef<(to: number) => void>(() => {});
+  const way = `${WALKED}${keep.key}`;
   useEffect(() => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const things = [...world.current!.querySelectorAll<HTMLElement>("[data-d]")].map((el) => ({
@@ -145,6 +161,7 @@ export function KeepWalk({
       from: Number(el.dataset.d),
       to: Number(el.dataset.e ?? el.dataset.d),
       spot: el.dataset.spot !== undefined,
+      sign: el.dataset.sign !== undefined ? (el.firstElementChild as HTMLElement) : null,
       was: "",
     }));
     const bend = (depth: number) => {
@@ -160,7 +177,7 @@ export function KeepWalk({
       return Math.max(0, Math.min(length, length + top / PACE));
     };
 
-    let at = NaN;
+    let at = depth.current;
     let frame = 0;
     let before = 0;
     const draw = () => {
@@ -172,6 +189,11 @@ export function KeepWalk({
         let show = close < -300 || far > SIGHT ? 0 : Math.min(1, (SIGHT - far) / 500);
         // what is walked past melts away instead of filling the view
         if (thing.spot && far < 130) show = Math.max(0, far / 130);
+        if (thing.sign && far < SIGN_FULL) {
+          const k = Math.max(0, (far - SIGN_GONE) / (SIGN_FULL - SIGN_GONE));
+          show = k * k * (3 - 2 * k);
+          if (!calm) thing.sign.style.transform = `translate(-50%, ${((1 - show) * -46).toFixed(1)}px) scale(${(1 + (1 - show) * 0.07).toFixed(3)})`;
+        }
         const now = show.toFixed(2);
         if (now === thing.was) continue;
         thing.was = now;
@@ -179,10 +201,23 @@ export function KeepWalk({
         thing.el.style.visibility = show ? "" : "hidden";
         if (thing.spot) thing.el.style.pointerEvents = show > 0.4 ? "" : "none";
       }
+      depth.current = at;
       setNear(Math.max(0, Math.min(last, Math.round(at / GAP))));
+      if (trip.current) setLit((was) => Math.max(was, Math.floor(at / GAP + 0.15)));
     };
     const step = (time: number) => {
       frame = 0;
+      const t = trip.current;
+      if (t) {
+        const k = Math.max(0, Math.min(1, (time - t.began) / t.ms));
+        // sets off and arrives gently, with an even pace between
+        at = t.from + (t.to - t.from) * (k * k * k * (k * (k * 6 - 15) + 10));
+        if (k === 1) trip.current = null;
+        draw();
+        before = time;
+        frame = requestAnimationFrame(step);
+        return;
+      }
       const to = goal();
       const dt = before ? Math.min(0.05, (time - before) / 1000) : 0.016;
       before = time;
@@ -196,16 +231,39 @@ export function KeepWalk({
       frame ||= requestAnimationFrame(step);
     };
 
+    walkOn.current = (i) => {
+      const to = Math.min(i * GAP, length);
+      if (calm || Number.isNaN(at)) setLit(i);
+      else trip.current = { from: at, to, began: performance.now(), ms: Math.min(5200, 900 + (Math.abs(to - at) / GAP) * 850) };
+      window.scrollTo({ top: pageAt(to), behavior: "instant" });
+      go();
+    };
+
     // the first time: to where the person is, coming in from a little before it;
-    // a link to one goal goes to that goal instead (see `point-out`)
+    // a link to one goal goes to that goal instead (see `point-out`).
+    // Someone who got further since they last looked walks there from where they stood.
+    let pause = 0;
     const opening = requestAnimationFrame(() => {
       if (start.current >= 0) {
         if (!new URLSearchParams(window.location.search).has("goal") || window.innerWidth >= 1024) {
           window.scrollTo({ top: pageAt(start.current * GAP), behavior: "instant" });
         }
-        at = calm ? goal() : goal() - 560;
+        let stood = -1;
+        try {
+          const seen = localStorage.getItem(way);
+          stood = spots.findIndex((s) => s.key === seen);
+        } catch {
+          // private window: comes in from the door of the stop
+        }
+        const on = start.current;
         start.current = -1;
-      } else at = goal();
+        if (!calm && stood >= 0 && stood < on && Math.abs(goal() - on * GAP) < GAP) {
+          at = stood * GAP;
+          setLit(stood);
+          trip.current = { from: at, to: at, began: performance.now(), ms: 700 };
+          pause = window.setTimeout(() => walkOn.current(on), 650);
+        } else at = calm ? goal() : goal() - 560;
+      } else if (Number.isNaN(at)) at = goal();
       draw();
       view.current!.style.opacity = "1";
       go();
@@ -213,30 +271,63 @@ export function KeepWalk({
     const onScroll = () => {
       if (!Number.isNaN(at)) go();
     };
-    const onHand = () => setWalked(true);
+    // a hand on the page always wins over a walk that goes by itself
+    const onHand = () => {
+      setWalked(true);
+      window.clearTimeout(pause);
+      trip.current = null;
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    window.addEventListener("wheel", onHand, { passive: true, once: true });
-    window.addEventListener("touchmove", onHand, { passive: true, once: true });
+    window.addEventListener("wheel", onHand, { passive: true });
+    window.addEventListener("touchmove", onHand, { passive: true });
     return () => {
       cancelAnimationFrame(opening);
+      window.clearTimeout(pause);
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchmove", onHand);
     };
-  }, [last, length, pageAt, rise, spots]);
+  }, [last, length, pageAt, rise, spots, way]);
+
+  // a chest was opened or a stop was finished: on to the next thing
+  const stood = useRef(here);
+  useEffect(() => {
+    try {
+      localStorage.setItem(way, spots[here]!.key);
+    } catch {
+      // private window: the walk is not remembered
+    }
+    if (held || stood.current === here) return;
+    stood.current = here;
+    walkOn.current(here);
+  }, [here, held, spots, way]);
 
   const act = (s: Spot) => {
     if (s.kind === "stop" && s.stop.state !== "locked") travel(stopHref(s.step, s.stop), biome.id);
     else if (s.kind === "chest" && s.step.chest!.state === "ready") onChest(s.step);
     else if (s.kind === "end" && hoard.state === "ready" && hoard.points) onHoard();
   };
+  // a chest opens by itself when the person has come to it (owner, 2026-12-17)
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    const s = spots[near]!;
+    const ready = s.kind === "chest" ? s.step.chest!.state === "ready" : s.kind === "end" && hoard.state === "ready" && hoard.points > 0;
+    if (held || near !== here || !ready || asked.current.has(s.key)) return;
+    const id = window.setTimeout(() => {
+      asked.current.add(s.key);
+      if (s.kind === "chest") onChest(s.step);
+      else onHoard();
+    }, 1000);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [near, here, held, spots]);
+
+  const [first] = useState(() => spots[here]!);
   const spot = spots[near]!;
   const began = steps.some((s) => s.state !== "available" && s.state !== "locked");
-  /** how much of the path is already walked: it is lit up to here */
-  const lit = here;
 
   return (
     <div ref={track} className="relative [--stage:calc(100dvh-60px-56px)] lg:[--stage:calc(100dvh-56px)]" style={{ height: `calc(var(--stage) + ${length * PACE}px)` }}>
@@ -281,7 +372,7 @@ export function KeepWalk({
               {/* each course begins under its own sign */}
               {spots.map((s, i) =>
                 s.kind === "stop" && s.stop === s.step.stops[0] ? (
-                  <Sign key={`sign:${s.step.courseId}`} d={s.d + 60} y={FLOOR - i * rise - 64} at={s.at} step={s.step} biome={biome} title={pick(lang, s.step.titleEn, s.step.titleTh)} />
+                  <Sign key={`sign:${s.step.courseId}`} d={s.d + SIGN} y={FLOOR - i * rise - 64} at={s.at} step={s.step} biome={biome} title={pick(lang, s.step.titleEn, s.step.titleTh)} />
                 ) : null,
               )}
             </div>
@@ -289,6 +380,15 @@ export function KeepWalk({
           <BiomeAir biome={biome} />
         </div>
 
+        {/* someone who comes in halfway through a course never passes its sign: it is shown once */}
+        {first.kind === "stop" && first.stop !== first.step.stops[0] ? (
+          <div aria-hidden className="pointer-events-none absolute inset-x-4 top-20 flex justify-center lg:right-[380px] lg:top-24">
+            <div className="hall-title max-w-[min(420px,80vw)] rounded-2xl border-[3px] px-6 py-3 text-center text-white shadow-[0_14px_34px_rgb(0_0_0/.45)]" style={{ background: biome.main, borderColor: biome.bright }}>
+              <p className="text-sm text-white/90">{tt(`Course ${first.at + 1}`, `คอร์สที่ ${first.at + 1}`)}</p>
+              <p className="text-xl font-bold leading-snug">{pick(lang, first.step.titleEn, first.step.titleTh)}</p>
+            </div>
+          </div>
+        ) : null}
         <div className="absolute left-4 right-4 top-3 lg:left-8 lg:right-auto lg:top-5">
           <div className="hidden lg:block">{back}</div>
           <div className="lg:hidden">{strip}</div>
@@ -624,8 +724,8 @@ function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: numb
   const { tt } = useT();
   const done = step.state === "complete";
   return (
-    <div data-d={d} aria-hidden className="pointer-events-none" style={{ transform: `translate3d(0, ${y - 344}px, ${-d}px)` }}>
-      <div className="absolute bottom-0 left-0 w-[430px] -translate-x-1/2">
+    <div data-d={d} data-sign="" aria-hidden className="pointer-events-none" style={{ transform: `translate3d(0, ${y - 344}px, ${-d}px)` }}>
+      <div className="absolute bottom-0 left-0 w-[430px]" style={{ transform: "translate(-50%, 0)" }}>
         <i className="absolute bottom-full left-12 h-[420px] w-1.5 bg-black/60" />
         <i className="absolute bottom-full right-12 h-[420px] w-1.5 bg-black/60" />
         <div
@@ -824,8 +924,8 @@ function FloorPaint({ m, a, b, odd, lit }: { m: Stuff; a: number; b: number; odd
         );
       })}
       <path d={way} stroke={m.joint} strokeWidth="186" fill="none" opacity=".6" />
-      <path d={way} stroke={lit ? m.runEdge : m.pierShade} strokeWidth="168" fill="none" />
-      <path d={way} stroke={lit ? m.run : m.pier} strokeWidth="142" fill="none" />
+      <path d={way} stroke={lit ? m.runEdge : m.pierShade} strokeWidth="168" fill="none" className="transition-[stroke] duration-700" />
+      <path d={way} stroke={lit ? m.run : m.pier} strokeWidth="142" fill="none" className="transition-[stroke] duration-700" />
       <path d={way} stroke={lit ? m.light : m.pierLight} strokeWidth="26" strokeDasharray="34 46" fill="none" opacity={lit ? 0.8 : 0.5} />
       <rect width={w} height={GAP} fill="url(#hall-edges)" />
     </>

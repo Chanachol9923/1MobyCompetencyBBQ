@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Clapperboard, ClipboardList, FileText, Lock, Trophy } from "lucide-react";
 import type { Biome } from "@/components/idp/biomes";
@@ -8,6 +8,7 @@ import { HallDefs, STUFF, Window, type Stuff } from "@/components/idp/hall-parts
 import { GuardianArt } from "@/components/idp/KeepArt";
 import { NodeArt } from "@/components/idp/NodeArt";
 import { useT } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { PlayerChapter } from "@/server/learning";
 import type { Quest } from "@/server/plan-world";
@@ -24,6 +25,10 @@ export type LessonItem = { kind: "chapter" | "document"; id: string } | { kind: 
 type Standing = "clear" | "here" | "todo" | "locked";
 
 const ROW = 112;
+/** one that is cleared takes less room; the rest of it shows when pointed at */
+const ROW_CLEARED = 76;
+/** from the foot of a row to where the path runs through it */
+const FOOT = 20;
 /** where the middle of a stop is, out of 100 across; left and right in turn */
 const LEFT = 17;
 const RIGHT = 83;
@@ -47,6 +52,7 @@ export function CoursePath({
   isDone,
   toReview,
   doneCount,
+  mobyAt,
   passed,
   playOn,
   onPlayOn,
@@ -68,6 +74,8 @@ export function CoursePath({
   /** chapters and documents marked after a failed post-test */
   toReview: Set<string>;
   doneCount: number;
+  /** a stop Moby goes to although another one is open: the chest */
+  mobyAt?: string;
   passed: boolean;
   /** go on to the next chapter by itself */
   playOn: boolean;
@@ -87,18 +95,7 @@ export function CoursePath({
   const cleared = doneCount + Number(begun) + Number(passed);
   const at = !begun ? "pre" : open.kind === "test" ? "test" : open.id;
 
-  // the stop that is open stays in the middle of the panel
-  const first = useRef(true);
-  useEffect(() => {
-    const el = scroller.current;
-    const row = el?.querySelector<HTMLElement>(`[data-at="${CSS.escape(at)}"]`);
-    if (!el || !row) return;
-    const gap = row.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    el.scrollTo({ top: el.scrollTop + gap - el.clientHeight / 2 + row.offsetHeight / 2, behavior: first.current ? "instant" : "smooth" });
-    first.current = false;
-  }, [at]);
-
-  type Row = { key: string; lit: boolean; node: (side: "left" | "right") => ReactNode };
+  type Row = { key: string; lit: boolean; small: boolean; node: (side: "left" | "right") => ReactNode };
   const rows: Row[] = [];
   const stop = ({ key, ...o }: {
     key: string;
@@ -114,6 +111,7 @@ export function CoursePath({
     rows.push({
       key,
       lit: o.done,
+      small: o.done && !o.active,
       node: (side) => (
         <StopRow
           {...o}
@@ -164,6 +162,7 @@ export function CoursePath({
     rows.push({
       key: "chest",
       lit: chest.state === "opened" || allDone,
+      small: chest.state === "opened",
       node: (side) => (
         <StopRow
           side={side}
@@ -194,6 +193,9 @@ export function CoursePath({
 
   const name = quest ? pick(lang, quest.nameEn, quest.nameTh) : null;
   const gate = rows.length % 2 ? LEFT : RIGHT;
+  const list = useRef<HTMLOListElement>(null);
+  const walker = useRef<HTMLLIElement>(null);
+  const walking = useWalk({ scroller, list, walker, to: rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length });
 
   return (
     <nav
@@ -220,15 +222,21 @@ export function CoursePath({
       <div className="relative min-h-0 flex-1">
         <PanelRoom m={m} />
         <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(255_255_255/.4)_transparent]">
-          <ol className="flex flex-col-reverse px-3 pb-2">
+          <ol ref={list} className="relative flex flex-col-reverse px-3 pb-2">
             {rows.map((r, i) => (
-              <li key={r.key} data-at={r.key} className="relative" style={{ height: ROW }}>
+              <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: r.small ? ROW_CLEARED : ROW }}>
                 <Way m={m} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
                 {r.node(i % 2 ? "right" : "left")}
               </li>
             ))}
             <li className="relative pb-4 pt-5">
               <Gate quest={quest} biome={biome} m={m} right={gate === RIGHT} passed={passed} name={name} onConquest={onConquest} />
+            </li>
+            {/* Moby, who goes along the path from stop to stop; `useWalk` says where */}
+            <li ref={walker} role="presentation" aria-hidden className="pointer-events-none absolute left-0 top-0 z-20 -ml-[21px] -mt-5 w-[42px] opacity-0">
+              <span className="block transition-transform duration-300">
+                <Moby land={biome.id} mood={mobyAt ? "happy" : walking ? "look" : "idle"} />
+              </span>
             </li>
           </ol>
 
@@ -343,6 +351,7 @@ function StopRow({
     todo: tt("To clear", "ต้องเคลียร์"),
     locked: tt("Locked", "ยังล็อก"),
   }[standing];
+  const small = done && !active;
   return (
     <button
       type="button"
@@ -350,45 +359,74 @@ function StopRow({
       aria-disabled={locked || undefined}
       onClick={onPress}
       className={cn(
-        "group absolute inset-0 flex items-center gap-1 rounded-2xl text-left outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-white",
+        "group absolute inset-0 flex items-center gap-1 rounded-2xl text-left outline-none hover:z-10 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-white",
         side === "right" && "flex-row-reverse",
         locked && "cursor-default",
       )}
     >
-      <span className="relative grid w-[34%] shrink-0 place-items-center self-stretch">
+      <span className={cn("relative grid w-[34%] shrink-0 origin-bottom place-items-center self-stretch transition-transform duration-500", small && "scale-[.74]")}>
         {/* the round of stone it stands on */}
         <span
           aria-hidden
-          className="absolute bottom-1.5 h-8 w-[104px] rounded-[50%] border-[5px]"
+          className="absolute bottom-1.5 h-8 w-[104px] rounded-[50%] border-[5px] transition-[border-color,box-shadow] duration-700"
           style={{ background: locked ? m.pierShade : m.pierLight, borderColor: done ? "#ffd45c" : active ? "#fff" : m.pierShade, boxShadow: active ? `0 0 26px 6px ${biome.bright}` : "0 4px 8px rgb(0 0 0 / .4)" }}
         />
         <span className={cn("relative mb-1.5 transition-transform duration-200", !locked && "group-hover:-translate-y-1 group-hover:scale-105")}>{art}</span>
-        {active ? <Moby land={biome.id} className={cn("absolute top-0 w-[42px]", side === "left" ? "-right-1" : "-left-1")} /> : null}
       </span>
-      <span
-        className={cn(
-          "min-w-0 flex-1 rounded-xl px-3 py-2 transition-colors",
-          active ? "bg-white text-ink shadow-[0_6px_18px_rgb(0_0_0/.35)]" : locked ? "bg-black/45 text-white/80" : "bg-black/60 text-white group-hover:bg-black/75",
-        )}
-      >
-        <span className="line-clamp-2 text-sm font-bold leading-snug">{title}</span>
-        <span className={cn("mt-0.5 block truncate text-xs", active ? "text-muted" : "text-white/80")}>{note}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+      <span className={cn("flex min-w-0 flex-1", side === "right" && "justify-end")}>
+        {small ? (
+          // cleared: its name and a check; the rest unfolds when pointed at
+          <span className="block max-w-full rounded-xl bg-black/55 px-2.5 py-1.5 text-white transition-colors duration-200 group-hover:bg-black/85 group-focus-visible:bg-black/85">
+            <span className="flex items-center gap-2">
+              <span className="line-clamp-1 min-w-0 text-[13px] font-medium leading-snug group-hover:line-clamp-2 group-focus-visible:line-clamp-2">{title}</span>
+              <ClearMark />
+              {review ? <Review /> : null}
+            </span>
+            <span className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
+              <span className="block min-h-0 overflow-hidden text-xs text-white/85">
+                <span className="block pt-0.5">
+                  <b className="text-[#ffd45c]">{says}</b> · {note}
+                </span>
+              </span>
+            </span>
+          </span>
+        ) : (
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
-              call || standing === "clear" ? "bg-[#ffd45c] text-[#4a2c00]" : standing === "here" ? "text-white" : standing === "locked" ? "bg-white/15" : "bg-white text-ink",
+              "block w-full rounded-xl px-3 py-2 transition-[background-color,color,box-shadow] duration-500",
+              active ? "bg-white text-ink shadow-[0_6px_18px_rgb(0_0_0/.35)]" : locked ? "bg-black/45 text-white/80" : "bg-black/60 text-white group-hover:bg-black/75",
             )}
-            style={standing === "here" ? { background: biome.main } : undefined}
           >
-            {standing === "clear" ? <Check size={11} strokeWidth={4} /> : standing === "locked" && !call ? <Lock size={10} strokeWidth={3} /> : null}
-            {call ?? says}
+            <span className="line-clamp-2 text-sm font-bold leading-snug">{title}</span>
+            <span className={cn("mt-0.5 block truncate text-xs", active ? "text-muted" : "text-white/80")}>{note}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-1.5">
+              {done ? <ClearMark label={says} /> : null}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                  call ? "bg-[#ffd45c] text-[#4a2c00]" : active ? "text-white" : standing === "locked" ? "bg-white/15" : "bg-white text-ink",
+                )}
+                style={active && !call ? { background: biome.main } : undefined}
+              >
+                {standing === "locked" && !call ? <Lock size={10} strokeWidth={3} /> : null}
+                {call ?? (active && done ? tt("Open now", "เปิดอยู่") : says)}
+              </span>
+              {review ? <Review /> : null}
+            </span>
           </span>
-          {active && done ? <span className="text-[11px] font-medium text-muted">{tt("Open now", "เปิดอยู่")}</span> : null}
-          {review ? <Review /> : null}
-        </span>
+        )}
       </span>
     </button>
+  );
+}
+
+/** Cleared, as a check on gold. */
+function ClearMark({ label }: { label?: string }) {
+  return (
+    <span title={label} className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[#ffd45c] text-[#4a2c00]">
+      <Check size={11} strokeWidth={4} aria-hidden />
+      {label ? <span className="sr-only">{label}</span> : null}
+    </span>
   );
 }
 
@@ -417,18 +455,149 @@ function Tick({ done, children }: { done: boolean; children: ReactNode }) {
   );
 }
 
-/** The path from one stop up to the next. */
+/** The path from one stop up to the next. Its light runs up it when the stop is cleared. */
 function Way({ m, from, to, lit }: { m: Stuff; from: number; to: number; lit: boolean }) {
   const d = `M${from} 101 C${from} 40 ${to} 62 ${to} -1`;
   const line = { d, fill: "none", vectorEffect: "non-scaling-stroke" as const };
+  const box = "pointer-events-none absolute inset-x-0 bottom-5 h-full w-full overflow-visible";
   return (
-    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-5 h-full w-full overflow-visible">
-      <path {...line} stroke="#000" opacity=".35" strokeWidth="42" />
-      <path {...line} stroke={lit ? "#ffd45c" : m.pierShade} strokeWidth="35" />
-      <path {...line} stroke={lit ? m.run : m.pier} strokeWidth="27" />
-      <path {...line} stroke={lit ? "#fff" : m.pierLight} strokeWidth="4" strokeDasharray="9 11" opacity=".75" />
-    </svg>
+    <>
+      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={box}>
+        <path {...line} stroke="#000" opacity=".35" strokeWidth="42" />
+        <path {...line} stroke={m.pierShade} strokeWidth="35" />
+        <path {...line} stroke={m.pier} strokeWidth="27" />
+        <path {...line} stroke={m.pierLight} strokeWidth="4" strokeDasharray="9 11" opacity=".75" />
+      </svg>
+      <svg
+        aria-hidden
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className={cn(box, "transition-[clip-path] duration-[1400ms] ease-in-out")}
+        style={{ clipPath: lit ? "inset(-30px)" : "inset(calc(100% + 30px) -30px -30px)" }}
+      >
+        <path {...line} stroke="#ffd45c" strokeWidth="35" />
+        <path {...line} stroke={m.run} strokeWidth="27" />
+        <path {...line} stroke="#fff" strokeWidth="4" strokeDasharray="9 11" opacity=".75" />
+      </svg>
+    </>
   );
+}
+
+const curve = (a: number, b: number, c: number, d: number, k: number) => {
+  const j = 1 - k;
+  return j * j * j * a + 3 * j * j * k * b + 3 * j * k * k * c + k * k * k * d;
+};
+
+/**
+ * Moves Moby along the path to stop `to`, at a walking pace, with the panel
+ * following it (owner, 2026-12-17: it used to jump). While nothing on the path
+ * is open it stays where it was. Says whether it is on its way.
+ */
+function useWalk({
+  scroller,
+  list,
+  walker,
+  to,
+  count,
+}: {
+  scroller: React.RefObject<HTMLDivElement | null>;
+  list: React.RefObject<HTMLOListElement | null>;
+  walker: React.RefObject<HTMLLIElement | null>;
+  to: number;
+  count: number;
+}) {
+  const at = useRef<number | null>(null);
+  const moving = useRef(false);
+  const [walking, setWalking] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const ol = list.current;
+    const me = walker.current;
+    if (!el || !ol || !me || !count) return;
+
+    /** puts Moby at a point of the path, 2.5 being halfway from the third stop to the fourth; returns its height */
+    const put = (t: number) => {
+      const i = Math.max(0, Math.min(count - 1, Math.floor(t)));
+      const k = t - i;
+      const row = ol.children[i] as HTMLElement;
+      const [a, b] = i % 2 ? [RIGHT, LEFT] : [LEFT, RIGHT];
+      const x = curve(a, a, b, b, k);
+      const foot = row.offsetTop + row.offsetHeight - FOOT - row.offsetHeight * (1 - curve(101, 40, 62, -1, k) / 100);
+      // beside the thing on the stop, on the side of the words
+      const aside = ((50 - x) / (50 - LEFT)) * 36;
+      me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(foot - 66).toFixed(1)}px)`;
+      me.style.opacity = "1";
+      return foot - 36;
+    };
+    const middle = (y: number) => Math.max(0, Math.min(el.scrollHeight - el.clientHeight, y - el.clientHeight / 2));
+
+    const goal = to < 0 ? (at.current ?? 0) : to;
+    if (at.current === null || reducedMotion()) {
+      at.current = goal;
+      el.scrollTop = middle(put(goal));
+    } else if (goal !== at.current) {
+      const from = at.current;
+      const ms = Math.min(3200, 850 + Math.abs(goal - from) * 520);
+      const body = me.firstElementChild as HTMLElement;
+      const top = el.scrollTop;
+      let began = 0;
+      let frame = 0;
+      let follow = true;
+      let x = NaN;
+      const letGo = () => void (follow = false);
+      el.addEventListener("wheel", letGo, { passive: true });
+      el.addEventListener("touchmove", letGo, { passive: true });
+      moving.current = true;
+      setWalking(true);
+      const step = (time: number) => {
+        began ||= time;
+        const k = Math.min(1, (time - began) / ms);
+        const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+        const t = from + (goal - from) * e;
+        at.current = t;
+        const y = put(t);
+        // it looks where it is going; drawn facing left
+        const now = me.getBoundingClientRect().left;
+        if (Math.abs(now - x) > 0.4) body.style.transform = now > x ? "scaleX(-1)" : "none";
+        x = now;
+        if (follow) el.scrollTop = top + (middle(y) - top) * Math.min(1, k * 1.6);
+        if (k < 1) frame = requestAnimationFrame(step);
+        else stop();
+      };
+      const stop = () => {
+        cancelAnimationFrame(frame);
+        el.removeEventListener("wheel", letGo);
+        el.removeEventListener("touchmove", letGo);
+        body.style.transform = "none";
+        moving.current = false;
+        setWalking(false);
+      };
+      frame = requestAnimationFrame(step);
+      return stop;
+    }
+    // rows grow and shrink as stops are cleared: it stays on its own
+    return undefined;
+  }, [to, count, scroller, list, walker]);
+
+  useEffect(() => {
+    const ol = list.current;
+    if (!ol) return;
+    const watch = new ResizeObserver(() => {
+      const me = walker.current;
+      const i = at.current;
+      if (moving.current || i === null || !me) return;
+      const row = ol.children[Math.round(i)] as HTMLElement | undefined;
+      if (!row) return;
+      const x = Math.round(i) % 2 ? RIGHT : LEFT;
+      const aside = ((50 - x) / (50 - LEFT)) * 36;
+      me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(row.offsetTop + row.offsetHeight - FOOT - 66).toFixed(1)}px)`;
+    });
+    watch.observe(ol);
+    return () => watch.disconnect();
+  }, [list, walker]);
+
+  return walking;
 }
 
 /** The room behind the path: flagstones between two pillars with their lamps. It does not scroll. */

@@ -88,6 +88,15 @@ export function ConquestScene({ quest: q, onClose }: { quest: Quest; onClose: ()
     router.refresh();
   };
 
+  // the great chest opens by itself once everything stands; the button is there if it fails
+  const open = useRef(openChest);
+  open.current = openChest;
+  useEffect(() => {
+    if (!q.hoard.points) return;
+    const id = window.setTimeout(() => void open.current(), 2900);
+    return () => window.clearTimeout(id);
+  }, [q.hoard.points]);
+
   const go = (href: string) => {
     onClose();
     travel(href, biome.id);

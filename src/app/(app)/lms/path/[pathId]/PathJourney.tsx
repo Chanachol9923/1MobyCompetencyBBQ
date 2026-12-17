@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Award, ArrowRight, Flag, Gem, Lock, Send, Users } from "lucide-react";
@@ -85,6 +85,19 @@ export function PathJourney({ path }: { path: PathView }) {
   // a course from outside the journey can hold the first step back
   const blocked = stop ? undefined : path.steps.find((s) => s.missing.length && s.state === "locked")?.missing[0];
   const ready = path.steps.find((s) => s.chest?.state === "ready");
+
+  // a chest that has been reached opens by itself, one after the other (owner, 2026-12-17)
+  const asked = useRef(new Set<string>());
+  const busy = chest !== null || finishing || viewing || award !== null;
+  useEffect(() => {
+    if (busy || !ready || asked.current.has(ready.courseId)) return;
+    const id = window.setTimeout(() => {
+      asked.current.add(ready.courseId);
+      setChest(ready);
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [busy, ready]);
+
   const nextName = stop
     ? stop.kind === "PRE"
       ? tt("Pre-test", "แบบทดสอบก่อนเรียน")

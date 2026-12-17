@@ -140,6 +140,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   /** the chapter that just came to its end, from which the next one follows by itself */
   const [from, setFrom] = useState<string | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
+  /** Moby has gone to the chest on the way; it opens once it is there */
+  const [atChest, setAtChest] = useState(false);
+  /** it was opened on this visit, or could not be: not asked for again by itself */
+  const [chestTried, setChestTried] = useState(false);
   /** a test was just passed: the stronghold may have fallen with it */
   const [toTell, setToTell] = useState(false);
   const [conquest, setConquest] = useState(false);
@@ -191,6 +195,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   const pickItem = (next: LessonItem, play = false) => {
     setFrom(null);
+    if (next.kind !== "test") setAtChest(false);
     setPlace(play && next.kind === "chapter" ? { chapterId: next.id, sec: 0, n: Date.now() } : null);
     openItem(next);
     showStage();
@@ -371,6 +376,21 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     router.refresh();
   };
 
+  // the chest opens by itself when it is reached: at the end of the last
+  // chapter, or on the way to the post-test (owner, 2026-12-17)
+  const ended = from !== null && item.kind === "chapter" && item.id === from;
+  const chestWaits = !!quest?.chest?.points && quest.chest.state === "ready" && !chestTried;
+  const reachesChest = chestWaits && (ended || item.kind === "test") && !testOpen && !award && !conquest;
+  useEffect(() => {
+    if (!reachesChest) return;
+    setAtChest(true);
+    const id = window.setTimeout(() => {
+      setChestTried(true);
+      setChestOpen(true);
+    }, 1700);
+    return () => window.clearTimeout(id);
+  }, [reachesChest]);
+
   // the score, the answers and the certificate come first; then the stronghold
   useEffect(() => {
     if (!toTell || award || testOpen || quest?.state !== "cleared") return;
@@ -498,6 +518,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       isDone={isDone}
       toReview={toReview}
       doneCount={doneCount}
+      mobyAt={atChest ? "chest" : undefined}
       passed={passedNow}
       playOn={playOn}
       onPlayOn={setPlayOn}
@@ -752,7 +773,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                         <GoOn
                           key={chapter.id}
                           biome={biome}
-                          auto={playOn && from === chapter.id}
+                          auto={playOn && from === chapter.id && !chestOpen && !chestWaits}
                           onStay={() => setFrom(null)}
                           onGo={() => pickItem(nextChapter ? { kind: "chapter", id: nextChapter.id } : { kind: "test" }, true)}
                         >
@@ -878,7 +899,11 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             router.refresh();
             return res.points || quest.chest!.points;
           }}
-          onClose={() => setChestOpen(false)}
+          onClose={() => {
+            setChestOpen(false);
+            setChestTried(true);
+            if (item.kind === "test") setAtChest(false);
+          }}
         />
       ) : null}
 

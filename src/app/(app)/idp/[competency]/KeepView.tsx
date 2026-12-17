@@ -55,9 +55,15 @@ export function KeepView({
 
   // the last stop was finished somewhere else: the scene plays on the way in, once
   const [conquest, setConquest] = useState(false);
+  /** the scene is about to play: the big chest is opened in it */
+  const [awaited, setAwaited] = useState(false);
   useEffect(() => {
     if (quest.state !== "cleared" || conquestSeen(quest.id)) return;
-    const id = window.setTimeout(() => setConquest(true), 1500);
+    setAwaited(true);
+    const id = window.setTimeout(() => {
+      setConquest(true);
+      setAwaited(false);
+    }, 1500);
     return () => window.clearTimeout(id);
   }, [quest.id, quest.state]);
   const closeConquest = useCallback(() => setConquest(false), []);
@@ -217,6 +223,7 @@ export function KeepView({
               shape={shape}
               fresh={fresh}
               back={back}
+              held={opening !== null || conquest || awaited}
               strip={
                 <div className="flex items-center gap-3 rounded-2xl bg-black/60 px-3.5 py-2 text-white">
                   <b className="min-w-0 flex-1 truncate text-sm">{name}</b>

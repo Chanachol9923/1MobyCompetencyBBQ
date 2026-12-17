@@ -829,6 +829,14 @@ video::cue {
 }
 .animate-coin-lit { animation: coin-lit .62s cubic-bezier(.3, 1.3, .5, 1) both; }
 /* a chest that can be opened asks for it now and then */
+/* the sign of a course, let down and drawn up again */
+@keyframes hall-title {
+  0% { opacity: 0; transform: translateY(-70px) scale(.94); }
+  16%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-34px) scale(1.03); }
+}
+.hall-title { animation: hall-title 4.2s cubic-bezier(.3, .7, .3, 1) .5s both; }
+
 @keyframes chest-call {
   0%, 62%, 100% { transform: none; }
   68% { transform: rotate(-5deg) scale(1.05); }

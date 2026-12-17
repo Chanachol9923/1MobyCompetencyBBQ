@@ -211,7 +211,8 @@ export function CertificateScene({ data, onClose }: { data: CertificateData; onC
       onClick={() => step < DONE && setStep(DONE)}
       className={cn(
         "fixed inset-0 z-[110] grid place-items-center overflow-hidden p-4 transition-opacity duration-[380ms]",
-        "bg-[radial-gradient(circle_at_50%_46%,#12438f_0%,#0a2250_46%,#050f27_100%)]",
+        // like the daily fire: the page stays in sight behind it (owner, 2026-12-17)
+        "bg-[radial-gradient(circle_at_50%_46%,rgb(10_42_98/.74),rgb(7_24_58/.56)_55%,rgb(5_15_39/.5))] backdrop-blur-[3px]",
         leaving ? "opacity-0" : "animate-backdrop-in",
       )}
     >
@@ -221,7 +222,7 @@ export function CertificateScene({ data, onClose }: { data: CertificateData; onC
       {step === 0 ? <span aria-hidden className="animate-cert-orb absolute size-24 rounded-full" /> : null}
       {step >= 1 ? (
         <>
-          <span aria-hidden className="animate-cert-rays absolute size-[170vmax] rounded-full" />
+          <span aria-hidden className="animate-cert-rays absolute size-[120vmax] rounded-full" />
           <span aria-hidden className="animate-cert-flash absolute size-[70vmin] rounded-full" />
           <span aria-hidden className="animate-cert-ring absolute size-[46vmin] rounded-full" />
           <span aria-hidden className="animate-cert-ring absolute size-[46vmin] rounded-full [animation-delay:.16s]" />
@@ -230,15 +231,15 @@ export function CertificateScene({ data, onClose }: { data: CertificateData; onC
 
       <div
         className={cn(
-          "relative flex w-full max-w-[min(820px,118vh)] flex-col items-center transition-transform duration-[380ms] ease-in",
+          "relative flex w-full max-w-[min(640px,96vh)] flex-col items-center transition-transform duration-[380ms] ease-in",
           leaving && "-translate-y-6 scale-90",
         )}
       >
-        <div className="flex min-h-16 flex-col items-center justify-end pb-4 text-center text-white sm:pb-6">
+        <div className="flex min-h-16 flex-col items-center justify-end pb-4 text-center text-white [text-shadow:0_2px_10px_rgb(0_0_0/.5)] sm:pb-6">
           {step >= DONE ? (
             <>
               <p className="animate-fade-up text-2xl font-bold sm:text-3xl">{tt("Congratulations!", "ยินดีด้วย!")}</p>
-              <p className="animate-fade-up mt-1 text-sm text-white/80 [animation-delay:.08s]">
+              <p className="animate-fade-up mt-1 text-sm text-white [animation-delay:.08s]">
                 {data.kind === "PATH"
                   ? tt("You finished the whole learning path", "คุณเรียนจบเส้นทางการเรียนรู้ครบทุกขั้นแล้ว")
                   : tt("You passed the course and earned its certificate", "คุณผ่านหลักสูตรนี้และได้รับใบรับรองแล้ว")}

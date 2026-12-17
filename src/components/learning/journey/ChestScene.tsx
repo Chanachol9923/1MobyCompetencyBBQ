@@ -106,6 +106,13 @@ export function ChestScene({
     return () => document.removeEventListener("keydown", key);
   }, [opened]);
 
+  // nothing needs pressing: it goes on by itself after a look at the points
+  useEffect(() => {
+    if (!landed) return;
+    const id = window.setTimeout(() => close.current(), 2400);
+    return () => window.clearTimeout(id);
+  }, [landed]);
+
   const n = useCountUp(points ?? 0, 900);
   return createPortal(
     <div
@@ -113,7 +120,7 @@ export function ChestScene({
       aria-modal="true"
       aria-label={tt("Opening the chest", "กำลังเปิดหีบ")}
       onClick={opened ? onClose : undefined}
-      className="animate-backdrop fixed inset-0 z-[120] grid place-items-center overflow-hidden bg-[#07152f]/85 backdrop-blur-sm"
+      className="animate-backdrop fixed inset-0 z-[120] grid place-items-center overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgb(7_21_47/.72),rgb(7_21_47/.5))] backdrop-blur-[3px]"
     >
       <div className="relative grid place-items-center">
         {opened ? (
@@ -133,7 +140,7 @@ export function ChestScene({
               <p className="flex items-center justify-center gap-2 text-5xl font-bold tabular-nums">
                 <Gem size={38} className="text-[#ffd45c]" /> +{n}
               </p>
-              <p className="mt-2 text-sm text-white/80">{tt("points from this chest", "คะแนนจากหีบนี้")}</p>
+              <p className="mt-2 text-sm text-white">{tt("points from this chest", "คะแนนจากหีบนี้")}</p>
               <button
                 type="button"
                 autoFocus
