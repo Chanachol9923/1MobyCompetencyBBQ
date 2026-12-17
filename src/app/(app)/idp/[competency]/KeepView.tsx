@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Gem, Heart } from "lucide-react";
 import { BIOMES, type Biome } from "@/components/idp/biomes";
 import { GuardianArt } from "@/components/idp/KeepArt";
+import { ConquestScene, conquestSeen } from "@/components/idp/ConquestScene";
 import { KeepWalk } from "@/components/idp/KeepWalk";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { ChestScene } from "@/components/learning/journey/ChestScene";
@@ -16,7 +17,7 @@ import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import type { CertificateOption, IdpGoalView } from "@/server/learning";
-import type { KeepInside } from "@/server/plan-world";
+import type { KeepInside, Quest } from "@/server/plan-world";
 import { openPlanChestAction } from "../actions";
 import { ACTIVITY_LABEL, GoalDetails, goalDate } from "../GoalDetails";
 import { StatusPill } from "../GoalTimeline";
@@ -30,11 +31,14 @@ import { daysLeft, goalStatus } from "../status";
 export function KeepView({
   inside,
   shape,
+  quest,
   certificates,
 }: {
   inside: KeepInside;
   /** which building it is on the map, so the room inside belongs to it */
   shape: number;
+  /** what comes after it, for the moment it falls */
+  quest: Quest;
   certificates: CertificateOption[];
 }) {
   const { tt, lang } = useT();
@@ -48,6 +52,15 @@ export function KeepView({
   /** a course's chest, or null for the big one */
   const [opening, setOpening] = useState<{ courseId: string | null; points: number } | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
+
+  // the last stop was finished somewhere else: the scene plays on the way in, once
+  const [conquest, setConquest] = useState(false);
+  useEffect(() => {
+    if (quest.state !== "cleared" || conquestSeen(quest.id)) return;
+    const id = window.setTimeout(() => setConquest(true), 1500);
+    return () => window.clearTimeout(id);
+  }, [quest.id, quest.state]);
+  const closeConquest = useCallback(() => setConquest(false), []);
 
   const name = pick(lang, keep.nameEn, keep.nameTh);
   const won = keep.state === "cleared";
@@ -163,6 +176,7 @@ export function KeepView({
                 ) : stop && step ? (
                   <Link
                     href={stop.kind === "PRE" || stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`}
+                    data-travel={biome.id}
                     className={big}
                     style={{ background: biome.main }}
                   >
@@ -220,6 +234,7 @@ export function KeepView({
             />
           </div>
 
+      {conquest ? <ConquestScene quest={quest} onClose={closeConquest} /> : null}
       <GoalDetails goal={goals.find((g) => g.id === detailsId) ?? null} certificates={certificates} onClose={() => setDetailsId(null)} />
     </div>
   );

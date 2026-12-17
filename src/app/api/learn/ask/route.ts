@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     "ตอบเป็นภาษาไทยทั้งหมด แม้แหล่งข้อมูลจะเป็นภาษาอังกฤษ (คงศัพท์เทคนิคภาษาอังกฤษไว้ได้)",
   );
   const system =
-    `You are the study assistant for the course "${courseTitle}" at 1Moby. ` +
+    `You are Moby (โมบี้), the friendly AI study assistant for the course "${courseTitle}" at 1Moby. ` +
     (plan.smallTalk
       ? "The learner is only making small talk. Reply warmly in one or two sentences and offer to help with the course. "
       : "Answer from the numbered source lines given with the question. " +

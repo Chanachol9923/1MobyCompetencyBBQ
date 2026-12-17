@@ -217,3 +217,83 @@ export const planChestRef = (inside: KeepInside, courseId: string | null) =>
   courseId
     ? { refType: POINT_REF.planChest, refId: `${inside.keep.competencyId}:${courseId}` }
     : { refType: POINT_REF.planKeep, refId: hoardRef(inside.keep.competencyId, inside.goals) };
+
+/* ------------------------------------------------------- from inside a course */
+
+type Named = { key: string; nameEn: string; nameTh: string | null };
+
+/**
+ * Which stronghold a course is part of taking, and what comes after it: so the
+ * course page can go on to the next course, the next stronghold and the next
+ * land without the learner having to find the way back to the map.
+ */
+export type Quest = Named & {
+  /** this stronghold at this level; what "already celebrated" is remembered by */
+  id: string;
+  group: CourseCategory;
+  /** which of the buildings it is */
+  shape: number;
+  state: KeepState;
+  done: number;
+  total: number;
+  /** where this course stands among the ones inside */
+  at: number;
+  courses: number;
+  chest: JourneyChest | null;
+  hoard: JourneyChest;
+  /** the next course to clear in here */
+  next: { slug: string; titleEn: string; titleTh: string | null } | null;
+  /** every stronghold of the land, and whether none is left to take */
+  land: (Named & { state: KeepState })[];
+  landWon: boolean;
+  nextKeep: Named | null;
+  nextLand: CourseCategory | null;
+};
+
+const LANDS: CourseCategory[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
+const toTake = (k: Keep) => k.state === "ready" || k.state === "battle";
+
+function questOf(insides: KeepInside[], inside: KeepInside, courseId: string | null): Quest {
+  const { keep, steps, hoard, goals } = inside;
+  const named = (k: Keep): Named => ({ key: k.key, nameEn: k.nameEn, nameTh: k.nameTh });
+  const land = insides.map((i) => i.keep).filter((k) => k.group === keep.group);
+  const at = steps.findIndex((s) => s.courseId === courseId);
+  const unfinished = (s: PathStepView) => s.courseId !== courseId && s.stops.some((n) => n.state !== "done");
+  const next = steps.slice(at + 1).find(unfinished) ?? steps.find(unfinished);
+  const turn = LANDS.indexOf(keep.group);
+  return {
+    ...named(keep),
+    id: hoardRef(keep.competencyId, goals),
+    group: keep.group,
+    shape: land.findIndex((k) => k.key === keep.key),
+    state: keep.state,
+    done: keep.done,
+    total: keep.total,
+    at: Math.max(0, at),
+    courses: steps.length,
+    chest: steps[at]?.chest ?? null,
+    hoard,
+    next: next ? { slug: next.slug, titleEn: next.titleEn, titleTh: next.titleTh } : null,
+    land: land.map((k) => ({ ...named(k), state: k.state })),
+    landWon: land.every((k) => k.state === "cleared" || k.state === "held"),
+    nextKeep: ((k) => (k ? named(k) : null))(land.find((k) => k.key !== keep.key && toTake(k))),
+    nextLand:
+      [1, 2]
+        .map((n) => LANDS[(turn + n) % LANDS.length]!)
+        .find((g) => insides.some((i) => i.keep.group === g && toTake(i.keep))) ?? null,
+  };
+}
+
+/** The quest a course belongs to; null when it is in nobody's plan here. */
+export async function getCourseQuest(employeeId: string, courseId: string): Promise<Quest | null> {
+  const { insides } = await getPlanWorld(employeeId);
+  const homes = insides.filter((i) => i.steps.some((s) => s.courseId === courseId));
+  const home = homes.find((i) => i.keep.state !== "cleared") ?? homes[0];
+  return home ? questOf(insides, home, courseId) : null;
+}
+
+export async function getKeepQuest(employeeId: string, key: string): Promise<Quest | null> {
+  const { insides } = await getPlanWorld(employeeId);
+  const inside = insides.find((i) => i.keep.key === key && i.goals.length > 0);
+  return inside ? questOf(insides, inside, null) : null;
+}

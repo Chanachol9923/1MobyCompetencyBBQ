@@ -88,7 +88,7 @@ export function ReviewList({ notes, onGo }: { notes: ReviewNote[]; onGo: (place:
             {tt(`Go over these ${notes.length} points, then retake the test`, `ทบทวน ${notes.length} จุดนี้ก่อนสอบใหม่`)}
           </h3>
           <p className="mt-0.5 text-sm text-muted">
-            {tt("Found by AI from the questions you missed. Press one to go straight there.", "AI หาจากข้อที่คุณตอบพลาด กดเพื่อไปยังจุดนั้นได้เลย")}
+            {tt("Found by Moby from the questions you missed. Press one to go straight there.", "โมบี้หาจากข้อที่คุณตอบพลาด กดเพื่อไปยังจุดนั้นได้เลย")}
           </p>
         </div>
       </header>

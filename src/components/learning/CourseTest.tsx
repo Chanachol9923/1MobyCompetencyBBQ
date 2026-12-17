@@ -285,7 +285,7 @@ export function CourseTestModal({
                       )
                     : tt(
                         `Pass mark is ${PASS_MARK}%. The assistant has marked where to look again for each question you got wrong; go through them and retake the post-test. The correct answers are shown once you pass.`,
-                        `เกณฑ์ผ่านคือ ${PASS_MARK}% ผู้ช่วย AI ทำเครื่องหมายไว้ให้แล้วว่าข้อที่ตอบผิดควรกลับไปดูตรงไหน ทบทวนแล้วทำแบบทดสอบใหม่ได้เลย เฉลยจะแสดงเมื่อคุณผ่านแล้ว`,
+                        `เกณฑ์ผ่านคือ ${PASS_MARK}% โมบี้ทำเครื่องหมายไว้ให้แล้วว่าข้อที่ตอบผิดควรกลับไปดูตรงไหน ทบทวนแล้วทำแบบทดสอบใหม่ได้เลย เฉลยจะแสดงเมื่อคุณผ่านแล้ว`,
                       )}
               </p>
             </div>

@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, BookOpen, Check, LocateFixed, Lock } from "lucide-react";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { STOP_ICON, stopHref, whyLocked } from "@/components/learning/journey/JourneyTrail";
@@ -11,6 +10,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { JourneyStop, PathStepView } from "@/server/journeys";
 import type { KeepInside } from "@/server/plan-world";
+import { travel } from "@/components/layout/TravelVeil";
 import { BiomeAir } from "./BiomeScene";
 import type { Biome } from "./biomes";
 import { Banner, Gear, HallDefs, Hanging, Lamp, Mark, Standing, STUFF, Window, type Stuff } from "./hall-parts";
@@ -90,7 +90,6 @@ export function KeepWalk({
   onHoard: () => void;
 }) {
   const { tt, lang } = useT();
-  const router = useRouter();
   const { steps, hoard, keep } = inside;
   const m = STUFF[biome.id];
   const room = shape % 3;
@@ -229,7 +228,7 @@ export function KeepWalk({
   }, [last, length, pageAt, rise, spots]);
 
   const act = (s: Spot) => {
-    if (s.kind === "stop" && s.stop.state !== "locked") router.push(stopHref(s.step, s.stop));
+    if (s.kind === "stop" && s.stop.state !== "locked") travel(stopHref(s.step, s.stop), biome.id);
     else if (s.kind === "chest" && s.step.chest!.state === "ready") onChest(s.step);
     else if (s.kind === "end" && hoard.state === "ready" && hoard.points) onHoard();
   };
@@ -439,6 +438,7 @@ function Action({ spot: s, inside, biome, onPress }: { spot: Spot; inside: KeepI
   return (
     <Link
       href={stopHref(s.step, s.stop)}
+      data-travel={biome.id}
       className={cn(base, "flex-col leading-tight", done ? "border border-line bg-white text-ink" : "text-white")}
       style={done ? undefined : { background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
     >

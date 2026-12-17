@@ -6,6 +6,7 @@ import {
   getPlayerView,
 } from "@/server/learning";
 import { getCourseDocuments, getShortsFeed } from "@/server/learning-media";
+import { getCourseQuest } from "@/server/plan-world";
 import { getPointRules } from "@/server/point-rules";
 import { MissingCard } from "../MissingCard";
 import { PlayerView } from "./PlayerView";
@@ -36,15 +37,17 @@ export default async function CoursePlayerPage({
 
   const courseId = await getCourseIdBySlug(slug);
   // a course still locked behind its prerequisites is shown, not joined
-  const [view, { shorts }, documents] = courseId
-    ? await Promise.all([getPlayerView(viewer.employeeId, slug), getShortsFeed(slug), getCourseDocuments(slug)])
-    : [null, { shorts: [] }, []];
+  const [view, { shorts }, documents, quest] = courseId
+    ? await Promise.all([getPlayerView(viewer.employeeId, slug), getShortsFeed(slug), getCourseDocuments(slug), getCourseQuest(viewer.employeeId, courseId)])
+    : [null, { shorts: [] }, [], null];
   if (!view) return <MissingCard kind="course" />;
   if (!view.lock?.locked) await ensureEnrollment(viewer.employeeId, view.courseId);
 
   return (
     <PlayerView
+      key={view.courseId}
       view={view}
+      quest={quest}
       shorts={shorts}
       documents={documents}
       postTestPoints={(await getPointRules()).postTest}

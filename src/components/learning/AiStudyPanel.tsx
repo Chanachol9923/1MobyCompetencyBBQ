@@ -16,12 +16,12 @@ import {
   RotateCcw,
   ScrollText,
   Search,
-  Sparkles,
   Trophy,
   XCircle,
 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { Moby } from "./Moby";
 import { pick } from "./model";
 import { placesOf, readAnswer, type AnswerSource } from "./answer";
 import { chatLangOf, type ChatLang } from "./chat-lang";
@@ -31,6 +31,7 @@ import type { PlayerChapter, PlayerView } from "@/server/learning";
 
 /** The assistant only ever reads the chapter rows it was handed. */
 type Chapter = PlayerChapter;
+type Land = "forest" | "forge" | "peaks";
 type Course = Pick<PlayerView, "courseId" | "titleEn" | "titleTh" | "chapters">;
 
 /* ---------------------------------------------------------------- message */
@@ -178,6 +179,7 @@ export function AiStudyPanel({
   here,
   onGo,
   handle,
+  land,
 }: {
   course: Course;
   chapter: Chapter;
@@ -187,6 +189,8 @@ export function AiStudyPanel({
   /** show a cited place */
   onGo: (place: LessonPlace) => void;
   handle?: Ref<AiPanelHandle>;
+  /** the land this course is in, for what Moby wears */
+  land?: Land;
 }) {
   const { tt, lang: menuLang } = useT();
   /** the language the learner types in, which the assistant keeps to */
@@ -447,7 +451,7 @@ export function AiStudyPanel({
     "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50 max-lg:min-h-11";
 
   return (
-    <section aria-label={tt("Ask AI", "ถาม AI")} className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-white">
+    <section aria-label={tt("Ask Moby", "ถามโมบี้")} className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-white">
       <div className="relative min-h-0 flex-1">
         <div
           ref={listRef}
@@ -463,14 +467,12 @@ export function AiStudyPanel({
           <div ref={innerRef} className="space-y-4 p-4">
             {messages.length === 0 ? (
               <div className="pt-4">
-                <span className="grid size-10 place-items-center rounded-full bg-amber text-white">
-                  <Sparkles size={19} />
-                </span>
-                <h2 className="mt-3 text-lg font-bold text-ink">{tt("Ask about this lesson", "ถามเรื่องที่กำลังเรียนได้เลย")}</h2>
+                <Moby land={land} className="w-[104px]" />
+                <h2 className="mt-3 text-lg font-bold text-ink">{tt("I'm Moby. Stuck on something?", "โมบี้เองนะ ติดตรงไหนถามได้เลย")}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   {tt(
-                    "Answers come from this course's videos and documents, each with a link to the exact spot. AI can make mistakes.",
-                    "ตอบจากวิดีโอและเอกสารของคอร์สนี้ พร้อมลิงก์ไปยังจุดที่พูดถึง AI อาจผิดพลาดได้",
+                    "Moby is an AI helper. It answers from this course's videos and documents, with a link to the exact spot, and it can make mistakes.",
+                    "โมบี้เป็นผู้ช่วย AI ตอบจากวิดีโอและเอกสารของคอร์สนี้ พร้อมลิงก์ไปยังจุดที่พูดถึง และอาจผิดพลาดได้",
                   )}
                 </p>
                 <div className="mt-4 space-y-2">
@@ -491,6 +493,8 @@ export function AiStudyPanel({
                 <MessageBubble
                   last={i === messages.length - 1}
                   key={m.id}
+                  land={land}
+                  working={busy || quizBusy}
                   message={m}
                   lang={lang}
                   onGo={onGo}
@@ -546,7 +550,7 @@ export function AiStudyPanel({
                 send();
               }
             }}
-            placeholder={tt("Type a question…", "พิมพ์คำถาม…")}
+            placeholder={tt("Ask Moby…", "ถามโมบี้…")}
             aria-label={tt("Ask the study assistant", "ถามผู้ช่วยการเรียนรู้")}
             className="scroll-thin min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-base leading-6 text-ink outline-none placeholder:text-muted-2"
           />
@@ -570,6 +574,8 @@ export function AiStudyPanel({
 
 function MessageBubble({
   message,
+  land,
+  working,
   last,
   lang,
   onGo,
@@ -578,6 +584,9 @@ function MessageBubble({
   onAsk,
 }: {
   message: AiMessage;
+  land?: Land;
+  /** an answer is on its way */
+  working: boolean;
   /** the latest one: only there are ways to go on offered */
   last: boolean;
   lang: ChatLang;
@@ -597,7 +606,8 @@ function MessageBubble({
   }
 
   return (
-    <div className="animate-chat-in flex justify-start">
+    <div className="animate-chat-in flex justify-start gap-2.5">
+      <Moby land={land} still={!last} mood={last && working ? "look" : "idle"} className="mt-0.5 size-9 shrink-0" />
       <div className="min-w-0 max-w-full flex-1">
         {message.kind === "answer" ? (
           <AnswerText message={message} last={last} lang={lang} onGo={onGo} suggestions={suggestions} onAsk={onAsk} />

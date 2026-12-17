@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { MobileNavProvider } from "@/components/layout/mobile-nav";
 import { NavProgress } from "@/components/layout/NavProgress";
+import { TravelVeil } from "@/components/layout/TravelVeil";
 import { StableHeight } from "@/components/layout/StableHeight";
 import { DraftWatcher } from "@/components/admin/DraftWatcher";
 import { BackTrail } from "@/components/ui/BackLink";
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      <TravelVeil />
     </MobileNavProvider>
   );
 }

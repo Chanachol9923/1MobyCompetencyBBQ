@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles } from "lucide-react";
+import { Moby } from "./Moby";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -70,7 +70,7 @@ export function AskSelection({
       style={{ left: at.x, top: at.y }}
       className="fixed z-40 -mt-2 inline-flex min-h-9 -translate-x-1/2 -translate-y-full items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-xs font-bold text-white shadow-lg transition-colors hover:bg-brand max-lg:min-h-11"
     >
-      <Sparkles size={13} className="text-amber" /> {tt("Ask AI about this", "ถาม AI เรื่องนี้")}
+      <Moby still className="-my-1 w-6" /> {tt("Ask Moby about this", "ถามโมบี้เรื่องนี้")}
     </button>,
     document.fullscreenElement ?? document.body,
   );

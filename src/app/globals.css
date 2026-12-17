@@ -925,6 +925,72 @@ video::cue {
 .hall-3d, .hall-3d > * { transform-style: preserve-3d; }
 .hall-3d [data-d] { position: absolute; left: 0; top: 0; }
 @media (prefers-reduced-motion: reduce) { .hall-light, .hall-float { animation: none; } }
+/* Moby, the study assistant */
+@keyframes moby-float { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-4px); } }
+@keyframes moby-jump { 0%, 100% { transform: none; } 30% { transform: translateY(-13px) rotate(-6deg); } 60% { transform: translateY(0) scale(1.05, .94); } }
+@keyframes moby-tail { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+@keyframes moby-fin { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(16deg); } }
+@keyframes moby-blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+@keyframes moby-talk { 0%, 100% { transform: scaleY(.4); } 50% { transform: scaleY(1.1); } }
+@keyframes moby-glass { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-10px, 8px); } }
+.moby-float { animation: moby-float 2.8s ease-in-out infinite; }
+.moby-jump { animation: moby-jump .95s ease-in-out infinite; transform-origin: 54px 96px; }
+.moby-tail { animation: moby-tail 1.5s ease-in-out infinite; transform-origin: 90px 62px; }
+.moby-fin { animation: moby-fin 1.9s ease-in-out infinite; transform-origin: 70px 78px; }
+.moby-fin-fast { animation: moby-fin .4s ease-in-out infinite; transform-origin: 70px 78px; }
+.moby-blink { animation: moby-blink 4.6s linear infinite; transform-origin: 44px 58px; }
+.moby-talk { animation: moby-talk .38s ease-in-out infinite; transform-origin: 44px 70px; }
+.moby-glass { animation: moby-glass 1.7s ease-in-out infinite; }
+/* from one page of the world to the next: the view closes to a point and opens again */
+.veil-close, .veil-open {
+  position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; border-radius: 50%;
+  outline: 300vmax solid var(--veil); box-shadow: inset 0 0 0 10px var(--rim);
+}
+@keyframes veil-close { from { transform: scale(1); } to { transform: scale(.001); } }
+@keyframes veil-open { from { transform: scale(.001); } to { transform: scale(1); } }
+.veil-close { animation: veil-close .34s cubic-bezier(.5, 0, .7, .4) both; }
+.veil-open { animation: veil-open .46s cubic-bezier(.5, 0, .7, .6) both; }
+@keyframes veil-sign-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes veil-sign-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.15); } }
+.veil-sign-in { animation: veil-sign-in .24s .18s ease-out both; }
+.veil-sign-out { animation: veil-sign-out .2s ease-in both; }
+/* the next chapter follows when the button is full */
+@keyframes go-on { from { transform: scaleX(0); } to { transform: none; } }
+.go-on-fill { animation: go-on 7s linear both; }
+/* a stronghold, or a whole land, is taken */
+@keyframes conquest-in { from { opacity: 0; } to { opacity: 1; } }
+.conquest { animation: conquest-in .35s ease-out both; }
+@keyframes conquest-land { from { transform: scale(1.35); opacity: .15; } to { transform: scale(1.04); opacity: 1; } }
+.conquest-land { animation: conquest-land 1.7s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes conquest-prize {
+  0% { opacity: 0; transform: translateY(-46vh) scale(1.5); }
+  46% { opacity: 1; transform: translateY(0) scale(1.14, .84); }
+  64% { transform: translateY(-22px) scale(.97, 1.05); }
+  100% { opacity: 1; transform: none; }
+}
+.conquest-prize { animation: conquest-prize .95s cubic-bezier(.4, .1, .5, 1) both; transform-origin: 50% 100%; }
+@keyframes conquest-wave { from { opacity: 1; scale: .1; } to { opacity: 0; scale: 2.6; } }
+.conquest-wave { translate: -50% -50%; animation: conquest-wave 1.1s .42s cubic-bezier(.1, .7, .3, 1) both; }
+@keyframes conquest-bit {
+  0% { opacity: 0; transform: none; }
+  12% { opacity: 1; }
+  55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--spin)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 62vh)) rotate(calc(var(--spin) * 2)); }
+}
+.conquest-bit { animation: conquest-bit 3.4s cubic-bezier(.15, .7, .5, 1) both; }
+@keyframes conquest-line { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.conquest-line { animation: conquest-line .5s cubic-bezier(.2, .8, .3, 1) both; }
+.conquest-late { animation: conquest-line .5s .7s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes conquest-plant {
+  0% { opacity: 0; transform: translateY(26px) scale(.5); }
+  70% { opacity: 1; transform: translateY(-6px) scale(1.07); }
+  100% { opacity: 1; transform: none; }
+}
+.conquest-plant { animation: conquest-plant .5s cubic-bezier(.3, .9, .4, 1) both; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) {
+  [class*="moby-"], .conquest-land, .conquest-prize, .conquest-line, .conquest-late, .conquest-plant { animation: none; }
+  .conquest-bit, .conquest-wave { display: none; }
+}
 .biome-behind { filter: blur(1.6px) saturate(.82) brightness(.9); scale: 1.012; }
 .keep-halo {
   position: absolute; left: 50%; top: 38%; width: 340px; height: 340px; margin: -170px 0 0 -170px; pointer-events: none;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,14 +10,13 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
-  ClipboardList,
-  ListVideo,
   Loader2,
   Lock,
-  Sparkles,
+  Map as MapIcon,
 } from "lucide-react";
 import { Button, Card, IconSwap, PageHeading, Progress, Tabs } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
+import { travel } from "@/components/layout/TravelVeil";
 import { CertificateViewer } from "@/components/learning/Certificate";
 import { CertificateScene } from "@/components/learning/CertificateScene";
 import type { CertificateData } from "@/components/learning/certificate-art";
@@ -27,7 +26,13 @@ import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
 import { ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
-import { Syllabus, type LessonItem } from "@/components/learning/Syllabus";
+import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
+import { ChestScene } from "@/components/learning/journey/ChestScene";
+import { Moby } from "@/components/learning/Moby";
+import { QuestBar } from "@/components/learning/QuestBar";
+import { BIOMES, type Biome } from "@/components/idp/biomes";
+import { ConquestScene, conquestSeen } from "@/components/idp/ConquestScene";
+import { openPlanChestAction } from "@/app/(app)/idp/actions";
 import {
   CourseTestModal,
   TestResultPanel,
@@ -46,6 +51,7 @@ import { useUi } from "@/lib/ui-state";
 import { useViewer } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import type { PlayerView as PlayerData } from "@/server/learning";
+import type { Quest } from "@/server/plan-world";
 import {
   completeChapterAction,
   type TestOutcome,
@@ -54,6 +60,8 @@ import {
 
 type PlayerProps = {
   view: PlayerData;
+  /** the stronghold of the development plan this course is part of, if any */
+  quest: Quest | null;
   shorts: ShortCard[];
   documents: DocumentCard[];
   /** what passing the post-test pays */
@@ -96,7 +104,7 @@ const numberOf = (v: string | null | undefined) => (v && /^\d{1,6}$/.test(v) ? N
  * agree within one round trip rather than diverging the way a `localStorage`
  * copy used to.
  */
-function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
+function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps) {
   const { t, tt, lang } = useT();
   const router = useRouter();
   const search = useSearchParams();
@@ -104,6 +112,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
 
   const courseTitle = pick(lang, view.titleEn, view.titleTh);
   const chapters = view.chapters;
+  const biome = BIOMES[quest?.group ?? view.category];
 
   const [testOpen, setTestOpen] = useState<TestVariant | null>(null);
   /** chapters this visit finished, so the tick does not wait for the refresh */
@@ -121,6 +130,20 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
     ? Math.round((doneCount / chapters.length) * 100)
     : 0;
   const allDone = chapters.length > 0 && doneCount === chapters.length;
+
+  /** finished on this visit and not in the server's count yet: hits the guardian feels now */
+  const hits = justDone.filter((id) => !chapters.find((c) => c.id === id)?.done).length;
+
+  /* ------------------------------------------------------- going on and on */
+
+  const [playOn, setPlayOn] = usePlayOn();
+  /** the chapter that was finished just now, from which the next one follows by itself */
+  const [from, setFrom] = useState<string | null>(null);
+  const [chestOpen, setChestOpen] = useState(false);
+  /** a test was just passed: the stronghold may have fallen with it */
+  const [toTell, setToTell] = useState(false);
+  const [conquest, setConquest] = useState(false);
+  const closeConquest = useCallback(() => setConquest(false), []);
 
   /* -------------------------------------------------------- what is open */
 
@@ -166,8 +189,9 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
     }
   }, []);
 
-  const pickItem = (next: LessonItem) => {
-    setPlace(null);
+  const pickItem = (next: LessonItem, play = false) => {
+    setFrom(null);
+    setPlace(play && next.kind === "chapter" ? { chapterId: next.id, sec: 0, n: Date.now() } : null);
     openItem(next);
     showStage();
   };
@@ -252,6 +276,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         setJustDone((prev) =>
           prev.includes(chapterId) ? prev : [...prev, chapterId],
         );
+        setFrom(chapterId);
         const data = result.data;
         if (data.courseComplete) {
           const goal = data.goals[0];
@@ -343,8 +368,16 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         ),
       );
     }
+    if (variant === "post" && data.passed) setToTell(true);
     router.refresh();
   };
+
+  // the score, the answers and the certificate come first; then the stronghold
+  useEffect(() => {
+    if (!toTell || award || testOpen || quest?.state !== "cleared") return;
+    setToTell(false);
+    if (!conquestSeen(quest.id)) setConquest(true);
+  }, [toTell, award, testOpen, quest]);
 
   /* -------------------------------------------------------------- render */
 
@@ -452,63 +485,67 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
      skipped; the server refuses chapter progress without it too. Someone who
      was already part-way through before it was required carries on. */
   const settled = view.preScore !== null || progress > 0;
+  const passedNow = passed || view.certificate !== null;
+  const path = (
+    <CoursePath
+      slug={view.slug}
+      biome={biome}
+      quest={quest}
+      chapters={chapters}
+      shorts={shorts}
+      documents={documents}
+      open={item.kind === "chapter" ? { kind: "chapter", id: chapter.id } : item}
+      begun={settled}
+      isDone={isDone}
+      toReview={toReview}
+      doneCount={doneCount}
+      passed={passedNow}
+      playOn={playOn}
+      onPlayOn={setPlayOn}
+      onOpen={pickItem}
+      onChest={() => setChestOpen(true)}
+      onConquest={() => setConquest(true)}
+    />
+  );
+  const bar = <QuestBar biome={biome} quest={quest} title={courseTitle} hits={hits} struck={justDone.length} />;
   if (!settled || testOpen === "pre") {
     return (
-      <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
-        {backLink}
-        <PageHeading title={t("nav.lms")} />
-        {banner}
-        <Card className="overflow-hidden">
-          <div
-            className={cn(
-              "h-2 w-full bg-gradient-to-r",
-              coverClass(view.cover),
-            )}
-          />
-          <div className="p-6 lg:p-8">
-            <span className="grid size-12 place-items-center rounded-xl bg-brand-tint text-brand">
-              <ClipboardList size={24} />
-            </span>
-            <h2 className="mt-4 text-2xl font-medium tracking-tight text-ink">
-              {tt("Pre-test", "แบบทดสอบก่อนเรียน")} — {courseTitle}
-            </h2>
-            <p className="mt-2 max-w-[62ch] text-sm font-light text-muted">
-              {tt(
-                "Before chapter 1 opens, take a short multiple-choice pre-test. It records where you are starting from, so the post-test can show how far you moved. It is required, and it counts once — there is no pass mark, just answer honestly.",
-                "ก่อนเปิดบทเรียนที่ 1 ต้องทำแบบทดสอบก่อนเรียนแบบปรนัยสั้น ๆ เพื่อบันทึกจุดเริ่มต้นของคุณ แบบทดสอบหลังเรียนจะได้แสดงพัฒนาการได้ แบบทดสอบนี้ทำได้ครั้งเดียวและไม่มีเกณฑ์ผ่าน ตอบตามที่รู้จริงได้เลย",
-              )}
-            </p>
-            <ul className="mt-4 space-y-1.5 text-sm text-muted">
-              <li className="flex items-center gap-2">
-                <Check size={14} className="text-success" />
-                {tt(
-                  "Questions are generated from this course's chapters",
-                  "คำถามถูกสร้างจากบทเรียนของหลักสูตรนี้",
-                )}
-              </li>
-              <li className="flex items-center gap-2">
-                <Check size={14} className="text-success" />
-                {tt(
-                  `Pass mark for the post-test is ${PASS_MARK}%`,
-                  `เกณฑ์ผ่านของแบบทดสอบหลังเรียนคือ ${PASS_MARK}%`,
-                )}
-              </li>
-              <li className="flex items-center gap-2">
-                <Check size={14} className="text-success" />
-                {tt(
-                  "Passing the post-test issues your certificate automatically",
-                  "เมื่อผ่านแบบทดสอบหลังเรียน ระบบจะออกใบรับรองให้อัตโนมัติ",
-                )}
-              </li>
-            </ul>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={() => setTestOpen("pre")}>
-                <ClipboardCheck size={16} />{" "}
-                {tt("Start pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")}
-              </Button>
+      <Ground biome={biome}>
+        {bar}
+        <div className="mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+          <Card className="p-6 lg:p-8">
+            <div className="flex items-end gap-3">
+              <Moby land={biome.id} mood="talk" className="w-[92px] shrink-0" />
+              <p className="relative mb-4 max-w-[38ch] rounded-2xl px-4 py-2.5 text-sm font-medium text-white" style={{ background: biome.main }}>
+                <i aria-hidden className="absolute -left-1.5 bottom-4 size-3.5 rotate-45" style={{ background: biome.main }} />
+                {tt("Before we go in, show me what you know already.", "ก่อนเข้าไปด้วยกัน ขอดูหน่อยว่ารู้อะไรอยู่แล้วบ้าง")}
+              </p>
             </div>
-          </div>
-        </Card>
+            <h1 className="mt-5 text-balance text-2xl font-bold leading-snug tracking-tight text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</h1>
+            <p className="mt-1 text-sm text-muted">{courseTitle}</p>
+            <ul className="mt-5 space-y-2 text-[15px] leading-relaxed text-ink">
+              {[
+                tt("It opens the way to chapter 1", "ทำเสร็จแล้วทางไปบทที่ 1 จะเปิด"),
+                tt("Taken once, with no pass mark. Answer as you really know", "ทำได้ครั้งเดียว ไม่มีเกณฑ์ผ่าน ตอบตามที่รู้จริงได้เลย"),
+                tt(`At the end, ${PASS_MARK}% in the post-test earns the certificate`, `ตอนท้าย ได้ ${PASS_MARK}% ในแบบทดสอบหลังเรียนจะได้ใบรับรอง`),
+              ].map((line) => (
+                <li key={line} className="flex items-start gap-2.5">
+                  <Check size={17} strokeWidth={3} className="mt-1 shrink-0" style={{ color: biome.main }} />
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setTestOpen("pre")}
+              className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
+              style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
+            >
+              <ClipboardCheck size={18} /> {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")}
+            </button>
+          </Card>
+          <aside className="max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-170px)]">{path}</aside>
+        </div>
 
         <CourseTestModal
           open={testOpen === "pre"}
@@ -519,7 +556,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
           onRecorded={(data, review) => testRecorded("pre", data, review)}
           onError={setError}
         />
-      </div>
+      </Ground>
     );
   }
 
@@ -564,17 +601,13 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
   const summed = item.kind === "chapter" && (chapter.kind === "VIDEO" || Boolean(chapter.mediaUrl)) && (bullets.length > 0 || chapter.summaryEn);
 
   return (
-    <div className="mx-auto max-w-[1560px] px-4 pb-6 pt-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 items-center gap-3">
-        <BackLink href="/lms" className="shrink-0" />
-        <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
-        <p className="min-w-0 truncate text-sm font-medium text-ink">{courseTitle}</p>
-      </div>
+    <Ground biome={biome}>
+      {bar}
 
       {/* Wide: the lesson on the left, the contents and the assistant beside it.
           On a phone the same parts follow one another, the assistant right
           under the lesson it talks about. */}
-      <div className="mt-3 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+      <div className="mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
         <div className="max-lg:contents">
           <div
             ref={stage}
@@ -593,6 +626,34 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
                   </Button>
                 </div>
                 <ReviewList notes={notes} onGo={goTo} />
+                {passedNow && quest ? (
+                  <div className="flex flex-wrap items-center gap-4 rounded-2xl p-4 text-white sm:p-5" style={{ background: `linear-gradient(120deg, ${biome.main}, ${biome.edge})` }}>
+                    <Moby mood="happy" land={biome.id} className="w-[76px] shrink-0" />
+                    <div className="min-w-0 flex-1 basis-52">
+                      <p className="text-lg font-bold leading-snug">
+                        {quest.state === "cleared"
+                          ? tt(`${quest.nameEn} is yours`, `พิชิต ${quest.nameTh ?? quest.nameEn} แล้ว`)
+                          : tt("This course is cleared", "เคลียร์คอร์สนี้แล้ว")}
+                      </p>
+                      <p className="mt-0.5 text-sm text-white/90">
+                        {quest.next
+                          ? `${tt("Next", "ต่อไป")}: ${pick(lang, quest.next.titleEn, quest.next.titleTh)}`
+                          : quest.state === "cleared"
+                            ? tt("Every stop in this stronghold is done.", "เคลียร์ครบทุกด่านในป้อมนี้แล้ว")
+                            : tt(`${quest.total - quest.done} left in this stronghold`, `เหลืออีก ${quest.total - quest.done} ในป้อมนี้`)}
+                      </p>
+                    </div>
+                    {quest.next || quest.state === "cleared" ? (
+                      <button
+                        type="button"
+                        onClick={() => (quest.next ? travel(`/lms/${quest.next.slug}`, biome.id) : setConquest(true))}
+                        className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#ffb81f] px-5 text-base font-bold text-[#4a2c00] shadow-[0_4px_0_#c98500] transition-transform active:translate-y-0.5"
+                      >
+                        {quest.next ? tt("Go on to the next course", "เรียนคอร์สถัดไป") : tt("See what is next", "ดูว่าไปไหนต่อ")} <ArrowRight size={18} />
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 <TestResultPanel pre={view.preScore} post={view.postScore} />
                 <Card className="p-5 sm:p-6">
                   <p className="max-w-[62ch] text-[15px] leading-relaxed text-ink">
@@ -688,10 +749,15 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
                         >
                           <CheckCircle2 size={17} className={cn(justFinished && "animate-celebrate")} /> {tt("Done", "เรียนจบแล้ว")}
                         </span>
-                        <Button onClick={() => pickItem(nextChapter ? { kind: "chapter", id: nextChapter.id } : { kind: "test" })}>
+                        <GoOn
+                          key={chapter.id}
+                          biome={biome}
+                          auto={playOn && from === chapter.id}
+                          onStay={() => setFrom(null)}
+                          onGo={() => pickItem(nextChapter ? { kind: "chapter", id: nextChapter.id } : { kind: "test" }, true)}
+                        >
                           {nextChapter ? tt("Next chapter", "บทถัดไป") : tt("Go to the post-test", "ไปทำแบบทดสอบหลังเรียน")}
-                          <ArrowRight size={16} />
-                        </Button>
+                        </GoOn>
                       </>
                     ) : (
                       <>
@@ -762,7 +828,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         </div>
 
         {/* -------------------------------------- contents and the assistant */}
-        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-120px)]">
+        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)]">
           <Tabs
             value={side}
             onChange={setSide}
@@ -772,7 +838,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
                 value: "contents",
                 label: (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <ListVideo size={15} /> {tt("Contents", "เนื้อหาคอร์ส")}
+                    <MapIcon size={15} /> {tt("The way", "เส้นทาง")}
                   </span>
                 ),
               },
@@ -780,7 +846,7 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
                 value: "ai",
                 label: (
                   <span className="inline-flex items-center justify-center gap-1.5">
-                    <Sparkles size={15} /> {tt("Ask AI", "ถาม AI")}
+                    <Moby still land={biome.id} className="-my-1 w-6" /> {tt("Ask Moby", "ถามโมบี้")}
                   </span>
                 ),
               },
@@ -789,29 +855,32 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
           {/* both stay in place, so a conversation is still there after a look at the contents */}
           <div className="relative min-h-0 flex-1">
             <div inert={side !== "contents"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "contents" && "opacity-0")}>
-              <Syllabus
-                slug={view.slug}
-                chapters={chapters}
-                shorts={shorts}
-                documents={documents}
-                open={item.kind === "chapter" ? { kind: "chapter", id: chapter.id } : item}
-                isDone={isDone}
-                toReview={toReview}
-                progress={progress}
-                doneCount={doneCount}
-                allDone={allDone}
-                passed={passed || view.certificate !== null}
-                onOpen={pickItem}
-              />
+              {path}
             </div>
             <div inert={side !== "ai"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
-              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goTo} handle={ai} />
+              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goTo} handle={ai} land={biome.id} />
             </div>
           </div>
         </aside>
       </div>
 
       {award ? <CertificateScene data={award} onClose={() => setAward(null)} /> : null}
+      {conquest && quest ? <ConquestScene quest={quest} onClose={closeConquest} /> : null}
+      {chestOpen && quest?.chest ? (
+        <ChestScene
+          home={() => null}
+          open={async () => {
+            const res = await openPlanChestAction({ key: quest.key, courseId: view.courseId }).catch(() => null);
+            if (!res?.ok) {
+              notify(tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), "error");
+              return null;
+            }
+            router.refresh();
+            return res.points || quest.chest!.points;
+          }}
+          onClose={() => setChestOpen(false)}
+        />
+      ) : null}
 
       <CourseTestModal
         open={testOpen === "post"}
@@ -826,6 +895,65 @@ function Player({ view, shorts, documents, postTestPoints }: PlayerProps) {
         onRecorded={(data, review) => testRecorded("post", data, review)}
         onError={setError}
       />
+    </Ground>
+  );
+}
+
+/** The ground a lesson stands on: the pale of its land, to every edge of the page. */
+function Ground({ biome, children }: { biome: Biome; children: ReactNode }) {
+  return (
+    <div className="-mb-16 min-h-full pb-16" style={{ background: biome.wash }}>
+      <div className="mx-auto max-w-[1560px] px-4 pb-6 pt-4 sm:px-6 lg:px-8">{children}</div>
     </div>
+  );
+}
+
+const PLAY_ON = "1moby-play-on";
+
+/** Whether the next chapter follows by itself, as this browser was told. On unless it was turned off. */
+function usePlayOn() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    try {
+      setOn(localStorage.getItem(PLAY_ON) !== "0");
+    } catch {
+      // private window: the default
+    }
+  }, []);
+  const set = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(PLAY_ON, next ? "1" : "0");
+    } catch {
+      // holds for this visit
+    }
+  };
+  return [on, set] as const;
+}
+
+/**
+ * On to the next part. Right after finishing one it goes by itself when the
+ * bar in the button is full, unless the learner says to stay.
+ */
+function GoOn({ biome, auto, onGo, onStay, children }: { biome: Biome; auto: boolean; onGo: () => void; onStay: () => void; children: ReactNode }) {
+  const { tt } = useT();
+  return (
+    <>
+      {auto ? (
+        <Button variant="outline" onClick={onStay}>
+          {tt("Stay here", "อยู่บทนี้ก่อน")}
+        </Button>
+      ) : null}
+      <button
+        type="button"
+        onClick={onGo}
+        className="relative inline-flex min-h-10 items-center gap-2 overflow-hidden rounded-lg px-4 text-sm font-bold text-white transition-transform active:translate-y-0.5 max-lg:min-h-11"
+        style={{ background: biome.main }}
+      >
+        {auto ? <i aria-hidden className="go-on-fill absolute inset-0 origin-left bg-white/30" onAnimationEnd={() => !document.hidden && onGo()} /> : null}
+        <span className="relative">{children}</span>
+        <ArrowRight size={16} className="relative" />
+      </button>
+    </>
   );
 }
