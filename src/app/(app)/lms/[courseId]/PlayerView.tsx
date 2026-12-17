@@ -9,6 +9,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Loader2,
   Lock,
@@ -46,6 +47,7 @@ import {
   coverClass,
   PASS_MARK,
   pick,
+  fileType,
 } from "@/components/learning/model";
 import { badgeNotice } from "@/components/profile/badge-notice";
 import { useT } from "@/lib/i18n";
@@ -342,11 +344,22 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const [board, setBoard] = useState<string | null>(null);
   /** where it stands: on the right, the lesson has one column to itself */
   const [edge, setEdge] = useState<BoardEdge>(null);
+  /** Writing beside the lesson: only the lesson itself stays, the rest waits. */
+  const quiet = edge !== null;
+  const [more, setMore] = useState(false);
   const [drawn, setDrawn] = useState<Record<string, string>>({});
   const boards = useMemo(() => ({ ...Object.fromEntries(view.boards.map((b) => [b.key, b.updatedAt])), ...drawn }), [view.boards, drawn]);
 
+  /** some chapter of this course has slides, so the board is all of them in a row */
+  const slides = useMemo(
+    () => view.chapters.some((c) => (c.kind === "PDF" && c.mediaUrl) || c.files.some((f) => fileType(f.name)?.mime === "application/pdf")),
+    [view.chapters],
+  );
+
   const column = useRef<HTMLDivElement>(null);
   const beside = useRef<HTMLElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  const topWas = useRef(0);
   const edgeWas = useRef<BoardEdge>(null);
   // The second column comes and goes at once; the lesson gives up or takes back
   // its width little by little, at the pace of the board.
@@ -355,16 +368,20 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     edgeWas.current = edge;
     if (was === edge) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (edge && !was && item.kind === "chapter" && chapter.kind === "VIDEO") {
-      // writing while watching: the picture has to be in sight
-      const top = stage.current?.getBoundingClientRect().top ?? 0;
-      if (top < 64 || top > 160) scrollTo({ top: scrollY + top - 72, behavior: calm ? "auto" : "smooth" });
-    }
-    if (calm || (edge !== "right" && was !== "right") || !matchMedia("(min-width: 1024px)").matches) return;
+    if (edge) setMore(false);
+    if (edge && !was) scrollTo({ top: 0 });
+    if (calm) return;
     const time = { duration: 460, easing: "cubic-bezier(.22,.9,.28,1)" };
-    const aside = 380 + 24;
-    column.current?.animate([{ marginRight: `${edge === "right" ? aside : -aside}px` }, { marginRight: "0px" }], time);
-    beside.current?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 620, easing: "ease-out" });
+    // from where the lesson stood to where it stands now
+    const up = topWas.current - (stage.current?.getBoundingClientRect().top ?? 0);
+    if (Math.abs(up) < innerHeight) stage.current?.animate([{ transform: `translateY(${up}px)` }, { transform: "none" }], time);
+    if ((edge === "right" || was === "right") && matchMedia("(min-width: 1024px)").matches) {
+      const aside = 380 + 24;
+      column.current?.animate([{ marginRight: `${edge === "right" ? aside : -aside}px` }, { marginRight: "0px" }], time);
+    }
+    const come = [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }];
+    beside.current?.animate(come, { duration: 620, easing: "ease-out" });
+    below.current?.animate(come, { duration: 620, easing: "ease-out" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edge]);
 
@@ -571,7 +588,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       onConquest={() => setConquest(true)}
     />
   );
-  const bar = <QuestBar biome={biome} quest={quest} title={courseTitle} hits={hits} struck={justDone.length} />;
+  const bar = <QuestBar biome={biome} quest={quest} title={courseTitle} hits={hits} struck={justDone.length} quiet={quiet} />;
   if (!settled || testOpen === "pre") {
     return (
       <Ground biome={biome}>
@@ -671,7 +688,12 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         <Whiteboard
           boardKey={board}
           onClose={() => setBoard(null)}
-          onEdge={setEdge}
+          lesson={item.kind === "chapter" ? chapter.id : null}
+          finished={doneCount}
+          onEdge={(to) => {
+            topWas.current = stage.current?.getBoundingClientRect().top ?? 0;
+            setEdge(to);
+          }}
           onSaved={(key) => setDrawn((d) => ({ ...d, [key]: new Date().toISOString() }))}
         />
       ) : null}
@@ -686,7 +708,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             className={cn(
               "min-w-0 max-lg:order-1",
               // the video stays in sight on a phone while the chat or the transcript is read
-              item.kind === "chapter" && chapter.kind === "VIDEO" && "max-lg:sticky max-lg:top-[60px] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white sm:max-lg:mx-0",
+              item.kind === "chapter" && chapter.kind === "VIDEO" && "max-lg:sticky max-lg:z-20 max-lg:-mx-4 max-lg:bg-white sm:max-lg:mx-0",
+              quiet ? "max-lg:top-0" : "max-lg:top-[60px]",
             )}
           >
             {item.kind === "test" ? (
@@ -859,21 +882,23 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           </div>
 
           {/* -------------------------------------------- what it was about */}
-          <div className="min-w-0 space-y-5 max-lg:order-4 lg:mt-6">
+          {quiet && item.kind === "chapter" ? (
+            <div className="max-lg:order-4 lg:mt-4">
+              <button
+                type="button"
+                aria-expanded={more}
+                onClick={() => setMore((m) => !m)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition-colors hover:text-ink"
+              >
+                <ChevronDown size={16} className={cn("transition-transform duration-300", more && "rotate-180")} />
+                {tt("Summary and transcript", "สรุปและคำบรรยาย")}
+              </button>
+            </div>
+          ) : null}
+          <div ref={below} className={cn("min-w-0 space-y-5 max-lg:order-4", quiet ? (more ? "animate-board-in lg:mt-2" : "hidden") : "lg:mt-6")}>
+            <div className={cn("space-y-5 empty:hidden", quiet && "hidden")}>
             {item.kind !== "test" ? <ReviewList notes={notes} onGo={review} onRetake={() => pickItem({ kind: "test" })} /> : null}
-            {openDoc ? (
-              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={setBoard} />
-            ) : item.kind === "chapter" ? (
-              <LessonFiles
-                key={`files-${chapter.id}`}
-                title={title}
-                own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
-                files={chapter.files}
-                board={`lesson:${chapter.id}`}
-                boards={boards}
-                onBoard={setBoard}
-              />
-            ) : null}
+            </div>
             {summed ? (
               <div id="lesson-summary" className="flex gap-3">
                 <span
@@ -895,9 +920,25 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 {pick(lang, openDoc.descriptionEn, openDoc.descriptionTh)}
               </p>
             ) : null}
+            <div className={cn("empty:hidden", quiet && "hidden")}>
+            {openDoc ? (
+              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={setBoard} />
+            ) : item.kind === "chapter" ? (
+              <LessonFiles
+                key={`files-${chapter.id}`}
+                title={title}
+                own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
+                files={chapter.files}
+                board={`lesson:${chapter.id}`}
+                boards={boards}
+                slides={slides}
+                onBoard={setBoard}
+              />
+            ) : null}
+            </div>
             {item.kind === "chapter" ? <TranscriptList key={chapter.id} chapter={chapter} quote={placeHere} /> : null}
 
-            {view.goals.length ? (
+            {view.goals.length && !quiet ? (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-sm text-muted">
                 {tt("In your development plan:", "อยู่ในแผนพัฒนาของคุณ:")}
                 {view.goals.map((g) => (
@@ -914,7 +955,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         </div>
 
         {/* -------------------------------------- contents and the assistant */}
-        <aside ref={beside} className={cn("flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)]", edge === "right" ? "lg:h-[620px]" : "lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]")}>
+        <aside
+          ref={beside}
+          className={cn("flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]", quiet && "hidden")}
+        >
           <Tabs
             value={side}
             onChange={setSide}
@@ -992,7 +1036,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 /** The ground a lesson stands on: the pale of its land, to every edge of the page. */
 function Ground({ biome, children }: { biome: Biome; children: ReactNode }) {
   return (
-    <div className="-mb-16 min-h-full pb-16" style={{ background: biome.wash }}>
+    <div className="lesson-ground -mb-16 min-h-full pb-16" style={{ background: biome.wash }}>
       <div className="mx-auto max-w-[1560px] px-4 pb-6 pt-4 sm:px-6 lg:px-8">{children}</div>
     </div>
   );

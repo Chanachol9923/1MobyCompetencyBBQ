@@ -82,7 +82,8 @@ export function ChapterFiles({
       <p className="mb-1.5 mt-0.5 text-xs text-muted">
         {ownPdf
           ? tt("The PDF of this chapter can be downloaded already. Add anything else here.", "ผู้เรียนดาวน์โหลด PDF ของบทนี้ได้อยู่แล้ว เพิ่มไฟล์อื่นได้ที่นี่")
-          : tt("Handouts, slides, templates. They stand under the lesson.", "เอกสารประกอบ สไลด์ เทมเพลต จะอยู่ใต้บทเรียน")}
+          : tt("Handouts, slides, templates. They stand under the lesson.", "เอกสารประกอบ สไลด์ เทมเพลต จะอยู่ใต้บทเรียน")}{" "}
+        {tt("PDF slides also go into the learner's whiteboard, chapter after chapter. Save a PowerPoint as PDF first.", "สไลด์ที่เป็น PDF จะเข้าไปต่อกันในกระดานของผู้เรียนให้เอง ถ้าเป็น PowerPoint ให้บันทึกเป็น PDF ก่อน")}
       </p>
       <input
         ref={input}

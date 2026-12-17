@@ -1058,15 +1058,19 @@ video::cue {
 @keyframes board-in { from { opacity: 0; scale: .97; translate: 0 10px; } }
 .animate-board-in { animation: board-in .32s cubic-bezier(.2,.85,.3,1); }
 
-/* a whiteboard beside or under the lesson: the page makes room for it, and on a
-   narrower screen the menu steps aside as well */
+/* a whiteboard beside or under the lesson: the page makes room for it, and the
+   menu and the bar at the top step aside, so only the lesson is left */
 .app-body { transition: padding .46s cubic-bezier(.22,.9,.28,1); }
 .app-menu { transition: margin .46s cubic-bezier(.22,.9,.28,1); }
 [data-board="right"] .app-body { padding-right: var(--board); }
 [data-board="bottom"] .app-body { padding-bottom: var(--board); }
 [data-board-pull] .app-body { transition: none; }
-@media (min-width: 1024px) and (max-width: 1599px) {
+[data-board] .lesson-ground { min-height: 100dvh; }
+.app-top { transition: transform .46s cubic-bezier(.22,.9,.28,1), margin .46s cubic-bezier(.22,.9,.28,1), visibility .46s; }
+[data-board] .app-top { transform: translateY(-100%); margin-bottom: -60px; visibility: hidden; }
+@media (min-width: 1024px) {
   [data-board="right"] .app-menu { margin-left: -250px; }
+  [data-board] .app-top { margin-bottom: -56px; }
 }
 
 /* god mode: the page makes room for the tools on a wide screen */

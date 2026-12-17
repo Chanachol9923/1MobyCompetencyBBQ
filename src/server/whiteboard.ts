@@ -5,8 +5,9 @@
  * of its PDFs. They are private. Every query here is for the signed-in person's
  * own boards, and nothing else in the system reads them.
  *
- * A board is named by what it is about, `lesson:<chapter id>` or
- * `file:<address>`, so the same button always opens the same board.
+ * A board is named by what it is about, `lesson:<chapter id>`,
+ * `file:<address>` or `notes:<course id>` (the plain notebook of a course), so
+ * the same button always opens the same board.
  */
 
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { assertEmployee } from "@/server/session";
 import { fileType } from "@/components/learning/model";
 import { MAX_BOARD_PAGES, MAX_PAGE_CHARS, PAPERS, type Item, type Paper } from "@/components/learning/board/model";
 
-const keySchema = z.string().max(640).regex(/^(lesson:[\w-]{1,64}|file:https:\/\/\S+)$/);
+const keySchema = z.string().max(640).regex(/^((?:lesson|notes):[\w-]{1,64}|file:(https:\/\/|http:\/\/localhost:)\S+)$/);
 const num = z.number().min(-20000).max(20000);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const id = z.string().min(1).max(40);
@@ -36,6 +37,8 @@ type About = {
   titleEn: string;
   titleTh: string | null;
   courseId: string | null;
+  /** the chapter it belongs to */
+  chapterId: string | null;
   /** what it is drawn on top of; null for an empty board */
   file: { url: string; kind: "pdf" | "image" } | null;
 };
@@ -48,20 +51,104 @@ async function aboutOf(key: string): Promise<About | null> {
       where: { id: key.slice(7), ...open },
       select: { titleEn: true, titleTh: true, courseId: true },
     });
-    return ch && { ...ch, file: null };
+    return ch && { ...ch, chapterId: key.slice(7), file: null };
+  }
+  if (key.startsWith("notes:")) {
+    const course = await db.course.findFirst({ where: { id: key.slice(6), status: "PUBLISHED" }, select: { id: true } });
+    return course && { titleEn: "Notebook", titleTh: "สมุดจด", courseId: course.id, chapterId: null, file: null };
   }
   const url = key.slice(5);
   const [file, chapter, doc] = await Promise.all([
-    db.chapterFile.findFirst({ where: { url, chapter: open }, select: { name: true, chapter: { select: { courseId: true } } } }),
-    db.chapter.findFirst({ where: { mediaUrl: url, kind: "PDF", ...open }, select: { titleEn: true, titleTh: true, courseId: true } }),
+    db.chapterFile.findFirst({ where: { url, chapter: open }, select: { name: true, chapterId: true, chapter: { select: { courseId: true } } } }),
+    db.chapter.findFirst({ where: { mediaUrl: url, kind: "PDF", ...open }, select: { id: true, titleEn: true, titleTh: true, courseId: true } }),
     db.learningDocument.findFirst({ where: { fileUrl: url, status: "PUBLISHED" }, select: { titleEn: true, titleTh: true, courseId: true } }),
   ]);
-  if (chapter ?? doc) return { ...(chapter ?? doc)!, file: { url, kind: "pdf" } };
+  if (chapter) return { titleEn: chapter.titleEn, titleTh: chapter.titleTh, courseId: chapter.courseId, chapterId: chapter.id, file: { url, kind: "pdf" } };
+  if (doc) return { ...doc, chapterId: null, file: { url, kind: "pdf" } };
   const mime = file && fileType(file.name)?.mime;
   if (!file || !mime) return null;
   const kind = mime === "application/pdf" ? ("pdf" as const) : mime.startsWith("image/") ? ("image" as const) : null;
   if (!kind) return null;
-  return { titleEn: file.name, titleTh: null, courseId: file.chapter.courseId, file: { url, kind } };
+  return { titleEn: file.name, titleTh: null, courseId: file.chapter.courseId, chapterId: file.chapterId, file: { url, kind } };
+}
+
+/**
+ * A run of pages kept as one board: the slides of a chapter, or plain paper.
+ * Each file has its own, so when a chapter is moved or a file is added nobody's
+ * notes end up on the wrong page.
+ */
+export type Section = {
+  key: string;
+  file: About["file"];
+  /** the chapters that show it, and which one in the course that is */
+  chapterIds: string[];
+  chapter: number | null;
+  titleEn: string;
+  titleTh: string | null;
+  /** plain pages that follow a chapter's slides, there only once they are added */
+  extra: boolean;
+  /** the last page the person has drawn on */
+  used: number;
+  /** not reached yet: it stands where the slides stop, and has nothing in it */
+  locked?: boolean;
+};
+
+export type Ahead = { chapter: number; titleEn: string; titleTh: string | null };
+
+const isPdf = (name: string) => fileType(name)?.mime === "application/pdf";
+
+const bookSelect = {
+  id: true,
+  kind: true,
+  titleEn: true,
+  titleTh: true,
+  mediaUrl: true,
+  files: { orderBy: { sortOrder: "asc" as const }, select: { name: true, url: true } },
+};
+type BookChapter = {
+  id: string;
+  kind: string;
+  titleEn: string;
+  titleTh: string | null;
+  mediaUrl: string | null;
+  files: { name: string; url: string }[];
+};
+
+/**
+ * The slides of a whole course one after another, chapter by chapter. A chapter
+ * without any has a plain page in its place. Null when the course has none.
+ */
+function bookOf(chapters: BookChapter[]): Omit<Section, "used">[] | null {
+  const book: Omit<Section, "used">[] = [];
+  chapters.forEach((ch, n) => {
+    const urls = [...(ch.kind === "PDF" && ch.mediaUrl ? [ch.mediaUrl] : []), ...ch.files.filter((f) => isPdf(f.name)).map((f) => f.url)];
+    const about = { chapter: n + 1, titleEn: ch.titleEn, titleTh: ch.titleTh };
+    for (const url of urls) {
+      const key = `file:${url}`;
+      const before = book.find((s) => s.key === key);
+      if (before) before.chapterIds.push(ch.id);
+      else book.push({ key, file: { url, kind: "pdf" }, chapterIds: [ch.id], extra: false, ...about });
+    }
+    book.push({ key: `lesson:${ch.id}`, file: null, chapterIds: [ch.id], extra: urls.length > 0, ...about });
+  });
+  return book.some((s) => s.file) ? book : null;
+}
+
+/**
+ * The last chapter whose slides a person may see: the first one they have not
+ * finished, the one that follows any they have, or the one that is open now.
+ * What they have written on before stays open to them whatever happens.
+ */
+async function reachOf(employeeId: string, courseId: string, chapters: BookChapter[], now: string | undefined, written: string[]) {
+  const done = new Set(
+    (await db.chapterProgress.findMany({ where: { enrollment: { employeeId, courseId } }, select: { chapterId: true } })).map((p) => p.chapterId),
+  );
+  const first = chapters.findIndex((c) => !done.has(c.id));
+  if (first < 0) return chapters.length - 1;
+  return Math.min(
+    chapters.length - 1,
+    Math.max(first, ...chapters.map((c, n) => (done.has(c.id) ? n + 1 : c.id === now || written.includes(c.id) ? n : 0))),
+  );
 }
 
 export type OpenedBoard = {
@@ -69,30 +156,85 @@ export type OpenedBoard = {
   owner: string;
   titleEn: string;
   titleTh: string | null;
-  file: About["file"];
-  paper: Paper;
-  pages: { page: number; items: Item[] }[];
+  /** the slides of a course, rather than one board */
+  book: boolean;
+  /** a course with slides also has a plain notebook, and one turns into the other */
+  pair: { slides: string; notes: string } | null;
+  /** chapters still to come; their slides are not sent */
+  ahead: Ahead[];
+  sections: Section[];
+  /** the section to open at */
+  start: number;
 };
 
-/** One board with everything on it; an empty one if it was never drawn on. */
-export async function openBoard(input: string): Promise<OpenedBoard | null> {
+/**
+ * What a board is made of; the pages themselves come with `readBoard`. The
+ * slides go as far as the person has come, `lesson` being the chapter in front
+ * of them.
+ */
+export async function openBoard(input: string, lesson?: string | null): Promise<OpenedBoard | null> {
   const { employeeId } = await assertEmployee();
   const parsed = keySchema.safeParse(input);
   if (!parsed.success) return null;
   const key = parsed.data;
-  const [about, board] = await Promise.all([
-    aboutOf(key),
-    db.whiteboard.findUnique({
-      where: { employeeId_key: { employeeId, key } },
-      select: { titleEn: true, titleTh: true, paper: true, pages: { orderBy: { page: "asc" }, select: { page: true, items: true } } },
-    }),
-  ]);
+  const about = await aboutOf(key);
+  const course =
+    about?.courseId && (about.chapterId || key.startsWith("notes:")) && about.file?.kind !== "image"
+      ? await db.course.findUnique({
+          where: { id: about.courseId },
+          select: { titleEn: true, titleTh: true, chapters: { orderBy: { sortOrder: "asc" }, select: bookSelect } },
+        })
+      : null;
+  const book = course && bookOf(course.chapters);
+  const keys = book?.map((s) => s.key) ?? [key];
+  const boards = await db.whiteboard.findMany({
+    where: { employeeId, key: { in: keys } },
+    select: { key: true, titleEn: true, titleTh: true, pages: { orderBy: { page: "desc" }, take: 1, select: { page: true } } },
+  });
+  const used = new Map(boards.map((b) => [b.key, b.pages[0]?.page ?? 0]));
+  const pair = book && { slides: `lesson:${course.chapters[0]!.id}`, notes: `notes:${about!.courseId}` };
+  if (book && course && about!.chapterId) {
+    const written = book.filter((s) => used.get(s.key)).map((s) => s.chapterIds[0]!);
+    const now = [lesson, about!.chapterId].find((c) => course.chapters.some((o) => o.id === c)) ?? undefined;
+    const reach = await reachOf(employeeId, about!.courseId!, course.chapters, now, written);
+    const sections: Section[] = book.filter((s) => s.chapter! - 1 <= reach).map((s) => ({ ...s, used: used.get(s.key) ?? 0 }));
+    const ahead = course.chapters.slice(reach + 1).map((c, n) => ({ chapter: reach + 2 + n, titleEn: c.titleEn, titleTh: c.titleTh }));
+    if (ahead[0]) sections.push({ ...ahead[0], key: "", file: null, chapterIds: [], extra: false, used: 0, locked: true });
+    const exact = key.startsWith("file:") ? sections.findIndex((s) => s.key === key) : -1;
+    return {
+      owner: employeeId,
+      titleEn: course.titleEn,
+      titleTh: course.titleTh,
+      book: true,
+      pair,
+      ahead,
+      sections,
+      start: Math.max(0, exact >= 0 ? exact : sections.findIndex((s) => s.chapterIds.includes(about!.chapterId!))),
+    };
+  }
+  const board = boards[0];
   if (!about && !board) return null;
+  const title = { titleEn: about?.titleEn ?? board!.titleEn, titleTh: about ? about.titleTh : board!.titleTh };
   return {
     owner: employeeId,
-    titleEn: about?.titleEn ?? board!.titleEn,
-    titleTh: about ? about.titleTh : board!.titleTh,
-    file: about?.file ?? null,
+    ...title,
+    book: false,
+    pair,
+    ahead: [],
+    sections: [{ key, file: about?.file ?? null, chapterIds: about?.chapterId ? [about.chapterId] : [], chapter: null, ...title, extra: false, used: used.get(key) ?? 0 }],
+    start: 0,
+  };
+}
+
+/** Everything drawn on one board; nothing if it was never drawn on. */
+export async function readBoard(input: string): Promise<{ paper: Paper; pages: { page: number; items: Item[] }[] }> {
+  const { employeeId } = await assertEmployee();
+  const key = keySchema.parse(input);
+  const board = await db.whiteboard.findUnique({
+    where: { employeeId_key: { employeeId, key } },
+    select: { paper: true, pages: { orderBy: { page: "asc" }, select: { page: true, items: true } } },
+  });
+  return {
     paper: (PAPERS as readonly string[]).includes(board?.paper ?? "") ? (board!.paper as Paper) : "dots",
     pages: (board?.pages ?? []).map((p) => ({ page: p.page, items: p.items as unknown as Item[] })),
   };
@@ -143,7 +285,7 @@ export type BoardRow = {
   updatedAt: string;
 };
 
-/** Every board the person has, latest first. */
+/** Every board the person has, latest first; the slides of a course are one. */
 export async function listBoards(): Promise<BoardRow[]> {
   const { employeeId } = await assertEmployee();
   const rows = await db.whiteboard.findMany({
@@ -155,17 +297,37 @@ export async function listBoards(): Promise<BoardRow[]> {
       titleEn: true,
       titleTh: true,
       updatedAt: true,
+      courseId: true,
       course: { select: { titleEn: true, titleTh: true } },
       _count: { select: { pages: true } },
     },
   });
-  return rows.map((r) => ({
-    key: r.key,
-    titleEn: r.titleEn,
-    titleTh: r.titleTh,
-    courseEn: r.course?.titleEn ?? null,
-    courseTh: r.course?.titleTh ?? null,
-    pages: r._count.pages,
-    updatedAt: r.updatedAt.toISOString(),
-  }));
+  const courses = await db.course.findMany({
+    where: { id: { in: [...new Set(rows.flatMap((r) => r.courseId ?? []))] } },
+    select: { id: true, chapters: { orderBy: { sortOrder: "asc" }, select: bookSelect } },
+  });
+  const inBook = new Map(courses.flatMap((c) => (bookOf(c.chapters) ?? []).map((s) => [s.key, c.id] as const)));
+  const out: BoardRow[] = [];
+  const books = new Map<string, BoardRow>();
+  for (const r of rows) {
+    const bookId = inBook.get(r.key);
+    const before = bookId && books.get(bookId);
+    if (before) {
+      before.pages += r._count.pages;
+      continue;
+    }
+    const named = bookId ? r.course : null;
+    const row: BoardRow = {
+      key: r.key,
+      titleEn: named?.titleEn ?? r.titleEn,
+      titleTh: named ? named.titleTh : r.titleTh,
+      courseEn: named ? null : (r.course?.titleEn ?? null),
+      courseTh: named ? null : (r.course?.titleTh ?? null),
+      pages: r._count.pages,
+      updatedAt: r.updatedAt.toISOString(),
+    };
+    if (bookId) books.set(bookId, row);
+    out.push(row);
+  }
+  return out;
 }

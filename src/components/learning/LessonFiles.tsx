@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Download, Loader2, PencilLine, Share } from "lucide-react";
 import { Button } from "@/components/ui";
 import { formatDateLocale } from "@/lib/datetime";
@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./media-types";
 import { fileType, type LessonFile } from "./model";
-import { asFileName, handsOver, save, share } from "./take-away";
+import { asFileName, save, share } from "./take-away";
 
 /** A sheet of paper with the kind of file written on it. */
 export function FileTile({ name, small }: { name: string; small?: boolean }) {
@@ -48,10 +48,10 @@ async function read(file: LessonFile, onPercent: (p: number) => void): Promise<F
   return new File(parts, file.name, { type: fileType(file.name)?.mime ?? "application/octet-stream" });
 }
 
-/** Where the board of a lesson is opened from, with a few strokes on it. */
-function BoardTile() {
+/** A small easel with a few strokes on it. */
+function Easel() {
   return (
-    <svg viewBox="0 0 40 48" className="h-12 w-10 shrink-0" aria-hidden>
+    <svg viewBox="0 0 40 48" className="-my-1 h-7 w-6 shrink-0" aria-hidden>
       <path d="M11 35 7 47M29 35l4 12" stroke="#b8c0cc" strokeWidth="3" strokeLinecap="round" />
       <rect x="1.5" y="4" width="37" height="31" rx="4" fill="#fff" stroke="#c3cad6" strokeWidth="2" />
       <path d="M8 25c3-9 6-9 7-3s4 5 6-2 4-6 6-1" fill="none" stroke="#006bff" strokeWidth="2.600" strokeLinecap="round" />
@@ -60,10 +60,20 @@ function BoardTile() {
   );
 }
 
+/** Opens the board: the slides of the course, or plain paper where it has none. */
+function BoardButton({ slides, onClick }: { slides: boolean; onClick: () => void }) {
+  const { tt } = useT();
+  return (
+    <Button variant="outline" onClick={onClick} className="grow-me">
+      <Easel /> {slides ? tt("Open Slide", "เปิดสไลด์") : tt("Open whiteboard", "เปิดกระดาน")}
+    </Button>
+  );
+}
+
 /**
- * What goes with a lesson: the person's own whiteboard, and the files to take
- * away. A PDF or a picture can be written on right here. A tablet also has the
- * system's share button, which reaches people and note apps alike.
+ * What goes with a lesson: its slides first, to open and write on, then the
+ * files to take away. Sharing opens the system's own list, which reaches people
+ * and note apps alike; where there is none, the link is copied.
  */
 export function LessonFiles({
   title,
@@ -71,62 +81,61 @@ export function LessonFiles({
   files,
   board,
   boards,
+  slides = false,
   onBoard,
 }: {
   title: string;
   /** the document being read, when the lesson is one */
   own: { url: string; bytes: number } | null;
   files: LessonFile[];
-  /** the lesson's own empty board; none for a document on its own */
+  /** the board of the lesson; none for a document on its own */
   board?: string;
   /** when each board was last written on */
   boards: Record<string, string>;
+  /** the PDFs are in the slides of the course already */
+  slides?: boolean;
   onBoard: (key: string) => void;
 }) {
   const { tt, lang } = useT();
-  const [sharing, setSharing] = useState(false);
-  useEffect(() => setSharing(handsOver()), []);
   const since = (key: string) => {
-    const at = boards[key];
-    if (!at) return null;
-    const day = formatDateLocale(at, lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short" });
+    if (!boards[key]) return null;
+    const day = formatDateLocale(boards[key], lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short" });
     return tt(`Last written ${day}`, `เขียนล่าสุด ${day}`);
   };
 
   const all = [...(own ? [{ ...own, name: `${asFileName(title)}.pdf` }] : []), ...files];
   if (!all.length && !board) return null;
+  // the slides of this chapter come first
+  const isPdf = (f: LessonFile) => fileType(f.name)?.mime === "application/pdf";
+  const deck = board && slides ? all.find(isPdf) : undefined;
+  if (deck) all.sort((a, b) => Number(b === deck) - Number(a === deck));
+  const opens = board ? <BoardButton slides={slides} onClick={() => onBoard(board)} /> : null;
   return (
     <section aria-labelledby="lesson-files" className="rounded-xl border border-line bg-white">
       <h2 id="lesson-files" className="px-4 pb-1 pt-4 text-base font-bold text-ink sm:px-5">
-        {all.length ? tt("Files and notes", "ไฟล์และโน้ต") : tt("Notes", "โน้ต")}
+        {all.length ? tt("Files", "ไฟล์ประกอบ") : tt("Notes", "โน้ต")}
       </h2>
       <ul className="divide-y divide-line/60">
-        {board ? (
+        {board && !deck ? (
           <li className={rowClass}>
-            <BoardTile />
-            <div className="min-w-0 flex-1 basis-40">
-              <p className="text-sm font-bold text-ink">{tt("My whiteboard", "กระดานของฉัน")}</p>
-              <p className="mt-0.5 text-xs text-muted">
-                {since(board) ?? tt("Draw or type while you learn. It saves itself, and only you see it.", "วาดหรือพิมพ์ระหว่างเรียน บันทึกให้เอง เห็นคนเดียว")}
-              </p>
-            </div>
-            <div className={actionsClass}>
-              <Button variant="outline" onClick={() => onBoard(board)}>
-                <PencilLine size={16} /> {since(board) ? tt("Open", "เปิดกระดาน") : tt("Start writing", "เริ่มเขียน")}
-              </Button>
-            </div>
+            <p className="min-w-0 flex-1 basis-40 text-sm text-muted">
+              {slides
+                ? tt("This chapter has no slides of its own. Write on a blank page among the others.", "บทนี้ไม่มีสไลด์ จดบนหน้าเปล่าที่คั่นอยู่ได้เลย")
+                : (since(board) ?? tt("Draw or type while you learn. Only you see it.", "วาดหรือพิมพ์ระหว่างเรียน เห็นคนเดียว"))}
+            </p>
+            <div className={actionsClass}>{opens}</div>
           </li>
         ) : null}
-        {all.map((f, i) => {
-          const mime = fileType(f.name)?.mime ?? "";
+        {all.map((f) => {
           const key = `file:${f.url}`;
           return (
             <FileRow
               key={f.url}
               file={f}
-              sharing={sharing}
-              about={since(key) ?? (own && i === 0 ? tt("The document of this lesson", "เอกสารของบทนี้") : null)}
-              onWrite={mime === "application/pdf" || mime.startsWith("image/") ? () => onBoard(key) : null}
+              opens={f === deck ? opens : null}
+              about={since(key) ?? (own?.url === f.url ? tt("The document of this lesson", "เอกสารของบทนี้") : null)}
+              // the slides are on the board already
+              onWrite={(isPdf(f) && !slides) || fileType(f.name)?.mime.startsWith("image/") ? () => onBoard(key) : null}
             />
           );
         })}
@@ -140,12 +149,13 @@ const actionsClass = "flex shrink-0 gap-2 max-sm:w-full max-sm:[&>.grow-me]:flex
 
 function FileRow({
   file,
-  sharing,
+  opens,
   about,
   onWrite,
 }: {
   file: LessonFile;
-  sharing: boolean;
+  /** the button to the board, on the slides of the lesson */
+  opens: ReactNode;
   about: string | null;
   /** open it on a whiteboard; null for a kind that cannot be shown here */
   onWrite: (() => void) | null;
@@ -186,10 +196,16 @@ function FileRow({
   async function pass() {
     if (work) return;
     setNote(null);
+    const link = async () => {
+      await navigator.clipboard.writeText(file.url);
+      setNote(tt("Link copied. Paste it to whoever you want to share it with.", "คัดลอกลิงก์แล้ว วางส่งให้คนที่อยากแชร์ได้เลย"));
+    };
     try {
+      if (typeof navigator.canShare !== "function") return await link();
       const how = await share(await get("share"));
       if (how === "again") setNote(tt("The file is ready. Press share once more.", "ไฟล์พร้อมแล้ว กดแชร์อีกครั้ง"));
-      if (how === "refused") setNote(tt("This device cannot share this kind of file. Download it instead.", "อุปกรณ์นี้แชร์ไฟล์ชนิดนี้ไม่ได้ กดดาวน์โหลดแทน"));
+      // some kinds of file are not let through
+      if (how === "refused") await link();
     } catch {
       setNote(tt("Could not get the file. Check the connection and try again.", "โหลดไฟล์ไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"));
     }
@@ -212,20 +228,20 @@ function FileRow({
         </p>
       </div>
       <div className={actionsClass}>
+        {opens}
         {onWrite ? (
           <Button variant="outline" className="grow-me" onClick={onWrite} aria-label={tt(`Write on ${file.name}`, `เขียนบน ${file.name}`)}>
             <PencilLine size={16} /> {tt("Write on it", "เขียนบนไฟล์")}
           </Button>
         ) : null}
-        <Button variant="outline" className="grow-me" onClick={() => void download()} aria-label={tt(`Download ${file.name}`, `ดาวน์โหลด ${file.name}`)}>
+        <Button variant="outline" className={opens ? "max-sm:px-3" : "grow-me"} onClick={() => void download()} aria-label={tt(`Download ${file.name}`, `ดาวน์โหลด ${file.name}`)}>
           {busy("download") ?? (done ? <Check size={16} className="text-success" /> : <Download size={16} />)}
-          {tt("Download", "ดาวน์โหลด")}
+          <span className={cn(opens && "max-sm:hidden")}>{tt("Download", "ดาวน์โหลด")}</span>
         </Button>
-        {sharing ? (
-          <Button variant="outline" className="px-3" onClick={() => void pass()} aria-label={tt(`Share ${file.name}`, `แชร์ ${file.name}`)} title={tt("Share", "แชร์")}>
-            {busy("share") ?? <Share size={17} />}
-          </Button>
-        ) : null}
+        <Button variant="outline" className="px-3" onClick={() => void pass()} aria-label={tt(`Share ${file.name}`, `แชร์ ${file.name}`)} title={tt("Share", "แชร์")}>
+          {busy("share") ?? <Share size={17} />}
+          <span className={cn("max-md:hidden", !opens && "sr-only")}>{tt("Share", "แชร์")}</span>
+        </Button>
       </div>
     </li>
   );

@@ -1,17 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   CloudOff,
   Download,
   FileText,
   FolderOpen,
   Grid3x3,
   ImageDown,
+  ListTree,
+  Lock,
+  NotebookPen,
+  Presentation,
   Loader2,
   Maximize,
   PanelBottom,
@@ -24,12 +28,13 @@ import { Button } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatDateLocale } from "@/lib/datetime";
-import { listBoards, openBoard, saveBoardPage, type BoardRow, type OpenedBoard } from "@/server/whiteboard";
+import { listBoards, openBoard, readBoard, saveBoardPage, type Ahead, type BoardRow, type OpenedBoard, type Section } from "@/server/whiteboard";
 import { asFileName, handsOver, save, share } from "../take-away";
 import { Dock, FIRST_KIT, holdOf, SIZES, type Kit, type Tool } from "./Dock";
 import { boardPdf, groundOf, pagePng, type Ground } from "./export";
 import { BLANK_H, MAX_BOARD_PAGES, moved, newId, PAPERS, type Item, type Paper } from "./model";
-import { restyled, Surface, type Eye } from "./Surface";
+import { restyled, Surface, type Eye, type SheetData } from "./Surface";
+import type { Placed } from "./useCamera";
 
 /* ----------------------------------------------------- the window itself */
 
@@ -110,18 +115,35 @@ type Frame = {
  */
 export function Whiteboard({
   boardKey,
+  lesson,
+  finished,
   onClose,
   onSaved,
   onEdge,
 }: {
   boardKey: string;
+  /** the chapter on the page now; the slides follow it */
+  lesson: string | null;
+  /** how many chapters are done; one more may open the next slides */
+  finished: number;
   onClose: () => void;
   onSaved: (key: string) => void;
   onEdge: (edge: BoardEdge) => void;
 }) {
   const { tt } = useT();
   const [key, setKey] = useState(boardKey);
-  useEffect(() => setKey(boardKey), [boardKey]);
+  /** goes to a place in what is open already, if it is there */
+  const find = useRef<((key: string) => boolean) | null>(null);
+  const open = useCallback((k: string) => {
+    if (!find.current?.(k)) setKey(k);
+  }, []);
+  useEffect(() => open(boardKey), [boardKey, open]);
+  /** the slides and the notebook of this course, to turn from one to the other */
+  const [pair, setPair] = useState<Pair>(null);
+  /** where each of them was left, and the chapter on the page then */
+  const left = useRef(new Map<string, { at: string; lesson: string | null }>());
+  /** what can be undone in each of them */
+  const trail = useRef<Trail>(new Map());
   const [screen, setScreen] = useState<Screen | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -302,7 +324,7 @@ export function Whiteboard({
           />
         </span>
       ) : null}
-      <Board key={key} boardKey={key} frame={frame} onOpen={setKey} onClose={close} onSaved={onSaved} />
+      <Board key={key} boardKey={key} lesson={lesson} finished={finished} pair={pair} onPair={setPair} left={left} trail={trail} find={find} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
       {floating
         ? (["nw", "ne", "sw", "se"] as const).map((c) => (
             <span
@@ -329,12 +351,26 @@ export function Whiteboard({
   );
 }
 
-/* ----------------------------------------------------- one board's pages */
+/* ----------------------------------------------------------- its pages */
 
-type Pages = Record<number, Item[]>;
+type Pair = OpenedBoard["pair"];
+type Trail = Map<string, { past: Step[]; future: Step[] }>;
+/** By section and page: "2/5". */
+type Pages = Record<string, Item[]>;
 type Saving = "saved" | "saving" | "offline" | "full";
-/** What this browser holds that the server does not have yet. */
-type Pending = { pages: Pages; paper: Paper };
+/** What this browser holds of one board that the server does not have yet. */
+type Pending = { pages: Record<number, Item[]>; paper: Paper };
+/** A section that has been fetched: what it is drawn on, and how tall each page is. */
+type Loaded = { ground: Ground; heights: number[] | null };
+type Step = { id: string; from: Item[]; to: Item[] };
+
+const GAP = 30;
+/** Room for the name of a chapter above its first page. */
+const HEAD = 70;
+/** The card that stands where the slides stop. */
+const LOCK_H = 520;
+const idOf = (section: number, page: number) => `${section}/${page}`;
+const partsOf = (id: string) => id.split("/").map(Number) as [number, number];
 
 const tool = "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink disabled:pointer-events-none disabled:opacity-30 pointer-coarse:size-11";
 const pill = "flex items-center rounded-full bg-white/95 p-0.5 shadow-[0_0_0_1px_rgba(16,24,40,.08),0_4px_14px_rgba(16,24,40,.14)]";
@@ -344,12 +380,26 @@ const KEYS: Record<string, Tool> = { v: "select", p: "pen", b: "brush", h: "mark
 
 function Board({
   boardKey,
+  lesson,
+  finished,
+  pair,
+  onPair,
+  left,
+  trail,
+  find,
   frame,
   onOpen,
   onClose,
   onSaved,
 }: {
   boardKey: string;
+  lesson: string | null;
+  finished: number;
+  pair: Pair;
+  onPair: (pair: Pair) => void;
+  left: RefObject<Map<string, { at: string; lesson: string | null }>>;
+  trail: RefObject<Trail>;
+  find: RefObject<((key: string) => boolean) | null>;
   frame: Frame;
   onOpen: (key: string) => void;
   onClose: () => void;
@@ -357,16 +407,20 @@ function Board({
 }) {
   const { tt, lang } = useT();
   const [board, setBoard] = useState<OpenedBoard | null>(null);
-  const [ground, setGround] = useState<Ground | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<Record<number, Loaded | "failed">>({});
   const [pages, setPages] = useState<Pages>({});
-  const [paper, setPaper] = useState<Paper>("dots");
-  const [n, setN] = useState(1);
-  const [last, setLast] = useState(1);
-  const [view, setView] = useState<{ n: number; height: number; picture: HTMLCanvasElement | null } | null>(null);
+  const [papers, setPapers] = useState<Record<number, Paper>>({});
+  /** plain pages asked for beyond the ones drawn on */
+  const [added, setAdded] = useState<Record<number, number>>({});
+  const [anchor, setAnchor] = useState("0/1");
+  /** the page written on last, and the one in the middle of the view */
+  const [active, setActive] = useState("0/1");
+  const [here, setHere] = useState("0/1");
+  /** the stretch that is drawn, somewhat more than what is in view */
+  const [near, setNear] = useState({ from: -3000, to: 6000 });
   const eye = useRef<Eye | null>(null);
-  const [fine, setFine] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [state, setState] = useState<Saving>("saved");
   const [kit, setKit] = useState<Kit>(() => {
@@ -374,159 +428,353 @@ function Board({
     return k ? { ...FIRST_KIT, ...k, color: { ...FIRST_KIT.color, ...k.color }, step: { ...FIRST_KIT.step, ...k.step } } : FIRST_KIT;
   });
   useEffect(() => keep(KIT, kit), [kit]);
+  const sections = board?.sections ?? NO_SECTIONS;
+  const lessonNow = useRef(lesson);
+  lessonNow.current = lesson;
 
   /* --------------------------------------------------------------- saving */
 
-  const now = useRef({ pages, paper });
-  const dirty = useRef(new Set<number>());
+  const now = useRef({ pages, papers });
+  const dirty = useRef(new Set<string>());
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const shelf = board ? `1moby-board:${board.owner}:${boardKey}` : "";
   const told = useRef(onSaved);
   told.current = onSaved;
+  const open = useRef(board);
+  open.current = board ?? open.current;
+  const shelf = (section: number) => `1moby-board:${open.current!.owner}:${open.current!.sections[section]!.key}`;
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current);
-    if (busy.current || !shelf) return;
+    if (busy.current || !open.current) return;
     busy.current = true;
     while (dirty.current.size) {
-      const page = [...dirty.current][0]!;
-      dirty.current.delete(page);
-      const res = await saveBoardPage({ key: boardKey, page, items: now.current.pages[page] ?? [], paper: now.current.paper }).catch(() => ({
+      const id = [...dirty.current][0]!;
+      const [section, page] = partsOf(id);
+      const { key } = open.current.sections[section]!;
+      dirty.current.delete(id);
+      const res = await saveBoardPage({ key, page, items: now.current.pages[id] ?? [], paper: now.current.papers[section] ?? "dots" }).catch(() => ({
         ok: false,
         full: false,
       }));
       if (!res.ok) {
-        dirty.current.add(page);
+        dirty.current.add(id);
         busy.current = false;
         setState(res.full ? "full" : "offline");
         // what is drawn stays in this browser until it gets through
         if (!res.full) timer.current = setTimeout(() => void flush(), 6000);
         return;
       }
+      if (![...dirty.current].some((d) => partsOf(d)[0] === section)) {
+        keep(shelf(section), null);
+        told.current(key);
+      }
     }
     busy.current = false;
-    keep(shelf, null);
     setState("saved");
-    told.current(boardKey);
-  }, [boardKey, shelf]);
+  }, []);
 
   const mark = useCallback(
-    (page: number) => {
-      dirty.current.add(page);
-      const { pages: all, paper: p } = now.current;
-      keep(shelf, { pages: Object.fromEntries([...dirty.current].map((d) => [d, all[d] ?? []])), paper: p } satisfies Pending);
+    (id: string) => {
+      dirty.current.add(id);
+      const [section] = partsOf(id);
+      const mine = [...dirty.current].filter((d) => partsOf(d)[0] === section);
+      keep(shelf(section), {
+        pages: Object.fromEntries(mine.map((d) => [partsOf(d)[1], now.current.pages[d] ?? []])),
+        paper: now.current.papers[section] ?? "dots",
+      } satisfies Pending);
       setState("saving");
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 900);
     },
-    [flush, shelf],
+    [flush],
   );
 
-  const leave = useRef(flush);
-  leave.current = flush;
   useEffect(() => {
-    const hide = () => document.visibilityState === "hidden" && void leave.current();
+    const hide = () => document.visibilityState === "hidden" && void flush();
     document.addEventListener("visibilitychange", hide);
     return () => {
       document.removeEventListener("visibilitychange", hide);
-      void leave.current();
+      void flush();
     };
-  }, []);
+  }, [flush]);
 
   /* -------------------------------------------------------------- opening */
 
   useEffect(() => {
     let gone = false;
-    let opened: Ground | null = null;
     setFailed(false);
-    void (async () => {
-      const b = await openBoard(boardKey);
-      if (!b) throw new Error("no such board");
-      const g = await groundOf(b.file);
-      if (gone) return g.close();
-      opened = g;
-      const pending = kept<Pending>(`1moby-board:${b.owner}:${boardKey}`);
-      const all: Pages = { ...Object.fromEntries(b.pages.map((p) => [p.page, p.items])), ...pending?.pages };
-      const used = Object.keys(all).map(Number).filter((p) => all[p]!.length);
-      now.current = { pages: all, paper: pending?.paper ?? b.paper };
-      setPages(all);
-      setPaper(now.current.paper);
-      setLast(g.pages ?? Math.max(1, ...used));
-      setBoard(b);
-      setGround(g);
-      if (pending) for (const p of Object.keys(pending.pages)) dirty.current.add(Number(p));
-    })().catch(() => !gone && setFailed(true));
+    openBoard(boardKey, lessonNow.current).then(
+      (b) => {
+        if (gone) return;
+        if (!b) return setFailed(true);
+        onPair(b.pair);
+        // turning back to it finds the page it was left at
+        const before = left.current.get(b.book ? b.pair!.slides : boardKey);
+        const stays = before && before.lesson === lessonNow.current && b.sections[partsOf(before.at)[0]];
+        const first = stays ? before.at : idOf(b.start, 1);
+        setAnchor(first);
+        setActive(first);
+        setHere(first);
+        setBoard(b);
+      },
+      () => !gone && setFailed(true),
+    );
     return () => {
       gone = true;
-      opened?.close();
     };
-  }, [boardKey, attempt]);
-  useEffect(() => {
-    if (shelf && dirty.current.size) void flush();
-  }, [shelf, flush]);
+  }, [boardKey, attempt, onPair, left]);
 
-  // the page in view, and what it is drawn on
+  // Another chapter, or one more finished, may open the slides that follow. The
+  // ones that are here stay as they are; the new ones come after them.
+  const stops = Boolean(board?.ahead.length);
+  const asked = useRef(`${lesson} ${finished}`);
   useEffect(() => {
-    if (!ground) return;
+    const ask = `${lesson} ${finished}`;
+    if (!stops || asked.current === ask) return;
+    asked.current = ask;
     let gone = false;
-    void (async () => {
-      const height = await ground.height(n);
-      if (gone) return;
-      setView((v) => ({ n, height, picture: v?.n === n ? v.picture : null }));
-      // near enough to see the dots of it: drawn again, finer
-      const picture = await ground.picture(n, fine ? 4800 : 2400);
-      if (!gone && picture) setView({ n, height, picture });
-    })().catch(() => {});
+    openBoard(boardKey, lesson).then(
+      (b) => void (!gone && b?.book && b.ahead.length < open.current!.ahead.length && setBoard(b)),
+      () => {},
+    );
     return () => {
       gone = true;
     };
-  }, [ground, n, fine]);
+  }, [boardKey, lesson, finished, stops]);
 
-  const drawnOn = Object.keys(pages).map(Number).filter((p) => pages[p]!.length);
-  const count = ground?.pages ?? Math.max(last, n, ...drawnOn);
+  const fetching = useRef(new Map<number, Promise<Loaded>>());
+  /** The file and the ink of one section; asked for twice, it is fetched once. */
+  const load = useCallback((section: number): Promise<Loaded> => {
+    const under = fetching.current.get(section);
+    if (under) return under;
+    const { key, file } = open.current!.sections[section]!;
+    const work = (async () => {
+      const [ink, ground] = await Promise.all([readBoard(key), groundOf(file)]);
+      const heights = ground.pages === null ? null : await Promise.all(Array.from({ length: ground.pages }, (_, n) => ground.height(n + 1)));
+      const pending = kept<Pending>(shelf(section));
+      const drawn: Record<string, Item[]> = { ...Object.fromEntries(ink.pages.map((p) => [p.page, p.items])), ...pending?.pages };
+      const next = { ...now.current.pages };
+      for (const [p, items] of Object.entries(drawn)) next[idOf(section, Number(p))] = items;
+      now.current = { pages: next, papers: { ...now.current.papers, [section]: pending?.paper ?? ink.paper } };
+      setPages(next);
+      setPapers(now.current.papers);
+      const all = { ground, heights };
+      setLoaded((l) => ({ ...l, [section]: all }));
+      if (pending) {
+        for (const p of Object.keys(pending.pages)) dirty.current.add(idOf(section, Number(p)));
+        void flush();
+      }
+      return all;
+    })();
+    fetching.current.set(section, work);
+    work.catch(() => {
+      fetching.current.delete(section);
+      setLoaded((l) => ({ ...l, [section]: "failed" }));
+    });
+    return work;
+  }, [flush]);
+  useEffect(() => {
+    const all = fetching.current;
+    return () => {
+      for (const work of all.values()) work.then((l) => l.ground.close(), () => {});
+      all.clear();
+    };
+  }, []);
+
+  /* --------------------------------------------- the pages, one by one */
+
+  /** How many pages a section has; null as long as nobody knows. */
+  const countOf = useCallback(
+    (section: number): number | null => {
+      const s = sections[section]!;
+      if (s.locked) return 1;
+      const l = loaded[section];
+      if (l && l !== "failed" && l.heights) return l.heights.length;
+      if (s.file) return null;
+      const drawn = Object.keys(pages).reduce((most, id) => (partsOf(id)[0] === section && pages[id]!.length ? Math.max(most, partsOf(id)[1]) : most), 0);
+      return Math.max(s.extra ? 0 : 1, s.used, added[section] ?? 0, drawn);
+    },
+    [sections, loaded, pages, added],
+  );
+  // only these change where the pages lie; a stroke does not
+  const counts = sections.map((_, n) => countOf(n));
+  const shape = JSON.stringify([counts, anchor]);
+  const stack = useMemo(() => {
+    const out: Placed[] = [];
+    if (!sections.length) return out;
+    const tall = (s: number, p: number) => {
+      if (sections[s]!.locked) return LOCK_H;
+      const l = loaded[s];
+      return (l && l !== "failed" && l.heights?.[p - 1]) || (sections[s]!.file ? 900 : BLANK_H);
+    };
+    const head = (s: number, p: number) => (board!.book && p === 1 && !sections[s]!.extra ? HEAD : 0);
+    const [s0, p0] = partsOf(anchor);
+    let y = 0;
+    for (let s = s0; s < sections.length; s++) {
+      const count = counts[s] ?? 1;
+      for (let p = s === s0 ? p0 : 1; p <= count; p++) {
+        if (s !== s0 || p !== p0) y += head(s, p);
+        out.push({ id: idOf(s, p), top: y, height: tall(s, p), head: head(s, p) });
+        y += tall(s, p) + GAP;
+      }
+      // nothing is known of what comes after until this one is here
+      if (counts[s] === null) break;
+    }
+    y = -GAP - head(s0, p0);
+    for (let s = s0; s >= 0; s--) {
+      const count = counts[s] ?? 1;
+      for (let p = s === s0 ? p0 - 1 : count; p >= 1; p--) {
+        y -= tall(s, p);
+        out.unshift({ id: idOf(s, p), top: y, height: tall(s, p), head: head(s, p) });
+        y -= GAP + head(s, p);
+      }
+      if (counts[s] === null) break;
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape, sections]);
+
+  const isReady = (section: number) => Boolean(loaded[section] && loaded[section] !== "failed");
+  const inView = stack.filter((s) => s.top + s.height > near.from && s.top < near.to);
+  // what is near is fetched
+  const wanted = [...new Set(inView.map((s) => partsOf(s.id)[0]))].filter((s) => !loaded[s] && !sections[s]!.locked).join();
+  useEffect(() => {
+    for (const s of wanted ? wanted.split(",") : []) load(Number(s)).catch(() => {});
+  }, [wanted, load]);
+
+  const draws = useRef(new Map<string, NonNullable<SheetData["ground"]>>());
+  const sheets: SheetData[] = inView.map((placed) => {
+    const [section, page] = partsOf(placed.id);
+    const s = sections[section]!;
+    const l = loaded[section];
+    const there = l && l !== "failed" ? l : null;
+    if (there && s.file && !draws.current.has(placed.id)) draws.current.set(placed.id, (width, stop) => there.ground.picture(page, width, stop));
+    return {
+      ...placed,
+      items: pages[placed.id] ?? NO_ITEMS,
+      paper: s.file ? null : (papers[section] ?? "dots"),
+      ground: (there && draws.current.get(placed.id)) ?? null,
+      title: board!.book && page === 1 && !s.extra ? chapterName(s, lang, tt) : null,
+      lock: s.locked ? tt(`Finish chapter ${s.chapter! - 1} and these slides open by themselves.`, `เรียนบทที่ ${s.chapter! - 1} จบแล้ว สไลด์บทนี้จะเปิดให้เอง`) : undefined,
+      state: s.locked ? "locked" : there ? "ready" : l === "failed" ? "failed" : "loading",
+    };
+  });
+
+  const look = (from: number, to: number) => {
+    const room = to - from;
+    // a screen more on either side, so nothing has to appear while it is moved
+    setNear((v) =>
+      from - room * 0.35 < v.from || to + room * 0.35 > v.to || v.to - v.from > room * 5 ? { from: from - room, to: to + room } : v,
+    );
+    const middle = (from + to) / 2;
+    const open = sections.at(-1)?.locked ? stack.slice(0, stack.at(-1)?.id === idOf(sections.length - 1, 1) ? -1 : undefined) : stack;
+    const at = open.find((s) => middle < s.top + s.height + GAP) ?? open.at(-1);
+    if (!at) return;
+    setHere(at.id);
+    left.current.set(board!.book ? board!.pair!.slides : boardKey, { at: at.id, lesson });
+  };
+
+  /** Where to glide once it has been laid out. */
+  const [seek, setSeek] = useState<string | null>(null);
+  useEffect(() => {
+    if (!seek) return;
+    const at = stack.find((s) => s.id === seek);
+    setSeek(null);
+    if (at) eye.current?.go(at.top - at.head);
+    // too far for that: it opens there
+    else setAnchor(seek);
+  }, [seek, stack]);
+
+  const [section, page] = partsOf(here);
+  const spot = sections[section];
+  const count = counts[section] ?? null;
+  const index = stack.findIndex((s) => s.id === here);
+  const turn = (by: 1 | -1) => {
+    const to = stack[index + by];
+    if (to) eye.current?.go(to.top - to.head);
+  };
+
+  find.current = (key) => {
+    if (!board) return false;
+    const to = sections.findIndex((s) => s.key === key && !s.extra);
+    const chapter = key.startsWith("lesson:") ? sections.findIndex((s) => s.chapterIds.includes(key.slice(7))) : -1;
+    const at = to >= 0 ? to : chapter;
+    if (at < 0) return false;
+    if (at !== section) setSeek(idOf(at, 1));
+    return true;
+  };
+  useEffect(() => () => void (find.current = null), [find]);
+
+  // the slides go on with the lesson, unless something is being written
+  const wrote = useRef(0);
+  const astray = Boolean(board?.book && lesson && spot && !spot.chapterIds.includes(lesson) && sections.some((s) => s.chapterIds.includes(lesson)));
+  const follow = () => void find.current?.(`lesson:${lesson}`);
+  const was = useRef(lesson);
+  useEffect(() => {
+    // the slides of the chapter may still be on their way
+    if (was.current === lesson || !sections.some((s) => s.chapterIds.includes(lesson ?? ""))) return;
+    was.current = lesson;
+    if (astray && Date.now() - wrote.current > 5000) follow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson, sections]);
+
+  /** Plain paper after the slides of this chapter, or at the end of the board. */
+  const blank = sections.findIndex((s, n) => n >= section && !s.file && s.chapter === spot?.chapter);
+  const addPage = () => {
+    const to = Math.min(MAX_BOARD_PAGES, (counts[blank] ?? 0) + 1);
+    setAnchor(here);
+    setAdded((a) => ({ ...a, [blank]: to }));
+    setSeek(idOf(blank, to));
+  };
 
   /* ---------------------------------------------------------------- steps */
 
-  const steps = useRef<Record<number, { past: Item[][]; future: Item[][]; base: Item[] }>>({});
-  const book = (page: number) => (steps.current[page] ??= { past: [], future: [], base: now.current.pages[page] ?? [] });
-  const put = (page: number, items: Item[]) => {
-    const next = { ...now.current.pages, [page]: items };
+  // turning to the notebook and back forgets nothing
+  const steps = useRef(trail.current.get(boardKey) ?? { past: [] as Step[], future: [] as Step[] });
+  useEffect(() => {
+    const all = trail.current;
+    return () => void all.set(open.current?.book ? open.current.pair!.slides : boardKey, steps.current);
+  }, [boardKey, trail]);
+  /** each page as it was after its last step */
+  const base = useRef<Pages>({});
+  const put = (id: string, items: Item[]) => {
+    const next = { ...now.current.pages, [id]: items };
     now.current = { ...now.current, pages: next };
     setPages(next);
   };
-  const items = pages[n] ?? [];
-  const commit = (next: Item[]) => {
-    const b = book(n);
-    b.past = [...b.past.slice(-99), b.base];
-    b.future = [];
-    b.base = next;
-    put(n, next);
-    mark(n);
+  const items = pages[active] ?? NO_ITEMS;
+  const commitTo = (id: string, next: Item[]) => {
+    const from = base.current[id] ?? now.current.pages[id] ?? [];
+    steps.current = { past: [...steps.current.past.slice(-199), { id, from, to: next }], future: [] };
+    base.current[id] = next;
+    wrote.current = Date.now();
+    put(id, next);
+    mark(id);
   };
+  const commit = (next: Item[]) => commitTo(active, next);
   const show = (next: Item[]) => {
-    book(n);
-    put(n, next);
+    base.current[active] ??= now.current.pages[active] ?? [];
+    put(active, next);
   };
   const back = (from: "past" | "future", to: "past" | "future") => {
-    const b = book(n);
-    const step = b[from].at(-1);
+    const step = steps.current[from].at(-1);
     if (!step) return;
-    b[from] = b[from].slice(0, -1);
-    b[to] = [...b[to], b.base];
-    b.base = step;
+    const next = from === "past" ? step.from : step.to;
+    steps.current = { ...steps.current, [from]: steps.current[from].slice(0, -1), [to]: [...steps.current[to], step] };
+    base.current[step.id] = next;
     setPicked(new Set());
-    put(n, step);
-    mark(n);
+    put(step.id, next);
+    mark(step.id);
+    // what changes is seen to change
+    if (!sheets.some((s) => s.id === step.id)) setSeek(step.id);
   };
   const undo = () => back("past", "future");
   const redo = () => back("future", "past");
-  const b = steps.current[n];
 
-  const turn = (to: number) => {
+  const write = (id: string) => {
     setPicked(new Set());
-    setFine(false);
-    setN(to);
+    setActive(id);
   };
   const choose = (t: Tool) => {
     if (t !== "select") setPicked(new Set());
@@ -534,11 +782,16 @@ function Board({
   };
   /** A sticker lands in the middle of what is being looked at, ready to be moved. */
   const stick = (which: string) => {
-    const { x, y } = eye.current?.centre() ?? { x: 800, y: 400 };
+    const on = stack.find((s) => s.id === here);
+    if (!on || !isReady(section)) return;
+    const centre = eye.current?.centre() ?? { x: 800, y: 400 };
+    const all = now.current.pages[here] ?? [];
     const w = 150;
-    const off = (items.filter((i) => i.k === "sticker").length % 5) * 24;
-    const one = { id: newId(), k: "sticker" as const, n: which, x: Math.round(x - w / 2 + off), y: Math.round(y - w / 2 + off), w };
-    commit([...items, one]);
+    const off = (all.filter((i) => i.k === "sticker").length % 5) * 24;
+    const y = Math.min(on.height - w, Math.max(0, centre.y - on.top - w / 2 + off));
+    const one = { id: newId(), k: "sticker" as const, n: which, x: Math.round(centre.x - w / 2 + off), y: Math.round(y), w };
+    commitTo(here, [...all, one]);
+    setActive(here);
     setKit((k) => ({ ...k, tool: "select" }));
     setPicked(new Set([one.id]));
   };
@@ -551,16 +804,18 @@ function Board({
     if (picked.size) commit(restyled(items, picked, p, SIZES));
   };
 
-  const onKey = (e: React.KeyboardEvent) => {
-    if ((e.target as Element).closest("input, textarea")) return;
+  const onKey = (e: KeyboardEvent | React.KeyboardEvent) => {
+    if ((e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
     const ctrl = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
+    // on a Thai keyboard Z arrives as ผ: then the key itself counts
+    const k = !/^[\x20-\x7e]+$/.test(e.key) && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     let used = true;
     if (ctrl && k === "z") (e.shiftKey ? redo : undo)();
     else if (ctrl && k === "y") redo();
     else if (ctrl && k === "a") {
       setKit((v) => ({ ...v, tool: "select" }));
-      setPicked(new Set(items.map((i) => i.id)));
+      setActive(here);
+      setPicked(new Set((pages[here] ?? []).map((i) => i.id)));
     } else if (ctrl && k === "d" && picked.size) {
       const copies = items.filter((i) => picked.has(i.id)).map((i) => ({ ...moved(i, 30, 30), id: newId() }));
       commit([...items, ...copies]);
@@ -572,8 +827,7 @@ function Board({
     else if (ctrl && (k === "=" || k === "+")) eye.current?.glide(1.25);
     else if (ctrl && k === "-") eye.current?.glide(0.8);
     else if (ctrl && k === "0") eye.current?.glide(0);
-    else if (k === "pagedown" && n < count) turn(n + 1);
-    else if (k === "pageup" && n > 1) turn(n - 1);
+    else if (k === "pagedown" || k === "pageup") turn(k === "pagedown" ? 1 : -1);
     else if (!ctrl && !e.altKey && KEYS[k]) choose(KEYS[k]);
     else used = false;
     if (used) {
@@ -582,8 +836,22 @@ function Board({
     }
   };
 
+  // undo and redo work wherever the last press was, as long as the board is open
+  const keys = useRef(onKey);
+  keys.current = onKey;
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || !(e.code === "KeyZ" || e.code === "KeyY" || /^[zy]$/i.test(e.key))) return;
+      keys.current(e);
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, []);
+
   /* ------------------------------------------------------------ the words */
 
+  const turned = pair && (boardKey === pair.notes ? "notes" : "slides");
+  const trouble = state === "offline" || state === "full";
   const name = board ? (lang === "th" && board.titleTh) || board.titleEn : "";
   const status =
     state === "saving" ? (
@@ -607,16 +875,68 @@ function Board({
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
       <header
         {...frame.bar}
-        className={cn("relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pl-4 pr-1.5", frame.floating && "cursor-grab touch-none active:cursor-grabbing")}
+        className={cn("@container relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pr-1.5", pair ? "pl-2" : "pl-4", frame.floating && "cursor-grab touch-none active:cursor-grabbing")}
       >
+        {pair ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex shrink-0 rounded-lg bg-surface p-0.5" role="group" aria-label={tt("What to write on", "เขียนบนอะไร")}>
+              {(
+                [
+                  ["slides", Presentation, tt("Slides", "สไลด์")],
+                  ["notes", NotebookPen, tt("Notebook", "สมุดเปล่า")],
+                ] as const
+              ).map(([to, Icon, label]) => (
+                <button
+                  key={to}
+                  type="button"
+                  aria-pressed={turned === to}
+                  onClick={() => turned !== to && onOpen(to === "notes" ? pair.notes : pair.slides)}
+                  className={cn(
+                    "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9",
+                    turned === to && "bg-white text-ink shadow-sm",
+                  )}
+                >
+                  <Icon size={15} className="@max-[430px]:hidden" /> {label}
+                </button>
+              ))}
+            </div>
+            <p className="min-w-0 truncate text-xs text-muted @max-[620px]:sr-only" aria-live="polite">
+              <span className="flex items-center gap-1 truncate">{board ? status : tt("Opening…", "กำลังเปิด…")}</span>
+            </p>
+          </div>
+        ) : (
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold leading-tight">{name || tt("Whiteboard", "กระดานโน้ต")}</p>
           <p className="flex items-center gap-1 truncate text-xs text-muted" aria-live="polite">
             {board ? status : tt("Opening…", "กำลังเปิด…")}
           </p>
         </div>
+        )}
         <Boards current={boardKey} onOpen={onOpen} />
-        {board && ground ? <Take name={name} ground={ground} n={n} count={count} paper={paper} itemsOf={(p) => now.current.pages[p] ?? []} /> : null}
+        {board && spot && isReady(section) ? (
+          <Take
+            key={board.book ? "book" : "one"}
+            name={board.book ? `${name} ${chapterName(spot, lang, tt)}` : name}
+            whole={board.book ? name : null}
+            page={here}
+            count={count}
+            sheetsOf={async (what) => {
+              const of = what === "course" ? sections.map((_, n) => n) : [section];
+              const out: { ground: Ground; n: number; items: Item[]; paper: Paper }[] = [];
+              for (const n of of) {
+                if (sections[n]!.locked) continue;
+                if (!sections[n]!.file && !countOf(n)) continue;
+                const { ground, heights } = await load(n);
+                const many = heights?.length ?? countOf(n) ?? 1;
+                for (let p = 1; p <= many; p++) {
+                  if (what === "page" && p !== page) continue;
+                  out.push({ ground, n: p, items: now.current.pages[idOf(n, p)] ?? [], paper: now.current.papers[n] ?? "dots" });
+                }
+              }
+              return out;
+            }}
+          />
+        ) : null}
         <div className="mx-1 flex rounded-lg bg-surface p-0.5" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
           {frame.modes.map((m) => {
             const [Icon, label] = {
@@ -656,68 +976,81 @@ function Board({
             </Button>
           </div>
         </div>
-      ) : view && board && ground ? (
+      ) : board ? (
         <div className="relative flex min-h-0 flex-1 flex-col">
           <Surface
-            key={n}
-            items={items}
-            height={view.n === n ? view.height : BLANK_H}
-            picture={view.n === n ? view.picture : null}
-            paper={board.file ? "plain" : paper}
+            stack={stack}
+            anchor={anchor}
+            sheets={sheets}
+            active={active}
+            onActive={write}
+            onLook={look}
+            onRetry={() => setLoaded((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== "failed")))}
             hold={holdOf(kit)}
             eye={eye}
-            onRest={(pixels) => setFine(pixels > 2700)}
             onUndo={undo}
             onRedo={redo}
-            onTurn={(by) => n + by >= 1 && n + by <= count && turn(n + by)}
             picked={picked}
             setPicked={setPicked}
             show={show}
             commit={commit}
           />
+          {pair && trouble ? (
+            <p role="status" className="animate-board-in absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-xs font-medium shadow-[0_4px_14px_rgba(16,24,40,.2)]">
+              {status}
+            </p>
+          ) : astray ? (
+            <button
+              type="button"
+              onClick={follow}
+              className="animate-board-in absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-[0_4px_14px_rgba(16,24,40,.28)] transition-transform active:scale-95 pointer-coarse:py-3"
+            >
+              {tt("Go to the chapter you are on", "ไปหน้าของบทที่กำลังเรียน")}
+            </button>
+          ) : null}
           <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-2 [&>*]:pointer-events-auto">
             <div className={pill}>
-              <button type="button" className={round} disabled={n <= 1} onClick={() => turn(n - 1)} aria-label={tt("Previous page", "หน้าก่อนหน้า")}>
-                <ChevronLeft size={17} />
+              {board.book ? (
+                <Contents sections={sections} ahead={board.ahead} at={section} onGo={(n) => setSeek(idOf(n, 1))} />
+              ) : null}
+              <button type="button" className={cn(round, "max-sm:hidden")} disabled={index <= 0} onClick={() => turn(-1)} aria-label={tt("Previous page", "หน้าก่อนหน้า")}>
+                <ChevronUp size={17} />
               </button>
-              <span className="min-w-11 text-center text-xs font-medium tabular-nums">
-                {n} / {count}
+              <span className="min-w-11 px-1 text-center text-xs font-medium tabular-nums">
+                {page} / {count ?? "…"}
               </span>
-              {n < count || board.file ? (
-                <button type="button" className={round} disabled={n >= count} onClick={() => turn(n + 1)} aria-label={tt("Next page", "หน้าถัดไป")}>
-                  <ChevronRight size={17} />
-                </button>
-              ) : (
+              <button type="button" className={cn(round, "max-sm:hidden")} disabled={index >= stack.length - 1} onClick={() => turn(1)} aria-label={tt("Next page", "หน้าถัดไป")}>
+                <ChevronDown size={17} />
+              </button>
+              {blank >= 0 ? (
                 <button
                   type="button"
                   className={round}
-                  disabled={n >= MAX_BOARD_PAGES}
-                  onClick={() => {
-                    setLast(n + 1);
-                    turn(n + 1);
-                  }}
-                  aria-label={tt("Add a page", "เพิ่มหน้า")}
-                  title={tt("Add a page", "เพิ่มหน้า")}
+                  disabled={(counts[blank] ?? 0) >= MAX_BOARD_PAGES}
+                  onClick={addPage}
+                  aria-label={board.book ? tt("Add a blank page after this chapter", "เพิ่มหน้าเปล่าท้ายบทนี้") : tt("Add a page", "เพิ่มหน้า")}
+                  title={board.book ? tt("Add a blank page after this chapter", "เพิ่มหน้าเปล่าท้ายบทนี้") : tt("Add a page", "เพิ่มหน้า")}
                 >
                   <Plus size={17} />
                 </button>
-              )}
-              {board.file ? null : (
+              ) : null}
+              {spot && !spot.file ? (
                 <button
                   type="button"
                   className={round}
                   onClick={() => {
-                    const next = PAPERS[(PAPERS.indexOf(paper) + 1) % PAPERS.length]!;
-                    setPaper(next);
-                    now.current = { ...now.current, paper: next };
-                    if (drawnOn.length) mark(drawnOn[0]!);
+                    const next = PAPERS[(PAPERS.indexOf(papers[section] ?? "dots") + 1) % PAPERS.length]!;
+                    now.current = { ...now.current, papers: { ...now.current.papers, [section]: next } };
+                    setPapers(now.current.papers);
+                    const drawn = Object.keys(pages).find((id) => partsOf(id)[0] === section && pages[id]!.length);
+                    if (drawn) mark(drawn);
                   }}
                   aria-label={tt("Change the paper", "เปลี่ยนลายกระดาษ")}
                   title={tt("Dots, squares, lines or plain", "จุด ตาราง เส้นบรรทัด หรือเปล่า")}
                 >
                   <Grid3x3 size={16} />
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
@@ -735,16 +1068,75 @@ function Board({
         onColor={(c) => style({ c })}
         onStep={(step) => style({ step })}
         styling={kit.tool === "select" && picked.size > 0}
-        undo={b?.past.length ? undo : null}
-        redo={b?.future.length ? redo : null}
+        undo={steps.current.past.length ? undo : null}
+        redo={steps.current.future.length ? redo : null}
       />
     </div>
   );
 }
 
-/* ----------------------------------------------------- the two menus */
+const NO_ITEMS: Item[] = [];
+const NO_SECTIONS: Section[] = [];
+type Say = (en: string, th: string) => string;
+const chapterName = (s: Section, lang: string, tt: Say) =>
+  `${tt(`Chapter ${s.chapter}`, `บทที่ ${s.chapter}`)} · ${(lang === "th" && s.titleTh) || s.titleEn}`;
 
-function Menu({ icon, label, children, wide }: { icon: ReactNode; label: string; children: (close: () => void) => ReactNode; wide?: boolean }) {
+/** The chapters in the slides of a course, to go straight to one. */
+function Contents({ sections, ahead, at, onGo }: { sections: Section[]; ahead: Ahead[]; at: number; onGo: (section: number) => void }) {
+  const { tt, lang } = useT();
+  const firsts = sections.flatMap((s, n) => (!s.locked && sections.findIndex((o) => o.chapter === s.chapter) === n ? [{ s, n }] : []));
+  return (
+    <Menu up wide icon={<ListTree size={16} />} label={tt("Chapters", "ไปที่บท")} look={round}>
+      {(close) => (
+        <ul className="max-h-[min(340px,44dvh)] overflow-y-auto overscroll-contain">
+          {firsts.map(({ s, n }) => (
+            <li key={n}>
+              <button
+                type="button"
+                aria-current={s.chapter === sections[at]?.chapter || undefined}
+                onClick={() => (close(), onGo(n))}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-surface",
+                  s.chapter === sections[at]?.chapter && "bg-brand-tint/60 font-bold",
+                )}
+              >
+                <span className="w-5 shrink-0 text-right tabular-nums text-muted">{s.chapter}</span>
+                <span className="min-w-0 flex-1 truncate">{(lang === "th" && s.titleTh) || s.titleEn}</span>
+                {s.file ? null : <span className="shrink-0 text-xs font-normal text-muted">{tt("Blank page", "หน้าเปล่า")}</span>}
+              </button>
+            </li>
+          ))}
+          {ahead.map((s) => (
+            <li key={s.chapter} className="flex items-center gap-3 px-2.5 py-2 text-sm text-muted">
+              <span className="w-5 shrink-0 text-right tabular-nums">{s.chapter}</span>
+              <span className="min-w-0 flex-1 truncate">{(lang === "th" && s.titleTh) || s.titleEn}</span>
+              <Lock size={14} className="shrink-0" aria-label={tt("Not reached yet", "ยังเรียนไม่ถึง")} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Menu>
+  );
+}
+
+/* --------------------------------------------------------- the menus */
+
+function Menu({
+  icon,
+  label,
+  children,
+  wide,
+  up,
+  look,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: (close: () => void) => ReactNode;
+  wide?: boolean;
+  /** it opens upwards, from a button at the foot */
+  up?: boolean;
+  look?: string;
+}) {
   const [open, setOpen] = useState(false);
   const me = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -755,13 +1147,14 @@ function Menu({ icon, label, children, wide }: { icon: ReactNode; label: string;
   }, [open]);
   return (
     <div ref={me} className="relative max-sm:static" onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))}>
-      <button type="button" className={cn(tool, open && "bg-surface text-ink")} aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={cn(look ?? tool, open && "bg-surface text-ink")} aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen((o) => !o)}>
         {icon}
       </button>
       {open ? (
         <div
           className={cn(
-            "animate-board-in absolute right-0 top-[calc(100%+6px)] z-40 max-sm:right-2 cursor-default rounded-xl border border-line bg-white p-1.5 shadow-[0_10px_30px_rgba(16,24,40,.18)]",
+            "animate-board-in absolute z-40 cursor-default rounded-xl border border-line bg-white p-1.5 shadow-[0_10px_30px_rgba(16,24,40,.18)]",
+            up ? "bottom-[calc(100%+10px)] left-0" : "right-0 top-[calc(100%+6px)] max-sm:right-2",
             wide ? "w-[min(340px,calc(100vw-24px))]" : "w-64",
           )}
           onPointerDown={(e) => e.stopPropagation()}
@@ -835,44 +1228,46 @@ function BoardList({ current, onOpen }: { current: string; onOpen: (key: string)
 /** Out of the system: a picture of this page, or all of it as a PDF. */
 function Take({
   name,
-  ground,
-  n,
+  whole,
+  page,
   count,
-  paper,
-  itemsOf,
+  sheetsOf,
 }: {
   name: string;
-  ground: Ground;
-  n: number;
-  count: number;
-  paper: Paper;
-  itemsOf: (n: number) => Item[];
+  /** the name of the course, when this is a book of its slides */
+  whole: string | null;
+  page: string;
+  count: number | null;
+  sheetsOf: (what: "page" | "part" | "course") => Promise<{ ground: Ground; n: number; items: Item[]; paper: Paper }[]>;
 }) {
   const { tt } = useT();
   const [work, setWork] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   /** made, but not handed over yet */
-  const made = useRef<{ kind: string; n: number; file: File } | null>(null);
+  const made = useRef<{ of: string; file: File } | null>(null);
 
-  const out = async (kind: "png" | "pdf", close: () => void) => {
+  const out = async (what: "page" | "part" | "course", close: () => void) => {
     if (work) return;
     setNote(null);
-    const title = asFileName(name.replace(/\.(pdf|png|jpe?g)$/i, ""));
+    const title = asFileName((what === "course" && whole ? whole : name).replace(/\.(pdf|png|jpe?g)$/i, ""));
+    const of = `${what} ${page}`;
     try {
-      setWork(kind);
-      const ready = made.current;
-      const file =
-        (ready?.kind === kind && ready.n === n ? ready.file : null) ??
-        (kind === "png"
-          ? new File([await pagePng(ground, n, itemsOf(n), paper)], `${title} ${n}.png`, { type: "image/png" })
-          : new File([await boardPdf(ground, count, itemsOf, paper, (p) => setNote(tt(`Page ${p} of ${count}`, `หน้า ${p} จาก ${count}`)))], `${title}.pdf`, {
-              type: "application/pdf",
-            }));
+      setWork(what);
+      const make = async () => {
+        const all = await sheetsOf(what);
+        if (what === "page") {
+          const s = all[0]!;
+          return new File([await pagePng(s.ground, s.n, s.items, s.paper)], `${title} ${s.n}.png`, { type: "image/png" });
+        }
+        const pdf = await boardPdf(all, (p) => setNote(tt(`Page ${p} of ${all.length}`, `หน้า ${p} จาก ${all.length}`)));
+        return new File([pdf], `${title}.pdf`, { type: "application/pdf" });
+      };
+      const file = made.current?.of === of ? made.current.file : await make();
       made.current = null;
       if (handsOver()) {
         const how = await share(file);
         if (how === "again") {
-          made.current = { kind, n, file };
+          made.current = { of, file };
           setNote(tt("It is ready. Press once more.", "ไฟล์พร้อมแล้ว กดอีกครั้ง"));
           return;
         }
@@ -891,11 +1286,21 @@ function Take({
     <Menu icon={work ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />} label={tt("Export", "ส่งออก")}>
       {(close) => (
         <>
-          <button type="button" className={row} disabled={!!work} onClick={() => void out("pdf", close)}>
-            <FileText size={17} className="text-muted" /> {count > 1 ? tt(`All ${count} pages as a PDF`, `ทั้ง ${count} หน้า เป็น PDF`) : tt("As a PDF", "เป็น PDF")}
+          <button type="button" className={row} disabled={!!work} onClick={() => void out("part", close)}>
+            <FileText size={17} className="shrink-0 text-muted" />
+            {whole
+              ? tt(`This chapter as a PDF`, `บทนี้ เป็น PDF`)
+              : (count ?? 1) > 1
+                ? tt(`All ${count} pages as a PDF`, `ทั้ง ${count} หน้า เป็น PDF`)
+                : tt("As a PDF", "เป็น PDF")}
           </button>
-          <button type="button" className={row} disabled={!!work} onClick={() => void out("png", close)}>
-            <ImageDown size={17} className="text-muted" /> {tt("This page as a picture", "หน้านี้ เป็นรูปภาพ")}
+          {whole ? (
+            <button type="button" className={row} disabled={!!work} onClick={() => void out("course", close)}>
+              <FileText size={17} className="shrink-0 text-muted" /> {tt("Every open chapter as a PDF", "ทุกบทที่เปิดแล้ว เป็น PDF")}
+            </button>
+          ) : null}
+          <button type="button" className={row} disabled={!!work} onClick={() => void out("page", close)}>
+            <ImageDown size={17} className="shrink-0 text-muted" /> {tt("This page as a picture", "หน้านี้ เป็นรูปภาพ")}
           </button>
           {note ? <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted" aria-live="polite">{note}</p> : null}
         </>

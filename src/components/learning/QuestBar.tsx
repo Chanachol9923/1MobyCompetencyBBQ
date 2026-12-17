@@ -16,9 +16,33 @@ import { pick } from "./model";
  * does not have yet, so the guardian feels each one at once; `struck` is how
  * many there were on this visit.
  */
-export function QuestBar({ biome, quest: q, title, hits, struck }: { biome: Biome; quest: Quest | null; title: string; hits: number; struck: number }) {
+export function QuestBar({
+  biome,
+  quest: q,
+  title,
+  hits,
+  struck,
+  quiet,
+}: {
+  biome: Biome;
+  quest: Quest | null;
+  title: string;
+  hits: number;
+  struck: number;
+  /** only the way back and the name, while something is being written */
+  quiet?: boolean;
+}) {
   const { tt, lang } = useT();
   const left = q ? Math.max(0, q.total - q.done - hits) : 0;
+  if (quiet) {
+    return (
+      <div className="animate-board-in flex min-h-10 min-w-0 items-center gap-3">
+        <BackLink land={biome.id} href={q ? `/idp/${q.key}` : "/lms"} className="shrink-0" />
+        <span aria-hidden className="h-4 w-px shrink-0 bg-ink/20" />
+        <p className="truncate text-sm font-medium text-muted">{title}</p>
+      </div>
+    );
+  }
   return (
     <div
       className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-2.5 text-white"

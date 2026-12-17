@@ -8,7 +8,7 @@ export type Ground = {
   /** how tall page n is, on a page 1600 wide */
   height: (n: number) => Promise<number>;
   /** page n as a picture, or null for plain paper */
-  picture: (n: number, width: number) => Promise<HTMLCanvasElement | null>;
+  picture: (n: number, width: number, stop?: AbortSignal) => Promise<HTMLCanvasElement | null>;
   close: () => void;
 };
 
@@ -51,12 +51,23 @@ export async function groundOf(file: { url: string; kind: "pdf" | "image" } | nu
       const v = (await doc.getPage(n)).getViewport({ scale: 1 });
       return (PAGE_W * v.height) / v.width;
     },
-    picture: async (n, width) => {
+    picture: async (n, width, stop) => {
       const p = await doc.getPage(n);
+      if (stop?.aborted) return null;
       const plain = p.getViewport({ scale: 1 });
       const viewport = p.getViewport({ scale: within(width, (PAGE_W * plain.height) / plain.width) / plain.width });
       const c = sheet(viewport.width, viewport.height);
-      await p.render({ canvas: c, viewport }).promise;
+      const work = p.render({ canvas: c, viewport });
+      const quit = () => work.cancel();
+      stop?.addEventListener("abort", quit);
+      try {
+        await work.promise;
+      } catch (err) {
+        if (stop?.aborted) return null;
+        throw err;
+      } finally {
+        stop?.removeEventListener("abort", quit);
+      }
       return c;
     },
     close: () => void loading.destroy(),
@@ -102,12 +113,10 @@ export const pagePng = async (ground: Ground, n: number, items: Item[], paper: P
 
 /** Every page as one PDF: a picture on each page, which needs no library. */
 export async function boardPdf(
-  ground: Ground,
-  count: number,
-  itemsOf: (n: number) => Item[],
-  paper: Paper,
+  sheets: { ground: Ground; n: number; items: Item[]; paper: Paper }[],
   onPage: (n: number) => void,
 ): Promise<Blob> {
+  const count = sheets.length;
   const enc = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -132,7 +141,8 @@ export async function boardPdf(
   object(2, `<< /Type /Pages /Kids [${Array.from({ length: count }, (_, i) => `${3 + i * 3} 0 R`).join(" ")}] /Count ${count} >>`);
   for (let n = 1; n <= count; n++) {
     onPage(n);
-    const c = await drawn(ground, n, itemsOf(n), paper, 1800);
+    const s = sheets[n - 1]!;
+    const c = await drawn(s.ground, s.n, s.items, s.paper, 1800);
     const jpeg = new Uint8Array(await (await blobOf(c, "image/jpeg")).arrayBuffer());
     const id = n * 3;
     const h = Math.round((842 * c.height) / c.width);

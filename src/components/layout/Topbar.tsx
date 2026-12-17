@@ -157,7 +157,7 @@ export function Topbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-white/85 px-3 backdrop-blur max-lg:h-[60px] sm:px-4 lg:px-10">
+    <header className="app-top sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-white/85 px-3 backdrop-blur max-lg:h-[60px] sm:px-4 lg:px-10">
       {/* nav trigger, mobile only - sits in the bar rather than floating over it.
           Below lg it is the "more" affordance next to the bottom tab bar. */}
       <button

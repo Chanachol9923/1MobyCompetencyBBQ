@@ -91,6 +91,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
 - `npx next build` — full build. Run before pushing anything big.
 - `npx prisma generate` — after editing `prisma/schema.prisma`.
 - `npm run db:check` — read-only health check.
+- `npx tsx scripts/course-slides.ts` — makes the slide PDFs of every chapter from `scripts/slides/*.txt` (needs Chrome and the internet for the fonts). `--attach-local` puts them in the local database; `--publish` uploads to the real file store and writes to the database in `.env`, so it needs the human's OK.
 - **Do not run prettier.** There is no config, so it reformats whole files. There is no eslint config either.
 
 ## Conventions
@@ -223,11 +224,16 @@ Signing in from a script on the localhost page:
 - **A training journey is built like a playlist** (`/admin/lms/journeys`): courses in order, chests between them with points of their own.
 - **There are no article chapters.** A chapter is a video or a document; text written in the editor is a document too.
 - **A chapter can carry files to take away** (`ChapterFile`, up to 20 of any usual kind; `ChapterFiles` in the course editor, `LessonFiles` under the lesson). The chapter's own PDF is offered there by itself.
-  - On a tablet or phone there is also a share icon. It opens the system's own list, so the file goes to a person or to any note app; no app is named (owner, 2026-12-17). A web page cannot open GoodNotes by itself.
-- **Everyone has a whiteboard of their own for each lesson, and on top of each PDF or picture** (`src/components/learning/board/`, `src/server/whiteboard.ts`; owner, 2026-12-17). It is there so people can write while they watch.
+  - Each has a Share button. It opens the system's own list, so the file goes to a person or to any note app; no app is named (owner, 2026-12-17). Where the system has no such list or refuses the kind of file, the link is copied. A web page cannot open GoodNotes by itself.
+- **Everyone has a whiteboard of their own** (`src/components/learning/board/`, `src/server/whiteboard.ts`; owner, 2026-12-17). It is there so people can write while they watch. It opens with one button, **Open Slide**, on the first row of the lesson's Files card: the slides of the chapter, beside Download and Share.
+  - **It is the slides of the whole course in a row**: the PDFs of each chapter one after another, with room for blank pages after each. Notes are kept per file, so moving a chapter never moves anybody's notes. A course without a PDF has plain paper for each lesson. PowerPoint cannot be shown; it has to be saved as a PDF.
+  - **Slides stop where the person has come to** (`reachOf`): up to the first unfinished chapter, the one after any finished, or the one open now. The server does not send the rest; a locked card says which chapter opens them, and they come by themselves.
+  - Slides | Notebook in its header turns to a plain notebook of the course (`notes:<course id>`) and back to the page it was left at.
+  - While it stands beside the lesson the page is quiet: menu, way, files and goals step aside, and the summary waits behind one line. This is the one exception to "nothing is hidden".
   - It opens beside the lesson, or under it on an upright tablet or a phone, and **the lesson makes room**: the video is never covered. It can also float or fill the screen, and stays the way it was left.
   - It has the manners of GoodNotes: once a stylus is seen a finger only moves the paper, two fingers zoom, a double tap with two fingers undoes and with three redoes, holding still at the end of a stroke makes it a neat shape, a loop selects.
   - While it moves only a transform changes (`useCamera`); at rest the page is laid out at its real size, so lines are always sharp. Keep React out of the way of a moving pointer.
+  - Every step can be undone and redone (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z), also with a Thai keyboard and wherever the last press was.
   - It saves itself and only its owner can read it. Notes are not progress, so god mode leaves them alone (not in `ROOTS`).
 - **After a failed post-test, `ReviewList` groups the missed questions by chapter**, each with one button to the very minute or page, and ticks off the ones reviewed.
 - **God mode is for debugging, and only where nothing can be harmed** (`src/server/god-gate.ts`): login `dev` / `dev` exists on a development server whose database is on this machine, never on the live site or against its database. The password is public, so do not loosen that.

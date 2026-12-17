@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent as Press, type RefObject } from "react";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { memo, useEffect, useId, useRef, useState, type PointerEvent as Press, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { Lock, Minus, Plus, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { Hold } from "./Dock";
 import { Drawn, Ruling } from "./Drawn";
@@ -29,7 +30,7 @@ import {
   type Shape,
   type Words,
 } from "./model";
-import { useCamera, type Camera } from "./useCamera";
+import { useCamera, type Camera, type Placed } from "./useCamera";
 
 type Spot = { x: number; y: number };
 type Act =
@@ -45,10 +46,59 @@ type Act =
 type Editing = Words & { fresh: boolean };
 
 /** What the window can ask of the paper. */
-export type Eye = Pick<Camera, "centre" | "glide">;
+export type Eye = Pick<Camera, "centre" | "glide" | "go">;
+
+export type SheetData = Placed & {
+  items: Item[];
+  /** the lines on plain paper; null when something is drawn under it */
+  paper: Paper | null;
+  /** draws what lies under it, so many dots wide */
+  ground: ((width: number, stop: AbortSignal) => Promise<HTMLCanvasElement | null>) | null;
+  /** stands above the first page of a chapter */
+  title: string | null;
+  /** not there yet; "failed" when it could not be fetched */
+  state: "ready" | "loading" | "failed" | "locked";
+  /** what opens it, when it is locked */
+  lock?: string;
+};
+
+/** The page itself, drawn again finer when one comes nearer. */
+const Ground = memo(function Ground({ draw, width }: { draw: NonNullable<SheetData["ground"]>; width: number }) {
+  const at = useRef<HTMLDivElement>(null);
+  const [there, setThere] = useState(false);
+  useEffect(() => {
+    const stop = new AbortController();
+    // a page that only flies past is not drawn at all
+    const soon = setTimeout(() => {
+      draw(width, stop.signal)
+        .then((canvas) => {
+          if (stop.signal.aborted || !canvas || !at.current) return;
+          canvas.className = "block size-full";
+          at.current.replaceChildren(canvas);
+          setThere(true);
+        })
+        .catch(() => {});
+    }, 70);
+    return () => {
+      clearTimeout(soon);
+      stop.abort();
+    };
+  }, [draw, width]);
+  useEffect(() => {
+    const el = at.current;
+    // a tablet keeps the memory of a canvas until it is made small
+    return () => el?.querySelectorAll("canvas").forEach((c) => (c.width = c.height = 0));
+  }, []);
+  return (
+    <>
+      {there ? null : <div className="skeleton absolute inset-0" />}
+      <div ref={at} className="pointer-events-none absolute inset-0" aria-hidden />
+    </>
+  );
+});
 
 /**
- * One page to write on, with the manners of a note app on a tablet:
+ * Pages one under another to write on, with the manners of a note app on a tablet:
  * - a stylus writes, and from then on a finger only moves the paper;
  * - two fingers move and zoom it, and it glides on when let go;
  * - a double tap with two fingers undoes, with three redoes;
@@ -58,10 +108,13 @@ export type Eye = Pick<Camera, "centre" | "glide">;
  * middle button drags.
  */
 export function Surface({
-  items,
-  height,
-  picture,
-  paper,
+  stack,
+  anchor,
+  sheets,
+  active,
+  onActive,
+  onLook,
+  onRetry,
   hold,
   eye,
   picked,
@@ -70,36 +123,39 @@ export function Surface({
   commit,
   onUndo,
   onRedo,
-  onTurn,
-  onRest,
 }: {
-  items: Item[];
-  height: number;
-  /** what is drawn on top of, when it is not plain paper */
-  picture: HTMLCanvasElement | null;
-  paper: Paper;
+  /** every page known so far, and the ones near enough to be drawn */
+  stack: Placed[];
+  anchor: string;
+  sheets: SheetData[];
+  /** the page being written on */
+  active: string;
+  onActive: (id: string) => void;
+  onLook: (from: number, to: number) => void;
+  onRetry: () => void;
   hold: Hold;
   eye: RefObject<Eye | null>;
   picked: ReadonlySet<string>;
   setPicked: (ids: Set<string>) => void;
-  /** something under way: on screen, but not a step of its own yet */
+  /** something under way on the page being written on, but not a step of its own yet */
   show: (items: Item[]) => void;
   /** finished: one step that undo takes back */
   commit: (items: Item[]) => void;
   onUndo: () => void;
   onRedo: () => void;
-  /** the paper was pulled well past its side */
-  onTurn: (by: 1 | -1) => void;
-  onRest: (pixels: number) => void;
 }) {
   const { tt } = useT();
+  const here = sheets.find((s) => s.id === active);
+  const items = here?.items ?? NONE;
+  const top = here?.top ?? 0;
+  const height = here?.height ?? 0;
+  const [grain, setGrain] = useState(1400);
   const view = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const live = useRef<SVGPathElement>(null);
   const loop = useRef<SVGPathElement>(null);
   const ring = useRef<SVGCircleElement>(null);
   const over = useRef<SVGSVGElement>(null);
-  const backing = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const act = useRef<Act | null>(null);
@@ -121,15 +177,18 @@ export function Surface({
   const cam = useCamera({
     view,
     page,
-    height,
+    stack,
+    anchor,
+    onLook,
     onZoom: (z) => {
       if (percent.current) percent.current.textContent = `${Math.round(z * 100)}%`;
     },
-    onRest,
+    // drawn as fine as it is seen, in a few steps so it is not drawn all the time
+    onRest: (pixels) => setGrain(pixels <= 1400 ? 1400 : pixels <= 2600 ? 2600 : 4800),
   });
   const { k, width } = cam;
   useEffect(() => {
-    eye.current = { centre: cam.centre, glide: cam.glide };
+    eye.current = { centre: cam.centre, glide: cam.glide, go: cam.go };
   });
 
   /* ------------------------------------------------------ wheel and touch */
@@ -177,16 +236,14 @@ export function Surface({
     };
   }, []);
 
-  useEffect(() => {
-    if (picture) picture.className = "block size-full";
-    backing.current!.replaceChildren(...(picture ? [picture] : []));
-  }, [picture]);
-
   /* -------------------------------------------------------------- drawing */
 
+  const topNow = useRef(top);
+  topNow.current = top;
+  /** Where something is on the page being written on. */
   const at = (e: { clientX: number; clientY: number }): Spot => {
     const b = page.current!.getBoundingClientRect();
-    return { x: ((e.clientX - b.left) / b.width) * PAGE_W, y: ((e.clientY - b.top) / b.width) * PAGE_W };
+    return { x: ((e.clientX - b.left) / b.width) * PAGE_W, y: ((e.clientY - b.top) / b.width) * PAGE_W - topNow.current };
   };
   const inView = (x: number, y: number): Spot => {
     const b = view.current!.getBoundingClientRect();
@@ -310,6 +367,7 @@ export function Surface({
 
   const pan = (e: Press<HTMLDivElement>): Act => ({ on: "pan", id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, vy: 0, t: e.timeStamp });
 
+  const again = useRef<(e: Press<HTMLDivElement>) => void>(() => {});
   const down = (e: Press<HTMLDivElement>) => {
     if ((e.target as Element).closest("button, textarea")) return;
     const finger = e.pointerType === "touch";
@@ -337,11 +395,21 @@ export function Surface({
       }
     }
     if (act.current || e.button === 2) return;
-    if (editing) return; // leaving the words is what this press was for
+    // leaving the words is what this press was for; a tablet does not do it by itself
+    if (editing) return area.current?.blur();
     if (e.button === 1 || space.current || (finger && stylus.current)) {
       e.preventDefault();
       act.current = pan(e);
       return;
+    }
+    const y0 = at(e).y + topNow.current;
+    const under = sheets.find((s) => y0 >= s.top - 14 && y0 < s.top + s.height + 14);
+    if (under && under.state !== "ready") return;
+    if (under && under.id !== active) {
+      // another page: it is the one written on from now, starting with this press
+      flushSync(() => onActive(under.id));
+      fingers.current.delete(e.pointerId);
+      return again.current(e);
     }
     const { x, y } = at(e);
     // the other end of some styluses
@@ -384,6 +452,8 @@ export function Surface({
       }
     }
   };
+
+  again.current = down;
 
   const move = (e: Press<HTMLDivElement>) => {
     const finger = e.pointerType === "touch";
@@ -483,8 +553,6 @@ export function Surface({
     if (a.on === "pan") {
       if (e.pointerId !== a.id) return;
       act.current = null;
-      const past = cam.past();
-      if (Math.abs(past) > 46 && Math.abs(a.vx) >= 0 && e.pointerType === "touch") onTurn(past < 0 ? 1 : -1);
       const idle = e.timeStamp - a.t > 60;
       cam.let(idle ? 0 : a.vx, idle ? 0 : a.vy);
       return;
@@ -554,24 +622,63 @@ export function Surface({
     >
       <div
         ref={page}
-        className="absolute left-0 top-0 origin-top-left bg-white shadow-[0_1px_2px_rgba(16,24,40,.08),0_8px_24px_rgba(16,24,40,.10)] will-change-transform"
-        style={{ width, height: height * k, visibility: cam.ready ? undefined : "hidden" }}
-        role="img"
-        aria-label={tt("Paper to write on", "กระดาษสำหรับเขียน")}
+        className="absolute left-0 top-0 origin-top-left will-change-transform"
+        style={{ width, visibility: cam.ready ? undefined : "hidden" }}
       >
-        <div ref={backing} className="pointer-events-none absolute inset-0" aria-hidden />
-        <svg viewBox={frame} className={layer}>
-          {picture ? null : <Ruling paper={paper} id={pattern} />}
-          {items.map((i) =>
-            i.id === editing?.id ? null : picked.has(i.id) && change ? (
-              <g key={i.id} transform={change}>
-                <Drawn i={i} />
-              </g>
+        {sheets.map((s) => (
+          <div key={s.id} className="absolute inset-x-0" style={{ top: s.top * k, height: s.height * k }}>
+            {s.title ? (
+              <p
+                className="absolute inset-x-0 truncate font-bold text-[#4b5568]"
+                style={{ bottom: `calc(100% + ${22 * k}px)`, fontSize: Math.max(12, 34 * k), lineHeight: 1.5 }}
+              >
+                {s.title}
+              </p>
+            ) : null}
+            {s.state === "locked" ? (
+              <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 rounded-xl border-2 border-dashed border-[#aeb8c8] bg-[#dbe1ea] px-5 text-center text-sm font-medium leading-relaxed text-[#4b5568]">
+                <span className="grid size-10 place-items-center rounded-full bg-white text-ink">
+                  <Lock size={18} />
+                </span>
+                {s.lock}
+              </div>
             ) : (
-              <Drawn key={i.id} i={i} />
-            ),
-          )}
-        </svg>
+            <div
+              className="absolute inset-0 bg-white shadow-[0_1px_2px_rgba(16,24,40,.08),0_8px_24px_rgba(16,24,40,.10)]"
+              role="img"
+              aria-label={tt("Paper to write on", "กระดาษสำหรับเขียน")}
+            >
+              {s.state === "loading" ? <div className="skeleton absolute inset-0" /> : null}
+              {s.state === "failed" ? (
+                <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 text-sm text-muted">
+                  {tt("These pages could not be opened.", "เปิดหน้าเหล่านี้ไม่สำเร็จ")}
+                  <button type="button" onClick={onRetry} className="rounded-lg border border-line px-3 py-2 font-medium text-ink hover:bg-surface">
+                    {tt("Try again", "ลองอีกครั้ง")}
+                  </button>
+                </div>
+              ) : null}
+              {s.ground ? <Ground draw={s.ground} width={grain} /> : null}
+              <svg viewBox={`0 0 ${PAGE_W} ${s.height}`} className={layer}>
+                {s.paper ? <Ruling paper={s.paper} id={`${pattern}${s.id}`} /> : null}
+                {s.id === active ? (
+                  items.map((i) =>
+                    i.id === editing?.id ? null : picked.has(i.id) && change ? (
+                      <g key={i.id} transform={change}>
+                        <Drawn i={i} />
+                      </g>
+                    ) : (
+                      <Drawn key={i.id} i={i} />
+                    ),
+                  )
+                ) : (
+                  <Ink items={s.items} />
+                )}
+              </svg>
+            </div>
+            )}
+          </div>
+        ))}
+        <div className="absolute inset-x-0" style={{ top: top * k, height: height * k }}>
         <svg ref={over} viewBox={frame} className={`${layer} pointer-events-none`} aria-hidden>
           <path ref={live} strokeLinecap="round" strokeLinejoin="round" />
           <path ref={loop} fill="rgba(0,107,255,.07)" stroke="#006bff" strokeWidth={1.6 / k} strokeDasharray={`${6 / k} ${4 / k}`} strokeLinejoin="round" />
@@ -635,6 +742,7 @@ export function Surface({
             }}
           />
         ) : null}
+        </div>
       </div>
 
       <div className="absolute bottom-3 right-3 z-10 flex cursor-default items-center rounded-full bg-white/95 p-0.5 shadow-[0_0_0_1px_rgba(16,24,40,.08),0_4px_14px_rgba(16,24,40,.14)]">
@@ -656,6 +764,11 @@ export function Surface({
     </div>
   );
 }
+
+const NONE: Item[] = [];
+const Ink = memo(function Ink({ items }: { items: Item[] }) {
+  return items.map((i) => <Drawn key={i.id} i={i} />);
+});
 
 /** The colour or size of what is selected, changed to what was just chosen. */
 export function restyled(items: Item[], picked: ReadonlySet<string>, p: { c?: string; step?: number }, sizes: Record<string, readonly number[]>): Item[] {

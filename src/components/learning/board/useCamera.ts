@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { PAGE_W } from "./model";
 
+/** One sheet of the stack: its place is counted from the top of the anchor. */
+export type Placed = { id: string; top: number; height: number; /** room above it for a title */ head: number };
+
 const EDGE = 18;
 /** Room for the page and zoom buttons under the last line. */
 const FOOT = 62;
@@ -9,6 +12,7 @@ const MOST = 8;
 type Way =
   | { on: "fling"; vx: number; vy: number }
   | { on: "home" }
+  | { on: "go"; top: number }
   | { on: "zoom"; z: number; x: number; y: number };
 
 /**
@@ -21,13 +25,20 @@ type Way =
 export function useCamera({
   view,
   page,
-  height,
+  stack,
+  anchor,
+  onLook,
   onZoom,
   onRest,
 }: {
   view: RefObject<HTMLDivElement | null>;
   page: RefObject<HTMLDivElement | null>;
-  height: number;
+  /** every sheet there is, from the first to the last */
+  stack: Placed[];
+  /** the sheet all places are counted from, so what is added above it moves nothing */
+  anchor: string;
+  /** what is in view after every move, in the units of the paper */
+  onLook: (from: number, to: number) => void;
   /** every frame of a zoom, for the number that shows it */
   onZoom: (z: number) => void;
   /** at rest: how many real pixels wide the page is now */
@@ -41,12 +52,14 @@ export function useCamera({
   const frame = useRef(0);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   const placed = useRef(false);
-  const told = useRef({ onZoom, onRest });
-  told.current = { onZoom, onRest };
+  const told = useRef({ onZoom, onRest, onLook });
+  told.current = { onZoom, onRest, onLook };
 
   const fit = Math.max(160, size.w - EDGE * 2);
-  const box = useRef({ ...size, fit, height });
-  box.current = { ...size, fit, height };
+  const from = (stack[0]?.top ?? 0) - (stack[0]?.head ?? 0);
+  const to = stack.length ? stack.at(-1)!.top + stack.at(-1)!.height : PAGE_W;
+  const box = useRef({ ...size, fit, from, to });
+  const known = useRef({ anchor, stack });
 
   useEffect(() => {
     const el = view.current!;
@@ -56,23 +69,25 @@ export function useCamera({
   }, [view]);
 
   const api = useMemo(() => {
-    const least = () => {
-      const { fit: f, h, height: ph } = box.current;
-      return Math.min(1, Math.max(0.2, (h - EDGE - FOOT) / ((f * ph) / PAGE_W)));
-    };
+    /** Small enough to see several pages at once. */
+    const least = () => 0.35;
     /** Where the paper may lie along one side. */
     const range = (room: number, long: number, foot: number): [number, number] =>
       long + EDGE + foot <= room ? [(room - long - foot + EDGE) / 2, (room - long - foot + EDGE) / 2] : [room - long - foot, EDGE];
     const ranges = () => {
-      const { w, h, fit: f, height: ph } = box.current;
+      const { w, h, fit: f, from: a, to: b } = box.current;
       const pw = f * cam.current.z;
-      return { x: range(w, pw, EDGE), y: range(h, (pw * ph) / PAGE_W, FOOT) };
+      const k = pw / PAGE_W;
+      const [low, high] = range(h, (b - a) * k, FOOT);
+      return { x: range(w, pw, EDGE), y: [low - a * k, high - a * k] as [number, number] };
     };
     const inside = (v: number, [a, b]: [number, number]) => Math.min(b, Math.max(a, v));
 
     const apply = () => {
       const { x, y, z } = cam.current;
       if (page.current) page.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${z / laid.current})`;
+      const k = (box.current.fit * z) / PAGE_W;
+      told.current.onLook(-y / k, (box.current.h - y) / k);
     };
     const stop = () => {
       cancelAnimationFrame(frame.current);
@@ -120,6 +135,13 @@ export function useCamera({
           now.x = inside(now.x, r2.x);
           now.y = inside(now.y, r2.y);
           more = now.z !== w.z;
+        } else if (w.on === "go") {
+          const want = inside(EDGE - (w.top * box.current.fit * c.z) / PAGE_W, r.y);
+          c.y += (want - c.y) * (1 - Math.exp(-dt / 95));
+          if (Math.abs(want - c.y) < 0.4) {
+            c.y = want;
+            more = false;
+          }
         } else {
           const want = { x: inside(c.x, r.x), y: inside(c.y, r.y) };
           const a = 1 - Math.exp(-dt / 75);
@@ -158,10 +180,9 @@ export function useCamera({
         cam.current.y = inside(cam.current.y - dy, r.y);
         apply();
       },
-      /** How far past the left or right edge the paper was pulled. */
-      past() {
-        const r = ranges().x;
-        return cam.current.x - inside(cam.current.x, r);
+      /** Glide to where a sheet begins. */
+      go(top: number) {
+        run({ on: "go", top });
       },
       let(vx: number, vy: number) {
         run(Math.hypot(vx, vy) > 0.08 ? { on: "fling", vx, vy } : { on: "home" });
@@ -201,15 +222,22 @@ export function useCamera({
 
   // the new size and the transform that went with the old one change together
   useLayoutEffect(() => {
+    const old = known.current;
+    known.current = { anchor, stack };
     laid.current = shown;
+    box.current = { ...size, fit, from, to };
     if (!size.w) return;
-    if (!placed.current) {
+    const top = old.anchor === anchor ? 0 : old.stack.find((s) => s.id === anchor)?.top;
+    if (!placed.current || top === undefined) {
+      // opened, or gone to a place that was not laid out yet
       placed.current = true;
-      cam.current.y = EDGE;
-    }
+      api.stop();
+      cam.current.y = EDGE + ((stack.find((s) => s.id === anchor)?.head ?? 0) * fit * cam.current.z) / PAGE_W;
+    } else cam.current.y += (top * fit * cam.current.z) / PAGE_W;
     if (way.current) api.apply();
     else api.home(true);
-  }, [shown, size, height, api]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, size, stack, anchor, api]);
 
   useEffect(
     () => () => {
