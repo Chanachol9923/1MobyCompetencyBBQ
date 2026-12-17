@@ -496,6 +496,7 @@ export function Modal({
   footer,
   width = "max-w-xl",
   fixedHeight,
+  hero,
 }: {
   open: boolean;
   onClose: () => void;
@@ -506,6 +507,8 @@ export function Modal({
   width?: string;
   /** keep one height while the content grows and shrinks, so the dialog never jumps */
   fixedHeight?: boolean;
+  /** a picture across the top in place of the title line; the title is still read out */
+  hero?: ReactNode;
 }) {
   const { tt } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -514,8 +517,8 @@ export function Modal({
   const [mounted, setMounted] = useState(false);
   // on closing, what was on screen stays just long enough to leave smoothly —
   // a copy, because callers clear the dialog's data in the same breath
-  const shown = useRef({ title, subtitle, children, footer });
-  if (open) shown.current = { title, subtitle, children, footer };
+  const shown = useRef({ title, subtitle, children, footer, hero });
+  if (open) shown.current = { title, subtitle, children, footer, hero };
   const [leaving, setLeaving] = useState(false);
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
@@ -638,8 +641,24 @@ export function Modal({
         {/* grab handle — reads as a sheet on touch devices */}
         <span
           aria-hidden
-          className="mx-auto mt-2.5 block h-1 w-10 shrink-0 rounded-full bg-line-2 sm:hidden"
+          className={cn("mx-auto mt-2.5 block h-1 w-10 shrink-0 rounded-full bg-line-2 sm:hidden", view.hero ? "hidden" : null)}
         />
+        {view.hero ? (
+          <div className="relative shrink-0 overflow-hidden rounded-t-2xl">
+            <h3 id={titleId} className="sr-only">
+              {view.title}
+            </h3>
+            {view.hero}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={tt("Close", "ปิด")}
+              className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/55 max-sm:size-11"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        ) : (
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div className="min-w-0">
             <h3 id={titleId} className="text-lg font-bold text-ink">
@@ -656,6 +675,7 @@ export function Modal({
             <X size={18} />
           </button>
         </div>
+        )}
         <div
           data-modal-body
           className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 [scrollbar-gutter:stable]"

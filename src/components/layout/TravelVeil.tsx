@@ -73,11 +73,17 @@ export function TravelVeil() {
     };
   }, [router]);
 
-  // the new page is here: a moment for it to draw, then open on it
+  // the address has changed: open once the page itself is there, not its grey outline
   useEffect(() => {
     if (leaving.current === null || pathname === leaving.current) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPhase("open"), 180);
+    const since = Date.now();
+    const id = window.setInterval(() => {
+      if (document.querySelector("[data-page-loading]") && Date.now() - since < GIVE_UP_MS) return;
+      window.clearInterval(id);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setPhase("open"), 120);
+    }, 60);
+    return () => window.clearInterval(id);
   }, [pathname]);
   useEffect(() => {
     if (phase !== "open") return;

@@ -872,12 +872,29 @@ video::cue {
 /* ---------------------------------------------------------------
    The plan as a world: three lands, strongholds and guardians
    --------------------------------------------------------------- */
-/* another land opens out of the button that was pressed */
-@keyframes biome-reveal {
-  from { clip-path: circle(0% at var(--from-x, 50%) 44px); }
-  to { clip-path: circle(150% at var(--from-x, 50%) 44px); }
+/* from one land to another: the view flies along the strip they lie on */
+@keyframes world-trip { from { transform: translateX(var(--here)); } to { transform: translateX(var(--there)); } }
+.world-trip { animation: world-trip var(--trip, 1.9s) cubic-bezier(.62, .02, .28, 1) both; will-change: transform; }
+/* clouds close to the eye cross over while it does */
+@keyframes world-clouds { from { transform: none; } to { transform: translateX(-146%); } }
+.world-clouds { animation: world-clouds var(--trip, 1.9s) cubic-bezier(.55, .05, .35, 1) both; will-change: transform; }
+.world-clouds-back { animation-name: world-clouds-back; }
+@keyframes world-clouds-back { from { transform: none; } to { transform: translateX(146%); } }
+@keyframes world-flight {
+  0% { opacity: 0; transform: translateY(40px) scale(.7); }
+  16% { opacity: 1; transform: translateY(-8px) scale(1.04); }
+  30%, 74% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-34px) scale(.92); }
 }
-.animate-biome-reveal { animation: biome-reveal .9s cubic-bezier(.45, 0, .2, 1) both; }
+.world-flight { animation: world-flight var(--trip, 1.9s) ease-in-out both; }
+@keyframes wind-line { 0% { transform: translateX(-30px) scaleX(.2); opacity: 0; } 40% { opacity: .75; } 100% { transform: translateX(70px) scaleX(1); opacity: 0; } }
+.wind-line { animation: wind-line .7s linear infinite; }
+/* the keeper of a land comes up to talk */
+@keyframes guardian-arrive { from { opacity: 0; transform: translateY(46px) scale(.86); } to { opacity: 1; transform: none; } }
+.guardian-arrive { transform-origin: 50% 100%; animation: guardian-arrive .5s .08s cubic-bezier(.25, 1.25, .5, 1) both; }
+@keyframes bubble-in { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: none; } }
+.bubble-in { transform-origin: 84px 0; animation: bubble-in .32s .26s cubic-bezier(.25, 1.2, .5, 1) both; }
+@media (prefers-reduced-motion: reduce) { .guardian-arrive, .bubble-in { animation: none; } }
 .biome-mote { position: absolute; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
 .biome-mote-forest { background: #fff7a8; box-shadow: 0 0 10px 3px rgb(255 244 140 / .7); animation: mote-wander 9s ease-in-out infinite; }
 .biome-mote-forge { bottom: -2%; background: #ffc35a; box-shadow: 0 0 10px 2px rgb(255 140 40 / .8); animation: mote-rise 8s linear infinite; }
@@ -901,7 +918,7 @@ video::cue {
 .world-map { height: var(--tall); }
 .world-keep { left: var(--mx); top: var(--my); transform: translate(-50%, -50%); }
 @media (min-width: 768px) {
-  .world-map { height: clamp(560px, calc(100dvh - 318px), 680px); }
+  .world-map { height: clamp(510px, calc(100dvh - 415px), 660px); }
   .world-keep { left: var(--x); top: var(--y); }
 }
 @keyframes keep-rise {

@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, Check, Gem, Lock, Swords, Users } from "lucide-react";
-import { coverClass, coverPicture, pick } from "@/components/learning/model";
+import { categoryDictKey, coverClass, coverPicture, pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem } from "./biomes";
+import { guardianLine, Learned } from "./GuardianTalk";
+import { GuardianArt } from "./KeepArt";
 
 const WIDTH = 330;
 const GAP = 14;
@@ -63,11 +65,14 @@ export function useQuickLook() {
  * are walked, how far each one is, when it is due and what there is to win. It
  * only tells; it never takes the mouse, so nothing under it is blocked.
  */
-export function QuickLook({ keep: k, box, says, why }: { keep: Keep; box: DOMRect; says: string; why: string | null }) {
-  const { tt, lang } = useT();
+export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; says: string }) {
+  const { t, tt, lang } = useT();
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number; right: boolean } | null>(null);
   const biome = BIOMES[k.group];
+  const why = guardianLine(k, tt);
+  /** finished here before, and not on the way that is shown already */
+  const earlier = k.learned.filter((l) => !k.courses.some((c) => c.id === l.id));
 
   useLayoutEffect(() => {
     const h = card.current!.offsetHeight;
@@ -98,15 +103,41 @@ export function QuickLook({ keep: k, box, says, why }: { keep: Keep; box: DOMRec
         <Emblem id={biome.id} size={26} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold leading-snug">{pick(lang, k.nameEn, k.nameTh)}</p>
-          <p className="text-xs text-white/90">{says}</p>
+          <p className="truncate text-xs text-white/90">
+            {t(categoryDictKey(k.group))} · {says}
+          </p>
         </div>
         {k.total ? <span className="shrink-0 text-lg font-bold tabular-nums">{k.percent}%</span> : null}
       </div>
 
       {why ? (
-        <p className="px-4 py-3 text-sm leading-relaxed text-muted">{why}</p>
+        <div className="px-4 py-3">
+          {k.learned.length ? (
+            <>
+              <p className="mb-2.5 text-xs font-bold" style={{ color: biome.main }}>
+                {tt("What you have learned here", "เรียนจบแล้วในด้านนี้")}
+              </p>
+              <Learned courses={k.learned} biome={biome} />
+            </>
+          ) : null}
+          <div className={cn("flex items-end gap-2", k.learned.length && "mt-3 border-t border-line pt-3")}>
+            <GuardianArt id={biome.id} asleep={false} className="w-[74px] shrink-0" />
+            <div className="relative min-w-0 flex-1 rounded-xl px-3 py-2 text-[13px] leading-relaxed" style={{ background: biome.wash }}>
+              <i aria-hidden className="absolute -left-1 bottom-4 size-2.5 rotate-45" style={{ background: biome.wash }} />
+              <b className="block text-xs" style={{ color: biome.main }}>
+                {pick(lang, biome.guardianEn, biome.guardianTh)}
+              </b>
+              {why}
+            </div>
+          </div>
+        </div>
       ) : (
         <>
+          {k.state === "cleared" ? (
+            <p className="px-4 pt-3 text-xs font-bold" style={{ color: biome.main }}>
+              {tt("What you have learned here", "เรียนจบแล้วในด้านนี้")}
+            </p>
+          ) : null}
           <ol className="space-y-2.5 px-4 py-3">
             {k.courses.slice(0, 5).map((c, i) => {
               const done = c.done === c.total;
@@ -147,6 +178,14 @@ export function QuickLook({ keep: k, box, says, why }: { keep: Keep; box: DOMRec
               </li>
             ) : null}
           </ol>
+          {earlier.length ? (
+            <div className="border-t border-line px-4 py-3">
+              <p className="mb-2 text-xs font-bold" style={{ color: biome.main }}>
+                {tt("Finished before", "เรียนจบไปก่อนหน้านี้")}
+              </p>
+              <Learned courses={earlier} biome={biome} most={2} />
+            </div>
+          ) : null}
           <div className="flex items-center gap-x-3 whitespace-nowrap border-t border-line bg-surface/70 px-4 py-2.5 text-xs text-muted">
             {due ? (
               <span className="flex items-center gap-1.5">

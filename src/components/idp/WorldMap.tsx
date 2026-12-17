@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Check, Clock, Hourglass, Lock } from "lucide-react";
-import { Button, Modal } from "@/components/ui";
+import { travel } from "@/components/layout/TravelVeil";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
+import { Moby } from "@/components/learning/Moby";
 import { categoryDictKey, pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
-import { BIOMES, Emblem } from "./biomes";
+import { BIOMES, Emblem, type Biome } from "./biomes";
 import { BiomeAir, BiomeScene } from "./BiomeScene";
+import { CloudBank } from "./CloudBank";
+import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { FLAG_KINDS, flagLabel, flagOf, StatusFlag } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
@@ -22,14 +24,14 @@ export const keepHref = (key: string) => `/idp/${key}`;
 /** Where the strongholds stand on a wide screen, in percent, climbing from the front to the mountains. */
 const WIDE: Record<number, [number, number][]> = {
   1: [[50, 56]],
-  2: [[30, 70], [68, 44]],
-  3: [[20, 72], [52, 56], [80, 38]],
-  4: [[15, 73], [39, 47], [62, 72], [85, 40]],
-  5: [[12, 73], [31, 43], [51, 74], [69, 42], [89, 66]],
-  6: [[11, 74], [27, 42], [44, 74], [59, 40], [75, 73], [89, 40]],
+  2: [[30, 67], [68, 44]],
+  3: [[20, 68], [52, 56], [80, 40]],
+  4: [[15, 68], [39, 44], [62, 69], [85, 40]],
+  5: [[12, 68], [31, 42], [51, 70], [69, 40], [89, 62]],
+  6: [[11, 70], [27, 42], [44, 70], [59, 40], [75, 69], [89, 40]],
 };
 const wide = (n: number): [number, number][] =>
-  WIDE[n] ?? Array.from({ length: n }, (_, i) => [8 + (84 / Math.max(1, n - 1)) * i, i % 2 ? 41 : 74]);
+  WIDE[n] ?? Array.from({ length: n }, (_, i) => [8 + (84 / Math.max(1, n - 1)) * i, i % 2 ? 41 : 69]);
 /** ...and on a phone, from side to side, the first one at the bottom. */
 const ROW = 250;
 const tall = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [i % 2 ? 72 : 28, 100 - ((i + 0.5) / n) * 100]);
@@ -49,30 +51,46 @@ function road(points: [number, number][]) {
 
 const isLate = (k: Keep) => k.dueDate !== null && k.dueDate < new Date().toISOString().slice(0, 10);
 const inside = (k: Keep) => k.state === "ready" || k.state === "battle" || k.state === "cleared";
+const taken = (k: Keep) => k.state === "cleared" || k.state === "held";
+
+/** the one of a land to take on first: a chest that waits, then what is due soonest */
+export const firstOf = (keeps: Keep[], land: CourseCategory) =>
+  keeps
+    .filter((k) => k.group === land && (k.state === "ready" || k.state === "battle"))
+    .sort((a, b) => Number(b.chestWaiting) - Number(a.chestWaiting) || (a.dueDate ?? "9").localeCompare(b.dueDate ?? "9"))[0];
 
 /**
  * The plan as a world. Each competency group is a land with its own sky, and
  * each competency a stronghold in it: going in leads along its courses.
  *
+ * The lands lie side by side, so going to another is a journey: the view
+ * flies over with Moby, across whatever lies between them (owner, 2026-12-17).
+ *
  * Nothing is hidden: a competency waiting for its review stands in the mist,
  * one with no course yet is locked, one at the expected level already flies
- * the person's flag, and pressing any of them says why.
+ * the person's flag, and pressing any of them has its guardian say why.
  */
 export function WorldMap({
   keeps,
   groups,
   land,
   onLand,
+  headFor,
+  hud,
 }: {
   keeps: Keep[];
   groups: CourseCategory[];
   land: CourseCategory;
   onLand: (land: CourseCategory) => void;
+  /** a land to travel on to by itself, once the map has been seen */
+  headFor?: CourseCategory | null;
+  hud?: ReactNode;
 }) {
   const { t, tt, lang } = useT();
-  const router = useRouter();
-  const [last, setLast] = useState<CourseCategory | null>(null);
-  const [from, setFrom] = useState("50%");
+  const [trip, setTrip] = useState<{ from: CourseCategory; to: CourseCategory } | null>(null);
+  /** the strongholds rise once, on arriving at the page; after a trip they are simply there */
+  const [settled, setSettled] = useState(false);
+  const waiting = useRef<CourseCategory | null>(null);
   const [told, setTold] = useState<Keep | null>(null);
   const [dive, setDive] = useState<string | null>(null);
   const look = useQuickLook();
@@ -80,23 +98,38 @@ export function WorldMap({
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const biome = BIOMES[land];
-  const here = keeps.filter((k) => k.group === land);
   const flying = new Set(keeps.map((k) => flagOf(k, isLate(k))));
   const most = Math.max(...groups.map((g) => keeps.filter((k) => k.group === g).length), 1);
-  const name = (k: Keep) => pick(lang, k.nameEn, k.nameTh);
-  /** the one to take on first: what is due soonest */
-  const next = here
-    .filter((k) => k.state === "ready" || k.state === "battle")
-    .sort((a, b) => Number(b.chestWaiting) - Number(a.chestWaiting) || (a.dueDate ?? "9").localeCompare(b.dueDate ?? "9"))[0];
 
-  const go = (g: CourseCategory, e: MouseEvent<HTMLButtonElement>) => {
+  const go = (g: CourseCategory) => {
+    look.close();
+    // pressed while still under way: on to there from where this one ends
+    if (trip) {
+      waiting.current = g;
+      return;
+    }
     if (g === land) return;
-    const box = e.currentTarget.parentElement!.getBoundingClientRect();
-    const mine = e.currentTarget.getBoundingClientRect();
-    setFrom(`${Math.round(((mine.left + mine.width / 2 - box.left) / box.width) * 100)}%`);
-    setLast(land);
+    setSettled(true);
+    if (!reducedMotion()) setTrip({ from: land, to: g });
     onLand(g);
   };
+  const arrive = () => {
+    setTrip(null);
+    const on = waiting.current;
+    waiting.current = null;
+    if (on && on !== land) {
+      setTrip({ from: land, to: on });
+      onLand(on);
+    }
+  };
+  // sent here to go on to the next land: first a look at the one just taken
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    if (!headFor) return;
+    const id = window.setTimeout(() => goRef.current(headFor), 1300);
+    return () => window.clearTimeout(id);
+  }, [headFor]);
 
   const enter = (e: MouseEvent<HTMLAnchorElement>, k: Keep, x: number, y: number) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || reducedMotion()) return;
@@ -105,14 +138,29 @@ export function WorldMap({
     look.close();
     setDive(`${x}% ${y}%`);
     timer.current = window.setTimeout(() => {
-      router.push(keepHref(k.key));
+      travel(keepHref(k.key), BIOMES[k.group].id);
       // still here after a while (no connection): come back out
-      timer.current = window.setTimeout(() => setDive(null), 4000);
-    }, 480);
+      timer.current = window.setTimeout(() => setDive(null), 7600);
+    }, 260);
   };
 
-  const places = wide(here.length);
-  const placesTall = tall(here.length);
+  /* the lands on screen: one, or every one from here to there while under way */
+  const at = groups.indexOf(trip?.from ?? land);
+  const to = groups.indexOf(land);
+  const first = Math.min(at, to);
+  const lands = trip ? groups.slice(first, Math.max(at, to) + 1) : [land];
+  const strip = trip
+    ? {
+        className: "world-trip",
+        style: {
+          width: `${lands.length * 100}%`,
+          "--here": `${(-(at - first) * 100) / lands.length}%`,
+          "--there": `${(-(to - first) * 100) / lands.length}%`,
+          "--trip": `${lands.length > 2 ? 2.7 : 1.9}s`,
+        } as CSSProperties,
+      }
+    : { className: "", style: { width: "100%" } as CSSProperties };
+  const right = to > at;
 
   return (
     <section
@@ -120,22 +168,23 @@ export function WorldMap({
       className="relative isolate overflow-hidden rounded-[28px] text-white shadow-[0_18px_44px_rgb(16_24_40/.2)]"
       style={{ background: biome.deep }}
     >
-      {/* the land being left lies under the one that opens over it */}
-      {last && last !== land ? (
-        <div key={`was-${last}`} className="absolute inset-0 -z-10">
-          <BiomeScene id={BIOMES[last].id} className="biome-behind" />
-        </div>
-      ) : null}
-      <div
-        key={land}
-        className={cn("absolute inset-0 -z-10", last && "animate-biome-reveal")}
-        style={{ "--from-x": from } as CSSProperties}
-        onAnimationEnd={(e) => (e.target === e.currentTarget ? setLast(null) : undefined)}
-      >
-        {/* a little out of focus, so the strongholds are what the eye lands on */}
-        <BiomeScene id={biome.id} className="biome-behind" />
-        <div className="absolute inset-0" style={{ background: `radial-gradient(120% 90% at 50% 45%, transparent 45%, ${biome.deep}a6)` }} />
-        <BiomeAir biome={biome} />
+      {/* ------------------------------------------------ the lands themselves */}
+      <div aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 flex", strip.className)} style={strip.style}>
+        {lands.map((g) => {
+          const b = BIOMES[g];
+          return (
+            <div key={g} className="relative h-full flex-1 overflow-hidden">
+              {/* a little out of focus, so the strongholds are what the eye lands on */}
+              <BiomeScene id={b.id} className="biome-behind" />
+              <div className="absolute inset-0" style={{ background: `radial-gradient(120% 90% at 50% 45%, transparent 45%, ${b.deep}a6)` }} />
+              {trip ? null : <BiomeAir biome={b} />}
+            </div>
+          );
+        })}
+        {/* where one land ends and the next begins: a bank of cloud */}
+        {lands.slice(1).map((g, i) => (
+          <CloudBank key={`edge-${g}`} className="absolute inset-y-0 h-full w-[130px] -translate-x-1/2" style={{ left: `${((i + 1) * 100) / lands.length}%` }} />
+        ))}
       </div>
 
       {/* ------------------------------------------------- the three lands */}
@@ -143,7 +192,8 @@ export function WorldMap({
         {groups.map((g) => {
           const b = BIOMES[g];
           const all = keeps.filter((k) => k.group === g);
-          const won = all.filter((k) => k.state === "cleared" || k.state === "held").length;
+          const won = all.filter(taken).length;
+          const whole = all.length > 0 && won === all.length;
           const on = g === land;
           return (
             <button
@@ -151,7 +201,7 @@ export function WorldMap({
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={(e) => go(g, e)}
+              onClick={() => go(g)}
               className={cn(
                 "relative flex min-h-[60px] items-center gap-3 overflow-hidden rounded-2xl border-2 px-3 py-2 text-left transition-[transform,border-color,box-shadow] duration-200 max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-center",
                 on ? "border-white shadow-[0_8px_22px_rgb(0_0_0/.35)]" : "border-white/25 hover:-translate-y-0.5 hover:border-white/70",
@@ -163,7 +213,14 @@ export function WorldMap({
                 <span className="block truncate text-base font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
                 <span className="block truncate text-xs text-white/85 max-sm:hidden">{pick(lang, b.nameEn, b.nameTh)}</span>
               </span>
-              <span className="shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold tabular-nums max-sm:py-0.5 max-sm:text-[11px]">
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums max-sm:py-0.5 max-sm:text-[11px]",
+                  whole ? "bg-[#ffd75e] text-[#4a3200]" : "bg-black/25",
+                )}
+              >
+                {whole ? <Check size={13} strokeWidth={3.4} /> : null}
+                {whole ? <span className="max-sm:hidden">{tt("Cleared", "เคลียร์แล้ว")}</span> : null}
                 <span className="sr-only">{tt("taken", "ยึดได้แล้ว")} </span>
                 {won}/{all.length}
               </span>
@@ -173,118 +230,61 @@ export function WorldMap({
       </div>
 
       {/* ----------------------------------------------------- the strongholds */}
-      <div
-        key={`map-${land}`}
-        className={cn("world-map relative", dive && "map-dive pointer-events-none")}
-        style={{ "--tall": `${most * ROW + 40}px`, transformOrigin: dive ?? undefined } as CSSProperties}
-      >
-        {[placesTall, places].map((set, i) =>
-          here.length > 1 ? (
-            <svg
-              key={i}
-              aria-hidden
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className={cn("absolute inset-0 h-full w-full", i ? "max-md:hidden" : "md:hidden")}
-            >
-              <path d={road(set.map(([x, y]) => [x, y + (i ? 7 : 4)]))} fill="none" stroke="rgb(0 0 0 / .28)" strokeWidth="15" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              <path d={road(set.map(([x, y]) => [x, y + (i ? 7 : 4)]))} fill="none" stroke="#fff3cf" strokeWidth="6" strokeDasharray="1 17" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </svg>
-          ) : null,
-        )}
-        {here.map((k, i) => {
-          const [x, y] = places[i]!;
-          const [mx, my] = placesTall[i]!;
-          const can = inside(k);
-          const won = k.state === "cleared" || k.state === "held";
-          const late = isLate(k);
-          const says = stateText(k, late, tt);
-          const face = (
-            <>
-              {k === next ? (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "animate-hop pointer-events-none absolute left-1/2 z-10 whitespace-nowrap rounded-xl bg-white px-3.5 py-1.5 text-sm font-bold shadow-[0_6px_16px_rgb(0_0_0/.3)]",
-                    // over the flag, which flies lower on a dungeon
-                    ["-top-[52px]", "-top-[66px]", "-top-[28px]"][i % 3],
-                  )}
-                  style={{ color: biome.main }}
-                >
-                  {k.chestWaiting ? tt("Open the chest", "เปิดหีบ") : k.state === "battle" ? tt("Fight on", "ลุยต่อ") : tt("Go in", "บุกเลย")}
-                  <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
-                </span>
-              ) : null}
-              {/* light falling on it, and the ground it stands on */}
-              <span
-                aria-hidden
-                className={cn("keep-halo", k === next && "keep-halo-next")}
-                style={{ "--halo": won ? "#ffd75e" : can ? biome.bright : "#ffffff55" } as CSSProperties}
-              />
-              <span
-                className={cn(
-                  "relative block transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:scale-[1.07] group-active:scale-95",
-                  k === next && "keep-alive",
-                )}
-              >
-                <KeepArt
-                  biome={biome}
-                  shape={i}
-                  open={can}
-                  flag={flagOf(k, late)}
-                  className={cn("keep-cut mx-auto w-[172px] md:w-[218px]", k.state === "sealed" && "keep-cut-grey", k.state === "fog" && "keep-cut-mist")}
-                />
-                {k.state === "fog" ? <Mist /> : null}
-                {k.state === "sealed" ? (
-                  <span className="absolute bottom-5 left-1/2 grid size-10 -translate-x-1/2 place-items-center rounded-full border-2 border-white/80 bg-[#3a3d49]">
-                    <Lock size={18} />
-                  </span>
-                ) : null}
-                {k.chestWaiting ? <ChestArt className="animate-chest-call absolute right-0 bottom-3 w-14" /> : null}
-              </span>
-              <span
-                className="relative mx-auto -mt-4 block w-[168px] rounded-xl border-2 px-3 py-1.5 text-center shadow-[0_8px_18px_rgb(0_0_0/.35)] md:w-[190px]"
-                style={{ background: won ? "#3a2c05" : biome.deep, borderColor: won ? "#ffd75e" : can ? biome.bright : "#ffffff55" }}
-              >
-                <span className="line-clamp-2 text-[13px] font-bold leading-snug md:text-sm">{name(k)}</span>
-                {can && !won ? (
-                  <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-white/20">
-                    <i className="block h-full rounded-full" style={{ width: `${Math.max(k.percent, k.done ? 4 : 0)}%`, background: biome.bright }} />
-                  </span>
-                ) : null}
-                <span className={cn("mt-1 flex items-center justify-center gap-1 text-xs", won ? "font-bold text-[#ffd75e]" : late ? "font-bold text-[#ffb09a]" : "text-white/85")}>
-                  {won ? <Check size={13} strokeWidth={3} /> : k.state === "fog" ? <Hourglass size={12} /> : late ? <Clock size={12} /> : null}
-                  {says}
-                </span>
-              </span>
-            </>
-          );
-          const shared = {
-            ...look.on(k),
-            className:
-              "world-keep animate-keep-rise group absolute block w-[172px] rounded-2xl text-left outline-offset-4 focus-visible:outline-3 focus-visible:outline-white md:w-[218px]",
-            style: {
-              "--x": `${x}%`,
-              "--y": `${y}%`,
-              "--mx": `${mx}%`,
-              "--my": `${my}%`,
-              animationDelay: `${(last ? 0.34 : 0.1) + i * 0.08}s`,
-            } as CSSProperties,
-          };
-          return can ? (
-            <Link key={k.key} href={keepHref(k.key)} onClick={(e) => enter(e, k, window.innerWidth < 768 ? mx : x, window.innerWidth < 768 ? my : y)} {...shared}>
-              {face}
-            </Link>
-          ) : (
-            <button key={k.key} type="button" onClick={() => {
+      <div className={cn("world-map relative", dive && "map-dive pointer-events-none")} style={{ "--tall": `${most * ROW + 40}px`, transformOrigin: dive ?? undefined } as CSSProperties}>
+        <div
+          className={cn("flex h-full", strip.className, trip && "pointer-events-none")}
+          style={strip.style}
+          onAnimationEnd={(e) => (e.target === e.currentTarget && trip ? arrive() : undefined)}
+        >
+          {lands.map((g) => (
+            <Strongholds
+              key={g}
+              land={g}
+              keeps={keeps.filter((k) => k.group === g)}
+              before={groups.indexOf(g) > 0}
+              after={groups.indexOf(g) < groups.length - 1}
+              rise={!settled}
+              look={look}
+              onEnter={enter}
+              onTell={(k) => {
                 look.close();
                 setTold(k);
-              }} {...shared}>
-              {face}
-            </button>
-          );
-        })}
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Moby leads the way over */}
+        {trip ? (
+          <div aria-hidden className="world-flight pointer-events-none absolute inset-x-0 top-[24%] z-20 max-md:top-24 grid justify-items-center" style={{ "--trip": lands.length > 2 ? "2.7s" : "1.9s" } as CSSProperties}>
+            <div className="relative" style={{ scale: right ? "-1 1" : undefined }}>
+              <svg viewBox="0 0 200 110" className="absolute left-[78%] top-0 h-full w-[230px] overflow-visible">
+                {[[20, 130], [46, 180], [74, 110], [96, 150]].map(([y, w], i) => (
+                  <path key={y} d={`M12 ${y} h${w}`} stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".7" className="wind-line" style={{ animationDelay: `${i * -0.17}s` }} />
+                ))}
+              </svg>
+              <div className="rotate-[7deg]">
+                <Moby land={biome.id} mood="happy" className="w-[136px] drop-shadow-[0_14px_18px_rgb(0_0_0/.4)] md:w-[168px]" />
+              </div>
+            </div>
+            <p className="mt-5 flex items-center gap-3 rounded-2xl border-2 px-6 py-3 text-xl font-bold shadow-[0_14px_34px_rgb(0_0_0/.45)] md:text-2xl" style={{ background: biome.deep, borderColor: biome.bright }}>
+              <Emblem id={biome.id} size={28} />
+              {pick(lang, biome.nameEn, biome.nameTh)}
+            </p>
+          </div>
+        ) : null}
       </div>
+
+      {/* what is nearest the eye goes by fastest */}
+      {trip ? (
+        <div aria-hidden className={cn("world-clouds pointer-events-none absolute inset-y-0 z-10 flex w-[260%]", right ? "left-full" : "world-clouds-back right-full")} style={{ "--trip": lands.length > 2 ? "2.7s" : "1.9s" } as CSSProperties}>
+          {[0, 1, 2].map((i) => (
+            <CloudBank key={i} low className="h-full flex-1" style={{ opacity: 0.5 }} />
+          ))}
+        </div>
+      ) : null}
+
+      {hud}
 
       {/* what the flags mean: the ones flying somewhere in this world */}
       <ul className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 bg-black/35 px-4 py-2.5 text-xs">
@@ -296,26 +296,139 @@ export function WorldMap({
         ))}
       </ul>
 
-      {look.at ? (
-        <QuickLook
-          keep={look.at.keep}
-          box={look.at.box}
-          says={stateText(look.at.keep, isLate(look.at.keep), tt)}
-          why={inside(look.at.keep) ? null : whyText(look.at.keep, tt)}
-        />
-      ) : null}
+      {look.at ? <QuickLook keep={look.at.keep} box={look.at.box} says={stateText(look.at.keep, isLate(look.at.keep), tt)} /> : null}
 
-      <Modal
-        open={told !== null}
+      <GuardianTalk
+        keep={told}
+        shape={told ? keeps.filter((k) => k.group === told.group).indexOf(told) : 0}
+        late={told ? isLate(told) : false}
         onClose={() => setTold(null)}
-        width="max-w-md"
-        title={told ? name(told) : ""}
-        subtitle={told ? `${t(categoryDictKey(told.group))} · ${pick(lang, BIOMES[told.group].nameEn, BIOMES[told.group].nameTh)}` : undefined}
-        footer={<Button onClick={() => setTold(null)}>{t("action.close")}</Button>}
-      >
-        {told ? <p className="text-sm leading-relaxed text-ink">{whyText(told, tt)}</p> : null}
-      </Modal>
+      />
     </section>
+  );
+}
+
+/** One land's strongholds and the road through them, on to the land next to it. */
+function Strongholds({
+  land,
+  keeps,
+  before,
+  after,
+  rise,
+  look,
+  onEnter,
+  onTell,
+}: {
+  land: CourseCategory;
+  keeps: Keep[];
+  before: boolean;
+  after: boolean;
+  rise: boolean;
+  look: ReturnType<typeof useQuickLook>;
+  onEnter: (e: MouseEvent<HTMLAnchorElement>, k: Keep, x: number, y: number) => void;
+  onTell: (k: Keep) => void;
+}) {
+  const { tt, lang } = useT();
+  const biome = BIOMES[land];
+  const places = wide(keeps.length);
+  const placesTall = tall(keeps.length);
+  const next = firstOf(keeps, land);
+  const roads: [number, number][][] = [
+    placesTall.map(([x, y]) => [x, y + 4]),
+    [...(before ? [[-1, 62] as [number, number]] : []), ...places.map(([x, y]): [number, number] => [x, y + 7]), ...(after ? [[101, 62] as [number, number]] : [])],
+  ];
+
+  return (
+    <div className="relative h-full flex-1">
+      {roads.map((set, i) =>
+        set.length > 1 ? (
+          <svg key={i} aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={cn("absolute inset-0 h-full w-full", i ? "max-md:hidden" : "md:hidden")}>
+            <path d={road(set)} fill="none" stroke="rgb(0 0 0 / .28)" strokeWidth="15" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={road(set)} fill="none" stroke="#fff3cf" strokeWidth="6" strokeDasharray="1 17" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ) : null,
+      )}
+      {keeps.map((k, i) => {
+        const [x, y] = places[i]!;
+        const [mx, my] = placesTall[i]!;
+        const can = inside(k);
+        const won = taken(k);
+        const late = isLate(k);
+        const face = (
+          <>
+            {k === next ? <Call k={k} biome={biome} shape={i} /> : null}
+            {/* light falling on it, and the ground it stands on */}
+            <span aria-hidden className={cn("keep-halo", k === next && "keep-halo-next")} style={{ "--halo": won ? "#ffd75e" : can ? biome.bright : "#ffffff55" } as CSSProperties} />
+            <span className={cn("relative block transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:scale-[1.07] group-active:scale-95", k === next && "keep-alive")}>
+              <KeepArt
+                biome={biome}
+                shape={i}
+                open={can}
+                flag={flagOf(k, late)}
+                className={cn("keep-cut mx-auto w-[172px] md:w-[206px]", k.state === "sealed" && "keep-cut-grey", k.state === "fog" && "keep-cut-mist")}
+              />
+              {k.state === "fog" ? <Mist /> : null}
+              {k.state === "sealed" ? (
+                <span className="absolute bottom-5 left-1/2 grid size-10 -translate-x-1/2 place-items-center rounded-full border-2 border-white/80 bg-[#3a3d49]">
+                  <Lock size={18} />
+                </span>
+              ) : null}
+              {k.chestWaiting ? <ChestArt className="animate-chest-call absolute right-0 bottom-3 w-14" /> : null}
+            </span>
+            <span
+              className="relative mx-auto -mt-4 block w-[168px] rounded-xl border-2 px-3 py-1.5 text-center shadow-[0_8px_18px_rgb(0_0_0/.35)] md:w-[190px]"
+              style={{ background: won ? "#3a2c05" : biome.deep, borderColor: won ? "#ffd75e" : can ? biome.bright : "#ffffff55" }}
+            >
+              <span className="line-clamp-2 text-[13px] font-bold leading-snug md:text-sm">{pick(lang, k.nameEn, k.nameTh)}</span>
+              {can && !won ? (
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-white/20">
+                  <i className="block h-full rounded-full" style={{ width: `${Math.max(k.percent, k.done ? 4 : 0)}%`, background: biome.bright }} />
+                </span>
+              ) : null}
+              <span className={cn("mt-1 flex items-center justify-center gap-1 text-xs", won ? "font-bold text-[#ffd75e]" : late ? "font-bold text-[#ffb09a]" : "text-white/85")}>
+                {won ? <Check size={13} strokeWidth={3} /> : k.state === "fog" ? <Hourglass size={12} /> : late ? <Clock size={12} /> : null}
+                {stateText(k, late, tt)}
+              </span>
+            </span>
+          </>
+        );
+        const shared = {
+          ...look.on(k),
+          className: cn(
+            "world-keep group absolute block w-[172px] rounded-2xl text-left outline-offset-4 focus-visible:outline-3 focus-visible:outline-white md:w-[206px]",
+            rise && "animate-keep-rise",
+          ),
+          style: { "--x": `${x}%`, "--y": `${y}%`, "--mx": `${mx}%`, "--my": `${my}%`, animationDelay: `${0.1 + i * 0.08}s` } as CSSProperties,
+        };
+        return can ? (
+          <Link key={k.key} href={keepHref(k.key)} onClick={(e) => onEnter(e, k, window.innerWidth < 768 ? mx : x, window.innerWidth < 768 ? my : y)} {...shared}>
+            {face}
+          </Link>
+        ) : (
+          <button key={k.key} type="button" onClick={() => onTell(k)} {...shared}>
+            {face}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Come here": over the one to take on next, above its flag, which flies lower on a dungeon. */
+function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
+  const { tt } = useT();
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "animate-hop pointer-events-none absolute left-1/2 z-10 whitespace-nowrap rounded-xl bg-white px-3.5 py-1.5 text-sm font-bold shadow-[0_6px_16px_rgb(0_0_0/.3)]",
+        ["-top-[48px]", "-top-[60px]", "-top-[28px]"][shape % 3],
+      )}
+      style={{ color: biome.main }}
+    >
+      {k.chestWaiting ? tt("Open the chest", "เปิดหีบ") : k.state === "battle" ? tt("Fight on", "ลุยต่อ") : tt("Go in", "บุกเลย")}
+      <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
+    </span>
   );
 }
 
@@ -332,29 +445,9 @@ function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => strin
     default: {
       if (late) return tt("Past its due date", "เลยกำหนดแล้ว");
       const left = k.total - k.done;
-      return k.state === "ready" ? tt(`${left} stops inside`, `มี ${left} ด่าน`) : tt(`${left} stops left`, `เหลืออีก ${left} ด่าน`);
+      return k.state === "ready" ? tt(`${left} ${left === 1 ? "stop" : "stops"} inside`, `มี ${left} ด่าน`) : tt(`${left} ${left === 1 ? "stop" : "stops"} left`, `เหลืออีก ${left} ด่าน`);
     }
   }
-}
-
-function whyText(k: Keep, tt: (en: string, th: string) => string) {
-  const at = `${k.manager}/${k.expected}`;
-  if (k.state === "fog") {
-    return tt(
-      "Your supervisor has not scored this competency yet. Once they have, the mist lifts and you will see whether there is something to conquer here.",
-      "หัวหน้ายังไม่ได้ประเมินด้านนี้ เมื่อประเมินแล้วหมอกจะจาง และคุณจะเห็นว่ามีอะไรให้พิชิตหรือไม่",
-    );
-  }
-  if (k.state === "held") {
-    return tt(
-      `You are at the level your role expects (${at}), so this place is already yours. Nothing to do here for now.`,
-      `คุณอยู่ในระดับที่ตำแหน่งคาดหวังแล้ว (${at}) ที่นี่จึงเป็นของคุณอยู่แล้ว ตอนนี้ไม่มีอะไรต้องทำ`,
-    );
-  }
-  return tt(
-    `There is a gap here (${at}), but no course for it yet. The gate opens by itself when one is added. You can also ask your supervisor for another way to practise.`,
-    `ด้านนี้ยังต่ำกว่าที่คาดหวัง (${at}) แต่ยังไม่มีคอร์สรองรับ เมื่อมีคอร์สแล้วประตูจะเปิดเอง ระหว่างนี้ปรึกษาหัวหน้าเรื่องการฝึกแบบอื่นได้`,
-  );
 }
 
 const Mist = () => (

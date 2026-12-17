@@ -20,9 +20,9 @@ export const metadata: Metadata = { title: "IDP" };
  * A notification about a goal points at `/idp?goal=<id>`. The goal is inside
  * its competency's stronghold, so that is where the person is taken.
  */
-export default async function IdpPage({ searchParams }: { searchParams: Promise<{ goal?: string; land?: string }> }) {
+export default async function IdpPage({ searchParams }: { searchParams: Promise<{ goal?: string; land?: string; to?: string }> }) {
   const viewer = await requireEmployee();
-  const { goal, land } = await searchParams;
+  const { goal, land, to } = await searchParams;
   const { view, insides } = await getPlanWorld(viewer.employeeId);
 
   const home = goal ? insides.find((i) => i.keep.goalIds.includes(goal)) : undefined;
@@ -36,6 +36,7 @@ export default async function IdpPage({ searchParams }: { searchParams: Promise<
       resume={view.resume}
       keeps={insides.map((i) => i.keep)}
       land={land ?? null}
+      headFor={to ?? null}
     />
   );
 }

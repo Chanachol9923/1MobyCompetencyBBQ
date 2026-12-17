@@ -56,6 +56,9 @@ export type Keep = {
     total: number;
     locked: boolean;
   }[];
+  /** every course of this competency the person has finished, latest first:
+   *  what was learned here, also where there is nothing left to do */
+  learned: { id: string; titleEn: string; titleTh: string | null; cover: string | null; level: number | null; on: string }[];
   /** goals without a course: coaching, work on the job */
   tasks: number;
   /** points still to be had inside */
@@ -94,7 +97,7 @@ export const getPlanWorld = cache(async (employeeId: string) => {
 
   const ids = [...new Set([...competencies.map((c) => c.competencyId), ...goals.map((g) => g.competencyId)])];
   const courseIds = [...new Set(goals.map((g) => g.courseId).filter((id): id is string => Boolean(id)))];
-  const [dictionary, courses, needs] = await Promise.all([
+  const [dictionary, courses, needs, finished] = await Promise.all([
     db.competency.findMany({
       where: { id: { in: ids } },
       select: { id: true, key: true, group: true, nameEn: true, nameTh: true, sortOrder: true },
@@ -106,6 +109,11 @@ export const getPlanWorld = cache(async (employeeId: string) => {
         })
       : [],
     getAllPrerequisiteIds(),
+    db.enrollment.findMany({
+      where: { employeeId, completedAt: { not: null }, course: { competencyId: { in: ids } } },
+      orderBy: { completedAt: "desc" },
+      select: { completedAt: true, course: { select: { id: true, competencyId: true, titleEn: true, titleTh: true, cover: true, level: true } } },
+    }),
   ]);
   const goalsOf = (id: string) => goals.filter((g) => g.competencyId === id);
   const chestRef = (competencyId: string, courseId: string) => `${competencyId}:${courseId}`;
@@ -192,6 +200,16 @@ export const getPlanWorld = cache(async (employeeId: string) => {
             total: s.stops.length,
             locked: s.state === "locked",
           })),
+          learned: finished
+            .filter((x) => x.course.competencyId === c.id)
+            .map(({ completedAt, course }) => ({
+              id: course.id,
+              titleEn: course.titleEn,
+              titleTh: course.titleTh,
+              cover: course.cover,
+              level: course.level,
+              on: completedAt!.toISOString().slice(0, 10),
+            })),
           tasks: tasks.length,
           ahead,
         },

@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play, PlayCircle } from "lucide-react";
-import { Button, Card, CardHeader, EmptyState, PageHeading, Progress } from "@/components/ui";
+import { Button, Card, EmptyState, Modal, PageHeading, Progress } from "@/components/ui";
 import { BIOMES } from "@/components/idp/biomes";
-import { WorldMap } from "@/components/idp/WorldMap";
-import { coverClass, coverPicture, pick, type CourseCategory } from "@/components/learning/model";
+import { PlanHud } from "@/components/idp/PlanHud";
+import { firstOf, WorldMap } from "@/components/idp/WorldMap";
+import { pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import type { CertificateOption, IdpGoalView, ResumeCourse } from "@/server/learning";
 import type { Keep } from "@/server/plan-world";
@@ -40,6 +39,7 @@ export function IdpView({
   assessedGroups,
   keeps,
   land: asked,
+  headFor,
 }: {
   goals: IdpGoalView[];
   certificates: CertificateOption[];
@@ -49,6 +49,8 @@ export function IdpView({
   keeps: Keep[];
   /** the land to open on, from the address */
   land: string | null;
+  /** the land to travel on to from there, after one was conquered */
+  headFor: string | null;
   /** the course studied most recently, chosen on the server */
   resume: ResumeCourse | null;
 }) {
@@ -59,6 +61,7 @@ export function IdpView({
   /** the goal whose details (evidence, other courses) are open */
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const details = goals.find((g) => g.id === detailsId) ?? null;
+  const [timeline, setTimeline] = useState(false);
 
   /* ------------------------------------------------- overall plan stats */
   const stats = useMemo(() => {
@@ -82,8 +85,18 @@ export function IdpView({
     // coming back out of a stronghold lands in the same place
     const url = new URL(window.location.href);
     url.searchParams.set(LAND, g.toLowerCase());
+    url.searchParams.delete("to");
     window.history.replaceState(window.history.state, "", url);
   };
+
+  // "on to the next land" is said once: a refresh or Back does not travel again
+  const [onTo] = useState(() => groups.find((g) => g.toLowerCase() === headFor) ?? null);
+  useEffect(() => {
+    if (!headFor) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("to");
+    window.history.replaceState(window.history.state, "", url);
+  }, [headFor]);
 
   const timelineGoals = useMemo(
     () =>
@@ -114,7 +127,14 @@ export function IdpView({
       />
 
       {groups.length ? (
-        <WorldMap keeps={keeps} groups={groups} land={land} onLand={goTo} />
+        <WorldMap
+          keeps={keeps}
+          groups={groups}
+          land={land}
+          onLand={goTo}
+          headFor={onTo}
+          hud={<PlanHud goals={goals} land={land} resume={resume} next={firstOf(keeps, land)} onTimeline={() => setTimeline(true)} />}
+        />
       ) : (
         <Card>
           <EmptyState
@@ -127,117 +147,49 @@ export function IdpView({
         </Card>
       )}
 
-      {/* --------------------------------------------------- plan summary */}
-      {/* one strip rather than four tiles: the plan at a glance, short on a phone */}
-      <Card className="mt-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-ink">
+      {/* the dates of the whole plan, across the lands */}
+      <Modal
+        open={timeline}
+        onClose={() => setTimeline(false)}
+        width="max-w-4xl"
+        title={tt("Development timeline", "ไทม์ไลน์การพัฒนา")}
+        subtitle={tt("Each bar is a goal's time frame; the filled part is its progress. Press one for its details.", "แต่ละแท่งคือช่วงเวลาของเป้าหมาย ส่วนที่ทึบคือความคืบหน้า กดที่แท่งเพื่อดูรายละเอียด")}
+      >
+        <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-[200px] flex-1">
+            <p className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
               {tt("Plan progress", "ความคืบหน้าของแผน")}
+              <b className="text-xl tabular-nums">{stats.avg}%</b>
             </p>
-            <p className="text-2xl font-bold tabular-nums text-brand">{stats.avg}%</p>
+            <Progress className="mt-1.5" tone="brand" value={stats.avg} />
           </div>
-          <Progress className="mt-2" tone="brand" value={stats.avg} />
+          <dl className="flex gap-5 text-center">
+            {(
+              [
+                ["onTrack", stats.onTrack, "text-brand"],
+                ["atRisk", stats.atRisk, "text-amber"],
+                ["overdue", stats.overdue, "text-accent"],
+                ["complete", stats.complete, "text-success"],
+              ] as const
+            ).map(([key, n, tone]) => (
+              <div key={key} className="flex flex-col-reverse">
+                <dt className="text-xs text-muted">{statusLabel(key)}</dt>
+                <dd className={cn("text-xl font-bold tabular-nums", tone)}>{n}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <dl className="grid grid-cols-4 gap-1.5 text-center sm:w-auto sm:gap-3">
-          {(
-            [
-              ["onTrack", stats.onTrack, "text-brand"],
-              ["atRisk", stats.atRisk, "text-amber"],
-              ["overdue", stats.overdue, "text-accent"],
-              ["complete", stats.complete, "text-success"],
-            ] as const
-          ).map(([key, n, tone]) => (
-            <div key={key} className="flex min-w-0 flex-col-reverse rounded-lg bg-surface px-1 py-2 sm:min-w-20 sm:px-2">
-              <dt className="truncate text-[11px] text-muted">{statusLabel(key)}</dt>
-              <dd className={cn("text-xl font-bold tabular-nums", tone)}>{n}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-
-      {/* ------------------------------------------------ resume latest class */}
-      {resume ? <ResumeCard resume={resume} /> : null}
-
-      {/* ------------------------------------------------------- timeline */}
-      {goals.length ? (
-        <Card className="mt-8">
-          <CardHeader
-            title={tt("Development timeline", "ไทม์ไลน์การพัฒนา")}
-            subtitle={tt("Each bar is a goal's time frame; the filled part is its progress",
-              "แต่ละแท่งคือช่วงเวลาของเป้าหมาย ส่วนที่ทึบคือความคืบหน้า",
-            )}
-          />
-          <div className="px-5 pb-5">
-            <GoalTimeline goals={timelineGoals} onSelect={setDetailsId} />
-          </div>
-        </Card>
-      ) : null}
+        <GoalTimeline
+          goals={timelineGoals}
+          onSelect={(id) => {
+            setTimeline(false);
+            setDetailsId(id);
+          }}
+        />
+      </Modal>
 
       <GoalDetails goal={details} certificates={certificates} onClose={() => setDetailsId(null)} />
     </div>
     </div>
-  );
-}
-
-/**
- * "Pick up where you left off": the course this person studied last (chosen
- * on the server, `getResumeCourse`), drawn with the same cover as its
- * catalogue card, and the next chapter to open.
- */
-function ResumeCard({ resume }: { resume: ResumeCourse }) {
-  const { t, tt, lang } = useT();
-  const title = pick(lang, resume.titleEn, resume.titleTh);
-  const href = resume.next ? `/lms/${resume.slug}?chapter=${resume.next.id}` : `/lms/${resume.slug}`;
-  return (
-    <section className="mt-6" aria-label={tt("Pick up where you left off", "เรียนต่อจากที่ค้างไว้")}>
-      <Card className="grid overflow-hidden sm:grid-cols-[minmax(0,260px)_1fr]">
-        <Link
-          href={href}
-          aria-label={tt(`Open ${resume.titleEn}`, `เปิดหลักสูตร ${title}`)}
-          className={cn(
-            "grid h-32 place-items-center bg-gradient-to-br text-white/90 transition-opacity hover:opacity-95 sm:h-full sm:min-h-44",
-            coverClass(resume.cover),
-          )}
-          style={coverPicture(resume.cover)}
-        >
-          <PlayCircle size={44} strokeWidth={1.5} className="drop-shadow-md" />
-        </Link>
-        <div className="flex min-w-0 flex-col p-5">
-          <p className="text-xs font-medium text-muted">
-            {tt("Pick up where you left off", "เรียนต่อจากที่ค้างไว้")}
-          </p>
-          <h2 className="mt-1 truncate text-lg font-bold text-ink lg:text-xl" title={title}>
-            {title}
-          </h2>
-          <p className="mt-1 truncate text-sm text-ink">
-            {resume.next
-              ? tt(
-                  `Next: chapter ${resume.next.number} · ${resume.next.titleEn}`,
-                  `ถัดไป: บทที่ ${resume.next.number} · ${pick(lang, resume.next.titleEn, resume.next.titleTh)}`,
-                )
-              : tt("Every chapter done — take the post-test or review", "เรียนครบทุกบทแล้ว — ทำแบบทดสอบหลังเรียนหรือทบทวน")}
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <Progress className="flex-1" tone={resume.complete ? "success" : "brand"} value={resume.progress} />
-            <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-ink">{resume.progress}%</span>
-          </div>
-          <p className="mt-1 text-[11px] text-muted">
-            {tt(
-              `${resume.doneCount} of ${resume.chapterCount} chapters · ${resume.hours}h`,
-              `${resume.doneCount} จาก ${resume.chapterCount} บท · ${resume.hours} ชม.`,
-            )}
-          </p>
-          <div className="mt-auto pt-4">
-            <Link href={href} className="block sm:inline-block">
-              <Button className="w-full sm:w-auto sm:min-w-40">
-                <Play size={14} />
-                {resume.complete ? tt("Review course", "ทบทวนหลักสูตร") : t("action.continue")}
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </Card>
-    </section>
   );
 }

@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 export function PageSkeleton() {
   const { tt } = useT();
   return (
-    <div className="mx-auto max-w-[1200px] p-6 lg:p-10" aria-busy="true" aria-live="polite">
+    <div data-page-loading className="mx-auto max-w-[1200px] p-6 lg:p-10" aria-busy="true" aria-live="polite">
       <span className="sr-only">{tt("Loading", "กำลังโหลด")}</span>
       <Skeleton className="h-8 w-56" />
       <Skeleton className="mt-2 h-3 w-72 max-w-full" />
