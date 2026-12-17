@@ -6,7 +6,8 @@
  *   npx tsx scripts/course-slides.ts                      makes the PDFs only
  *   npx tsx scripts/course-slides.ts --only git-in-practice
  *   npx tsx scripts/course-slides.ts --attach-local       local database, served from /public
- *   npx tsx scripts/course-slides.ts --publish            uploads them and attaches them
+ *   node --env-file=.env --env-file=.env.local --import tsx scripts/course-slides.ts --publish
+ *                                                         uploads them and attaches them; the key of the store is in .env.local
  *
  * Titles come from the database it is pointed at; read which one it prints. A
  * chapter that already has its slides is left alone, so running it again is safe.
