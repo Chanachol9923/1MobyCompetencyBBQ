@@ -4,6 +4,17 @@
    Design tokens extracted from Figma "1Moby - Demo"
    (file key kept out of this repo)
    --------------------------------------------------------------- */
+/* The brand fonts (see --font-sans). MeroThai draws only Thai, so Latin is always Geometrica. */
+@font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Book.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Regular.otf") format("opentype"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Medium.otf") format("opentype"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Bold.otf") format("opentype"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-ExtraBold.otf") format("opentype"); font-weight: 800 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "MeroThai"; src: url("/fonts/brand/MeroThai-Regular.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; }
+@font-face { font-family: "MeroThai"; src: url("/fonts/brand/MeroThai-Medium.otf") format("opentype"); font-weight: 500; font-style: normal; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; }
+@font-face { font-family: "MeroThai"; src: url("/fonts/brand/MeroThai-Bold.otf") format("opentype"); font-weight: 600 700; font-style: normal; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; }
+@font-face { font-family: "MeroThai"; src: url("/fonts/brand/MeroThai-Extra-Bold.otf") format("opentype"); font-weight: 800 900; font-style: normal; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; }
+
 @theme {
   --color-brand: #006bff;
   --color-brand-dark: #0061c8;
@@ -25,7 +36,11 @@
   --color-heat-low: #f7dbc7;
   --color-heat-bad: #f7c1c7;
 
-  --font-sans: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
+  /* the company's own fonts only (owner, 2026-12-18): Geometrica for Latin,
+     MeroThai for Thai. Their files are kept out of this public repository
+     (desktop licences), so where they are missing the old font stands in. */
+  --font-sans: "Geometrica", "MeroThai", var(--font-geologica), sans-serif;
+  --font-mono: "Geometrica", "MeroThai", var(--font-geologica), monospace;
 
   --radius-card: 12px;
 

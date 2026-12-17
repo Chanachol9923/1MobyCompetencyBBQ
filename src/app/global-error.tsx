@@ -19,7 +19,7 @@ export default function GlobalError({
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          fontFamily: "system-ui, sans-serif",
+          fontFamily: "Geometrica, MeroThai, sans-serif",
           background: "#f7f7f7",
           color: "#1c1e29",
           margin: 0,

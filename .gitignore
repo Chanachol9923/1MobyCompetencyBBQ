@@ -26,3 +26,6 @@ chat-history.md
 
 # slides made by scripts/course-slides.ts; they live in the file store
 public/slides-local/
+
+# brand fonts: licensed for desktop use; not to be published in this public repo
+/public/fonts/brand/
