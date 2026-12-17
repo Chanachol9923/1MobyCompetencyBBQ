@@ -103,13 +103,13 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0027_point_switches`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0029_plan_chests`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
   - If a migration adds seed rows, add the same rows to `prisma/seed.ts`. On a fresh DB the migration runs before any course exists.
 - **UI primitives** live in `src/components/ui`; motion helpers in `src/lib/motion.ts`.
-  - **Keep the existing layout when asked to "polish" or "improve".** Change details, not structure. The owner rejected a rework that removed the IDP tabs.
+  - **Keep the existing layout when asked to "polish" or "improve".** Change details, not structure, unless the owner asks for a new look.
 - **Commits:**
   - One topic per commit.
   - The message explains *why*.
@@ -207,6 +207,20 @@ Signing in from a script on the localhost page:
 - **The test bank of a course** (`CourseQuestion`) is drawn from for the pre-test and post-test. The questions are kept out of this public repo; `scripts/load-question-banks.ts` loads them from a local file.
   - After a failed post-test, each wrong answer points to the part of the course to look at again, without giving the answer.
 - **The study assistant knows every course but speaks only of what the person has reached**: the current chapter and what came before, never what is still ahead.
+  - It is **Moby**, a small flying whale that keeps the learner company (`src/components/learning/Moby.tsx`; owner, 2026-12-17). It wears something of the land it is in. Say "Ask Moby", and say once where it is introduced that it is an AI and can be wrong.
+  - It answers in the language the question was typed in, and each claim links to the minute, page or line it comes from. The tab stands beside the lesson, not under it.
+- **The IDP is a world to conquer** (owner, 2026-12-17; `src/components/idp/`, `src/server/plan-world.ts`). Each competency group is a land (`BIOMES`), each competency a stronghold, entered at `/idp/<competency>`.
+  - Where a person stands is worked out, never stored; only the points paid are written (`planChest`, `planKeep`, amounts under Rewards). "Cleared" is every stop done with its post-test; "held" is already at the expected level; a land is won when all of it is either.
+  - Courses are seen inside, or by hovering (`QuickLook`), which also lists what was learned at a place already taken. Nothing is hidden: one that cannot be entered is explained by the guardian of its land, in its own voice (`GuardianTalk`).
+  - Going to another land is a journey across the strip the lands lie on (`WorldMap`). Nothing lies under the map: where studying stopped, the goals and the timeline are in it (`PlanHud`).
+  - Inside is a passage in CSS 3D that the page's scroll walks through (`KeepWalk`), with a room for each land and building.
+  - **Every way, here and in a training journey, starts at the bottom and goes up.**
+- **The course page is a short stretch of the stronghold** (`CoursePath`, `QuestBar`): it says of each stop whether it is cleared. The next chapter follows by itself once this one is over (a video played out, a text marked as read; never a PDF), with a switch. Conquering a stronghold or a land plays `ConquestScene` once and leads on to the next.
+- **Pages of this world are joined by a gate** (`TravelVeil`): put `data-travel="forest|forge|peaks|sky"` on a link, `land` on a `BackLink`, or call `travel()`. Use it for going in and out, not for the menu.
+- **Back goes to the page the person came from** (`BackLink`, `useGoBack` in `src/components/ui/BackLink.tsx`), not to a fixed parent. `href` is only for someone who came straight from outside.
+- **A pair of Thai and English fields offers to write one from the other** (`twin` on `Field`). Anything the AI does that takes time shows its progress and says the person may leave meanwhile.
+- **A training journey is built like a playlist** (`/admin/lms/journeys`): courses in order, chests between them with points of their own.
+- **There are no article chapters.** A chapter is a video or a document; text written in the editor is a document too.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

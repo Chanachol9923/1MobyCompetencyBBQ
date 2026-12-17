@@ -76,8 +76,8 @@ export function LearningBanner({
             {(
               [
                 [tt("Completed", "เรียนจบ"), <>{stats.completed}<span className="text-sm font-medium text-white/80"> / {stats.total}</span></>],
-                [t("status.inProgress"), stats.inProgress],
-                [tt("Overall", "ความคืบหน้ารวม"), `${stats.overall}%`],
+                [tt("In progress", "กำลังเรียน"), stats.inProgress],
+                [tt("Overall", "ภาพรวม"), `${stats.overall}%`],
               ] as const
             ).map(([label, value]) => (
               <div key={label} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl border border-white/20 bg-black/40 px-3 py-2.5 sm:px-4">

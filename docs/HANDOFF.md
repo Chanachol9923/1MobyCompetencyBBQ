@@ -1,4 +1,4 @@
-# Handoff: current status (updated 2026-12-16)
+# Handoff: current status (updated 2026-12-17)
 
 Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief → system).
 
@@ -6,6 +6,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 
 - **Migrations 0001–0023 have been applied to production.**
 - **Live since 2026-12-16:** migrations 0025 to 0027, the question banks (203 questions, 40 courses) and all code up to `2a0a2d1`.
+- **Committed, not live yet:** everything after `fd86471` on `main`, with migrations `0028_journey_chests` and `0029_plan_chests`. Both only add. Migrate first (owner's approval), then push.
 - **Pending:** `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns. The code without weights is live, so it can run once the owner approves it separately.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
@@ -14,6 +15,11 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 
 | Topic | Main files |
 |---|---|
+| The IDP as a world: lands, strongholds, guardians, the way inside in 3D, travelling between lands | `src/components/idp/`, `src/app/(app)/idp/`, `src/server/plan-world.ts`, migration 0029 |
+| The course page as a stretch of that way; going on by itself; the conquest scene | `src/components/learning/CoursePath.tsx`, `QuestBar.tsx`, `src/components/idp/ConquestScene.tsx` |
+| Moby, the study assistant; the gate between pages; Learning in the same theme | `Moby.tsx`, `src/components/layout/TravelVeil.tsx`, `LearningBanner.tsx` |
+| Training journeys as a path with chests, and their editor | `src/components/learning/journey/`, `src/components/admin/studio/JourneyEditor.tsx`, migration 0028 |
+| Thai and English fields written from each other by the AI, with progress | `src/components/ui/index.tsx` (`twin`) |
 | One-page course editor with cover pictures, test bank, Shorts and documents | `src/components/admin/studio/`, `CourseCascade.tsx` |
 | Undo (toast button and Ctrl+Z) for admin actions; undo and redo in the course editor | `src/lib/undo.tsx`, `studio/useCourseHistory.ts` |
 | Badges and issued certificates under Rewards; each way of earning points has an amount and a switch | `RewardAdminScreen.tsx`, `PointRulesPanel.tsx`, `src/server/point-rules.ts`, migrations 0026, 0027 |
@@ -25,7 +31,6 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief �
 | Reports as a tab of Team Profile | `src/app/(app)/team-profile/`, `src/app/(app)/reports/ReportScreen.tsx` |
 | Announcements in the bell, filtered by category; a notification goes to its exact spot | `NotificationList.tsx`, `Topbar.tsx`, `src/lib/point-out.ts`, `src/server/announcements.ts` |
 | Motion/UX pass:<br>• pulse on success<br>• expand in place<br>• icon cross-fade<br>• rubber-band<br>• skeleton/spinner<br>• lesson buttons within reach | `src/lib/motion.ts`, `src/components/ui/index.tsx` (IconSwap, Expand), `globals.css` |
-| IDP:<br>• Core/Functional/Managerial tabs, one row per assessed competency<br>• status text when a row has no goal<br>• the height does not jump when switching tabs<br>• resume card shows the latest course's cover | `src/app/(app)/idp/IdpView.tsx` |
 | Employees cannot add/edit/delete goals; the system creates them from assigned courses | `src/server/course-assignment.ts` (`syncAssignedGoals`) |
 | Courses must be taken in sequence (prerequisites) | `src/server/course-prerequisites.ts`, migration 0018 |
 | Brand image on the login page | `src/components/auth/AuthFrame.tsx`, `public/login-brand.webp` |

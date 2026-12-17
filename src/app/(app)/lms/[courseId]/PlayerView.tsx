@@ -828,7 +828,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         </div>
 
         {/* -------------------------------------- contents and the assistant */}
-        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)]">
+        <aside className="flex min-h-0 flex-col gap-2.5 max-lg:order-3 max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]">
           <Tabs
             value={side}
             onChange={setSide}
