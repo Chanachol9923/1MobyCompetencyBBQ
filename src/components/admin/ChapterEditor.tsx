@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ExternalLink,
   FileText,
+  Paperclip,
   Plus,
   RefreshCw,
   Trash2,
@@ -21,6 +22,7 @@ import { IconAction } from "@/components/admin/shared";
 import { checkFile, readVideo, uploadMedia, type PickedFile } from "@/components/admin/media-upload";
 import { countPdfPages } from "@/components/learning/PdfReader";
 import { MEDIA_LIMITS } from "@/components/learning/model";
+import { ChapterFiles, type FileDraft } from "@/components/admin/studio/ChapterFiles";
 import { formatBytes } from "@/components/learning/media-types";
 import type { AdminChapterRow, Bilingual, ChapterKindValue } from "@/components/admin/content-types";
 import { discardUpload } from "@/server/learning-media";
@@ -50,6 +52,8 @@ export type ChapterDraft = {
   /** a file on its way up */
   upload: { progress: number; name: string } | null;
   uploadError: Bilingual | null;
+  /** files a learner can take away; one without an address is still on its way up */
+  files: FileDraft[];
 };
 
 let uidCounter = 0;
@@ -70,6 +74,7 @@ export const newChapter = (kind: ChapterKindValue = "VIDEO"): ChapterDraft => ({
   media: null,
   upload: null,
   uploadError: null,
+  files: [],
 });
 
 export const chapterFromRow = (ch: AdminChapterRow): ChapterDraft => ({
@@ -93,6 +98,7 @@ export const chapterFromRow = (ch: AdminChapterRow): ChapterDraft => ({
     : null,
   upload: null,
   uploadError: null,
+  files: ch.files.map((f) => ({ ...f, key: f.url, progress: null, error: null })),
 });
 
 /** What `saveCourse` takes for one chapter. */
@@ -109,7 +115,11 @@ export const chapterPayload = (ch: ChapterDraft) => ({
   pages: ch.pages || undefined,
   mediaUrl: ch.media?.url ?? "",
   mediaBytes: ch.media?.bytes ?? 0,
+  files: ch.files.filter((f) => f.url).map(({ name, url, bytes }) => ({ name, url, bytes })),
 });
+
+/** Files of this chapter that are still on their way up. */
+export const filesOnTheWay = (ch: ChapterDraft) => ch.files.filter((f) => f.progress !== null).length;
 
 /** A chapter with nothing in it at all — safe to drop on save. */
 export const isBlankChapter = (ch: ChapterDraft) =>
@@ -118,7 +128,8 @@ export const isBlankChapter = (ch: ChapterDraft) =>
   !ch.summaryEn.trim() &&
   !ch.bodyEn.trim() &&
   !ch.media &&
-  !ch.upload;
+  !ch.upload &&
+  !ch.files.length;
 
 /** "03_code-review basics.mp4" → "Code review basics" */
 export function titleFromFile(name: string) {
@@ -228,8 +239,57 @@ export function useChapterUploader({
     pump();
   }
 
+  const patchFile = (key: string, p: Partial<FileDraft>) =>
+    update((chs) =>
+      chs.map((c) =>
+        c.files.some((f) => f.key === key) ? { ...c, files: c.files.map((f) => (f.key === key ? { ...f, ...p } : f)) } : c,
+      ),
+    );
+
+  /** One file to take away, sent in the same line as the rest. */
+  function send(key: string) {
+    const file = files.current.get(key);
+    if (!file) return;
+    const s = session.current;
+    patchFile(key, { progress: 0, error: null });
+    queue.current.push(async () => {
+      const wanted = () => session.current === s && getChapters().some((c) => c.files.some((f) => f.key === key));
+      if (!wanted()) return;
+      try {
+        const url = await uploadMedia(file, "file", "files", (progress) => {
+          if (session.current === s) patchFile(key, { progress });
+        });
+        if (!wanted()) {
+          void discardUpload({ url }).catch(() => {});
+          return;
+        }
+        remember(url);
+        files.current.delete(key);
+        patchFile(key, { url, progress: null });
+      } catch (err) {
+        if (session.current !== s) return;
+        patchFile(key, {
+          progress: null,
+          error: /403|permission|authori/i.test(err instanceof Error ? err.message : "")
+            ? { en: "You don't have permission to upload.", th: "คุณไม่มีสิทธิ์อัปโหลดไฟล์" }
+            : { en: "Not uploaded. Check the connection.", th: "อัปโหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อ" },
+        });
+      }
+    });
+    pump();
+  }
+
   return {
     start,
+    /** rows for files just chosen; the caller puts them in the chapter, a step that can be undone */
+    attach: (list: File[]): FileDraft[] => {
+      const added = list.map((f) => ({ key: nextUid(), name: f.name, url: "", bytes: f.size, progress: 0, error: null }));
+      added.forEach((a, i) => files.current.set(a.key, list[i]!));
+      // once they are there to be told how it goes
+      window.setTimeout(() => added.forEach((a) => send(a.key)), 50);
+      return added;
+    },
+    resend: send,
     retry: (uid: string) => {
       const file = files.current.get(uid);
       if (file) start(uid, file);
@@ -336,7 +396,7 @@ export function ChapterEditor({
   const totalMinutes = chapters.reduce((a, c) => a + (Number(c.minutes) || 0), 0);
   const needFile = chapters.filter((c) => c.kind === "VIDEO" || !(c.bodyEn.trim() || c.bodyTh.trim()));
   const withFile = needFile.filter((c) => c.media).length;
-  const uploading = chapters.filter((c) => c.upload).length;
+  const uploading = chapters.reduce((n, c) => n + (c.upload ? 1 : 0) + filesOnTheWay(c), 0);
 
   return (
     <div className="space-y-4">
@@ -457,6 +517,8 @@ export function ChapterEditor({
               patch(ch.uid, { media: null });
             }}
             onRetry={uploader.canRetry(ch.uid) ? () => uploader.retry(ch.uid) : undefined}
+            onAttach={(list) => patch(ch.uid, { files: [...ch.files, ...uploader.attach(list)] })}
+            onResend={uploader.resend}
             subtitles={
               ch.kind === "VIDEO" && ch.media ? (
                 <TranscriptBadge url={ch.media.url} state={subtitles[ch.media.url]} onChanged={() => void refreshSubtitles()} />
@@ -493,6 +555,8 @@ function ChapterRow({
   onPickFile,
   onRemoveFile,
   onRetry,
+  onAttach,
+  onResend,
   subtitles,
 }: {
   subtitles?: ReactNode;
@@ -507,6 +571,8 @@ function ChapterRow({
   onPickFile: () => void;
   onRemoveFile: () => void;
   onRetry?: () => void;
+  onAttach: (files: File[]) => void;
+  onResend: (key: string) => void;
 }) {
   const { tt, lang } = useT();
   const Icon = KIND_ICON[ch.kind];
@@ -568,6 +634,11 @@ function ChapterRow({
             <span className="shrink-0">{kindLabel}</span>
             <span className="shrink-0">·</span>
             {status}
+            {ch.files.length ? (
+              <span className="inline-flex shrink-0 items-center gap-1">
+                · <Paperclip size={11} /> {tt(`${ch.files.length} to download`, `ไฟล์แนบ ${ch.files.length}`)}
+              </span>
+            ) : null}
           </span>
         </button>
         <div className="flex shrink-0 gap-1.5">
@@ -723,6 +794,14 @@ function ChapterRow({
               </div>
             )}
           </div>
+
+          <ChapterFiles
+            files={ch.files}
+            ownPdf={ch.kind === "PDF" && Boolean(ch.media || ch.upload)}
+            onAdd={onAttach}
+            onChange={(files) => onPatch({ files })}
+            onRetry={onResend}
+          />
 
           <Field twin={twin(ch.summaryTh, ch.summaryEn, "en", "chapter summary", (v) => onPatch({ summaryEn: v }))} label={tt("Summary (English)", "สรุปเนื้อหา (อังกฤษ)")}>
             <Textarea

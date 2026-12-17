@@ -18,7 +18,7 @@ import {
 import { Button, Card, Select } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
-import { ChapterEditor, isBlankChapter, useChapterUploader, type ChapterDraft } from "@/components/admin/ChapterEditor";
+import { ChapterEditor, filesOnTheWay, isBlankChapter, useChapterUploader, type ChapterDraft } from "@/components/admin/ChapterEditor";
 import { PAPER_SIZE, QuestionBankPanel, useQuestionBank } from "@/components/admin/CourseTestEditor";
 import { DocumentsAdmin, ShortsAdmin } from "@/components/admin/MediaAdminScreen";
 import { coverStyle } from "@/components/admin/shared";
@@ -77,7 +77,7 @@ export function CourseEditor({
 
   const savedKey = useMemo(() => JSON.stringify(payloadOf(course.id, saved, ready)), [course.id, saved, ready]);
   const courseDirty = JSON.stringify(payloadOf(course.id, draft, ready)) !== savedKey;
-  const uploading = draft.chapters.filter((c) => c.upload).length;
+  const uploading = draft.chapters.reduce((n, c) => n + (c.upload ? 1 : 0) + filesOnTheWay(c), 0);
   const dirty = courseDirty || bank.dirty;
 
   const patch = (p: Partial<CourseDraft>) => {
@@ -201,16 +201,21 @@ export function CourseEditor({
       });
       // what the save removed is gone from the server, files included, so there
       // is nothing to go back to
-      const sentFiles = new Set([...sent.chapters.map((ch) => ch.media?.url), sent.cover]);
+      const sentFiles = new Set([...sent.chapters.flatMap((ch) => [ch.media?.url, ...ch.files.map((f) => f.url)]), sent.cover]);
       const sentIds = new Set(kept.map((ch) => ch.id));
       const gone =
         (isPicture(saved.cover) && !sentFiles.has(saved.cover)) ||
-        saved.chapters.some((ch) => !sentIds.has(ch.id) || (ch.media && !sentFiles.has(ch.media.url)));
+        saved.chapters.some(
+          (ch) => !sentIds.has(ch.id) || (ch.media && !sentFiles.has(ch.media.url)) || ch.files.some((f) => !sentFiles.has(f.url)),
+        );
       if (gone) history.clear();
       else history.everywhere((chs) => chs.map((ch) => ({ ...ch, id: idOf.get(ch.uid) ?? ch.id })));
       setDraft(withIds);
       setSaved(withIds(sent));
-      for (const ch of kept) if (ch.media) fresh.current.delete(ch.media.url);
+      for (const ch of kept) {
+        if (ch.media) fresh.current.delete(ch.media.url);
+        for (const f of ch.files) fresh.current.delete(f.url);
+      }
       fresh.current.delete(sent.cover);
     }
     if (bank.dirty && !(await bank.save())) {

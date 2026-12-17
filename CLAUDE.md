@@ -46,6 +46,7 @@ There are two ways to work, described in `docs/ONBOARDING-TH.md`. **If you don't
 3. **Never write test data to the database.** No test submissions, fake employees or "just checking" inserts.
    - Read-only queries are fine.
    - To test writes, use the local database. See "Local database" below.
+   - **Uploading a file from localhost puts it in the real file store**, whatever the database is: `BLOB_READ_WRITE_TOKEN` in `.env` is the live one. Block `vercel.com/api/blob` in the browser when testing an upload. Replacing `window.fetch` does not stop it, because the library keeps its own.
 4. **A migration that deletes data** (DROP, DELETE, destructive ALTER) goes in its own file, with separate approval.
 5. **Deploy order when the schema changes:**
    1. Write the code and the migration.
@@ -103,7 +104,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0029_plan_chests`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0030_chapter_files`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -221,6 +222,9 @@ Signing in from a script on the localhost page:
 - **A pair of Thai and English fields offers to write one from the other** (`twin` on `Field`). Anything the AI does that takes time shows its progress and says the person may leave meanwhile.
 - **A training journey is built like a playlist** (`/admin/lms/journeys`): courses in order, chests between them with points of their own.
 - **There are no article chapters.** A chapter is a video or a document; text written in the editor is a document too.
+- **A chapter can carry files to take away** (`ChapterFile`, up to 20 of any usual kind; `ChapterFiles` in the course editor, `LessonFiles` under the lesson). The chapter's own PDF is offered there by itself.
+  - On a tablet or phone there is also a "Note app" button. It opens the system's list of apps and the person picks their own; the owner did not want GoodNotes named on the button (2026-12-17).
+- **After a failed post-test, `ReviewList` groups the missed questions by chapter**, each with one button to the very minute or page, and ticks off the ones reviewed.
 - **God mode is for debugging, and only where nothing can be harmed** (`src/server/god-gate.ts`): login `dev` / `dev` exists on a development server whose database is on this machine, never on the live site or against its database. The password is public, so do not loosen that.
   - It stands in for anybody through `getViewer`, so `god` on the viewer is the only trace. It goes forward with the learner's own actions and goes back by restoring everything the person has (`src/server/god.ts`). A new table of what a person did belongs in `ROOTS` or `KIDS` there.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.

@@ -644,9 +644,25 @@ model Chapter {
 
   course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   progress ChapterProgress[]
+  files    ChapterFile[]
 
   @@unique([courseId, sortOrder])
   @@index([courseId])
+}
+
+/// A file a learner can take away from a chapter: a handout, slides, a template
+model ChapterFile {
+  id        String   @id @default(cuid())
+  chapterId String
+  sortOrder Int      @default(0)
+  name      String
+  url       String
+  bytes     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@index([chapterId, sortOrder])
 }
 
 model Enrollment {

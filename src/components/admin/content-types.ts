@@ -9,6 +9,7 @@
  * the client chooses with `useT()`.
  */
 
+import type { LessonFile } from "@/components/learning/model";
 import type { PointRulesData } from "@/components/admin/PointRulesPanel";
 import type { ActionResult, Bilingual } from "@/components/admin/admin-types";
 import type { GroupTally } from "@/components/profile/gap";
@@ -362,6 +363,8 @@ export type AdminChapterRow = {
   /** the uploaded video or PDF, when there is one */
   mediaUrl: string | null;
   mediaBytes: number | null;
+  /** files a learner can take away */
+  files: LessonFile[];
 };
 
 export type AdminCourseRow = {

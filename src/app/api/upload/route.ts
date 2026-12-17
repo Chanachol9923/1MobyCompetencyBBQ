@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { PERMISSIONS } from "@/lib/permissions";
 import { assertPermission, assertViewer, NotAuthorised } from "@/server/session";
-import { MEDIA_LIMITS, type MediaKind } from "@/components/learning/model";
+import { FILE_TYPES, MEDIA_LIMITS, type MediaKind } from "@/components/learning/model";
 
 /**
  * Issues one-time upload tokens for learning media.
@@ -24,20 +24,20 @@ export async function POST(request: Request): Promise<NextResponse> {
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const kind = (clientPayload ?? "") as MediaKind;
-        const limit = MEDIA_LIMITS[kind as "video" | "pdf" | "image"];
+        const limit = MEDIA_LIMITS[kind as MediaKind];
         if (!limit || !("types" in limit)) throw new Error("Unknown kind of file.");
         if (/^reports\/(screenshots|evidence)\//.test(pathname)) {
           // screenshots on a problem report, and an admin's evidence of the
           // fix: anyone signed in, images only
           await assertViewer();
           if (kind !== "image") throw new Error("Only images can be attached to a report.");
-        } else if (/^learning\/(shorts|documents|chapters|posters)\//.test(pathname)) {
+        } else if (/^learning\/(shorts|documents|chapters|posters|files)\//.test(pathname)) {
           await assertPermission(PERMISSIONS.MANAGE_LMS);
         } else {
           throw new Error("Unexpected upload location.");
         }
         return {
-          allowedContentTypes: [...limit.types],
+          allowedContentTypes: kind === "file" ? Object.values(FILE_TYPES).map((t) => t.mime) : [...limit.types],
           maximumSizeInBytes: limit.maxMB * 1024 * 1024,
           addRandomSuffix: true,
         };

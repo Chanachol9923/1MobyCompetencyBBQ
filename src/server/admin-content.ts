@@ -79,7 +79,7 @@ import {
   type PointRules,
   type PointSwitch,
 } from "@/lib/point-rules";
-import { chapterKind } from "@/components/learning/model";
+import { chapterKind, MAX_CHAPTER_FILES } from "@/components/learning/model";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
@@ -2834,6 +2834,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
             pages: true,
             mediaUrl: true,
             mediaBytes: true,
+            files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
           },
         },
         _count: {
@@ -2921,6 +2922,17 @@ const chapterSchema = z.object({
     .or(z.literal(""))
     .default(""),
   mediaBytes: z.coerce.number().int().min(0).max(500 * 1024 * 1024).optional().default(0),
+  /** files to take away, in order; leaving this out leaves them as they are */
+  files: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(200),
+        url: z.string().max(600).regex(BLOB_URL),
+        bytes: z.coerce.number().int().min(0).max(500 * 1024 * 1024).default(0),
+      }),
+    )
+    .max(MAX_CHAPTER_FILES)
+    .optional(),
 });
 
 const courseFields = z.object({
@@ -3054,8 +3066,8 @@ export async function saveCourse(
     // files the course pointed at before this save, to tidy up afterwards
     const before = existing
       ? await db.chapter.findMany({
-          where: { courseId: existing.id, mediaUrl: { not: null } },
-          select: { mediaUrl: true },
+          where: { courseId: existing.id },
+          select: { id: true, mediaUrl: true, files: { select: { url: true } } },
         })
       : [];
 
@@ -3110,6 +3122,11 @@ export async function saveCourse(
           const added = await tx.chapter.create({ data: { ...body, courseId: target }, select: { id: true } });
           chapterIds.push(added.id);
         }
+        if (ch.files) {
+          const chapterId = chapterIds[index]!;
+          await tx.chapterFile.deleteMany({ where: { chapterId } });
+          await tx.chapterFile.createMany({ data: ch.files.map((f, sortOrder) => ({ ...f, chapterId, sortOrder })) });
+        }
       }
 
       return { id: target, chapterIds };
@@ -3117,7 +3134,11 @@ export async function saveCourse(
     if (prerequisites) await writePrerequisites(id, prerequisites);
 
     const kept = new Set(
-      chapters.filter((c) => c.mediaUrl).map((c) => c.mediaUrl),
+      chapters.flatMap((c) => [
+        c.mediaUrl,
+        // not mentioned in this save: still there
+        ...(c.files ?? before.find((b) => b.id === c.id)?.files ?? []).map((f) => f.url),
+      ]),
     );
     // every chapter video gets subtitles and a summary, made once per file
     const videos = chapters.filter((c) => c.kind === "VIDEO" && c.mediaUrl).map((c) => c.mediaUrl);
@@ -3135,7 +3156,9 @@ export async function saveCourse(
       await Promise.all(pdfs.map((u) => enqueueDocumentText(u)));
       await kickTranscription();
     }
-    await removeBlobs(before.map((b) => b.mediaUrl).filter((u): u is string => !!u && !kept.has(u)));
+    await removeBlobs(
+      before.flatMap((b) => [b.mediaUrl, ...b.files.map((f) => f.url)]).filter((u): u is string => !!u && !kept.has(u)),
+    );
     // likewise the old cover picture; `removeBlobs` passes over a gradient
     if (existing?.cover && existing.cover !== d.cover) await removeBlobs([existing.cover]);
     // its level, competency or status may have moved what is assigned to whom
@@ -3287,11 +3310,11 @@ export async function deleteCourse(
     }
 
     const files = await db.chapter.findMany({
-      where: { courseId: course.id, mediaUrl: { not: null } },
-      select: { mediaUrl: true },
+      where: { courseId: course.id },
+      select: { mediaUrl: true, files: { select: { url: true } } },
     });
     await db.course.delete({ where: { id: course.id } });
-    await removeBlobs([...files.map((f) => f.mediaUrl), course.cover]);
+    await removeBlobs([...files.flatMap((f) => [f.mediaUrl, ...f.files.map((x) => x.url)]), course.cover]);
     await recordActivity({
       viewer,
       action: "Deleted course",

@@ -6,7 +6,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief â†
 
 - **Migrations 0001â€“0023 have been applied to production.**
 - **Live since 2026-12-16:** migrations 0025 to 0027, the question banks (203 questions, 40 courses) and all code up to `2a0a2d1`.
-- **Committed, not live yet:** everything after `fd86471` on `main`, with migrations `0028_journey_chests` and `0029_plan_chests`. Both only add. Migrate first (owner's approval), then push.
+- **Committed, not live yet:** everything after `fd86471` on `main`, with migrations `0028_journey_chests`, `0029_plan_chests` and `0030_chapter_files`. All only add. Migrate first (owner's approval), then push.
 - **Pending:** `0024_drop_score_weights` (branch `drop-score-weights`) deletes columns. The code without weights is live, so it can run once the owner approves it separately.
 - Almost every item in the brief is done. The exceptions are the ones the owner decided not to do: KPI, Peer, Email, SSO, and moving to shadcn/antd.
 - The repo is **public** on GitHub. Never commit a secret.
@@ -15,6 +15,7 @@ Read this together with `CLAUDE.md` (rules) and `docs/brief/README.md` (brief â†
 
 | Topic | Main files |
 |---|---|
+| Files to download with a chapter, "Note app" on a tablet; a clearer list of what to review | `LessonFiles.tsx`, `ReviewList.tsx`, `studio/ChapterFiles.tsx`, migration 0030 |
 | The IDP as a world: lands, strongholds, guardians, the way inside in 3D, travelling between lands | `src/components/idp/`, `src/app/(app)/idp/`, `src/server/plan-world.ts`, migration 0029 |
 | The course page as a stretch of that way; going on by itself; the conquest scene | `src/components/learning/CoursePath.tsx`, `QuestBar.tsx`, `src/components/idp/ConquestScene.tsx` |
 | Moby, the study assistant; the gate between pages; Learning in the same theme | `Moby.tsx`, `src/components/layout/TravelVeil.tsx`, `LearningBanner.tsx` |

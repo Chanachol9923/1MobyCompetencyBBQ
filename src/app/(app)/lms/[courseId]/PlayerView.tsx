@@ -25,7 +25,8 @@ import { ChapterContent, TranscriptList } from "@/components/learning/ChapterCon
 import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
-import { ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
+import { LessonFiles } from "@/components/learning/LessonFiles";
+import { placeOfSpot, ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
 import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
 import { ChestScene } from "@/components/learning/journey/ChestScene";
 import { Moby } from "@/components/learning/Moby";
@@ -333,6 +334,11 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   /* ------------------------------------------------------------ the tests */
 
   /** The server has graded and recorded the paper; say what it means. */
+  /** To the place that explains a missed question, which then counts as reviewed. */
+  const review = (note: ReviewNote) => {
+    keepNotes(notes.map((n) => (n.no === note.no ? { ...n, seen: true } : n)));
+    goTo(placeOfSpot(note.spot));
+  };
   const testRecorded = (variant: TestVariant, data: TestOutcome, review: ReviewNote[]) => {
     setError(null);
     const score = data.score;
@@ -645,7 +651,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                     <ArrowLeft size={16} /> {tt(`Chapter ${chapterIndex + 1}`, `กลับไปบทที่ ${chapterIndex + 1}`)}
                   </Button>
                 </div>
-                <ReviewList notes={notes} onGo={goTo} />
+                <ReviewList notes={notes} onGo={review} />
                 {passedNow && quest ? (
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl p-4 text-white sm:p-5" style={{ background: `linear-gradient(120deg, ${biome.main}, ${biome.edge})` }}>
                     <Moby mood="happy" land={biome.id} className="w-[76px] shrink-0" />
@@ -808,7 +814,17 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
           {/* -------------------------------------------- what it was about */}
           <div className="min-w-0 space-y-5 max-lg:order-4 lg:mt-6">
-            {item.kind !== "test" ? <ReviewList notes={notes} onGo={goTo} /> : null}
+            {item.kind !== "test" ? <ReviewList notes={notes} onGo={review} onRetake={() => pickItem({ kind: "test" })} /> : null}
+            {openDoc ? (
+              <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} />
+            ) : item.kind === "chapter" ? (
+              <LessonFiles
+                key={`files-${chapter.id}`}
+                title={title}
+                own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
+                files={chapter.files}
+              />
+            ) : null}
             {summed ? (
               <div id="lesson-summary" className="flex gap-3">
                 <span

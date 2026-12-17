@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { CheckCircle2, FileText, Film, RefreshCw, UploadCloud, X } from "lucide-react";
-import { MEDIA_LIMITS, type MediaKind } from "@/components/learning/model";
+import { fileType, MEDIA_LIMITS, type MediaKind } from "@/components/learning/model";
 import { formatBytes, formatDuration } from "@/components/learning/media-types";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ export type UploadFolder =
   | "documents"
   | "chapters"
   | "posters"
+  | "files"
   | "screenshots"
   | "evidence";
 
@@ -46,7 +47,7 @@ export async function uploadMedia(
     handleUploadUrl: "/api/upload",
     clientPayload: kind,
     multipart: file.size > 8 * 1024 * 1024,
-    contentType: file.type || undefined,
+    contentType: (kind === "file" && file instanceof File && fileType(file.name)?.mime) || file.type || undefined,
     onUploadProgress: ({ percentage }) => onProgress?.(Math.round(percentage)),
   });
   return result.url;
@@ -55,8 +56,9 @@ export async function uploadMedia(
 /** What the type and size limits say about a file, before anything is sent. */
 export function checkFile(file: File, kind: MediaKind): { en: string; th: string } | null {
   const limit = MEDIA_LIMITS[kind];
-  if (!(limit.types as readonly string[]).includes(file.type)) {
+  if (kind === "file" ? !fileType(file.name) : !(limit.types as readonly string[]).includes(file.type)) {
     const what =
+      kind === "file" ? "PDF, Word, PowerPoint, Excel, CSV, TXT, JPG, PNG or ZIP" :
       kind === "video" ? "MP4, WebM or MOV" : kind === "pdf" ? "PDF" : "JPG, PNG or WebP";
     return {
       en: `That file type isn't supported — use ${what}.`,

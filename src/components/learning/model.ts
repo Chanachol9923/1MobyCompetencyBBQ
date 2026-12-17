@@ -104,11 +104,43 @@ export const MEDIA_LIMITS = {
   video: { types: ["video/mp4", "video/webm", "video/quicktime"], maxMB: 200 },
   pdf: { types: ["application/pdf"], maxMB: 50 },
   image: { types: ["image/jpeg", "image/png", "image/webp"], maxMB: 5 },
+  /** something to take away from a chapter; the types are in FILE_TYPES */
+  file: { types: [] as readonly string[], maxMB: 50 },
   /** a short is a short: anything longer belongs in a course chapter */
   shortMaxSeconds: 180,
 } as const;
 
-export type MediaKind = keyof Pick<typeof MEDIA_LIMITS, "video" | "pdf" | "image">;
+export type MediaKind = keyof Pick<typeof MEDIA_LIMITS, "video" | "pdf" | "image" | "file">;
+
+/* --------------------------------------------------- files to take away */
+
+/** A file a learner can take away from a chapter. */
+export type LessonFile = { name: string; url: string; bytes: number };
+
+export const MAX_CHAPTER_FILES = 20;
+
+/**
+ * What may be given away with a chapter, by the end of its name: a computer
+ * without Office reports no type at all for a .docx.
+ */
+export const FILE_TYPES: Record<string, { mime: string; label: string; tone: string }> = {
+  pdf: { mime: "application/pdf", label: "PDF", tone: "#d93025" },
+  doc: { mime: "application/msword", label: "DOC", tone: "#1a5dc8" },
+  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", label: "DOC", tone: "#1a5dc8" },
+  ppt: { mime: "application/vnd.ms-powerpoint", label: "PPT", tone: "#c4451c" },
+  pptx: { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", label: "PPT", tone: "#c4451c" },
+  xls: { mime: "application/vnd.ms-excel", label: "XLS", tone: "#137a43" },
+  xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: "XLS", tone: "#137a43" },
+  csv: { mime: "text/csv", label: "CSV", tone: "#137a43" },
+  txt: { mime: "text/plain", label: "TXT", tone: "#566072" },
+  png: { mime: "image/png", label: "IMG", tone: "#7a3fb5" },
+  jpg: { mime: "image/jpeg", label: "IMG", tone: "#7a3fb5" },
+  jpeg: { mime: "image/jpeg", label: "IMG", tone: "#7a3fb5" },
+  zip: { mime: "application/zip", label: "ZIP", tone: "#566072" },
+};
+
+/** The kind a name ends in, or null when it is not one that can be given away. */
+export const fileType = (name: string) => FILE_TYPES[name.split(".").pop()?.toLowerCase() ?? ""] ?? null;
 
 /* ----------------------------------------------------------- default cover */
 

@@ -17,11 +17,16 @@ type Step = Snap & { section: CourseSection };
 /** What a person can change. Ids, progress and which row is open are not it. */
 const contentOf = ({ draft, rows }: Snap) =>
   JSON.stringify([
-    { ...draft, chapters: draft.chapters.map((ch) => ({ ...chapterPayload(ch), id: ch.uid })) },
+    { ...draft, chapters: draft.chapters.map((ch) => ({
+        ...chapterPayload(ch),
+        id: ch.uid,
+        // by key, not by address: adding a file is one step, its arrival is none
+        files: ch.files.map((f) => [f.key, f.name]),
+      })) },
     rows,
   ]);
 const shapeOf = ({ draft, rows }: Snap) =>
-  [...draft.chapters.map((c) => c.uid), "|", ...(rows ?? []).map((r) => r.key)].join();
+  [...draft.chapters.flatMap((c) => [c.uid, ...c.files.map((f) => f.key)]), "|", ...(rows ?? []).map((r) => r.key)].join();
 
 /**
  * Undo and redo for everything the course editor holds: details, chapters and

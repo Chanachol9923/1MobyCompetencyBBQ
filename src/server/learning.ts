@@ -9,6 +9,7 @@ import {
   chapterKind,
   type ChapterKind,
   type CourseCategory,
+  type LessonFile,
 } from "@/components/learning/model";
 
 /**
@@ -262,6 +263,9 @@ export type PlayerChapter = {
   pages: number | null;
   /** the uploaded video or PDF; without one the chapter plays its built-in preview */
   mediaUrl: string | null;
+  mediaBytes: number | null;
+  /** files to take away */
+  files: LessonFile[];
   /** the video's subtitles and summary, once they exist */
   transcript: ChapterTranscript | null;
   done: boolean;
@@ -380,6 +384,8 @@ export async function getPlayerView(
           minutes: true,
           pages: true,
           mediaUrl: true,
+          mediaBytes: true,
+          files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
         },
       },
     },
