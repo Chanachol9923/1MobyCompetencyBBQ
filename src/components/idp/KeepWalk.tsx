@@ -21,7 +21,7 @@ import { GuardianArt } from "./KeepArt";
 const VIEW = 800;
 const LENS = 760;
 /** how high the eye line is on the view, and where the floor meets its bottom */
-const EYE = 250;
+const EYE = 150;
 const FLOOR = 770;
 const WALL = 440;
 const TALL = 820;
@@ -36,6 +36,8 @@ const SIGHT = 2700;
 const SIGN = 190;
 const SIGN_FULL = STAND + SIGN - 20;
 const SIGN_GONE = STAND + SIGN - GAP + 60;
+/** the tag is pinned on the trail itself, like a pin on a map, where no tree can hide it */
+const SIGN_X = 0;
 const WALKED = "1moby-walk:";
 /** Where the stops stand from the middle: to the left and to the right in turn,
  *  like the pillars, so a near one does not hide the next. */
@@ -710,21 +712,25 @@ function Guardian({ inside, biome, onPress, onReach }: { inside: KeepInside; bio
 function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: number; step: PathStepView; biome: Biome; title: string }) {
   const { tt } = useT();
   const done = step.state === "complete";
+  const locked = step.state === "locked";
+  const tone = locked ? "#8592a0" : biome.main;
   return (
-    <div data-d={d} data-sign="" aria-hidden className="pointer-events-none" style={{ transform: `translate3d(0, ${y - 344}px, ${-d}px)` }}>
-      <div className="absolute bottom-0 left-0 w-[430px]" style={{ transform: "translate(-50%, 0)" }}>
-        <i className="absolute bottom-full left-12 h-[420px] w-2 rounded-full bg-[#8a6a48]" />
-        <i className="absolute bottom-full right-12 h-[420px] w-2 rounded-full bg-[#8a6a48]" />
-        <div
-          className="rounded-2xl border-4 px-5 py-3 text-center text-white"
-          style={{ background: step.state === "locked" ? "#8592a0" : biome.main, borderColor: done ? "#ffd45c" : "#fff" }}
-        >
-          <p className="flex items-center justify-center gap-1.5 text-base text-white/85">
-            {done ? <Check size={18} strokeWidth={3.4} className="text-[#ffd45c]" /> : step.state === "locked" ? <Lock size={15} /> : null}
-            {tt(`Course ${at + 1}`, `คอร์สที่ ${at + 1}`)}
-          </p>
-          <p className="line-clamp-2 text-2xl font-bold leading-snug">{title}</p>
+    <div data-d={d} data-sign="" aria-hidden className="pointer-events-none" style={{ transform: `translate3d(${SIGN_X}px, ${y + 64}px, ${-d}px)` }}>
+      {/* a map tag pinned into the grass beside the trail: the course's number, then its name */}
+      <div className="absolute bottom-0 left-0 flex w-[460px] flex-col items-center" style={{ transform: "translate(-50%, 0)" }}>
+        <div className="flex w-full items-center gap-3 rounded-[36px] bg-white py-2.5 pl-2.5 pr-6 shadow-[0_10px_24px_rgb(16_24_40/.22)]" style={{ outline: done ? "4px solid #ffd45c" : undefined }}>
+          <span className="grid size-14 shrink-0 place-items-center rounded-full text-2xl font-bold text-white" style={{ background: done ? "#14a05c" : tone }}>
+            {done ? <Check size={28} strokeWidth={3.4} /> : locked ? <Lock size={24} /> : at + 1}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold uppercase tracking-wide" style={{ color: tone }}>
+              {tt(`Course ${at + 1}`, `คอร์สที่ ${at + 1}`)}
+            </span>
+            <span className="line-clamp-2 block text-xl font-bold leading-snug text-ink">{title}</span>
+          </span>
         </div>
+        <i className="-mt-1 size-5 rotate-45 bg-white" />
+        <i className="mt-6 block h-4 w-10 rounded-[50%]" style={{ background: tone, opacity: 0.35 }} />
       </div>
     </div>
   );
@@ -734,6 +740,8 @@ function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: numb
 
 /** The grass reaches this far either side of the middle, past what is ever seen. */
 const SIDE = WALL * 3;
+/** how large the trees, rocks and buildings along the trail are drawn (owner: "fill the eye") */
+const PROP = 1.5;
 const ground = (d: number, y: number) => `translate3d(${-SIDE}px, ${y}px, ${-d}px) rotateX(-90deg)`;
 
 /** The ground and its path, with the island's own things along both sides, up to the summit. */
@@ -799,11 +807,11 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
         <svg
           key={`t${s}.${side}`}
           data-d={d}
-          width="420"
-          height="420"
+          width={420 * PROP}
+          height={420 * PROP}
           viewBox="-210 -400 420 420"
           className="pointer-events-none max-w-none overflow-visible"
-          style={{ transform: `translate3d(${side * (WALL + 40) - 210}px, ${y - 400}px, ${-d}px)` }}
+          style={{ transform: `translate3d(${side * (WALL + 120) - 210 * PROP}px, ${y - 400 * PROP}px, ${-d}px)` }}
         >
           <Roadside id={id} k={n * 2 + (side > 0 ? 1 : 0) + room} flip={side > 0} />
         </svg>,
@@ -816,6 +824,15 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
     <div aria-hidden>
       {strips}
       {sides}
+      <svg
+        viewBox={`0 0 ${HORIZON_W} ${TALL}`}
+        width={HORIZON_W * HORIZON_BIG}
+        height={TALL * HORIZON_BIG}
+        className="pointer-events-none max-w-none"
+        style={{ transform: `translate3d(${(-HORIZON_W * HORIZON_BIG) / 2}px, ${FLOOR - level(ends) - TALL * HORIZON_BIG}px, ${-(back + HORIZON_BACK)}px)` }}
+      >
+        <Horizon id={id} />
+      </svg>
       <svg
         data-d={back}
         viewBox={`0 0 ${WALL * 4} ${TALL}`}
@@ -902,6 +919,149 @@ function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }
     body = k % 3 === 0 ? [rock(-50, 1.2), pine(80, 1.2, true)] : k % 3 === 1 ? [pine(-70, 1.4), pine(30, 1, true), rock(130, 0.8)] : [rock(-20, 1.5), pine(-130, 1)];
   }
   return <g transform={flip ? "scale(-1 1)" : undefined}>{body}</g>;
+}
+
+/** How far behind the summit the horizon stands, and how wide it is: wide enough to fill the sky at either side. */
+const HORIZON_BACK = 900;
+/** drawn larger than its units, so the far things read at their distance */
+const HORIZON_BIG = 3.2;
+const HORIZON_W = 9000;
+
+/**
+ * The rest of the world around the island, far off, so the sky is never empty
+ * (owner, 2026-12-18): the sea at the edge of the land with boats, rocks and
+ * small islands in it, and what belongs to this island on the skyline — hills
+ * and a lake for the forest, towers, cranes and a ship for the city, snowy
+ * ranges and a kraken in the cold sea for the mountains. Clouds and birds over all.
+ */
+function Horizon({ id }: { id: Biome["id"] }) {
+  const w = HORIZON_W;
+  const foot = TALL;
+  const sea = foot - 70;
+  const boat = (x: number, s: number, sail: string) => (
+    <g key={`b${x}`} transform={`translate(${x} ${sea + 22}) scale(${s})`}>
+      <path d="M-60 0 H60 L44 22 H-44 Z" fill="#6b4a35" />
+      <path d="M0 -4 V-110" stroke="#5b4636" strokeWidth="5" />
+      <path d="M4 -104 L58 -10 H4 Z" fill={sail} />
+      <path d="M-4 -86 L-46 -10 H-4 Z" fill="#fff" opacity=".85" />
+    </g>
+  );
+  const isle = (x: number, s: number, palm?: boolean) => (
+    <g key={`i${x}`} transform={`translate(${x} ${sea + 14}) scale(${s})`}>
+      <ellipse rx="120" ry="20" fill="#bfe6f4" />
+      <path d="M-90 0 C-60 -40 60 -40 90 0 Z" fill="#7fbf86" />
+      <path d="M-90 0 C-60 -12 60 -12 90 0 Z" fill="#e8d49a" />
+      {palm ? (
+        <g>
+          <path d="M0 -30 C6 -70 2 -100 -6 -130" stroke="#8a6a48" strokeWidth="7" fill="none" />
+          <path d="M-6 -130 c-30 -6 -50 4 -60 18 M-6 -130 c30 -8 52 2 62 16 M-6 -130 c-12 -24 -36 -30 -50 -28 M-6 -130 c14 -24 38 -28 52 -24" stroke="#3caa68" strokeWidth="12" strokeLinecap="round" fill="none" />
+        </g>
+      ) : null}
+    </g>
+  );
+  const rock = (x: number, s: number) => (
+    <g key={`r${x}`} transform={`translate(${x} ${sea + 16}) scale(${s})`}>
+      <path d="M-50 4 L-34 -40 L4 -58 L40 -30 L54 4 Z" fill="#9aa2ad" />
+      <path d="M4 -58 L40 -30 L54 4 H12 Z" fill="#7d8692" />
+    </g>
+  );
+  const cloud = (x: number, y: number, s: number) => (
+    <g key={`c${x}`} transform={`translate(${x} ${y}) scale(${s})`} fill="#fff" opacity=".92">
+      <ellipse rx="110" ry="34" />
+      <circle cx="-40" cy="-22" r="40" />
+      <circle cx="26" cy="-36" r="52" />
+    </g>
+  );
+  const bird = (x: number, y: number) => <path key={`v${x}`} d={`M${x - 16} ${y} q8 -10 16 0 q8 -10 16 0`} stroke="#5b6b78" strokeWidth="4" fill="none" strokeLinecap="round" />;
+  const range = (tone: string, snow: boolean, base: number, peaks: [number, number][]) => (
+    <g>
+      <path d={`M${peaks[0]![0] - 400} ${base} ${peaks.map(([x, h]) => `L${x} ${base - h}`).join(" ")} L${peaks.at(-1)![0] + 400} ${base} Z`} fill={tone} />
+      {snow
+        ? peaks.map(([x, h]) => <path key={x} d={`M${x - 52} ${base - h + 64} L${x} ${base - h} L${x + 56} ${base - h + 60} L${x + 20} ${base - h + 48} L${x} ${base - h + 70} L${x - 22} ${base - h + 46} Z`} fill="#fff" />)
+        : null}
+    </g>
+  );
+
+  let land: ReactNode;
+  if (id === "forest") {
+    land = (
+      <>
+        {range("#a7d3b0", false, sea, [[2988, 260], [3324, 380], [3660, 240], [5340, 300], [5676, 420], [6012, 260]])}
+        {[3114, 3240, 3408, 3534, 5466, 5592, 5802, 5928].map((x, i) => (
+          <path key={x} d={`M${x} ${sea - 60 - (i % 3) * 30} l40 90 h-80 Z`} fill={i % 2 ? "#3caa68" : "#2c8a52"} />
+        ))}
+        {[isle(3996, 1.4, true), isle(4962, 1.1, true), boat(4248, 1.3, "#ff6b4a"), boat(4794, 1, "#ffb020"), rock(4458, 1.2), rock(5130, 0.9)]}
+        <Kraken x={4700} y={sea + 30} />
+      </>
+    );
+  } else if (id === "forge") {
+    const towers = [2904, 2988, 3064, 3156, 3223, 3303, 5508, 5584, 5676, 5752, 5844, 5928];
+    land = (
+      <>
+        {towers.map((x, i) => {
+          const h = [320, 460, 260, 520, 300, 380][i % 6]!;
+          return <rect key={x} x={x} y={sea - h} width={150} height={h} rx="8" fill={["#a3c3dd", "#7fa6c9", "#93b8d6"][i % 3]} />;
+        })}
+        {/* a harbour crane and a cargo ship */}
+        <g transform={`translate(3702 ${sea})`} stroke="#ff8a3d" strokeWidth="14" fill="none" strokeLinecap="round">
+          <path d="M0 0 V-300 M-40 -300 H260 M200 -300 V-170" />
+          <path d="M0 -300 L120 -380 L260 -300" strokeWidth="8" />
+        </g>
+        <g transform={`translate(4500 ${sea + 20}) scale(.8)`}>
+          <path d="M-300 0 H300 L250 50 H-260 Z" fill="#2f5f96" />
+          {[-220, -120, -20, 80, 180].map((x, i) => (
+            <rect key={x} x={x} y={-56} width={90} height={56} fill={["#ff6b4a", "#ffb020", "#14a05c", "#4f82b8", "#ff6b4a"][i]} />
+          ))}
+          <rect x={200} y={-120} width={70} height={120} fill="#fff" />
+        </g>
+        {[boat(4038, 1, "#fff"), boat(4962, 1.2, "#4f82b8"), isle(5214, 1), rock(4752, 1)]}
+      </>
+    );
+  } else {
+    land = (
+      <>
+        {range("#8f9cbc", true, sea, [[2862, 420], [3156, 560], [3450, 380], [3744, 300], [5256, 340], [5550, 600], [5886, 440], [6180, 360]])}
+        {range("#6d7fa0", true, sea, [[3030, 300], [3324, 260], [5424, 280], [5760, 320]])}
+        {[rock(3954, 1.6), rock(4080, 1), rock(5088, 1.4), boat(4836, 1.1, "#ff6b4a")]}
+        <Kraken x={4300} y={sea + 30} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {[cloud(2820, 160, 1.4), cloud(3408, 90, 1), cloud(3912, 200, 1.6), cloud(5130, 120, 1.3), cloud(5718, 210, 1), cloud(6222, 110, 1.2)]}
+      {[bird(3618, 260), bird(3643, 230), bird(5382, 250), bird(5403, 280)]}
+      {/* the sea runs right across at the foot of the sky */}
+      <rect x={0} y={sea} width={w} height={foot - sea} fill="#8fd3ee" />
+      <g stroke="#fff" strokeWidth="5" strokeLinecap="round" fill="none" opacity=".8">
+        {[800, 1700, 2900, 3700, 5000, 5800, 6900, 8000].map((x, i) => (
+          <path key={x} d={`M${x} ${sea + 24 + (i % 2) * 18} q14 -12 28 0 q14 12 28 0`} />
+        ))}
+      </g>
+      {land}
+      <rect y={foot - 8} width={w} height="8" fill="#9fd8a6" />
+    </>
+  );
+}
+
+/** A friendly kraken in the sea, waving: two arms and the top of its head out of the water. */
+function Kraken({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M-90 0 C-110 -70 -60 -120 -40 -170 C-30 -196 -6 -190 -14 -166 C-30 -120 -60 -70 -50 0 Z" fill="#9b6bd1" />
+      <path d="M90 0 C120 -60 80 -110 96 -150 C104 -172 128 -166 120 -144 C108 -110 130 -60 120 0 Z" fill="#9b6bd1" />
+      {[-80, -70, -58, 104, 112].map((cx, i) => (
+        <circle key={i} cx={cx} cy={-40 - i * 22 + (i > 2 ? 60 : 0)} r="6" fill="#e3c9ff" />
+      ))}
+      <path d="M-40 0 C-40 -90 40 -90 40 0 Z" fill="#8a5ac4" />
+      <circle cx="-14" cy="-36" r="9" fill="#fff" />
+      <circle cx="16" cy="-36" r="9" fill="#fff" />
+      <circle cx="-12" cy="-34" r="4" fill="#2a2140" />
+      <circle cx="18" cy="-34" r="4" fill="#2a2140" />
+      <path d="M-110 4 q20 -10 40 0 q20 10 40 0 q20 -10 40 0 q20 10 40 0 q20 -10 40 0" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
+    </g>
+  );
 }
 
 /** Far away at the end of the trail: the island's skyline, and the summit with its flag. */

@@ -18,37 +18,15 @@ import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { FLAG_KINDS, flagLabel, flagOf, StatusFlag } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
+import { road, wide } from "./places";
 import { SkyMap } from "./SkyMap";
 
 export const keepHref = (key: string) => `/idp/${key}`;
 
-/** Where the strongholds stand on a wide screen, in percent, climbing from the front to the mountains. */
-const WIDE: Record<number, [number, number][]> = {
-  1: [[50, 56]],
-  2: [[30, 67], [68, 44]],
-  3: [[20, 68], [52, 56], [80, 40]],
-  4: [[15, 68], [39, 44], [62, 69], [85, 40]],
-  5: [[12, 68], [31, 42], [51, 70], [69, 40], [89, 62]],
-  6: [[11, 70], [27, 42], [44, 70], [59, 40], [75, 69], [89, 40]],
-};
-const wide = (n: number): [number, number][] =>
-  WIDE[n] ?? Array.from({ length: n }, (_, i) => [8 + (84 / Math.max(1, n - 1)) * i, i % 2 ? 41 : 69]);
 /** ...and on a phone, from side to side, the first one at the bottom. */
 const ROW = 250;
 const tall = (n: number): [number, number][] => Array.from({ length: n }, (_, i) => [i % 2 ? 72 : 28, 100 - ((i + 0.5) / n) * 100]);
 
-/** A road through the places, rounded at each. */
-function road(points: [number, number][]) {
-  let d = `M${points[0]![0]} ${points[0]![1]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p = points[Math.max(0, i - 1)]!;
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const n = points[Math.min(points.length - 1, i + 2)]!;
-    d += ` C${a[0] + (b[0] - p[0]) / 6} ${a[1] + (b[1] - p[1]) / 6} ${b[0] - (n[0] - a[0]) / 6} ${b[1] - (n[1] - a[1]) / 6} ${b[0]} ${b[1]}`;
-  }
-  return d;
-}
 
 const isLate = (k: Keep) => k.dueDate !== null && k.dueDate < new Date().toISOString().slice(0, 10);
 const inside = (k: Keep) => k.state === "ready" || k.state === "battle" || k.state === "cleared";
