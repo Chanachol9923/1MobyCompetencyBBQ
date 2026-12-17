@@ -596,6 +596,8 @@ export type ResumeCourse = {
   complete: boolean;
   /** the first chapter in syllabus order not done yet; null once all are */
   next: { id: string; number: number; titleEn: string; titleTh: string | null } | null;
+  /** its competency group, for the island's colours */
+  category: CourseCategory;
 };
 
 /**
@@ -604,7 +606,7 @@ export type ResumeCourse = {
  * yet; without any chapter, the course they opened last (`Enrollment.startedAt`).
  * Decided here, so every device shows the same course.
  */
-async function getResumeCourse(employeeId: string): Promise<ResumeCourse | null> {
+export async function getResumeCourse(employeeId: string): Promise<ResumeCourse | null> {
   const published = { employeeId, course: { status: "PUBLISHED" as const } };
   const lastChapter = (unfinished: boolean) =>
     db.chapterProgress.findFirst({
@@ -632,6 +634,7 @@ async function getResumeCourse(employeeId: string): Promise<ResumeCourse | null>
       titleTh: true,
       cover: true,
       hours: true,
+      category: true,
       chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true, titleTh: true } },
       enrollments: {
         where: { employeeId },
@@ -656,6 +659,7 @@ async function getResumeCourse(employeeId: string): Promise<ResumeCourse | null>
     progress,
     complete: progress >= 100,
     next: next ? { id: next.id, number: nextIndex + 1, titleEn: next.titleEn, titleTh: next.titleTh } : null,
+    category: course.category,
   };
 }
 

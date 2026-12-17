@@ -1,12 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, GraduationCap } from "lucide-react";
-import { Button, Card, CardHeader } from "@/components/ui";
-import { VerdictPill, useVerdictLabel } from "./VerdictPill";
+import { ArrowUpRight, GraduationCap, ThumbsUp, TrendingUp } from "lucide-react";
+import { Card, CardHeader } from "@/components/ui";
+import { useVerdictLabel } from "./VerdictPill";
 import { formatGap, nameOf, pick, type GapRow } from "./gap";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** How many areas to develop are shown before "show all": the biggest gaps come first. */
+const FIRST = 4;
 
 /** A development goal that already covers a competency. */
 export type GoalHint = {
@@ -48,6 +52,7 @@ export function StrengthsPanel({
   const { t, tt, lang } = useT();
   const verdictLabel = useVerdictLabel();
   const router = useRouter();
+  const [all, setAll] = useState(false);
 
   const scored = rows.filter((r) => r.score !== null);
   if (!scored.length) return null;
@@ -100,116 +105,136 @@ export function StrengthsPanel({
         )}
       />
       <div className="px-5 pb-5">
-        <p className="rounded-lg bg-brand-tint px-4 py-3 text-sm leading-relaxed text-ink">
-          {tt(openingEn + closingEn, openingTh + closingTh)}
-        </p>
+        {/* the read in one glance: how many of each, then the sentence */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-bold text-success">
+            <ThumbsUp size={14} /> {tt(`${strengths.length} strongest`, `จุดแข็ง ${strengths.length}`)}
+          </span>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold", shortfalls.length ? "bg-accent/10 text-accent" : "bg-surface text-muted")}>
+            <TrendingUp size={14} /> {tt(`${shortfalls.length} to develop`, `ควรพัฒนา ${shortfalls.length}`)}
+          </span>
+          <span className="text-xs text-muted">{tt(`of ${scored.length} scored`, `จาก ${scored.length} ที่มีคะแนน`)}</span>
+        </div>
+        <p className="mt-2 text-sm leading-relaxed text-muted">{tt(openingEn + closingEn, openingTh + closingTh)}</p>
 
-        <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-2">
+        <div className="mt-4 space-y-3">
           {/* ------------------------------------------------- strengths */}
-          <div className="flex min-w-0 flex-col rounded-lg border border-line/70 p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">
-              {tt("Strongest at", "ทำได้ดีที่สุด")}
-            </p>
-            <ul className="space-y-3">
+          <section className="min-w-0 rounded-xl bg-success/[.06] p-3">
+            <h3 className="mb-2 flex items-center gap-1.5 px-1 text-sm font-bold text-success">
+              <ThumbsUp size={15} /> {tt("Strongest at", "ทำได้ดีที่สุด")}
+            </h3>
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-2">
               {strengths.map((r) => (
-                <li key={r.competencyId} className="flex items-start gap-2">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-success" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-ink">
-                      {nameOf(r, lang)}
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                      {tt("score", "คะแนน")} {r.score} ·{" "}
-                      {t("label.expected")} {r.expected}
-                      <VerdictPill verdict={r.verdict} compact />
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-xs font-bold tabular-nums",
-                      r.gap < 0 ? "text-accent" : "text-success",
-                    )}
-                  >
-                    {formatGap(r.gap)}
-                  </span>
+                <li key={r.competencyId} className="rounded-lg bg-white px-3 py-2.5 shadow-[0_1px_3px_rgb(16_24_40/.06)]">
+                  <Line row={r} name={nameOf(r, lang)} good />
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
 
           {/* ---------------------------------------------- what to develop */}
-          <div className="flex min-w-0 flex-col rounded-lg border border-line/70 p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">
-              {tt("What to develop", "สิ่งที่ควรพัฒนา")}
-            </p>
+          <section className="min-w-0 rounded-xl bg-accent/[.06] p-3">
+            <h3 className="mb-2 flex items-center gap-1.5 px-1 text-sm font-bold text-accent">
+              <TrendingUp size={15} /> {tt("What to develop", "สิ่งที่ควรพัฒนา")}
+            </h3>
             {shortfalls.length === 0 ? (
-              <p className="flex-1 text-[13px] leading-relaxed text-muted">
+              <p className="rounded-lg bg-white px-3 py-3 text-[13px] leading-relaxed text-muted">
                 {tt(
                   "Nothing is below expectation right now. There is no development area to flag — the plan below is about stretching further, not catching up.",
                   "ตอนนี้ไม่มีสมรรถนะใดต่ำกว่าเกณฑ์ จึงไม่มีจุดที่ต้องเร่งพัฒนา แผนด้านล่างจึงเป็นการต่อยอด ไม่ใช่การไล่ตาม",
                 )}
               </p>
             ) : (
-              <ul className="space-y-3">
-                {shortfalls.map((r) => {
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {(all ? shortfalls : shortfalls.slice(0, FIRST)).map((r) => {
                   const goal = goalFor(r.competencyId);
                   const course = courseFor(r.competencyId);
                   return (
-                    <li key={r.competencyId} className="flex items-start gap-2">
-                      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium text-ink">
-                          {nameOf(r, lang)}
-                        </span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                          {tt("score", "คะแนน")} {r.score} ·{" "}
-                          {t("label.expected")} {r.expected} · {t("label.gap")}{" "}
-                          <b className="text-accent">{formatGap(r.gap)}</b>
-                          <VerdictPill verdict={r.verdict} compact />
-                        </span>
-                        {goal ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mt-1 lg:-ml-3"
-                            onClick={() => router.push("/idp")}
-                          >
-                            <ArrowUpRight size={13} />
-                            {tt(
-                              `In your plan: ${pick(lang, goal.titleEn, goal.titleTh)}`,
-                              `อยู่ในแผนแล้ว: ${pick(lang, goal.titleEn, goal.titleTh)}`,
-                            )}
-                          </Button>
-                        ) : course ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mt-1 lg:-ml-3"
-                            onClick={() => router.push(`/lms/${course.slug}`)}
-                          >
-                            <GraduationCap size={13} />
-                            {tt(
-                              `Start ${pick(lang, course.titleEn, course.titleTh)}`,
-                              `เริ่มเรียน ${pick(lang, course.titleEn, course.titleTh)}`,
-                            )}
-                          </Button>
-                        ) : (
-                          <span className="mt-1 block text-[11px] text-muted">
-                            {tt(
-                              "No course covers this yet — ask your manager for coaching or on-the-job training.",
-                              "ยังไม่มีหลักสูตรที่ตรงกับสมรรถนะนี้ ปรึกษาหัวหน้าเพื่อขอโค้ชชิ่งหรือฝึกจากงานจริง",
-                            )}
+                    <li key={r.competencyId} className="rounded-lg bg-white px-3 py-2.5 shadow-[0_1px_3px_rgb(16_24_40/.06)]">
+                      <Line row={r} name={nameOf(r, lang)} />
+                      {goal ? (
+                        <button
+                          type="button"
+                          onClick={() => router.push("/idp")}
+                          className="mt-2 flex w-full min-w-0 items-center gap-2 rounded-lg bg-brand-tint px-2.5 py-1.5 text-left text-xs font-medium text-brand transition-colors hover:bg-brand/15"
+                        >
+                          <ArrowUpRight size={14} className="shrink-0" />
+                          <span className="min-w-0 truncate">
+                            {tt("In your plan: ", "อยู่ในแผนแล้ว: ")}
+                            {pick(lang, goal.titleEn, goal.titleTh)}
                           </span>
-                        )}
-                      </span>
+                        </button>
+                      ) : course ? (
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/lms/${course.slug}`)}
+                          className="mt-2 flex w-full min-w-0 items-center gap-2 rounded-lg bg-brand-tint px-2.5 py-1.5 text-left text-xs font-medium text-brand transition-colors hover:bg-brand/15"
+                        >
+                          <GraduationCap size={14} className="shrink-0" />
+                          <span className="min-w-0 truncate">
+                            {tt("Start: ", "เริ่มเรียน: ")}
+                            {pick(lang, course.titleEn, course.titleTh)}
+                          </span>
+                        </button>
+                      ) : (
+                        <p className="mt-1.5 text-[11px] text-muted">
+                          {tt(
+                            "No course covers this yet — ask your manager for coaching or on-the-job training.",
+                            "ยังไม่มีหลักสูตรที่ตรงกับสมรรถนะนี้ ปรึกษาหัวหน้าเพื่อขอโค้ชชิ่งหรือฝึกจากงานจริง",
+                          )}
+                        </p>
+                      )}
                     </li>
                   );
                 })}
+                {shortfalls.length > FIRST ? (
+                  <li className="sm:col-span-2">
+                    <button
+                      type="button"
+                      aria-expanded={all}
+                      onClick={() => setAll(!all)}
+                      className="min-h-10 w-full rounded-lg text-sm font-bold text-accent transition-colors hover:bg-white"
+                    >
+                      {all ? tt("Show fewer", "แสดงน้อยลง") : tt(`Show all ${shortfalls.length}`, `ดูทั้งหมด ${shortfalls.length}`)}
+                    </button>
+                  </li>
+                ) : null}
               </ul>
             )}
-          </div>
+          </section>
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * One competency in one line: its name, its level as four steps with the
+ * expected one ringed, and how far above or below that it is. Whole numbers
+ * only; nothing is averaged.
+ */
+function Line({ row: r, name, good }: { row: GapRow; name: string; good?: boolean }) {
+  const { tt } = useT();
+  const verdictLabel = useVerdictLabel();
+  const score = r.score ?? 0;
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-bold text-ink">{name}</p>
+        <p className="text-[11px] text-muted">
+          {tt(`Score ${score} · expected ${r.expected}`, `คะแนน ${score} · เกณฑ์ ${r.expected}`)} · {verdictLabel(r.verdict)}
+        </p>
+      </div>
+      <span aria-hidden className="flex shrink-0 items-center gap-1">
+        {[1, 2, 3, 4].map((l) => (
+          <i
+            key={l}
+            className={cn("size-3 rounded-full", l === r.expected && "ring-2 ring-ink/70 ring-offset-1")}
+            style={{ background: l <= score ? (good ? "var(--color-success)" : "var(--color-accent)") : "#e3e8ee" }}
+          />
+        ))}
+      </span>
+      <b className={cn("w-8 shrink-0 text-right text-sm tabular-nums", r.gap < 0 ? "text-accent" : "text-success")}>{formatGap(r.gap)}</b>
+    </div>
   );
 }

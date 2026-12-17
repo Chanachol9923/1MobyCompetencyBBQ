@@ -1,5 +1,9 @@
 "use client";
 
+import { CourseQuest } from "@/components/learning/CourseQuest";
+import { cn } from "@/lib/utils";
+import type { ResumeCourse } from "@/server/learning";
+
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, User } from "lucide-react";
@@ -57,6 +61,7 @@ export function DashboardView({
   position,
   level,
   rows,
+  resume,
   streak,
   track,
   goals,
@@ -71,6 +76,8 @@ export function DashboardView({
   position: string;
   level: string;
   rows: GapRow[];
+  /** the course to pick up, for the small game beside the strengths */
+  resume: ResumeCourse | null;
   streak: StreakState;
   track: Milestone[];
   goals: DashboardGoal[];
@@ -152,7 +159,8 @@ export function DashboardView({
           />
         </Card>
 
-        {/* ------------------------- automatic strengths / development areas */}
+        {/* ------------- automatic strengths / development areas, and the course in progress */}
+        <div className={cn("grid items-stretch gap-6", resume && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
         <StrengthsPanel
           rows={rows}
           goals={goals.map((g) => ({
@@ -162,6 +170,8 @@ export function DashboardView({
           }))}
           courses={courses}
         />
+        <CourseQuest course={resume} />
+        </div>
 
         {/* ------------------------------------------------------- bottom grid */}
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">

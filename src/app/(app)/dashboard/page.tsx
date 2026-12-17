@@ -11,6 +11,7 @@ import {
   getTeamMatrix,
 } from "@/server/team";
 import { settleBadges } from "@/server/badges";
+import { getResumeCourse } from "@/server/learning";
 import { DashboardView, type TeamHeatRow } from "./DashboardView";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -34,7 +35,7 @@ export default async function DashboardPage() {
     viewer.reportIds.length > 0;
 
   // one parallel batch: the viewer's own numbers and, for a manager, the team
-  const [rows, summary, goals, engagement, { streak, track, badges: allBadges }, courseByCompetency, members, matrix] =
+  const [rows, summary, goals, engagement, { streak, track, badges: allBadges }, courseByCompetency, members, matrix, resume] =
     await Promise.all([
       getNamedGapRows(viewer.employeeId),
       getPersonSummary(viewer.employeeId),
@@ -44,6 +45,7 @@ export default async function DashboardPage() {
       getCourseByCompetency(),
       showTeam ? getDirectReports(viewer.employeeId) : Promise.resolve([]),
       showTeam ? getTeamMatrix(viewer.reportIds) : Promise.resolve(null),
+      getResumeCourse(viewer.employeeId),
     ]);
 
   const team: TeamHeatRow[] = members.map((m) => ({
@@ -60,6 +62,7 @@ export default async function DashboardPage() {
       position={summary?.position ?? summary?.jobRole ?? ""}
       level={summary?.level ?? ""}
       rows={rows}
+      resume={resume}
       streak={streak}
       track={track}
       goals={goals}
