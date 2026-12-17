@@ -35,7 +35,8 @@ import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
 import { ChestScene } from "@/components/learning/journey/ChestScene";
 import { Moby } from "@/components/learning/Moby";
 import { QuestBar } from "@/components/learning/QuestBar";
-import { BIOMES, type Biome } from "@/components/idp/biomes";
+import type { Biome } from "@/components/idp/biomes";
+import { TRAILS } from "@/components/learning/trail";
 import { ConquestScene, conquestSeen } from "@/components/idp/ConquestScene";
 import { openPlanChestAction } from "@/app/(app)/idp/actions";
 import {
@@ -122,7 +123,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   const courseTitle = pick(lang, view.titleEn, view.titleTh);
   const chapters = view.chapters;
-  const biome = BIOMES[quest?.group ?? view.category];
+  const biome = TRAILS[quest?.group ?? view.category];
 
   const [testOpen, setTestOpen] = useState<TestVariant | null>(null);
   /** chapters this visit finished, so the tick does not wait for the refresh */

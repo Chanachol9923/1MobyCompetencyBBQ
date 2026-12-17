@@ -2,11 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Clapperboard, ClipboardList, FileText, Gift, Lock, Play, Trophy } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, ClipboardList, FileText, Flag, Gift, Lock, Play, type LucideIcon } from "lucide-react";
 import type { Biome } from "@/components/idp/biomes";
-import { HallDefs, STUFF, Window, type Stuff } from "@/components/idp/hall-parts";
-import { GuardianArt } from "@/components/idp/KeepArt";
-import { NodeArt } from "@/components/idp/NodeArt";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -16,7 +13,9 @@ import { ChestArt } from "./journey/ChestArt";
 import { STOP_ICON } from "./journey/JourneyTrail";
 import { formatDuration, type DocumentCard, type ShortCard } from "./media-types";
 import { Moby } from "./Moby";
+import { Summit } from "./QuestBar";
 import { pick } from "./model";
+import { MAP } from "./trail";
 
 /** What is open on the course page. */
 export type LessonItem = { kind: "chapter" | "document"; id: string } | { kind: "test" };
@@ -34,11 +33,12 @@ const LEFT = 17;
 const RIGHT = 83;
 
 /**
- * The course as a stretch of the stronghold it belongs to: its pre-test,
- * chapters, chest and post-test on a path that goes from the bottom of the
- * panel to the gate of the next course at the top, like the passage in the IDP
- * (owner, 2026-12-17). Every stop says in words whether it is cleared or still
- * to clear, and pressing one opens it beside the panel.
+ * The course as a stretch of a walk: its pre-test, chapters, chest and
+ * post-test are stops on a trail drawn like a flat guidebook map, from the
+ * bottom of the panel up to the next course, or the summit flag, at the top
+ * (owner, 2026-12-17; light and plain since 2026-12-18). Every stop says in
+ * words whether it is cleared or still to clear, and pressing one opens it
+ * beside the panel.
  */
 export function CoursePath({
   slug,
@@ -85,8 +85,6 @@ export function CoursePath({
   onConquest: () => void;
 }) {
   const { tt, lang } = useT();
-  const m = STUFF[biome.id];
-  const tone = biome.tones[(quest?.at ?? 0) % biome.tones.length]!;
   const scroller = useRef<HTMLDivElement>(null);
   const extras = useRef<HTMLDivElement>(null);
   const isOpen = (kind: LessonItem["kind"], id?: string) => open.kind === kind && (kind === "test" || (open as { id: string }).id === id);
@@ -117,18 +115,7 @@ export function CoursePath({
           {...o}
           side={side}
           biome={biome}
-          m={m}
-          art={
-            <NodeArt
-              id={biome.id}
-              m={m}
-              tone={tone}
-              state={o.done ? "done" : o.locked ? "locked" : o.active ? "current" : "open"}
-              icon={STOP_ICON[o.kind]}
-              near={o.active}
-              className="w-[64px]"
-            />
-          }
+          art={<StopDot state={o.done ? "done" : o.locked ? "locked" : o.active ? "here" : "open"} icon={STOP_ICON[o.kind]} color={biome.main} summit={o.kind === "POST"} />}
         />
       ),
     });
@@ -167,7 +154,6 @@ export function CoursePath({
         <StopRow
           side={side}
           biome={biome}
-          m={m}
           title={chest.state === "opened" ? tt("Chest opened", "เปิดหีบแล้ว") : tt("Chest", "หีบสมบัติ")}
           note={tt(`${chest.points} points`, `${chest.points} คะแนน`)}
           done={chest.state === "opened"}
@@ -175,7 +161,7 @@ export function CoursePath({
           locked={!ready && chest.state !== "opened"}
           call={ready ? tt("Open it", "เปิดได้แล้ว") : undefined}
           onPress={() => ready && onChest()}
-          art={<ChestArt open={chest.state === "opened"} dull={!ready && chest.state !== "opened"} className={cn("w-[74px]", ready && "animate-chest-call")} />}
+          art={<ChestArt open={chest.state === "opened"} dull={!ready && chest.state !== "opened"} className={cn("w-[62px]", ready && "animate-chest-call")} />}
         />
       ),
     });
@@ -200,37 +186,36 @@ export function CoursePath({
   return (
     <nav
       aria-label={tt("Course content", "เนื้อหาคอร์ส")}
-      className="relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl text-white"
-      style={{ background: m.floorDeep }}
+      className="relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
+      style={{ background: MAP.ground }}
     >
-      <HallDefs m={m} />
-      <div className="relative z-10 shrink-0 px-4 pb-3 pt-3.5 shadow-[0_6px_14px_rgb(0_0_0/.3)]" style={{ background: `linear-gradient(135deg, ${biome.main}, ${biome.edge})` }}>
+      <div className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 pt-3.5">
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <b>{tt("Stops cleared", "ด่านที่เคลียร์แล้ว")}</b>
-          <b className="tabular-nums">
+          <b className="tabular-nums" style={{ color: biome.main }}>
             {cleared}/{total}
           </b>
         </div>
         {/* one piece for every stop, so what is left can be counted */}
         <div aria-hidden className="mt-2 flex gap-1">
           {[begun, ...chapters.map((c) => isDone(c.id)), passed].map((d, i) => (
-            <i key={i} className="h-2 flex-1 rounded-full transition-colors duration-500" style={{ background: d ? "#ffd45c" : "rgb(255 255 255 / .25)" }} />
+            <i key={i} className="h-2 flex-1 rounded-full transition-colors duration-500" style={{ background: d ? biome.main : "#e3e8ee" }} />
           ))}
         </div>
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <PanelRoom m={m} />
-        <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(255_255_255/.4)_transparent]">
+        <PanelMap />
+        <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(0_0_0/.2)_transparent]">
           <ol ref={list} className="relative flex flex-col-reverse px-3 pb-2">
             {rows.map((r, i) => (
               <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: r.small ? ROW_CLEARED : ROW }}>
-                <Way m={m} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
+                <Way color={biome.main} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
                 {r.node(i % 2 ? "right" : "left")}
               </li>
             ))}
             <li className="relative pb-4 pt-5">
-              <Gate quest={quest} biome={biome} m={m} right={gate === RIGHT} passed={passed} name={name} onConquest={onConquest} />
+              <Gate quest={quest} biome={biome} right={gate === RIGHT} passed={passed} name={name} onConquest={onConquest} />
             </li>
             {/* Moby, who goes along the path from stop to stop; `useWalk` says where */}
             <li ref={walker} role="presentation" aria-hidden className="pointer-events-none absolute left-0 top-0 z-20 -ml-[21px] -mt-5 w-[42px] opacity-0">
@@ -241,7 +226,7 @@ export function CoursePath({
           </ol>
 
           {documents.length || shorts.length ? (
-            <div ref={extras} className="relative space-y-4 px-3 pb-4 pt-3" style={{ background: `${biome.deep}d9` }}>
+            <div ref={extras} className="relative space-y-4 border-t border-line bg-white/90 px-3 pb-4 pt-3">
               {documents.length ? (
                 <Extras title={tt("Documents of this course", "เอกสารของคอร์สนี้")}>
                   {documents.map((d) => (
@@ -250,7 +235,7 @@ export function CoursePath({
                       type="button"
                       aria-current={isOpen("document", d.id)}
                       onClick={() => onOpen({ kind: "document", id: d.id })}
-                      className={cn(EXTRA, isOpen("document", d.id) && "bg-white !text-ink")}
+                      className={cn(EXTRA, isOpen("document", d.id) && "bg-ink/[.06] font-bold")}
                     >
                       <Tick done={d.completed}>
                         <FileText size={14} />
@@ -279,12 +264,12 @@ export function CoursePath({
         </div>
       </div>
 
-      <div className="relative z-10 flex shrink-0 items-center gap-2 px-3 py-2 text-xs" style={{ background: biome.deep }}>
+      <div className="relative z-10 flex shrink-0 items-center gap-2 border-t border-line bg-white px-3 py-2 text-xs text-muted">
         {documents.length || shorts.length ? (
           <button
             type="button"
             onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-white/10"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-ink/5"
           >
             <FileText size={14} />
             {[
@@ -301,10 +286,10 @@ export function CoursePath({
           aria-checked={playOn}
           onClick={() => onPlayOn(!playOn)}
           title={tt("After a chapter, the next one starts by itself", "เรียนจบบทแล้วไปบทถัดไปให้เอง")}
-          className="ml-auto flex min-h-9 items-center gap-2 rounded-lg px-2 font-medium hover:bg-white/10"
+          className="ml-auto flex min-h-9 items-center gap-2 rounded-lg px-2 font-medium hover:bg-ink/5"
         >
           {tt("Go on by itself", "เรียนต่ออัตโนมัติ")}
-          <span aria-hidden className={cn("relative h-5 w-9 rounded-full transition-colors duration-200", playOn ? "bg-[#ffd45c]" : "bg-white/30")}>
+          <span aria-hidden className={cn("relative h-5 w-9 rounded-full transition-colors duration-200", !playOn && "bg-[#cfd6de]")} style={playOn ? { background: biome.main } : undefined}>
             <i className={cn("absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200", playOn && "translate-x-4")} />
           </span>
         </button>
@@ -319,7 +304,6 @@ export function CoursePath({
 function StopRow({
   side,
   biome,
-  m,
   art,
   title,
   note,
@@ -332,7 +316,6 @@ function StopRow({
 }: {
   side: "left" | "right";
   biome: Biome;
-  m: Stuff;
   art: ReactNode;
   title: string;
   note: string;
@@ -359,37 +342,34 @@ function StopRow({
       aria-disabled={locked || undefined}
       onClick={onPress}
       className={cn(
-        "group absolute inset-0 flex items-center gap-1 rounded-2xl text-left outline-none hover:z-10 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-white",
+        "group absolute inset-0 flex items-center gap-1 rounded-2xl text-left outline-none hover:z-10 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ink/40",
         side === "right" && "flex-row-reverse",
         locked && "cursor-default",
       )}
     >
       <span className={cn("relative grid w-[34%] shrink-0 origin-bottom place-items-center self-stretch transition-transform duration-500", small && "scale-[.74]")}>
-        {/* the round of stone it stands on */}
-        <span
-          aria-hidden
-          className="absolute bottom-1.5 h-8 w-[104px] rounded-[50%] border-[5px] transition-[border-color,box-shadow] duration-700"
-          style={{ background: locked ? m.pierShade : m.pierLight, borderColor: done ? "#ffd45c" : active ? "#fff" : m.pierShade, boxShadow: active ? `0 0 26px 6px ${biome.bright}` : "0 4px 8px rgb(0 0 0 / .4)" }}
-        />
-        <span className={cn("relative mb-1.5 transition-transform duration-200", !locked && "group-hover:-translate-y-1 group-hover:scale-105")}>{art}</span>
+        {/* its shadow on the ground */}
+        <span aria-hidden className="absolute bottom-3 h-3 w-14 rounded-[50%] bg-[#2b5a3a]/15" />
+        <span className={cn("relative mb-3 transition-transform duration-200", !locked && "group-hover:-translate-y-1 group-hover:scale-105")}>{art}</span>
       </span>
       <span className={cn("flex min-w-0 flex-1", side === "right" && "justify-end")}>
         {/* the same small sign for every stop: its name and a mark; the rest unfolds when pointed at (owner, 2026-12-17) */}
         <span
           className={cn(
             "block max-w-full rounded-xl px-2.5 py-1.5 transition-[background-color,color,box-shadow] duration-200",
-            active ? "bg-white text-ink shadow-[0_6px_18px_rgb(0_0_0/.35)]" : "bg-black/55 text-white group-hover:bg-black/85 group-focus-visible:bg-black/85",
+            active ? "bg-white shadow-[0_6px_18px_rgb(16_24_40/.16)] ring-2" : "bg-white/85 shadow-[0_1px_3px_rgb(16_24_40/.08)] group-hover:bg-white group-focus-visible:bg-white",
           )}
+          style={active ? ({ "--tw-ring-color": biome.main } as React.CSSProperties) : undefined}
         >
           <span className="flex items-center gap-2">
-            <span className={cn("line-clamp-2 min-w-0 text-[13px] font-medium leading-snug", locked && "text-white/75")}>{title}</span>
+            <span className={cn("line-clamp-2 min-w-0 text-[13px] font-medium leading-snug", locked && "text-muted")}>{title}</span>
             <Mark standing={call ? "ready" : standing} here={biome.main} />
             {review ? <Review /> : null}
           </span>
           <span className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
-            <span className={cn("block min-h-0 overflow-hidden text-xs", active ? "text-muted" : "text-white/85")}>
+            <span className="block min-h-0 overflow-hidden text-xs text-muted">
               <span className="block pt-0.5">
-                <b className={active ? "text-ink" : "text-[#ffd45c]"}>{call ?? says}</b> · {note}
+                <b className="text-ink">{call ?? says}</b> · {note}
               </span>
             </span>
           </span>
@@ -402,10 +382,10 @@ function StopRow({
 /** How a stop stands, always as one small round mark; the words for it are on the sign. */
 function Mark({ standing, here }: { standing: Standing | "ready"; here: string }) {
   const round = "grid size-[18px] shrink-0 place-items-center rounded-full";
-  if (standing === "todo") return <span aria-hidden className={cn(round, "border-2 border-white/70")} />;
+  if (standing === "todo") return <span aria-hidden className={cn(round, "border-2 border-[#b7c2cd]")} />;
   if (standing === "locked")
     return (
-      <span aria-hidden className={cn(round, "bg-white/20 text-white")}>
+      <span aria-hidden className={cn(round, "bg-[#e6eaef] text-muted")}>
         <Lock size={10} strokeWidth={3} />
       </span>
     );
@@ -416,7 +396,7 @@ function Mark({ standing, here }: { standing: Standing | "ready"; here: string }
       </span>
     );
   return (
-    <span aria-hidden className={cn(round, "bg-[#ffd45c] text-[#4a2c00]")}>
+    <span aria-hidden className={cn(round, "text-white")} style={{ background: standing === "ready" ? MAP.here : MAP.done }}>
       {standing === "ready" ? <Gift size={11} strokeWidth={2.5} /> : <Check size={11} strokeWidth={4} />}
     </span>
   );
@@ -428,12 +408,12 @@ function Review() {
 }
 
 const EXTRA =
-  "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white";
+  "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium text-ink outline-none transition-colors hover:bg-ink/5 focus-visible:ring-2 focus-visible:ring-ink/40";
 
 function Extras({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="px-2.5 pb-1 text-xs font-bold text-white/80">{title}</h3>
+      <h3 className="px-2.5 pb-1 text-xs font-bold text-muted">{title}</h3>
       {children}
     </section>
   );
@@ -441,24 +421,23 @@ function Extras({ title, children }: { title: string; children: ReactNode }) {
 
 function Tick({ done, children }: { done: boolean; children: ReactNode }) {
   return (
-    <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", done ? "bg-[#ffd45c] text-[#4a2c00]" : "bg-white/20")}>
+    <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", done ? "text-white" : "bg-[#e9eef3] text-muted")} style={done ? { background: MAP.done } : undefined}>
       {done ? <Check size={14} strokeWidth={3.4} /> : children}
     </span>
   );
 }
 
-/** The path from one stop up to the next. Its light runs up it when the stop is cleared. */
-function Way({ m, from, to, lit }: { m: Stuff; from: number; to: number; lit: boolean }) {
+/** The trail from one stop up to the next: a pale path with a dashed line, green once the stop is cleared. */
+function Way({ color, from, to, lit }: { color: string; from: number; to: number; lit: boolean }) {
   const d = `M${from} 101 C${from} 40 ${to} 62 ${to} -1`;
   const line = { d, fill: "none", vectorEffect: "non-scaling-stroke" as const };
   const box = "pointer-events-none absolute inset-x-0 bottom-5 h-full w-full overflow-visible";
   return (
     <>
       <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={box}>
-        <path {...line} stroke="#000" opacity=".35" strokeWidth="42" />
-        <path {...line} stroke={m.pierShade} strokeWidth="35" />
-        <path {...line} stroke={m.pier} strokeWidth="27" />
-        <path {...line} stroke={m.pierLight} strokeWidth="4" strokeDasharray="9 11" opacity=".75" />
+        <path {...line} stroke={MAP.pathEdge} strokeWidth="22" />
+        <path {...line} stroke={MAP.path} strokeWidth="17" />
+        <path {...line} stroke={MAP.pathDash} strokeWidth="2.500" strokeDasharray="7 8" strokeLinecap="round" />
       </svg>
       <svg
         aria-hidden
@@ -467,11 +446,27 @@ function Way({ m, from, to, lit }: { m: Stuff; from: number; to: number; lit: bo
         className={cn(box, "transition-[clip-path] duration-[1400ms] ease-in-out")}
         style={{ clipPath: lit ? "inset(-30px)" : "inset(calc(100% + 30px) -30px -30px)" }}
       >
-        <path {...line} stroke="#ffd45c" strokeWidth="35" />
-        <path {...line} stroke={m.run} strokeWidth="27" />
-        <path {...line} stroke="#fff" strokeWidth="4" strokeDasharray="9 11" opacity=".75" />
+        <path {...line} stroke={color} strokeWidth="4" strokeDasharray="7 8" strokeLinecap="round" />
       </svg>
     </>
+  );
+}
+
+/** A stop on the trail, round and flat: a tick once cleared, a padlock while shut, a flag at the top. */
+function StopDot({ state, icon, color, summit }: { state: "done" | "here" | "open" | "locked"; icon: LucideIcon; color: string; summit?: boolean }) {
+  const Icon = state === "done" ? Check : state === "locked" ? Lock : summit ? Flag : icon;
+  const fill = state === "done" ? MAP.done : state === "here" ? MAP.here : state === "open" ? "#fff" : "#e3e8ee";
+  const ink = state === "open" ? color : state === "locked" ? "#8592a0" : "#fff";
+  return (
+    <span className="relative grid size-[52px] place-items-center">
+      {state === "here" ? <span aria-hidden className="absolute inset-[-7px] animate-pulse rounded-full motion-reduce:animate-none" style={{ background: `${MAP.here}40` }} /> : null}
+      <span
+        className="relative grid size-full place-items-center rounded-full border-4 border-white shadow-[0_3px_8px_rgb(16_24_40/.18)]"
+        style={{ background: fill, color: ink, boxShadow: state === "open" ? `inset 0 0 0 2px ${color}, 0 3px 8px rgb(16 24 40 / .18)` : undefined }}
+      >
+        <Icon size={state === "done" ? 22 : 19} strokeWidth={state === "done" ? 3.4 : 2.4} fill={Icon === Play ? "currentColor" : "none"} className={Icon === Play ? "translate-x-px" : undefined} />
+      </span>
+    </span>
   );
 }
 
@@ -592,27 +587,40 @@ function useWalk({
   return walking;
 }
 
-/** The room behind the path: flagstones between two pillars with their lamps. It does not scroll. */
-function PanelRoom({ m }: { m: Stuff }) {
+/** The ground behind the trail: a light green map with its contour lines and a few trees. It does not scroll. */
+function PanelMap() {
+  const tree = (x: number, y: number, s = 1) => (
+    <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
+      <rect x="-2" y="-3" width="4" height="9" rx="1.500" fill={MAP.trunk} />
+      <circle cy="-14" r="12" fill={MAP.tree} opacity=".55" />
+    </g>
+  );
   return (
     <svg aria-hidden viewBox="0 0 380 640" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 size-full">
-      <rect width="380" height="640" fill={m.floor} />
-      <g stroke={m.joint} strokeWidth="2.500" opacity=".7">
-        {Array.from({ length: 14 }, (_, r) => (
-          <path key={r} d={`M0 ${r * 48} H380${[0, 1, 2, 3, 4].map((c) => ` M${c * 92 + (r % 2 ? 46 : 0)} ${r * 48} v48`).join("")}`} />
-        ))}
+      <rect width="380" height="640" fill={MAP.ground} />
+      <g fill="none" stroke={MAP.contour} strokeWidth="2">
+        <path d="M-20 120 C80 90 140 150 240 118 S380 90 420 110" />
+        <path d="M-20 300 C60 270 160 330 250 296 S360 270 420 292" />
+        <path d="M-20 480 C90 450 170 510 260 478 S370 452 420 470" />
+        <ellipse cx="320" cy="210" rx="44" ry="22" />
+        <ellipse cx="60" cy="400" rx="40" ry="20" />
       </g>
-      <rect width="380" height="640" fill="url(#hall-edges)" />
-      <circle cx="190" cy="-10" r="300" fill="url(#hall-glow)" opacity=".55" />
+      <g opacity=".9">
+        {tree(190, 60)}
+        {tree(204, 70, 0.7)}
+        {tree(176, 250, 0.8)}
+        {tree(196, 420)}
+        {tree(184, 590, 0.8)}
+        {tree(200, 600, 0.6)}
+      </g>
     </svg>
   );
 }
 
-/** The top of the path: the door to the next course, the guardian, or the end. */
+/** The top of the way: the next course, the summit of the competency, or the end. */
 function Gate({
   quest: q,
   biome,
-  m,
   right,
   passed,
   name,
@@ -620,46 +628,47 @@ function Gate({
 }: {
   quest: Quest | null;
   biome: Biome;
-  m: Stuff;
   right: boolean;
   passed: boolean;
   name: string | null;
   onConquest: () => void;
 }) {
   const { tt, lang } = useT();
-  const box = cn("flex items-center gap-3 rounded-2xl border-2 p-3 text-left", right && "flex-row-reverse");
+  const box = cn("flex items-center gap-3 rounded-2xl border bg-white p-3 text-left shadow-[0_4px_14px_rgb(16_24_40/.1)]", right && "flex-row-reverse");
   const won = q?.state === "cleared";
+  const peak = (up: boolean) => (
+    <span className="grid size-14 shrink-0 place-items-center rounded-full" style={{ background: up ? `${biome.main}1a` : "#eef1f4" }}>
+      <Summit reached={up} color={biome.main} className="w-10" />
+    </span>
+  );
 
   if (q?.next) {
     const inside = (
       <>
-        <svg viewBox="-52 -118 104 126" aria-hidden className="w-[72px] shrink-0">
-          <Window id={biome.id} m={m} x={0} y={0} w={84} h={112} round />
-          {passed ? null : <path d="M-40 0 V-70 A40 40 0 0 1 40 -70 V0 Z" fill={biome.deep} opacity=".72" />}
-        </svg>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full text-white" style={{ background: passed ? biome.main : "#c3ccd5" }}>
+          {passed ? <ArrowRight size={24} /> : <Lock size={20} />}
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1 text-xs text-white/85">
-            {passed ? null : <Lock size={11} />} {tt("Next course", "คอร์สถัดไป")}
-          </span>
+          <span className="block text-xs text-muted">{tt("Next course", "คอร์สถัดไป")}</span>
           <span className="line-clamp-2 text-sm font-bold leading-snug">{pick(lang, q.next.titleEn, q.next.titleTh)}</span>
-          <span className="mt-1 flex items-center gap-1 text-xs font-medium">
+          <span className="mt-1 flex items-center gap-1 text-xs font-medium" style={passed ? { color: biome.main } : undefined}>
             {passed ? (
               <>
-                {tt("Go in", "เข้าไปต่อ")} <ArrowRight size={13} />
+                {tt("Go on", "ไปต่อ")} <ArrowRight size={13} />
               </>
             ) : (
-              tt("Opens after the post-test", "เปิดเมื่อผ่านแบบทดสอบหลังเรียน")
+              <span className="text-muted">{tt("Opens after the post-test", "เปิดเมื่อผ่านแบบทดสอบหลังเรียน")}</span>
             )}
           </span>
         </span>
       </>
     );
     return passed ? (
-      <Link href={`/lms/${q.next.slug}`} data-travel={biome.id} className={cn(box, "transition-transform hover:-translate-y-0.5")} style={{ background: biome.main, borderColor: "#ffd45c" }}>
+      <Link href={`/lms/${q.next.slug}`} data-travel={biome.id} className={cn(box, "transition-transform hover:-translate-y-0.5")} style={{ borderColor: biome.main }}>
         {inside}
       </Link>
     ) : (
-      <div className={cn(box, "border-white/25 bg-black/55")}>{inside}</div>
+      <div className={cn(box, "border-line")}>{inside}</div>
     );
   }
 
@@ -670,20 +679,20 @@ function Gate({
         type="button"
         onClick={won ? onConquest : undefined}
         disabled={!won}
-        className={cn(box, "w-full disabled:cursor-default", won ? "border-[#ffd45c]" : "border-white/25 bg-black/55")}
-        style={won ? { background: biome.main } : undefined}
+        className={cn(box, "w-full disabled:cursor-default", !won && "border-line")}
+        style={won ? { borderColor: biome.main } : undefined}
       >
-        <GuardianArt id={biome.id} asleep={won} className="w-[76px] shrink-0" />
+        {peak(won)}
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-white/85">{name}</span>
-          <span className="block text-sm font-bold leading-snug">{won ? tt("Conquered", "พิชิตแล้ว") : pick(lang, biome.guardianEn, biome.guardianTh)}</span>
-          <span className="mt-1 flex items-center gap-1 text-xs font-medium">
+          <span className="block text-xs text-muted">{name}</span>
+          <span className="block text-sm font-bold leading-snug">{won ? tt("Summit reached", "ถึงยอดแล้ว") : tt("The summit", "ยอดเขา")}</span>
+          <span className="mt-1 flex items-center gap-1 text-xs font-medium" style={won ? { color: biome.main } : undefined}>
             {won ? (
               <>
                 {tt("See what is next", "ดูว่าไปไหนต่อ")} <ArrowRight size={13} />
               </>
             ) : (
-              tt(`${left} ${left === 1 ? "stop" : "stops"} left to win`, `เคลียร์อีก ${left} ด่านเพื่อชนะ`)
+              <span className="text-muted">{tt(`${left} ${left === 1 ? "stop" : "stops"} to the top`, `อีก ${left} จุดถึงยอด`)}</span>
             )}
           </span>
         </span>
@@ -692,10 +701,12 @@ function Gate({
   }
 
   return (
-    <div className={cn(box, passed ? "border-[#ffd45c]" : "border-white/25 bg-black/55")} style={passed ? { background: biome.main } : undefined}>
-      <span className={cn("grid size-14 shrink-0 place-items-center rounded-full", passed ? "bg-[#ffd45c] text-[#4a2c00]" : "bg-white/15")}>
-        {passed ? <Trophy size={26} /> : <ClipboardList size={24} />}
-      </span>
+    <div className={cn(box, passed ? "" : "border-line")} style={passed ? { borderColor: biome.main } : undefined}>
+      {passed ? peak(true) : (
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#eef1f4] text-muted">
+          <ClipboardList size={24} />
+        </span>
+      )}
       <span className="text-sm font-bold leading-snug">{passed ? tt("Course cleared", "เคลียร์คอร์สนี้แล้ว") : tt("Pass the post-test to clear this course", "ผ่านแบบทดสอบหลังเรียนเพื่อเคลียร์คอร์สนี้")}</span>
     </div>
   );

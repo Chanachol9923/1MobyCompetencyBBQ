@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { BIOMES } from "@/components/idp/biomes";
-import { BiomeScene } from "@/components/idp/BiomeScene";
 import { useT } from "@/lib/i18n";
 import type { CatalogueCourse, CatalogueStats } from "@/server/learning";
-import { COURSE_CATEGORIES, pick, type CourseCategory } from "./model";
+import { pick, type CourseCategory } from "./model";
 import { Moby } from "./Moby";
+import { TRAILS } from "./trail";
+import { TrailScene } from "./TrailScene";
 
 /**
- * The top of Learning: the three lands of the plan seen from the sky, so this
- * page and the IDP are one world (owner, 2026-12-17). Choosing a group in the
- * filter opens that land across the whole width. Moby says what to study next;
- * the figures are the ones that stood in three cards here before.
+ * The top of Learning: a walk seen as a flat map, the city at the foot and the
+ * flag on the summit (owner, 2026-12-18: lighter and plainer, "more corporate").
+ * Moby says what to study next; the figures are the ones that stood in three
+ * cards here before.
  */
 export function LearningBanner({
   stats,
@@ -29,7 +29,7 @@ export function LearningBanner({
   late: number;
 }) {
   const { t, tt, lang } = useT();
-  const biome = category === "ALL" ? null : BIOMES[category];
+  const trail = first ? TRAILS[first.category] : category === "ALL" ? null : TRAILS[category];
   const said = first
     ? late
       ? tt(`${late} ${late === 1 ? "course is" : "courses are"} past due. Start with this one?`, `มี ${late} คอร์สเลยกำหนดแล้ว เริ่มจากอันนี้กันไหม`)
@@ -39,49 +39,32 @@ export function LearningBanner({
     : tt("Nothing is waiting. Pick anything you like.", "ไม่มีคอร์สค้างแล้ว เลือกที่สนใจได้เลย");
 
   return (
-    <section
-      className="relative isolate mb-6 overflow-hidden rounded-[28px] text-white shadow-[0_14px_36px_rgb(16_24_40/.16)] transition-colors duration-700"
-      style={{ background: biome?.deep ?? "#14304a" }}
-    >
-      <div aria-hidden className="absolute inset-0 -z-10 flex">
-        {/* side by side, each melting into the next */}
-        {COURSE_CATEGORIES.map((c, i) => (
-          <span
-            key={c}
-            className="relative min-w-0 basis-0 overflow-hidden transition-[flex-grow,opacity] duration-700 ease-[cubic-bezier(.5,0,.2,1)] motion-reduce:transition-none"
-            style={{
-              flexGrow: category === "ALL" || category === c ? 1 : 0.0001,
-              opacity: category === "ALL" || category === c ? 1 : 0,
-              marginLeft: i && category === "ALL" ? "-9%" : undefined,
-              maskImage: i && category === "ALL" ? "linear-gradient(to right, transparent, #000 24%)" : undefined,
-            }}
-          >
-            <BiomeScene id={BIOMES[c].id} className="biome-behind" />
-          </span>
-        ))}
-        <span className="absolute inset-0 z-20 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-        <span className="absolute inset-0 z-20 bg-gradient-to-r from-black/45 to-transparent to-60%" />
+    <section className="relative isolate mb-6 overflow-hidden rounded-[28px] border border-[#d6e9f2] bg-[#eef8fd] text-ink shadow-[0_10px_30px_rgb(16_24_40/.08)]">
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <TrailScene className="absolute inset-0 size-full" />
+        {/* the words are read on the left, over the sky */}
+        <span className="absolute inset-0 bg-gradient-to-r from-[#eef8fd] via-[#eef8fd]/80 to-transparent to-75% max-lg:bg-gradient-to-b max-lg:via-[#eef8fd]/70 max-lg:to-[#eef8fd]/20" />
       </div>
 
-      <div className="grid gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)] lg:items-center">
+      <div className="grid gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-center">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight [text-shadow:0_2px_10px_rgb(0_0_0/.45)] sm:text-[32px] sm:leading-tight">{t("nav.lms")}</h1>
-          <p className="mt-1 max-w-[46ch] text-sm text-white/95 [text-shadow:0_1px_6px_rgb(0_0_0/.5)]">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-[32px] sm:leading-tight">{t("nav.lms")}</h1>
+          <p className="mt-1 max-w-[46ch] text-sm text-muted">
             {tt(
               "Courses, one-minute shorts, your learning path and your history, all in one place",
               "หลักสูตร คลิปสั้น เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ รวมไว้ในที่เดียว",
             )}
           </p>
-          <dl className="mt-5 grid max-w-[520px] grid-cols-3 gap-2 sm:gap-3">
+          <dl className="mt-5 grid max-w-[480px] grid-cols-3 gap-2 sm:gap-3">
             {(
               [
-                [tt("Completed", "เรียนจบ"), <>{stats.completed}<span className="text-sm font-medium text-white/80"> / {stats.total}</span></>],
+                [tt("Completed", "เรียนจบ"), <>{stats.completed}<span className="text-sm font-medium text-muted"> / {stats.total}</span></>],
                 [tt("In progress", "กำลังเรียน"), stats.inProgress],
                 [tt("Overall", "ภาพรวม"), `${stats.overall}%`],
               ] as const
             ).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl border border-white/20 bg-black/40 px-3 py-2.5 sm:px-4">
-                <dt className="truncate text-xs text-white/90">{label}</dt>
+              <div key={label} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl bg-white px-3 py-2.5 shadow-[0_2px_8px_rgb(16_24_40/.08)] sm:px-4">
+                <dt className="truncate text-xs text-muted">{label}</dt>
                 <dd className="text-2xl font-bold tabular-nums">{value}</dd>
               </div>
             ))}
@@ -89,8 +72,8 @@ export function LearningBanner({
         </div>
 
         <div className="flex min-w-0 items-end gap-2">
-          <Moby land={first ? BIOMES[first.category].id : biome?.id} className="w-[84px] shrink-0 sm:w-[112px]" />
-          <div className="relative mb-2 min-w-0 flex-1 rounded-2xl bg-white p-4 text-ink shadow-[0_10px_24px_rgb(0_0_0/.3)]">
+          <Moby land={trail?.id} className="w-[84px] shrink-0 sm:w-[104px]" />
+          <div className="relative mb-2 min-w-0 flex-1 rounded-2xl bg-white p-4 shadow-[0_10px_24px_rgb(16_24_40/.14)]">
             <i aria-hidden className="absolute -left-1.5 bottom-6 size-3.5 rotate-45 bg-white" />
             <p className="text-sm leading-snug text-muted">{said}</p>
             {first ? (
@@ -98,9 +81,9 @@ export function LearningBanner({
                 <p className="mt-0.5 line-clamp-2 font-bold leading-snug">{pick(lang, first.titleEn, first.titleTh)}</p>
                 <Link
                   href={`/lms/${first.slug}`}
-                  data-travel={BIOMES[first.category].id}
+                  data-travel={TRAILS[first.category].id}
                   className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white transition-transform active:translate-y-0.5"
-                  style={{ background: BIOMES[first.category].main, boxShadow: `0 3px 0 ${BIOMES[first.category].edge}` }}
+                  style={{ background: TRAILS[first.category].main, boxShadow: `0 3px 0 ${TRAILS[first.category].edge}` }}
                 >
                   {first.progress > 0 ? t("action.continue") : tt("Start course", "เริ่มเรียน")} <ArrowRight size={16} />
                 </Link>

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { BookOpen, CalendarClock, Clock, Lock, PlayCircle, Target } from "lucide-react";
-import { BIOMES, Emblem } from "@/components/idp/biomes";
 import { StatusFlag } from "@/components/idp/StatusFlag";
 import { Card } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { formatDateLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { KindBadge } from "./ChapterContent";
+import { TRAILS, TrailIcon } from "./trail";
 import {
   coverClass, coverPicture,
   categoryDictKey,
@@ -23,7 +23,7 @@ import type { CatalogueCourse } from "@/server/learning";
  */
 export function CourseCard({ course }: { course: CatalogueCourse }) {
   const { t, tt, lang } = useT();
-  const biome = BIOMES[course.category];
+  const biome = TRAILS[course.category];
   const progress = course.progress;
   const started = progress > 0;
   const done = progress >= 100;
@@ -85,7 +85,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             style={{ background: biome.tones[0]!.pale, color: biome.edge }}
             title={pick(lang, biome.nameEn, biome.nameTh)}
           >
-            <Emblem id={biome.id} size={12} />
+            <TrailIcon id={biome.id} size={12} />
             {t(categoryDictKey(course.category))}
           </span>
         </div>

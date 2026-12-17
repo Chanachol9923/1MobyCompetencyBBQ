@@ -12,7 +12,7 @@ import {
   Pill,
   Tabs,
 } from "@/components/ui";
-import { BIOMES } from "@/components/idp/biomes";
+import { TRAILS } from "@/components/learning/trail";
 import { LearningBanner } from "@/components/learning/LearningBanner";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { CourseCard } from "@/components/learning/CourseCard";
@@ -141,7 +141,7 @@ export function CatalogueView({
   return (
     <div
       className="-mb-16 min-h-full pb-16 transition-colors duration-700"
-      style={{ background: state.category === "ALL" || state.view !== "courses" ? "#eef6ff" : BIOMES[state.category].wash }}
+      style={{ background: state.category === "ALL" || state.view !== "courses" ? "#eef6ff" : TRAILS[state.category].wash }}
     >
     <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">
       <LearningBanner stats={stats} category={state.view === "courses" ? state.category : "ALL"} first={first} late={due.filter((c) => c.assigned!.overdue).length} />
