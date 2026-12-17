@@ -1157,3 +1157,11 @@ video::cue {
 @media (prefers-reduced-motion: reduce) {
   .sky-drift, .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap, .kraken-sway { animation: none; }
 }
+
+/* the IDP map has no frame: its sea fades a little at the edges, a little more at the corners (owner, 2026-12-18: lightly, over a wide band) */
+.sea-fade {
+  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / .4), #000 10%, #000 90%, rgb(0 0 0 / .4)), linear-gradient(to bottom, rgb(0 0 0 / .4), #000 12%, #000 88%, rgb(0 0 0 / .4));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / .4), #000 10%, #000 90%, rgb(0 0 0 / .4)), linear-gradient(to bottom, rgb(0 0 0 / .4), #000 12%, #000 88%, rgb(0 0 0 / .4));
+  mask-composite: intersect;
+}

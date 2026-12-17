@@ -162,7 +162,7 @@ export function WorldMap({
 
   if (sky) {
     return (
-      <section aria-label={tt("Your islands", "เกาะของคุณ")} className="relative isolate overflow-hidden rounded-[28px] shadow-[0_18px_44px_rgb(16_24_40/.14)]">
+      <section aria-label={tt("Your islands", "เกาะของคุณ")} className="relative isolate sea-fade overflow-hidden">
         <SkyMap
           groups={groups}
           keeps={keeps}
@@ -180,7 +180,7 @@ export function WorldMap({
   return (
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
-      className="relative isolate overflow-hidden rounded-[28px] text-white shadow-[0_18px_44px_rgb(16_24_40/.14)]"
+      className="relative isolate sea-fade overflow-hidden text-white"
       style={{ background: DEEP.sea }}
     >
       {/* ------------------------------------------------ the lands themselves */}
