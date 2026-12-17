@@ -944,7 +944,7 @@ video::cue {
 .world-keep { left: var(--mx); top: var(--my); transform: translate(-50%, -50%); }
 @media (min-width: 768px) {
   /* the whole plan fits the screen, so the page never scrolls on a computer (owner, 2026-12-18) */
-  .world-map { height: clamp(360px, calc(100dvh - 520px), 660px); --keep: clamp(140px, calc((100dvh - 520px) * .42), 206px); }
+  .world-map { height: clamp(380px, calc(100dvh - 390px), 720px); --keep: clamp(130px, calc((100dvh - 390px) * .34), 190px); }
   .world-keep { left: var(--x); top: var(--y); }
 }
 @keyframes keep-rise {

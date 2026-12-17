@@ -71,85 +71,85 @@ export function PlanHud({
         }
       : null;
 
+  // one slim bar under the map (owner, 2026-12-18: the two cards were in the way):
+  // where studying stopped and its button, then this island's goals in a line
   return (
-    <div className="relative z-10 grid gap-3 px-3 pb-3 sm:px-4 sm:pb-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-      {/* ------------------------------------------------ where you stopped */}
-      <div className={cn("flex min-w-0 items-end gap-2", !said && "lg:col-span-1")}>
-        <Moby land={biome.id} mood={said ? "idle" : "happy"} className="mb-1 w-[74px] shrink-0 sm:w-[92px]" />
-        <div className="relative min-w-0 flex-1 rounded-2xl bg-white p-4 text-ink shadow-[0_10px_24px_rgb(0_0_0/.3)]">
-          <i aria-hidden className="absolute -left-1.5 bottom-7 size-3.5 rotate-45 bg-white" />
+    <div className="relative z-10 px-3 pb-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-3 py-2 text-ink shadow-[0_8px_22px_rgb(16_24_40/.18)]">
+        <div className="flex min-w-0 flex-[1_1_380px] items-center gap-3">
+          <Moby land={biome.id} mood={said ? "idle" : "happy"} className="w-11 shrink-0" />
           {said ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="text-xs font-medium" style={{ color: biome.main }}>
-                  {said.over}
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm leading-tight">
+                  <span className="font-medium" style={{ color: biome.main }}>
+                    {said.over}:{" "}
+                  </span>
+                  <b title={said.title}>{said.title}</b>
                 </p>
-                <p className="truncate text-base font-bold leading-snug" title={said.title}>
-                  {said.title}
-                </p>
-                <p className="truncate text-xs text-muted">{said.under}</p>
-                {said.percent !== null ? (
-                  <div className="mt-2 flex items-center gap-2 text-[11px] tabular-nums text-muted">
-                    <span className="h-2 max-w-[200px] flex-1 overflow-hidden rounded-full bg-line">
-                      <i className="block h-full rounded-full" style={{ width: `${said.percent}%`, background: biome.main }} />
-                    </span>
-                    <b className="text-ink">{said.percent}%</b>
-                    <span className="truncate">{said.count}</span>
-                  </div>
-                ) : null}
+                <div className="mt-1 flex items-center gap-2 text-[11px] tabular-nums text-muted">
+                  {said.percent !== null ? (
+                    <>
+                      <span className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-line">
+                        <i className="block h-full rounded-full" style={{ width: `${said.percent}%`, background: biome.main }} />
+                      </span>
+                      <b className="text-ink">{said.percent}%</b>
+                    </>
+                  ) : null}
+                  <span className="truncate">{said.under}</span>
+                </div>
               </div>
               <Link
                 href={said.href}
                 data-travel={biome.id}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white transition-transform active:translate-y-0.5 max-sm:w-full"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold text-white transition-transform active:translate-y-0.5"
                 style={{ background: biome.main, boxShadow: `0 3px 0 ${biome.edge}` }}
               >
-                {said.go} <ArrowRight size={16} />
+                {said.go} <ArrowRight size={15} />
               </Link>
-            </div>
+            </>
           ) : (
-            <p className="text-sm leading-relaxed">{tt("Nothing is waiting for you on this island. Enjoy the view.", "เกาะนี้ไม่มีอะไรค้างแล้ว ชมวิวได้เลย")}</p>
+            <p className="text-sm">{tt("Nothing is waiting for you on this island. Enjoy the view.", "เกาะนี้ไม่มีอะไรค้างแล้ว ชมวิวได้เลย")}</p>
           )}
         </div>
-      </div>
 
-      {/* ------------------------------------------- how this land is doing */}
-      <div className="flex min-w-0 flex-col justify-center rounded-2xl bg-white px-4 py-3 text-ink shadow-[0_8px_22px_rgb(16_24_40/.14)]">
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-bold">{tt(`Goals in ${biome.nameEn}`, `เป้าหมายใน${biome.nameTh}`)}</p>
+        <span aria-hidden className="h-8 w-px bg-line max-md:hidden" />
+
+        <div className="flex min-w-0 flex-[1_1_260px] items-center gap-3">
+          {total ? (
+            <>
+              <span className="shrink-0 text-xs font-bold">{tt("Goals here", "เป้าหมายบนเกาะนี้")}</span>
+              <span className="h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-[#e6ebf1]">
+                <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(average, 2)}%`, background: biome.main }} />
+              </span>
+              <b className="text-sm tabular-nums">{average}%</b>
+              <dl className="flex shrink-0 items-center gap-2.5 text-[11px]">
+                {(["onTrack", "atRisk", "overdue", "complete"] as const)
+                  .filter((s) => counts[s])
+                  .map((s) => (
+                    <div key={s} className="flex items-center gap-1" title={statusLabel(s)}>
+                      <i aria-hidden className="size-2 rounded-full" style={{ background: TONE[s] }} />
+                      <dt className="sr-only">{statusLabel(s)}</dt>
+                      <dd className="font-bold tabular-nums">{counts[s]}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </>
+          ) : (
+            <p className="min-w-0 flex-1 truncate text-xs text-muted">{tt("No goals on this island.", "ไม่มีเป้าหมายบนเกาะนี้")}</p>
+          )}
           {goals.length ? (
             <button
               type="button"
               onClick={onTimeline}
-              className="-my-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink transition-colors hover:bg-ink/5 max-sm:min-h-11"
+              title={tt("Timeline", "ไทม์ไลน์")}
+              className="grid size-10 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-ink/5"
             >
-              <CalendarRange size={15} /> {tt("Timeline", "ไทม์ไลน์")}
+              <CalendarRange size={17} />
+              <span className="sr-only">{tt("Timeline", "ไทม์ไลน์")}</span>
             </button>
           ) : null}
         </div>
-        {total ? (
-          <>
-            <div className="mt-1.5 flex items-center gap-3">
-              <span className="h-3 flex-1 overflow-hidden rounded-full bg-[#e6ebf1]">
-                <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(average, 2)}%`, background: biome.main }} />
-              </span>
-              <b className="text-lg leading-none tabular-nums">{average}%</b>
-            </div>
-            <dl className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-              {(["onTrack", "atRisk", "overdue", "complete"] as const).map((s) => (
-                <div key={s} className="flex items-center gap-1.5">
-                  <i aria-hidden className="size-2 rounded-full" style={{ background: TONE[s] }} />
-                  <dt className={counts[s] ? "text-ink" : "text-muted"}>{statusLabel(s)}</dt>
-                  <dd className={cn("font-bold tabular-nums", !counts[s] && "text-muted")}>
-                    {counts[s]}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-muted">{tt("No goals here. Your result meets what your role expects, or is not in yet.", "ไม่มีเป้าหมายที่นี่ ผลประเมินถึงเกณฑ์แล้ว หรือยังไม่ออก")}</p>
-        )}
       </div>
     </div>
   );

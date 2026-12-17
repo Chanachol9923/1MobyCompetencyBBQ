@@ -25,13 +25,13 @@ const THREE: Record<CourseCategory, [number, number, number]> = {
   FUNCTIONAL: [720, 450, 660],
 };
 const TWO: [number, number, number][] = [
-  [60, 300, 700],
-  [760, 330, 700],
+  [90, 290, 690],
+  [820, 310, 690],
 ];
 /** the two small islands: what the manager assigned (top left) and what the person took up (bottom right); x, y, width of a 600 x 380 box */
 const SMALL = 380 / 600;
-const FROM_BOSS: [number, number, number] = [40, 20, 400];
-const OWN: [number, number, number] = [1210, 775, 330];
+const FROM_BOSS: [number, number, number] = [70, 30, 390];
+const OWN: [number, number, number] = [1190, 770, 330];
 /** where the courses stand on a small island, in percent of its box: no path, just places on the grass */
 const PINS: [number, number][] = [[30, 48], [52, 38], [72, 52], [40, 68], [62, 72], [50, 55]];
 /** ...and on the ship's deck, in a row along it */
@@ -89,20 +89,18 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
             ))}
           </g>
           {/* scenery far off: no side of competencies, only the world around them */}
-          {groups.length === 2 ? <Desert x={800} y={170} s={0.95} /> : <Desert x={1380} y={170} s={0.65} />}
-          <Islet x={500} y={90} s={0.7} kind="ice" />
-          <Islet x={1460} y={560} s={0.9} kind="sand" />
-          <Islet x={1520} y={860} s={1.1} kind="green" />
-          <Islet x={90} y={880} s={0.9} kind="green" />
-          <Islet x={600} y={300} s={0.6} kind="rock" />
-          <Islet x={1300} y={520} s={0.6} kind="rock" />
-          <Islet x={780} y={930} s={0.8} kind="sand" />
+          {/* balanced round the two (or three) zones: ship top left, desert top right, beach bottom right, an islet bottom left */}
+          {groups.length === 2 ? <Desert x={1240} y={150} s={0.85} /> : <Desert x={1380} y={170} s={0.65} />}
+          <Islet x={560} y={110} s={0.6} kind="ice" />
+          <Islet x={220} y={890} s={1.2} kind="green" />
+          <Islet x={960} y={930} s={0.8} kind="sand" />
+          <Islet x={790} y={290} s={0.5} kind="rock" />
           <g className="sea-swim">
-            <Turtle x={groups.length === 2 ? 560 : 660} y={groups.length === 2 ? 880 : 400} s={0.9} />
+            <Turtle x={groups.length === 2 ? 640 : 660} y={groups.length === 2 ? 880 : 400} s={0.9} />
           </g>
           {/* a small sailing boat going to and fro between the islands */}
           <g className="sea-sail">
-            <g transform={`translate(${groups.length === 2 ? 1040 : 1140} ${groups.length === 2 ? 240 : 330})`}>
+            <g transform={`translate(${groups.length === 2 ? 720 : 1140} ${groups.length === 2 ? 190 : 330})`}>
               <g className="sea-rock sea-svg-anim">
                 <ellipse cx="0" cy="26" rx="56" ry="9" fill="#0b2a4f" opacity=".3" />
                 <path d="M-46 4 H46 L32 22 H-34 Z" fill="#7a4a2c" />
