@@ -24,8 +24,112 @@ const Tree = ({ x, y, s = 1, round }: { x: number; y: number; s?: number; round?
 );
 
 /** What stands for one competency on its island: three of each island's kind, by `shape`. */
+/** Snow that sits on things: a soft white cap. */
+const SNOW = "#ffffff";
+const ICE = { face: "#bfe6fb", side: "#8fcbef", deep: "#5ea9d9", line: "#e9f7ff" };
+
+/**
+ * The ice island's landmarks (owner, 2026-12-18: the city became an ice
+ * island): an igloo, an ice castle, a lighthouse on the floe, a cluster of
+ * crystals, a cabin under snow and an arch of ice. Each returns where its flag stands.
+ */
+function Ice({ s, lit }: { s: number; lit: boolean }): [ReactNode, [number, number]] {
+  const pine = (x: number, y: number, k = 1) => (
+    <g key={`p${x}`} transform={`translate(${x} ${y}) scale(${k})`}>
+      <rect x="-3" y="-8" width="6" height="12" fill="#7b5a3c" />
+      <path d="M0 -62 L24 -6 H-24 Z" fill="#3e9a6a" />
+      <path d="M0 -62 L12 -34 Q0 -30 -12 -34 Z M-16 -24 Q0 -18 16 -24 L20 -14 Q0 -8 -20 -14 Z" fill={SNOW} />
+    </g>
+  );
+  if (s === 0)
+    return [
+      <g key="igloo">
+        <path d="M36 152 A64 64 0 0 1 164 152 Z" fill={ICE.face} />
+        <path d="M100 88 A64 64 0 0 1 164 152 H120 Z" fill={ICE.side} opacity=".6" />
+        <g stroke={ICE.deep} strokeWidth="2.5" fill="none" opacity=".7">
+          <path d="M44 128 H156 M56 106 H144 M74 92 H126" />
+          <path d="M80 152 V128 M120 152 V128 M64 128 V106 M100 128 V106 M136 128 V106 M88 106 V92 M112 106 V92" />
+        </g>
+        <path d="M78 152 V134 A22 22 0 0 1 122 134 V152 Z" fill={ICE.deep} />
+        <path d="M86 152 V136 A14 14 0 0 1 114 136 V152 Z" fill={lit ? "#ffd86b" : "#3d6f94"} />
+        {pine(170, 156, 0.8)}
+      </g>,
+      [100, 86],
+    ];
+  if (s === 1)
+    return [
+      <g key="castle">
+        {[[50, 70, 40], [150, 70, 40], [100, 40, 52]].map(([x, top, w]) => (
+          <g key={x}>
+            <rect x={x! - w! / 2} y={top} width={w} height={156 - top!} fill={ICE.face} />
+            <rect x={x!} y={top} width={w! / 2} height={156 - top!} fill={ICE.side} opacity=".7" />
+            <path d={`M${x! - w! / 2 - 4} ${top} L${x} ${top! - 34} L${x! + w! / 2 + 4} ${top} Z`} fill={ICE.deep} />
+            <rect x={x! - 6} y={top! + 18} width="12" height="16" rx="6" fill={lamp(lit)} />
+          </g>
+        ))}
+        <rect x="40" y="110" width="120" height="46" fill={ICE.face} />
+        <path d="M86 156 V132 A14 14 0 0 1 114 132 V156 Z" fill={ICE.deep} />
+        <path d="M40 110 h120 v6 h-120 Z" fill={SNOW} />
+      </g>,
+      [100, 6],
+    ];
+  if (s === 2)
+    return [
+      <g key="lighthouse">
+        <path d="M30 156 L46 138 H154 L170 156 Z" fill={ICE.side} />
+        <path d="M78 138 L86 40 H114 L122 138 Z" fill="#fff" />
+        <path d="M80 112 L120 112 L121 124 L79 124 Z M83 76 L117 76 L118 88 L82 88 Z" fill="#e0533d" />
+        <rect x="82" y="24" width="36" height="18" rx="3" fill={lit ? "#ffd86b" : "#cfe3f1"} />
+        <path d="M78 24 L100 6 L122 24 Z" fill="#e0533d" />
+        {lit ? <path d="M118 30 L176 16 V46 Z M82 30 L24 16 V46 Z" fill="#ffe98a" opacity=".45" /> : null}
+      </g>,
+      [100, 4],
+    ];
+  if (s === 3)
+    return [
+      <g key="crystals">
+        {[[100, 150, 30, 120], [64, 152, 20, 78], [138, 152, 22, 90], [40, 154, 14, 46], [162, 154, 14, 52]].map(([x, y, w, h]) => (
+          <g key={x}>
+            <path d={`M${x! - w!} ${y} L${x! - w! * 0.6} ${y! - h!} L${x} ${y! - h! - 14} L${x! + w! * 0.6} ${y! - h!} L${x! + w!} ${y} Z`} fill={ICE.face} />
+            <path d={`M${x} ${y! - h! - 14} L${x! + w! * 0.6} ${y! - h!} L${x! + w!} ${y} H${x} Z`} fill={ICE.side} />
+            <path d={`M${x! - w! * 0.3} ${y! - 10} L${x! - w! * 0.2} ${y! - h! + 10}`} stroke={ICE.line} strokeWidth="3" strokeLinecap="round" />
+          </g>
+        ))}
+        {lit ? <circle cx="100" cy="80" r="16" fill="#ffe98a" opacity=".5" /> : null}
+      </g>,
+      [100, 14],
+    ];
+  if (s === 4)
+    return [
+      <g key="cabin">
+        <rect x="52" y="96" width="96" height="60" fill="#b9774a" />
+        <rect x="100" y="96" width="48" height="60" fill="#9b6238" />
+        <path d="M40 100 L100 50 L160 100 Z" fill="#8a5333" />
+        <path d="M36 100 L100 46 L164 100 L156 106 L100 60 L44 106 Z" fill={SNOW} />
+        <rect x="68" y="112" width="20" height="18" rx="2" fill={lamp(lit)} />
+        <rect x="112" y="118" width="22" height="38" rx="2" fill="#6e4126" />
+        <rect x="124" y="40" width="12" height="28" fill="#7b5a3c" />
+        <path d="M122 40 h16 v-5 h-16 Z" fill={SNOW} />
+        {pine(30, 156, 0.9)}
+        {pine(176, 156, 0.75)}
+      </g>,
+      [100, 44],
+    ];
+  return [
+    <g key="arch">
+      <path d="M30 156 C30 60 170 60 170 156 H138 C138 100 62 100 62 156 Z" fill={ICE.face} />
+      <path d="M100 68 C140 70 170 100 170 156 H138 C138 116 124 98 100 94 Z" fill={ICE.side} />
+      <path d="M44 120 C52 90 76 78 96 76" stroke={ICE.line} strokeWidth="5" fill="none" strokeLinecap="round" />
+      <path d="M34 92 C60 60 140 60 166 92 C150 76 50 76 34 92 Z" fill={SNOW} />
+      <ellipse cx="100" cy="154" rx="30" ry="6" fill={lit ? "#ffe98a" : ICE.deep} opacity=".5" />
+    </g>,
+    [100, 60],
+  ];
+}
+
 function Landmark({ id, shape, lit }: { id: Biome["id"]; shape: number; lit: boolean }): [ReactNode, [number, number]] {
   const s = shape % 6;
+  if (id === "forge") return Ice({ s, lit });
   if (s >= 3) return More({ id, s, lit });
   if (id === "forest") {
     if (s === 0)
@@ -61,50 +165,6 @@ function Landmark({ id, shape, lit }: { id: Biome["id"]; shape: number; lit: boo
         <Tree x={160} y={152} s={1.2} round />
       </g>,
       [100, 30],
-    ];
-  }
-  if (id === "forge") {
-    const win = (x: number, y: number, cols: number, rows: number) =>
-      Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => <rect key={`${x}${y}${r}${c}`} x={x + c * 14} y={y + r * 16} width="8" height="10" rx="1.500" fill={lamp(lit)} />));
-    if (s === 0)
-      return [
-        <g key="tower">
-          <rect x="74" y="20" width="52" height="132" rx="4" fill="#3b6ea8" />
-          <rect x="106" y="20" width="20" height="132" fill="#000" opacity=".1" />
-          {win(80, 32, 3, 7)}
-          <rect x="40" y="88" width="36" height="64" rx="3" fill="#7fa6c9" />
-          {win(46, 98, 2, 3)}
-          <rect x="124" y="104" width="38" height="48" rx="3" fill="#93b8d6" />
-          {win(130, 112, 2, 2)}
-        </g>,
-        [100, 20],
-      ];
-    if (s === 1)
-      return [
-        <g key="hall">
-          <rect x="44" y="92" width="112" height="60" rx="3" fill="#e9edf2" />
-          <path d="M60 92 A40 40 0 0 1 140 92 Z" fill="#4f82b8" />
-          <rect x="36" y="86" width="128" height="10" rx="3" fill="#b4bfcb" />
-          {[56, 78, 100, 122, 144].map((x) => (
-            <rect key={x} x={x - 4} y="100" width="8" height="46" rx="2" fill="#c5cfda" />
-          ))}
-          <rect x="90" y="122" width="20" height="30" rx="2" fill={lit ? "#ffe27a" : "#9aa7b5"} />
-        </g>,
-        [100, 52],
-      ];
-    return [
-      <g key="clock">
-        <rect x="80" y="44" width="40" height="108" rx="3" fill="#5a8fc4" />
-        <path d="M74 46 L100 14 L126 46 Z" fill="#2f5f96" />
-        <circle cx="100" cy="68" r="13" fill="#fff" />
-        <path d="M100 60 V68 L106 72" stroke="#2f5f96" strokeWidth="2.500" strokeLinecap="round" fill="none" />
-        {win(88, 92, 2, 3)}
-        <rect x="40" y="110" width="40" height="42" rx="3" fill="#93b8d6" />
-        <rect x="120" y="100" width="42" height="52" rx="3" fill="#7fa6c9" />
-        {win(46, 118, 2, 2)}
-        {win(126, 108, 2, 2)}
-      </g>,
-      [100, 14],
     ];
   }
   if (s === 0)
@@ -189,52 +249,6 @@ function More({ id, s, lit }: { id: Biome["id"]; s: number; lit: boolean }): [Re
         <Tree x={188} y={152} s={0.9} round />
       </g>,
       [171, 88],
-    ];
-  }
-  if (id === "forge") {
-    if (s === 3)
-      return [
-        <g key="wheel" transform="translate(100 82)">
-          <path d="M-30 70 L0 0 L30 70" stroke="#5a8fc4" strokeWidth="7" strokeLinecap="round" fill="none" />
-          <circle r="58" fill="none" stroke="#3b6ea8" strokeWidth="6" />
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            const x = Math.cos(a) * 58;
-            const y = Math.sin(a) * 58;
-            return (
-              <g key={i}>
-                <path d={`M0 0 L${x.toFixed(1)} ${y.toFixed(1)}`} stroke="#93b8d6" strokeWidth="3" />
-                <rect x={x - 9} y={y - 7} width="18" height="14" rx="4" fill={["#e5533d", "#ffb020", "#14a05c", "#4a64c4"][i % 4]} />
-              </g>
-            );
-          })}
-          <circle r="9" fill="#2f5f96" />
-          <rect x="-46" y="66" width="92" height="6" rx="3" fill="#b4bfcb" />
-        </g>,
-        [100, 8],
-      ];
-    if (s === 4)
-      return [
-        <g key="dome">
-          <ellipse cx="100" cy="150" rx="86" ry="8" fill="#b4bfcb" />
-          <path d="M18 150 C18 80 182 80 182 150 Z" fill="#e9edf2" />
-          <path d="M18 150 C18 80 182 80 182 150" fill="none" stroke="#4f82b8" strokeWidth="6" />
-          <path d="M60 150 C60 100 140 100 140 150 M100 92 V150 M34 124 H166" stroke="#93b8d6" strokeWidth="3" fill="none" />
-          <rect x="84" y="128" width="32" height="22" rx="3" fill={lit ? "#ffe27a" : "#9aa7b5"} />
-        </g>,
-        [100, 88],
-      ];
-    return [
-      <g key="mast">
-        <path d="M72 152 L96 30 H104 L128 152" fill="none" stroke="#5a8fc4" strokeWidth="7" strokeLinejoin="round" />
-        <path d="M84 112 H116 M90 80 H110 M94 56 H106" stroke="#5a8fc4" strokeWidth="5" />
-        <rect x="86" y="62" width="28" height="16" rx="4" fill="#2f5f96" />
-        <rect x="92" y="66" width="16" height="8" rx="2" fill={lamp(lit)} />
-        <circle cx="100" cy="24" r="6" fill="#e5533d" />
-        <rect x="36" y="112" width="34" height="40" rx="3" fill="#93b8d6" />
-        <rect x="132" y="104" width="36" height="48" rx="3" fill="#7fa6c9" />
-      </g>,
-      [100, 24],
     ];
   }
   if (s === 3)

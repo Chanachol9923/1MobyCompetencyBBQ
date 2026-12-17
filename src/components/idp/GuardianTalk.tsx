@@ -42,18 +42,18 @@ const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> =
   forge: {
     fog: (_, tt) =>
       tt(
-        "This street is not on the map yet. Your supervisor has not scored this competency. Once they do, we will know whether there is a route here.",
-        "ถนนสายนี้ยังไม่ขึ้นบนแผนที่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วจะรู้ว่ามีเส้นทางให้เดินไหม",
+        "This part of the ice is still under snow. Your supervisor has not scored this competency. Once they do, we will know whether there is a trail here.",
+        "ตรงนี้ยังมีหิมะปกคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วจะรู้ว่ามีเส้นทางให้เดินไหม",
       ),
     held: (at, tt) =>
       tt(
-        `You know your way around this part of town. You are at the level your role expects (${at}), so there is no route to walk here for now.`,
-        `คุณคุ้นกับย่านนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
+        `You know your way across this ice. You are at the level your role expects (${at}), so there is no trail to walk here for now.`,
+        `คุณรู้ทางบนน้ำแข็งตรงนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is room to grow here (${at}), but the road is not built yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ถนนยังไม่เสร็จ เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
+        `There is room to grow here (${at}), but no trail is cut through the ice yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
+        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีทางผ่านน้ำแข็ง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   peaks: {

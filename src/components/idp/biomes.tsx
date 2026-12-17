@@ -1,4 +1,4 @@
-import { Building2, Mountain, Trees } from "lucide-react";
+import { Snowflake, Mountain, Trees } from "lucide-react";
 import type { CourseCategory } from "@/components/learning/model";
 import type { Tone } from "@/components/learning/journey/JourneyTrail";
 
@@ -6,7 +6,7 @@ import type { Tone } from "@/components/learning/journey/JourneyTrail";
  * The three islands of the development plan, drawn flat like a guidebook's
  * map (owner, 2026-12-18). A competency group is an island with a theme of its
  * own, so which one is open is felt before it is read: a forest island for
- * Core, a city island for Functional, a mountain island for Managerial. Each
+ * Core, an ice island for Functional, a mountain island for Managerial. Each
  * competency is a landmark on it. The ids stay those of the first drawing.
  */
 export type Biome = {
@@ -61,10 +61,10 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
   FUNCTIONAL: {
     id: "forge",
-    nameEn: "City Island",
-    nameTh: "เกาะเมือง",
-    guardianEn: "City guide",
-    guardianTh: "ไกด์ประจำเมือง",
+    nameEn: "Ice Island",
+    nameTh: "เกาะน้ำแข็ง",
+    guardianEn: "Ice guide",
+    guardianTh: "ไกด์ประจำเกาะน้ำแข็ง",
     main: "#1667a6",
     edge: "#0e4a7a",
     bright: "#8cc6f5",
@@ -119,6 +119,6 @@ export const BIOMES: Record<CourseCategory, Biome> = {
 
 /** The sign of an island: trees, buildings, a mountain. */
 export function Emblem({ id, size = 24, className }: { id: Biome["id"]; size?: number; className?: string }) {
-  const Icon = id === "forest" ? Trees : id === "forge" ? Building2 : Mountain;
+  const Icon = id === "forest" ? Trees : id === "forge" ? Snowflake : Mountain;
   return <Icon size={size} className={className} aria-hidden strokeWidth={2.2} />;
 }

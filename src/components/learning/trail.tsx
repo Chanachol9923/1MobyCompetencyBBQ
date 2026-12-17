@@ -1,4 +1,4 @@
-import { Building2, Mountain, Trees } from "lucide-react";
+import { Snowflake, Mountain, Trees } from "lucide-react";
 import { BIOMES, type Biome } from "@/components/idp/biomes";
 import type { CourseCategory } from "./model";
 
@@ -18,7 +18,7 @@ export const trailOf = (category: CourseCategory) => TRAILS[category];
 
 /** The sign of a walk: trees, buildings, a mountain. */
 export function TrailIcon({ id, size = 14, className }: { id: Biome["id"]; size?: number; className?: string }) {
-  const Icon = id === "forest" ? Trees : id === "forge" ? Building2 : Mountain;
+  const Icon = id === "forest" ? Trees : id === "forge" ? Snowflake : Mountain;
   return <Icon size={size} className={className} aria-hidden />;
 }
 
