@@ -4,6 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, ClipboardCheck, Loader2, Sparkles, TrendingUp, X } from "lucide-react";
 import { Button, IconSwap, Modal, Pill, Progress, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
+import { godStore } from "@/components/god/god-store";
+import { godAnswers } from "@/server/god-actions";
 import { cn } from "@/lib/utils";
 import { PASS_MARK } from "./model";
 import { placeOfSpot, useSpotText, type ReviewNote } from "./ReviewList";
@@ -74,6 +76,11 @@ export function CourseTestModal({
       }
       setPaper(result.data);
       setAnswers(result.data.questions.map(() => null));
+      // god mode fills in the right answers (the server refuses anyone else)
+      if (godStore.read().autoPass) {
+        const right = await godAnswers(slug, kind);
+        if (live && right) setAnswers(right);
+      }
     });
     return () => {
       live = false;

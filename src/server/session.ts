@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import type { PinnedBadge } from "@/components/profile/BadgeMedal";
 import { db } from "@/lib/db";
 import { can, type PermissionKey } from "@/lib/permissions";
+import { getGod } from "@/server/god";
 
 /**
  * Authorisation lives here, next to the data, because that is the only place it
@@ -32,6 +33,8 @@ export type Viewer = {
   pins: (PinnedBadge | null)[];
   /** ids this viewer directly manages */
   reportIds: string[];
+  /** the dev account is behind this, and whether it stands in for this person (see `server/god.ts`) */
+  god: { as: boolean } | null;
   /** set while an administrator's request to set a new password is open */
   resetPendingUntil: string | null;
 };
@@ -63,8 +66,10 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await auth();
   if (!session?.user?.id) return null;
 
+  // the dev account may stand in for anybody; nobody else has a `god`
+  const god = await getGod();
   const user = await db.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: god?.as ?? session.user.id },
     select: {
       id: true,
       email: true,
@@ -102,6 +107,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   // A password set after this session opened — the person reset it, or an
   // administrator's reset link was used — retires every older session.
   if (
+    !god &&
     user.passwordSetAt &&
     session.user.authAt &&
     user.passwordSetAt.getTime() > session.user.authAt + 1000
@@ -125,6 +131,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     level: user.employee?.jobRole.level ?? null,
     pins: pinsOf(user.employee?.badgePins),
     reportIds: user.employee?.reports.map((r) => r.id) ?? [],
+    god: god ? { as: user.id !== session.user.id } : null,
     resetPendingUntil: user.accessTokens[0]?.expiresAt.toISOString() ?? null,
   };
 });

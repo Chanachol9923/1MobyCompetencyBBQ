@@ -1054,6 +1054,11 @@ video::cue {
 @keyframes guardian-zz { 0%, 100% { opacity: .35; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
 .guardian-zz { animation: guardian-zz 3s ease-in-out infinite; }
 
+/* god mode: the page makes room for the tools on a wide screen */
+@media (min-width: 1680px) {
+  .god-out .app-body { padding-left: 390px; }
+}
+
 /* ---------------------------------------------------------------
    Reduced motion — every animation collapses to an instant state
    change. Not optional.

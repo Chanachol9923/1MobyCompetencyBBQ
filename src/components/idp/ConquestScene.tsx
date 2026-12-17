@@ -49,7 +49,7 @@ const BITS = Array.from({ length: 46 }, (_, i) => {
  * stronghold, or to the map, which turns to the next land by itself (owner,
  * 2026-12-17).
  */
-export function ConquestScene({ quest: q, onClose }: { quest: Quest; onClose: () => void }) {
+export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClose: () => void; /** only to look at: nothing is opened or remembered (god mode) */ demo?: boolean }) {
   const { t, tt, lang } = useT();
   const router = useRouter();
   const { notify } = useUi();
@@ -62,7 +62,7 @@ export function ConquestScene({ quest: q, onClose }: { quest: Quest; onClose: ()
   const here = q.group.toLowerCase();
 
   useEffect(() => {
-    markSeen(q.id);
+    if (!demo) markSeen(q.id);
     const was = document.activeElement as HTMLElement | null;
     box.current?.focus();
     document.documentElement.style.overflow = "hidden";
@@ -73,11 +73,15 @@ export function ConquestScene({ quest: q, onClose }: { quest: Quest; onClose: ()
       document.removeEventListener("keydown", onKey);
       was?.focus?.();
     };
-  }, [onClose, q.id]);
+  }, [onClose, q.id, demo]);
 
   const openChest = async () => {
     if (chest !== "shut") return;
     setChest("busy");
+    if (demo) {
+      window.setTimeout(() => setChest("open"), 900);
+      return;
+    }
     const res = await openPlanChestAction({ key: q.key, courseId: null }).catch(() => null);
     if (!res?.ok) {
       setChest("shut");

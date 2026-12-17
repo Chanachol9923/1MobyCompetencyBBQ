@@ -14,6 +14,7 @@ import { ReportProblemButton } from "@/components/problems/ReportProblem";
 import { useMobileNav } from "./mobile-nav";
 import { BottomNav, NAV_ICON } from "./BottomNav";
 import { Logo } from "./Logo";
+import { GodSwitch } from "@/components/god/GodSwitch";
 import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 
 export function Sidebar() {
@@ -86,6 +87,8 @@ export function Sidebar() {
           if (!e.metaKey && !e.ctrlKey && !e.shiftKey && href !== pathname) setPending(href);
         }}
       />
+
+      {viewer.god ? <GodSwitch as={viewer.god.as ? viewer.userId : null} onGo={() => setOpen(false)} /> : null}
 
       <div className="border-t border-white/15 px-4 py-2.5">
         <p className="truncate text-[11px] text-white/70" title={viewer.email}>

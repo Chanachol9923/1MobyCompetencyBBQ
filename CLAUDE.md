@@ -221,6 +221,8 @@ Signing in from a script on the localhost page:
 - **A pair of Thai and English fields offers to write one from the other** (`twin` on `Field`). Anything the AI does that takes time shows its progress and says the person may leave meanwhile.
 - **A training journey is built like a playlist** (`/admin/lms/journeys`): courses in order, chests between them with points of their own.
 - **There are no article chapters.** A chapter is a video or a document; text written in the editor is a document too.
+- **God mode is for debugging, and only where nothing can be harmed** (`src/server/god-gate.ts`): login `dev` / `dev` exists on a development server whose database is on this machine, never on the live site or against its database. The password is public, so do not loosen that.
+  - It stands in for anybody through `getViewer`, so `god` on the viewer is the only trace. It goes forward with the learner's own actions and goes back by restoring everything the person has (`src/server/god.ts`). A new table of what a person did belongs in `ROOTS` or `KIDS` there.
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.

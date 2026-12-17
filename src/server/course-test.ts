@@ -253,6 +253,12 @@ export async function publicPaper(courseId: string, kind: TestKind): Promise<Pub
   };
 }
 
+/** The key and the right answers of a paper, for god mode only (`src/server/god-actions.ts`). */
+export async function answerSheet(courseId: string, kind: TestKind): Promise<{ key: string; answers: number[] }> {
+  const paper = await buildPaper(courseId, kind);
+  return { key: paper.key, answers: paper.questions.map((q) => q.answerIndex) };
+}
+
 export type GradeResult =
   | {
       ok: true;

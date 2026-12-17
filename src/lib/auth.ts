@@ -6,6 +6,7 @@ import { authConfig } from "./auth.config";
 import { isValidLoginId, normaliseLoginId } from "./login-id";
 import { hashPassword, verifyPassword } from "./password";
 import { loadTestAccounts } from "@/server/test-accounts";
+import { DEV_ID, DEV_LOGIN, ensureDev, godAllowed } from "@/server/god-gate";
 
 /**
  * Single sign-on for the whole system.
@@ -115,8 +116,13 @@ function decoy() {
 }
 
 async function signInWithPassword(loginIdRaw: unknown, passwordRaw: unknown) {
-  const loginId = normaliseLoginId(String(loginIdRaw ?? ""));
+  let loginId = normaliseLoginId(String(loginIdRaw ?? ""));
   const password = String(passwordRaw ?? "");
+  // the debugging account: only on a development server with its own database
+  if ((loginId === DEV_ID || loginId === DEV_LOGIN) && godAllowed()) {
+    await ensureDev();
+    loginId = DEV_LOGIN;
+  }
   if (!loginId || !password || password.length > 128) throw new SignInRefused("invalid");
 
   const user = isValidLoginId(loginId)

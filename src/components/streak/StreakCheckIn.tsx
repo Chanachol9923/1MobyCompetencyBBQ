@@ -106,7 +106,8 @@ export function StreakCheckIn() {
 
 /* ------------------------------------------------------------- the moment */
 
-function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKind; onDone: () => void }) {
+/** The scene itself; god mode plays it on its own. */
+export function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: CheckInKind; onDone: () => void }) {
   const { tt } = useT();
   const [step, setStep] = useState(0);
   const flyer = useRef<HTMLDivElement>(null);

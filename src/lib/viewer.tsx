@@ -28,6 +28,8 @@ export type ClientViewer = {
   /** the three places beside their name; null where nothing is pinned */
   pins: (PinnedBadge | null)[];
   reportCount: number;
+  /** set for the dev account only: god mode, and whether it stands in for this person */
+  god: { as: boolean } | null;
   /** unclaimed problem reports, for the menu badge; 0 for anyone who can't handle them */
   openProblems: number;
 };
