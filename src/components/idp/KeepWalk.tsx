@@ -741,7 +741,7 @@ function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: numb
 /** The grass reaches this far either side of the middle, past what is ever seen. */
 const SIDE = WALL * 3;
 /** how large the trees, rocks and buildings along the trail are drawn (owner: "fill the eye") */
-const PROP = 2.2;
+const PROP = 3;
 const ground = (d: number, y: number) => `translate3d(${-SIDE}px, ${y}px, ${-d}px) rotateX(-90deg)`;
 
 /** The ground and its path, with the island's own things along both sides, up to the summit. */
@@ -811,7 +811,7 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
           height={420 * PROP}
           viewBox="-210 -400 420 420"
           className="pointer-events-none max-w-none overflow-visible"
-          style={{ transform: `translate3d(${side * (WALL + 220) - 210 * PROP}px, ${y - 400 * PROP}px, ${-d}px)` }}
+          style={{ transform: `translate3d(${side * (WALL + 320) - 210 * PROP}px, ${y - 400 * PROP}px, ${-d}px)` }}
         >
           <Roadside id={id} k={n * 2 + (side > 0 ? 1 : 0) + room} flip={side > 0} />
         </svg>,
@@ -924,7 +924,7 @@ function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }
 /** How far behind the summit the horizon stands, and how wide it is: wide enough to fill the sky at either side. */
 const HORIZON_BACK = 900;
 /** drawn larger than its units, so the far things read at their distance */
-const HORIZON_BIG = 4.2;
+const HORIZON_BIG = 4.6;
 const HORIZON_W = 9000;
 
 /**
