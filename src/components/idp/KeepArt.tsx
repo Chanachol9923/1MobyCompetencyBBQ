@@ -426,13 +426,20 @@ export const KeepArt = memo(function KeepArt({
  * up and gold.
  */
 export const GuardianArt = memo(function GuardianArt({ id, asleep, className }: { id: Biome["id"]; asleep: boolean; className?: string }) {
-  const rock = id === "forge" ? ["#7fa6c9", "#5a8fc4"] : id === "forest" ? ["#5f9c6e", "#4a8259"] : ["#3f4f6e", "#2f3c57"];
+  const rock = id === "forge" ? ["#7fa6c9", "#5a8fc4"] : id === "forest" ? ["#5f9c6e", "#4a8259"] : ["#f2c46b", "#d49a42"];
   return (
     <svg viewBox="0 0 220 200" aria-hidden className={cn("block overflow-visible", className)}>
       <ellipse cx="110" cy="190" rx="96" ry="9" fill="#000" opacity=".14" />
       <path d="M10 188 L110 52 L210 188 Z" fill={rock[0]} />
       <path d="M110 52 L210 188 H140 Z" fill={rock[1]} />
-      <path d="M82 90 L110 52 L138 90 L124 84 L110 96 L96 84 Z" fill="#fff" />
+      {/* snow on a summit; the desert's is a pyramid, with stone courses instead */}
+      {id === "peaks" ? (
+        <g stroke="#c58a38" strokeWidth="3" opacity=".55">
+          <path d="M40 148 H124 M66 112 H120 M88 82 H116" />
+        </g>
+      ) : (
+        <path d="M82 90 L110 52 L138 90 L124 84 L110 96 L96 84 Z" fill="#fff" />
+      )}
       <path d="M110 54 V8" stroke="#5b6b78" strokeWidth="4" strokeLinecap="round" />
       <path d="M112 8 L152 20 L112 32 Z" fill={asleep ? "#ffc21a" : "#ff6b4a"} />
       {asleep ? <path d="M120 20 l5 5 l9 -9" stroke="#5a3a00" strokeWidth="3.500" fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}

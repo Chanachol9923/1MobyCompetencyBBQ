@@ -184,7 +184,9 @@ export function WorldMap({
       style={{ background: DEEP.sea }}
     >
       {/* ------------------------------------------------ the lands themselves */}
-      <div aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 flex", strip.className)} style={strip.style}>
+      {/* the same width as the landmarks over it (`.idp-lands`), so they stay on their island on a wide screen */}
+      <div aria-hidden className="idp-lands absolute inset-y-0 left-1/2 -z-10 w-full -translate-x-1/2 overflow-hidden">
+      <div className={cn("absolute inset-y-0 left-0 flex", strip.className)} style={strip.style}>
         {lands.map((g) => {
           const b = BIOMES[g];
           return (
@@ -198,6 +200,7 @@ export function WorldMap({
         {lands.slice(1).map((g, i) => (
           <CloudBank key={`edge-${g}`} className="absolute inset-y-0 h-full w-[130px] -translate-x-1/2" style={{ left: `${((i + 1) * 100) / lands.length}%` }} />
         ))}
+      </div>
       </div>
 
       {/* ------------------------------------------------- the three lands */}
@@ -356,7 +359,8 @@ function Strongholds({
   const next = firstOf(keeps, land);
   const roads: [number, number][][] = [
     placesTall.map(([x, y]) => [x, y + 4]),
-    [...(before ? [[-1, 62] as [number, number]] : []), ...places.map(([x, y]): [number, number] => [x, y + 7]), ...(after ? [[101, 62] as [number, number]] : [])],
+    // the path stays on the island: it no longer runs out over the sea to the next one (owner, 2026-12-18)
+    places.map(([x, y]): [number, number] => [x, y + 7]),
   ];
 
   return (

@@ -202,7 +202,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
 
         {/* big see-through clouds drifting over everything (owner: nothing may sit on top of a cloud);
             spread out in time so some are always in view */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[55] overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[55]">
           {[
             [8, 150, 70, -10],
             [30, 110, 85, -40],

@@ -337,7 +337,7 @@ export function KeepWalk({
           <div
             aria-hidden
             className="absolute inset-0 lg:-right-[380px]"
-            style={{ background: biome.id === "forge" ? `linear-gradient(#a9dcf3, #e8f6fd ${(EYE / VIEW) * 100}%, #eaf5fc ${(EYE / VIEW) * 100 + 0.5}%, #d6ebf7)` : `linear-gradient(#a9dcf3, #e3f4fb ${(EYE / VIEW) * 100}%, #cfe9c9 ${(EYE / VIEW) * 100 + 0.5}%, #9fd8a6)` }}
+            style={{ background: biome.id === "forge" ? `linear-gradient(#a9dcf3, #e8f6fd ${(EYE / VIEW) * 100}%, #eaf5fc ${(EYE / VIEW) * 100 + 0.5}%, #d6ebf7)` : biome.id === "peaks" ? `linear-gradient(#9fd6f2, #fdf0d2 ${(EYE / VIEW) * 100}%, #f6dc9a ${(EYE / VIEW) * 100 + 0.5}%, #ecc77e)` : `linear-gradient(#a9dcf3, #e3f4fb ${(EYE / VIEW) * 100}%, #cfe9c9 ${(EYE / VIEW) * 100 + 0.5}%, #9fd8a6)` }}
           />
           <div
             ref={view}
@@ -780,7 +780,7 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
           className="pointer-events-none max-w-none origin-top"
           style={{ transform: ground(d, y), transformOrigin: "0 0" }}
         >
-          <FloorPaint color={biome.main} a={a} b={b} odd={s % 2 !== 0} lit={s < lit} snow={id === "forge"} />
+          <FloorPaint color={biome.main} a={a} b={b} odd={s % 2 !== 0} lit={s < lit} snow={id === "forge"} sand={id === "peaks"} />
         </svg>,
       );
       if (climbs && k) {
@@ -860,14 +860,15 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
 });
 
 /** One stretch of ground seen from above, near edge on top, with the path winding from a to b. */
-function FloorPaint({ color, a, b, odd, lit, snow }: { color: string; a: number; b: number; odd: boolean; lit: boolean; snow?: boolean }) {
+function FloorPaint({ color, a, b, odd, lit, snow, sand }: { color: string; a: number; b: number; odd: boolean; lit: boolean; snow?: boolean; sand?: boolean }) {
   const w = SIDE * 2;
   const way = `M${a} -4 C${a} ${GAP / 2} ${b} ${GAP / 2} ${b} ${GAP + 4}`;
   return (
     <>
-      <rect width={w} height={GAP} fill={snow ? (odd ? "#e6f3fb" : "#e0f0fa") : odd ? "#93d79d" : "#8cd396"} />
-      <path d={way} stroke={snow ? "#c6dfef" : "#e4d8b6"} strokeWidth="176" fill="none" />
-      <path d={way} stroke={snow ? "#ffffff" : "#fbf5e3"} strokeWidth="150" fill="none" />
+      <rect width={w} height={GAP} fill={snow ? (odd ? "#e6f3fb" : "#e0f0fa") : sand ? (odd ? "#f3d697" : "#efd08c") : odd ? "#93d79d" : "#8cd396"} />
+      {sand ? <path d={`M0 ${GAP * 0.3} C${w * 0.2} ${GAP * 0.1} ${w * 0.35} ${GAP * 0.5} ${w * 0.5} ${GAP * 0.35} S${w * 0.85} ${GAP * 0.2} ${w} ${GAP * 0.4}`} stroke="#e6c27a" strokeWidth="10" fill="none" opacity=".7" /> : null}
+      <path d={way} stroke={snow ? "#c6dfef" : sand ? "#d9b26a" : "#e4d8b6"} strokeWidth="176" fill="none" />
+      <path d={way} stroke={snow ? "#ffffff" : sand ? "#fbecc6" : "#fbf5e3"} strokeWidth="150" fill="none" />
       <path d={way} stroke={lit ? color : "#cdbf95"} strokeWidth="18" strokeDasharray="40 44" fill="none" className="transition-[stroke] duration-700" />
     </>
   );
@@ -910,13 +911,26 @@ function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }
     );
     body = k % 3 === 0 ? [snowPine(-60, 1.3), crystal(80, 1)] : k % 3 === 1 ? [crystal(-50, 1.2), snowPine(80, 1.4)] : [snowPine(-90, 1), snowPine(10, 1.3), crystal(120, 0.8)];
   } else {
-    const rock = (x: number, s: number) => (
-      <g key={`k${x}`} transform={`translate(${x} 0) scale(${s})`}>
-        <path d="M-70 0 L-48 -60 L6 -82 L60 -48 L76 0 Z" fill="#b8bec6" />
-        <path d="M6 -82 L60 -48 L76 0 H16 Z" fill="#9aa2ad" />
+    // the desert island (owner, 2026-12-18): palms, cacti and sandstone beside the trail
+    const palm = (x: number, s: number) => (
+      <g key={`m${x}`} transform={`translate(${x} 0) scale(${s})`}>
+        <path d="M0 0 C6 -50 -4 -100 14 -150" stroke="#9b6a3a" strokeWidth="14" fill="none" strokeLinecap="round" />
+        <path d="M14 -150 c-44 -12 -70 8 -82 26 M14 -150 c44 -16 70 0 82 18 M14 -150 c-14 -38 -50 -46 -70 -38 M14 -150 c20 -34 56 -36 70 -24" stroke="#3a9a4a" strokeWidth="18" fill="none" strokeLinecap="round" />
       </g>
     );
-    body = k % 3 === 0 ? [rock(-50, 1.2), pine(80, 1.2, true)] : k % 3 === 1 ? [pine(-70, 1.4), pine(30, 1, true), rock(130, 0.8)] : [rock(-20, 1.5), pine(-130, 1)];
+    const cactus = (x: number, s: number) => (
+      <g key={`t${x}`} transform={`translate(${x} 0) scale(${s})`}>
+        <path d="M0 0 V-110 M0 -60 H-30 V-90 M0 -44 H28 V-80" stroke="#4f9a4a" strokeWidth="22" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    );
+    const stone = (x: number, s: number) => (
+      <g key={`k${x}`} transform={`translate(${x} 0) scale(${s})`}>
+        <path d="M-70 0 L-56 -52 L-4 -70 L54 -44 L72 0 Z" fill="#e2b874" />
+        <path d="M-4 -70 L54 -44 L72 0 H10 Z" fill="#c9974f" />
+        <path d="M-50 -30 H40" stroke="#c9974f" strokeWidth="5" opacity=".6" />
+      </g>
+    );
+    body = k % 3 === 0 ? [palm(-50, 1.2), cactus(90, 0.9)] : k % 3 === 1 ? [stone(-60, 1.1), palm(60, 1.4)] : [cactus(-100, 1), palm(0, 1.1), stone(130, 0.8)];
   }
   return <g transform={flip ? "scale(-1 1)" : undefined}>{body}</g>;
 }
@@ -932,7 +946,7 @@ const HORIZON_W = 9000;
  * (owner, 2026-12-18): the sea at the edge of the land with boats, rocks and
  * small islands in it, and what belongs to this island on the skyline — hills
  * and a lake for the forest, towers, cranes and a ship for the city, snowy
- * ranges and a kraken in the cold sea for the mountains. Clouds and birds over all.
+ * ranges for the ice, dunes, pyramids and a caravan for the desert. Clouds and birds over all.
  */
 function Horizon({ id }: { id: Biome["id"] }) {
   const w = HORIZON_W;
@@ -1021,12 +1035,24 @@ function Horizon({ id }: { id: Biome["id"] }) {
       </>
     );
   } else {
+    // the desert: dunes, pyramids and a palm oasis on the skyline, a camel caravan, a boat on the sea
+    const pyramid = (x: number, s: number) => (
+      <g key={`y${x}`} transform={`translate(${x} ${sea}) scale(${s})`}>
+        <path d="M-200 0 L0 -260 L200 0 Z" fill="#f2c46b" />
+        <path d="M0 -260 L200 0 H40 Z" fill="#d49a42" />
+      </g>
+    );
+    const camel = (x: number) => (
+      <g key={`m${x}`} transform={`translate(${x} ${sea - 10})`} fill="#8a5a2e">
+        <path d="M-40 0 V-34 C-40 -60 -14 -70 0 -52 C10 -70 30 -64 34 -40 L50 -56 L62 -50 L50 -30 V0 H42 V-24 H-30 V0 Z" />
+      </g>
+    );
     land = (
       <>
-        {range("#8f9cbc", true, sea, [[2862, 420], [3156, 560], [3450, 380], [3744, 300], [5256, 340], [5550, 600], [5886, 440], [6180, 360]])}
-        {range("#6d7fa0", true, sea, [[3030, 300], [3324, 260], [5424, 280], [5760, 320]])}
-        {[rock(3954, 1.6), rock(4080, 1), rock(5088, 1.4), boat(4836, 1.1, "#ff6b4a")]}
-        <Kraken x={4300} y={sea + 30} />
+        {range("#f0cf86", false, sea, [[2900, 220], [3300, 300], [3700, 180], [5300, 240], [5700, 320], [6100, 200]])}
+        {[pyramid(3350, 1.2), pyramid(3700, 0.8), pyramid(5600, 1)]}
+        {[isle(4000, 1.3, true), isle(5000, 1, true), boat(4500, 1.1, "#ff6b4a")]}
+        {[camel(5200), camel(5290), camel(5380)]}
       </>
     );
   }
@@ -1043,7 +1069,7 @@ function Horizon({ id }: { id: Biome["id"] }) {
         ))}
       </g>
       {land}
-      <rect y={foot - 8} width={w} height="8" fill="#9fd8a6" />
+      <rect y={foot - 8} width={w} height="8" fill={id === "peaks" ? "#f0cf86" : "#9fd8a6"} />
     </>
   );
 }
@@ -1071,6 +1097,19 @@ function Kraken({ x, y }: { x: number; y: number }) {
 function FarView({ id }: { id: Biome["id"] }) {
   const w = WALL * 4;
   const foot = TALL;
+  if (id === "peaks")
+    return (
+      <>
+        <path d={`M${w / 2 - 640} ${foot} L${w / 2} ${foot - 520} L${w / 2 + 640} ${foot} Z`} fill="#f2c46b" />
+        <path d={`M${w / 2} ${foot - 520} L${w / 2 + 640} ${foot} H${w / 2 + 120} Z`} fill="#d49a42" />
+        <g stroke="#c58a38" strokeWidth="6" opacity=".5">
+          <path d={`M${w / 2 - 480} ${foot - 130} H${w / 2 + 60} M${w / 2 - 320} ${foot - 260} H${w / 2 + 40} M${w / 2 - 160} ${foot - 390} H${w / 2 + 20}`} />
+        </g>
+        <path d={`M${w / 2} ${foot - 520} V${foot - 620}`} stroke="#5b6b78" strokeWidth="8" strokeLinecap="round" />
+        <path d={`M${w / 2 + 4} ${foot - 620} L${w / 2 + 84} ${foot - 596} L${w / 2 + 4} ${foot - 572} Z`} fill="#ff6b4a" />
+        <rect y={foot - 6} width={w} height="6" fill="#f0cf86" />
+      </>
+    );
   return (
     <>
       <path d={`M${w / 2 - 620} ${foot} L${w / 2 - 300} ${foot - 300} L${w / 2 - 100} ${foot - 160} L${w / 2} ${foot - 520} L${w / 2 + 280} ${foot - 220} L${w / 2 + 420} ${foot - 330} L${w / 2 + 680} ${foot} Z`} fill={id === "forest" ? "#7fb98d" : id === "forge" ? "#b9dcf0" : "#6d7fa0"} />

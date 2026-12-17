@@ -59,18 +59,18 @@ const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> =
   peaks: {
     fog: (_, tt) =>
       tt(
-        "Clouds still cover this peak. Your supervisor has not scored this competency. When they have, the sky clears and you will see what there is to climb.",
-        "ยอดนี้ยังมีเมฆคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วฟ้าจะเปิด แล้วจะเห็นว่ามีอะไรให้ปีนบ้าง",
+        "A sandstorm still hides this place. Your supervisor has not scored this competency. When they have, the sand settles and you will see the way across.",
+        "พายุทรายยังบังที่นี่อยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วทรายจะสงบ แล้วจะเห็นทางเดินข้าม",
       ),
     held: (at, tt) =>
       tt(
-        `You already stand on this peak, at the level your role expects (${at}). There is nothing to climb here for now. Enjoy the view.`,
-        `คุณยืนอยู่บนยอดนี้แล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้ไม่มีอะไรต้องปีนที่นี่ ชมวิวได้เลย`,
+        `You have already reached this place, at the level your role expects (${at}). There is no way to walk here for now. Rest in the shade.`,
+        `คุณมาถึงที่นี่แล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้ไม่มีทางให้เดินที่นี่ พักในร่มเงาได้เลย`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is still some way up (${at}), but no trail yet: no course covers this. It opens by itself once there is one. Meanwhile your supervisor may know another way to practise.`,
-        `ยังขึ้นได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้หัวหน้าอาจแนะวิธีฝึกแบบอื่นได้`,
+        `There is still some way to go (${at}), but no trail across the sand yet: no course covers this. It opens by itself once there is one. Meanwhile your supervisor may know another way to practise.`,
+        `ยังไปต่อได้อีก (${at}) แต่ยังไม่มีเส้นทางข้ามทะเลทราย เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้หัวหน้าอาจแนะวิธีฝึกแบบอื่นได้`,
       ),
   },
 };
