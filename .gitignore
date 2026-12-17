@@ -23,3 +23,6 @@ chat-history.md
 
 # test questions with their answers: this repository is public
 /data-private/
+
+# slides made by scripts/course-slides.ts; they live in the file store
+public/slides-local/
