@@ -5,7 +5,7 @@ import type { SideIsles } from "@/server/side-isles";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Modal, PageHeading, Progress } from "@/components/ui";
-import { BIOMES } from "@/components/idp/biomes";
+import { DEEP } from "@/components/idp/WorldArt";
 import { PlanHud } from "@/components/idp/PlanHud";
 import { firstOf, WorldMap } from "@/components/idp/WorldMap";
 import { pick, type CourseCategory } from "@/components/learning/model";
@@ -115,8 +115,86 @@ export function IdpView({
     [goals, lang],
   );
 
+  // the dates of the whole plan, across the lands
+  const timelineModal = (
+  <Modal
+    open={timeline}
+    onClose={() => setTimeline(false)}
+    width="max-w-4xl"
+    title={tt("Development timeline", "ไทม์ไลน์การพัฒนา")}
+    subtitle={tt("Each bar is a goal's time frame; the filled part is its progress. Press one for its details.", "แต่ละแท่งคือช่วงเวลาของเป้าหมาย ส่วนที่ทึบคือความคืบหน้า กดที่แท่งเพื่อดูรายละเอียด")}
+  >
+    <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="min-w-[200px] flex-1">
+        <p className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
+          {tt("Plan progress", "ความคืบหน้าของแผน")}
+          <b className="text-xl tabular-nums">{stats.avg}%</b>
+        </p>
+        <Progress className="mt-1.5" tone="brand" value={stats.avg} />
+      </div>
+      <dl className="flex gap-5 text-center">
+        {(
+          [
+            ["onTrack", stats.onTrack, "text-brand"],
+            ["atRisk", stats.atRisk, "text-amber"],
+            ["overdue", stats.overdue, "text-accent"],
+            ["complete", stats.complete, "text-success"],
+          ] as const
+        ).map(([key, n, tone]) => (
+          <div key={key} className="flex flex-col-reverse">
+            <dt className="text-xs text-muted">{statusLabel(key)}</dt>
+            <dd className={cn("text-xl font-bold tabular-nums", tone)}>{n}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <GoalTimeline
+      goals={timelineGoals}
+      onSelect={(id) => {
+        setTimeline(false);
+        setDetailsId(id);
+      }}
+    />
+  </Modal>
+  );
+
+  if (groups.length)
+    // the map is the whole page (owner, 2026-12-18): the sea from edge to edge
+    // under the bar at the top, the title on it, no box round the map
+    return (
+      <div className="idp-full -mb-16 flex flex-col pb-16 md:pb-0" style={{ background: DEEP.sea }}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-1 pt-3 text-white sm:px-6 lg:px-8">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-medium tracking-tight">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
+            <p className="text-sm text-white/75">
+              {tt(
+                "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
+                "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+              )}
+            </p>
+          </div>
+          <Button variant="outline" onClick={() => router.push("/reports")}>
+            {tt("View full report", "ดูรายงานฉบับเต็ม")}
+          </Button>
+        </div>
+        <div className="idp-full-map min-h-0 flex-1">
+          <WorldMap
+            keeps={keeps}
+            groups={groups}
+            land={land}
+            onLand={goTo}
+            headFor={onTo}
+            overview={!asked && !onTo}
+            isles={isles}
+            hud={<PlanHud goals={goals} land={land} resume={resume} next={firstOf(keeps, land)} onTimeline={() => setTimeline(true)} />}
+          />
+        </div>
+        {timelineModal}
+      </div>
+    );
+
   return (
-    <div className="-mb-16 min-h-full pb-16 transition-colors duration-700" style={{ background: groups.length ? BIOMES[land].wash : undefined }}>
+    <div className="-mb-16 min-h-full pb-16">
     <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:px-10 lg:py-6">
       <PageHeading
         title={tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}
@@ -131,18 +209,7 @@ export function IdpView({
         }
       />
 
-      {groups.length ? (
-        <WorldMap
-          keeps={keeps}
-          groups={groups}
-          land={land}
-          onLand={goTo}
-          headFor={onTo}
-          overview={!asked && !onTo}
-          isles={isles}
-          hud={<PlanHud goals={goals} land={land} resume={resume} next={firstOf(keeps, land)} onTimeline={() => setTimeline(true)} />}
-        />
-      ) : (
+      {(
         <Card>
           <EmptyState
             title={tt("No development goals yet", "ยังไม่มีเป้าหมายการพัฒนา")}
@@ -154,46 +221,7 @@ export function IdpView({
         </Card>
       )}
 
-      {/* the dates of the whole plan, across the lands */}
-      <Modal
-        open={timeline}
-        onClose={() => setTimeline(false)}
-        width="max-w-4xl"
-        title={tt("Development timeline", "ไทม์ไลน์การพัฒนา")}
-        subtitle={tt("Each bar is a goal's time frame; the filled part is its progress. Press one for its details.", "แต่ละแท่งคือช่วงเวลาของเป้าหมาย ส่วนที่ทึบคือความคืบหน้า กดที่แท่งเพื่อดูรายละเอียด")}
-      >
-        <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="min-w-[200px] flex-1">
-            <p className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
-              {tt("Plan progress", "ความคืบหน้าของแผน")}
-              <b className="text-xl tabular-nums">{stats.avg}%</b>
-            </p>
-            <Progress className="mt-1.5" tone="brand" value={stats.avg} />
-          </div>
-          <dl className="flex gap-5 text-center">
-            {(
-              [
-                ["onTrack", stats.onTrack, "text-brand"],
-                ["atRisk", stats.atRisk, "text-amber"],
-                ["overdue", stats.overdue, "text-accent"],
-                ["complete", stats.complete, "text-success"],
-              ] as const
-            ).map(([key, n, tone]) => (
-              <div key={key} className="flex flex-col-reverse">
-                <dt className="text-xs text-muted">{statusLabel(key)}</dt>
-                <dd className={cn("text-xl font-bold tabular-nums", tone)}>{n}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <GoalTimeline
-          goals={timelineGoals}
-          onSelect={(id) => {
-            setTimeline(false);
-            setDetailsId(id);
-          }}
-        />
-      </Modal>
+      {timelineModal}
 
       <GoalDetails goal={details} certificates={certificates} onClose={() => setDetailsId(null)} />
     </div>

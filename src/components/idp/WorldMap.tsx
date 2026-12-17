@@ -12,7 +12,7 @@ import { reducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem, type Biome } from "./biomes";
-import { BiomeAir, BiomeScene } from "./BiomeScene";
+import { BiomeAir, BiomeScene, ISLAND_FIT } from "./BiomeScene";
 import { DEEP } from "./WorldArt";
 import { CloudBank } from "./CloudBank";
 import { GuardianTalk } from "./GuardianTalk";
@@ -162,7 +162,7 @@ export function WorldMap({
 
   if (sky) {
     return (
-      <section aria-label={tt("Your islands", "เกาะของคุณ")} className="relative isolate sea-fade overflow-hidden">
+      <section aria-label={tt("Your islands", "เกาะของคุณ")} className="idp-world relative isolate overflow-hidden">
         <SkyMap
           groups={groups}
           keeps={keeps}
@@ -180,7 +180,7 @@ export function WorldMap({
   return (
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
-      className="relative isolate sea-fade overflow-hidden text-white"
+      className="idp-world relative isolate overflow-hidden text-white"
       style={{ background: DEEP.sea }}
     >
       {/* ------------------------------------------------ the lands themselves */}
@@ -351,7 +351,7 @@ function Strongholds({
   const { tt, lang } = useT();
   const biome = BIOMES[land];
   // in the middle band of the map: the tabs sit above it and the plan's cards below
-  const places = wide(keeps.length).map(([x, y]): [number, number] => [x, 40 + (y - 40) * 0.7]);
+  const places = wide(keeps.length).map(([x, y]): [number, number] => [50 + (x - 50) * ISLAND_FIT, 40 + (y - 40) * 0.7]);
   const placesTall = tall(keeps.length);
   const next = firstOf(keeps, land);
   const roads: [number, number][][] = [

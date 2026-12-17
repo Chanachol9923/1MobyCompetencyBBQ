@@ -134,14 +134,14 @@ export function ZoneIsland({ id }: { id: Biome["id"] }) {
         {pyr(230, 250, 1.3)}
         {pyr(1000, 300, 0.8)}
         {/* fewer things, of mixed sizes: a few big palms, small cacti between */}
-        {spots.filter((_, i) => i % 3 === 0).map(([x, y, k], i) =>
+        {spots.filter((_, i) => i % 4 === 0).map(([x, y, k], i) =>
           i % 3 === 0 ? (
             <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.7 + k * 0.5).toFixed(2)})`}>
               <ellipse cy="2" rx="16" ry="5" fill="#000" opacity=".1" />
               <path d="M-4 0 V-30 M-4 -18 H-14 V-26 M-4 -12 H6 V-22" stroke="#4f9a4a" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </g>
           ) : (
-            <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.9 + k * 1.1).toFixed(2)})`}>
+            <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.7 + k * 0.7).toFixed(2)})`}>
               <ellipse cy="2" rx="22" ry="6" fill="#000" opacity=".1" />
               <path d="M0 0 C2 -20 -2 -36 5 -54" stroke="#9b6a3a" strokeWidth="6" fill="none" strokeLinecap="round" />
               <path d="M5 -54 c-16 -5 -26 3 -30 10 M5 -54 c16 -6 26 0 30 6 M5 -54 c-5 -14 -18 -18 -26 -14 M5 -54 c8 -13 21 -13 26 -8" stroke="#3a9a4a" strokeWidth="7" fill="none" strokeLinecap="round" />

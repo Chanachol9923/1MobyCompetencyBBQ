@@ -238,6 +238,9 @@ export function Islets({ spots }: { spots: [number, number, number][] }) {
   );
 }
 
+/** How much of the box the island fills in the island view; the landmarks are pulled in by as much (`WorldMap`). */
+export const ISLAND_FIT = 0.86;
+
 export const BiomeScene = memo(function BiomeScene({ id, className }: { id: Biome["id"]; className?: string }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden className={cn("absolute inset-0 h-full w-full", className)}>
@@ -248,7 +251,10 @@ export const BiomeScene = memo(function BiomeScene({ id, className }: { id: Biom
           <path key={`${x}-${y}`} d={`M${x} ${y} q10 -8 20 0 q10 8 20 0`} />
         ))}
       </g>
-      <ZoneIsland id={id} />
+      {/* a little smaller than the box, so the whole island and a ring of sea show at any width */}
+      <g transform={`translate(600 380) scale(${ISLAND_FIT}) translate(-600 -380)`}>
+        <ZoneIsland id={id} />
+      </g>
     </svg>
   );
 });

@@ -78,12 +78,12 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
 
   return (
     <div
-      className="relative overflow-hidden md:flex md:h-(--sky) md:items-center"
+      className="sky-fill relative overflow-hidden md:flex md:h-(--sky) md:items-center"
       style={{ background: DEEP.sea, "--sky": "clamp(480px, calc(100dvh - 230px), 860px)" } as CSSProperties}
     >
       {/* the world and the buttons over it keep one shape, so each name stays on its island */}
       <div
-        className="relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]"
+        className="sky-world relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]"
         style={down ? zoom(down) : undefined}
       >
         <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full">
@@ -125,27 +125,6 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
             ))}
           </g>
         </svg>
-        {/* clouds drifting over the sea, under the islands and their names; spread out in time so some are always in view */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          {[
-            [8, 150, 70, -10],
-            [30, 110, 85, -40],
-            [52, 170, 95, -75],
-            [72, 120, 80, -20],
-            [18, 90, 75, -55],
-            [86, 140, 90, -5],
-          ].map(([top, w, t, d]) => (
-            <svg
-              key={top}
-              viewBox="0 0 120 50"
-              className="sky-drift absolute left-0 opacity-80 drop-shadow-[0_6px_8px_rgb(0_30_80/.18)]"
-              style={{ top: `${top}%`, width: `${w / 14}%`, "--t": `${t}s`, "--d": `${d}s` } as CSSProperties}
-            >
-              <path d="M14 44 C2 44 2 28 16 28 C16 14 36 10 44 22 C50 6 78 6 82 24 C96 18 112 28 104 44 Z" fill="#fff" />
-              <path d="M14 44 H104" stroke="#d6e6f7" strokeWidth="5" strokeLinecap="round" />
-            </svg>
-          ))}
-        </div>
 
         {/* each zone is one button: its island, its landmarks and its name */}
         {groups.map((g, i) => {
@@ -221,14 +200,35 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
           </>
         ) : null}
 
-        {/* low clouds drift over everything, the way they do in the picture the owner sent */}
-        <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="pointer-events-none absolute inset-0 size-full">
-          <Clouds spots={[[700, 380, 1.2], [790, 420, 0.9], [1250, 700, 1], [300, 760, 0.8], [1100, 250, 0.9]]} />
+        {/* big see-through clouds drifting over everything (owner: nothing may sit on top of a cloud);
+            spread out in time so some are always in view */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[55] overflow-hidden">
+          {[
+            [8, 150, 70, -10],
+            [30, 110, 85, -40],
+            [52, 170, 95, -75],
+            [72, 120, 80, -20],
+            [18, 90, 75, -55],
+            [86, 140, 90, -5],
+          ].map(([top, w, t, d]) => (
+            <svg
+              key={top}
+              viewBox="0 0 120 50"
+              className="sky-drift absolute left-0 opacity-45"
+              style={{ top: `${top}%`, width: `${w / 6}%`, "--t": `${t}s`, "--d": `${d}s` } as CSSProperties}
+            >
+              <path d="M14 44 C2 44 2 28 16 28 C16 14 36 10 44 22 C50 6 78 6 82 24 C96 18 112 28 104 44 Z" fill="#fff" />
+              <path d="M14 44 H104" stroke="#d6e6f7" strokeWidth="5" strokeLinecap="round" />
+            </svg>
+          ))}
+        </div>
+        {/* low clouds over everything, the way they are in the picture the owner sent: above every
+            island and tag (zones stack by height up to z 40, the small islands z 50), big and see-through so nothing is hidden */}
+        <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="pointer-events-none absolute inset-0 z-[55] size-full opacity-75">
+          <Clouds spots={[[805, 300, 1.3], [1480, 560, 1.4], [1060, 920, 1.5], [470, 900, 1.2], [140, 380, 1.1]]} />
         </svg>
       </div>
 
-      {/* the edge of the world darkens, so the eye stays on the islands */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent 68%, ${DEEP.far} 105%)` }} />
 
       {/* on a phone the islands are small: the same choices as a list under them */}
       <div className="relative space-y-2 px-3 pb-3 md:hidden">
