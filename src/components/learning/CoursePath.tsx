@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Clapperboard, ClipboardList, FileText, Lock, Trophy } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, ClipboardList, FileText, Gift, Lock, Play, Trophy } from "lucide-react";
 import type { Biome } from "@/components/idp/biomes";
 import { HallDefs, STUFF, Window, type Stuff } from "@/components/idp/hall-parts";
 import { GuardianArt } from "@/components/idp/KeepArt";
@@ -24,8 +24,8 @@ export type LessonItem = { kind: "chapter" | "document"; id: string } | { kind: 
 /** How a stop on the way stands, in one word and one colour. */
 type Standing = "clear" | "here" | "todo" | "locked";
 
-const ROW = 112;
-/** one that is cleared takes less room; the rest of it shows when pointed at */
+const ROW = 92;
+/** one that is cleared is drawn smaller */
 const ROW_CLEARED = 76;
 /** from the foot of a row to where the path runs through it */
 const FOOT = 20;
@@ -374,58 +374,50 @@ function StopRow({
         <span className={cn("relative mb-1.5 transition-transform duration-200", !locked && "group-hover:-translate-y-1 group-hover:scale-105")}>{art}</span>
       </span>
       <span className={cn("flex min-w-0 flex-1", side === "right" && "justify-end")}>
-        {small ? (
-          // cleared: its name and a check; the rest unfolds when pointed at
-          <span className="block max-w-full rounded-xl bg-black/55 px-2.5 py-1.5 text-white transition-colors duration-200 group-hover:bg-black/85 group-focus-visible:bg-black/85">
-            <span className="flex items-center gap-2">
-              <span className="line-clamp-1 min-w-0 text-[13px] font-medium leading-snug group-hover:line-clamp-2 group-focus-visible:line-clamp-2">{title}</span>
-              <ClearMark />
-              {review ? <Review /> : null}
-            </span>
-            <span className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
-              <span className="block min-h-0 overflow-hidden text-xs text-white/85">
-                <span className="block pt-0.5">
-                  <b className="text-[#ffd45c]">{says}</b> · {note}
-                </span>
+        {/* the same small sign for every stop: its name and a mark; the rest unfolds when pointed at (owner, 2026-12-17) */}
+        <span
+          className={cn(
+            "block max-w-full rounded-xl px-2.5 py-1.5 transition-[background-color,color,box-shadow] duration-200",
+            active ? "bg-white text-ink shadow-[0_6px_18px_rgb(0_0_0/.35)]" : "bg-black/55 text-white group-hover:bg-black/85 group-focus-visible:bg-black/85",
+          )}
+        >
+          <span className="flex items-center gap-2">
+            <span className={cn("line-clamp-2 min-w-0 text-[13px] font-medium leading-snug", locked && "text-white/75")}>{title}</span>
+            <Mark standing={call ? "ready" : standing} here={biome.main} />
+            {review ? <Review /> : null}
+          </span>
+          <span className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
+            <span className={cn("block min-h-0 overflow-hidden text-xs", active ? "text-muted" : "text-white/85")}>
+              <span className="block pt-0.5">
+                <b className={active ? "text-ink" : "text-[#ffd45c]"}>{call ?? says}</b> · {note}
               </span>
             </span>
           </span>
-        ) : (
-          <span
-            className={cn(
-              "block w-full rounded-xl px-3 py-2 transition-[background-color,color,box-shadow] duration-500",
-              active ? "bg-white text-ink shadow-[0_6px_18px_rgb(0_0_0/.35)]" : locked ? "bg-black/45 text-white/80" : "bg-black/60 text-white group-hover:bg-black/75",
-            )}
-          >
-            <span className="line-clamp-2 text-sm font-bold leading-snug">{title}</span>
-            <span className={cn("mt-0.5 block truncate text-xs", active ? "text-muted" : "text-white/80")}>{note}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-1.5">
-              {done ? <ClearMark label={says} /> : null}
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                  call ? "bg-[#ffd45c] text-[#4a2c00]" : active ? "text-white" : standing === "locked" ? "bg-white/15" : "bg-white text-ink",
-                )}
-                style={active && !call ? { background: biome.main } : undefined}
-              >
-                {standing === "locked" && !call ? <Lock size={10} strokeWidth={3} /> : null}
-                {call ?? (active && done ? tt("Open now", "เปิดอยู่") : says)}
-              </span>
-              {review ? <Review /> : null}
-            </span>
-          </span>
-        )}
+        </span>
       </span>
     </button>
   );
 }
 
-/** Cleared, as a check on gold. */
-function ClearMark({ label }: { label?: string }) {
+/** How a stop stands, always as one small round mark; the words for it are on the sign. */
+function Mark({ standing, here }: { standing: Standing | "ready"; here: string }) {
+  const round = "grid size-[18px] shrink-0 place-items-center rounded-full";
+  if (standing === "todo") return <span aria-hidden className={cn(round, "border-2 border-white/70")} />;
+  if (standing === "locked")
+    return (
+      <span aria-hidden className={cn(round, "bg-white/20 text-white")}>
+        <Lock size={10} strokeWidth={3} />
+      </span>
+    );
+  if (standing === "here")
+    return (
+      <span aria-hidden className={cn(round, "text-white")} style={{ background: here }}>
+        <Play size={9} fill="currentColor" className="translate-x-px" />
+      </span>
+    );
   return (
-    <span title={label} className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[#ffd45c] text-[#4a2c00]">
-      <Check size={11} strokeWidth={4} aria-hidden />
-      {label ? <span className="sr-only">{label}</span> : null}
+    <span aria-hidden className={cn(round, "bg-[#ffd45c] text-[#4a2c00]")}>
+      {standing === "ready" ? <Gift size={11} strokeWidth={2.5} /> : <Check size={11} strokeWidth={4} />}
     </span>
   );
 }
