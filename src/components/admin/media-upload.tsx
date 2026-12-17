@@ -58,7 +58,7 @@ export function checkFile(file: File, kind: MediaKind): { en: string; th: string
   const limit = MEDIA_LIMITS[kind];
   if (kind === "file" ? !fileType(file.name) : !(limit.types as readonly string[]).includes(file.type)) {
     const what =
-      kind === "file" ? "PDF, Word, PowerPoint, Excel, CSV, TXT, JPG, PNG or ZIP" :
+      kind === "file" ? "PDF, Word, Excel, CSV, TXT, JPG, PNG or ZIP" :
       kind === "video" ? "MP4, WebM or MOV" : kind === "pdf" ? "PDF" : "JPG, PNG or WebP";
     return {
       en: `That file type isn't supported — use ${what}.`,

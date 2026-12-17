@@ -14,6 +14,7 @@ import {
   Loader2,
   Lock,
   Map as MapIcon,
+  PencilLine,
 } from "lucide-react";
 import { Button, Card, IconSwap, PageHeading, Progress, Tabs } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
@@ -27,7 +28,7 @@ import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
 import dynamic from "next/dynamic";
-import type { BoardEdge } from "@/components/learning/board/Whiteboard";
+import type { BoardEdge, BoardMemory } from "@/components/learning/board/Whiteboard";
 import { LessonFiles } from "@/components/learning/LessonFiles";
 import { placeOfSpot, ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
 import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
@@ -65,6 +66,7 @@ import {
 
 /** Only loaded by someone who opens it. */
 const Whiteboard = dynamic(() => import("@/components/learning/board/Whiteboard").then((m) => m.Whiteboard), { ssr: false });
+const SmallBoard = dynamic(() => import("@/components/learning/board/Whiteboard").then((m) => m.SmallBoard), { ssr: false });
 
 type PlayerProps = {
   view: PlayerData;
@@ -183,7 +185,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const here = useRef<Whereabouts>({});
   const stage = useRef<HTMLDivElement>(null);
   const ai = useRef<AiPanelHandle>(null);
-  const [side, setSide] = useState<"contents" | "ai">("contents");
+  const [side, setSide] = useState<"contents" | "ai" | "note">("contents");
 
   const openItem = useCallback((next: LessonItem, how: "replace" | "push" = "replace") => {
     const q = new URLSearchParams(
@@ -342,6 +344,9 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   /** the one that is open; it stays open from one lesson to the next */
   const [board, setBoard] = useState<string | null>(null);
+  /** the small board and the large one are one and the same */
+  const memory = useRef<BoardMemory>({ left: new Map(), trail: new Map(), pair: null, key: null });
+  const savedNote = useCallback((key: string) => setDrawn((d) => ({ ...d, [key]: new Date().toISOString() })), []);
   /** where it stands: on the right, the lesson has one column to itself */
   const [edge, setEdge] = useState<BoardEdge>(null);
   /** Writing beside the lesson: only the lesson itself stays, the rest waits. */
@@ -694,7 +699,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             topWas.current = stage.current?.getBoundingClientRect().top ?? 0;
             setEdge(to);
           }}
-          onSaved={(key) => setDrawn((d) => ({ ...d, [key]: new Date().toISOString() }))}
+          onSaved={savedNote}
+          memory={memory.current}
         />
       ) : null}
 
@@ -962,7 +968,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           <Tabs
             value={side}
             onChange={setSide}
-            className="flex shrink-0 [&>button]:flex-1"
+            className="flex shrink-0 [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:px-1 [&>button:last-child]:flex-[.5]"
             options={[
               {
                 value: "contents",
@@ -980,6 +986,14 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   </span>
                 ),
               },
+              {
+                value: "note",
+                label: (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <PencilLine size={15} /> {tt("Note", "โน้ต")}
+                  </span>
+                ),
+              },
             ]}
           />
           {/* both stay in place, so a conversation is still there after a look at the contents */}
@@ -990,6 +1004,26 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             <div inert={side !== "ai"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
               <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goTo} handle={ai} land={biome.id} />
             </div>
+            {/* one board at a time: while the large one is open this waits for it */}
+            {side === "note" && !board ? (
+              <div className="animate-board-in absolute inset-0 flex flex-col overflow-hidden rounded-xl border border-line bg-white">
+                <SmallBoard
+                  boardKey={memory.current.key?.startsWith("notes:") ? memory.current.key : `lesson:${chapter.id}`}
+                  lesson={item.kind === "chapter" ? chapter.id : null}
+                  finished={doneCount}
+                  memory={memory.current}
+                  onSaved={savedNote}
+                  onExpand={setBoard}
+                />
+              </div>
+            ) : side === "note" ? (
+              <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
+                {tt("Your note is open large.", "โน้ตเปิดอยู่แบบใหญ่")}
+                <Button variant="outline" size="sm" onClick={() => setBoard(null)}>
+                  {tt("Bring it back here", "ย่อกลับมาตรงนี้")}
+                </Button>
+              </div>
+            ) : null}
           </div>
         </aside>
       </div>

@@ -121,14 +121,13 @@ export const MAX_CHAPTER_FILES = 20;
 
 /**
  * What may be given away with a chapter, by the end of its name: a computer
- * without Office reports no type at all for a .docx.
+ * without Office reports no type at all for a .docx. PowerPoint is left out on
+ * purpose: slides are PDFs, which learners can open and write on.
  */
 export const FILE_TYPES: Record<string, { mime: string; label: string; tone: string }> = {
   pdf: { mime: "application/pdf", label: "PDF", tone: "#d93025" },
   doc: { mime: "application/msword", label: "DOC", tone: "#1a5dc8" },
   docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", label: "DOC", tone: "#1a5dc8" },
-  ppt: { mime: "application/vnd.ms-powerpoint", label: "PPT", tone: "#c4451c" },
-  pptx: { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", label: "PPT", tone: "#c4451c" },
   xls: { mime: "application/vnd.ms-excel", label: "XLS", tone: "#137a43" },
   xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: "XLS", tone: "#137a43" },
   csv: { mime: "text/csv", label: "CSV", tone: "#137a43" },

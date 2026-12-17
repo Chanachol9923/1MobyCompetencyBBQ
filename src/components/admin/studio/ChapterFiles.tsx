@@ -83,7 +83,7 @@ export function ChapterFiles({
         {ownPdf
           ? tt("The PDF of this chapter can be downloaded already. Add anything else here.", "ผู้เรียนดาวน์โหลด PDF ของบทนี้ได้อยู่แล้ว เพิ่มไฟล์อื่นได้ที่นี่")
           : tt("Handouts, slides, templates. They stand under the lesson.", "เอกสารประกอบ สไลด์ เทมเพลต จะอยู่ใต้บทเรียน")}{" "}
-        {tt("PDF slides also go into the learner's whiteboard, chapter after chapter. Save a PowerPoint as PDF first.", "สไลด์ที่เป็น PDF จะเข้าไปต่อกันในกระดานของผู้เรียนให้เอง ถ้าเป็น PowerPoint ให้บันทึกเป็น PDF ก่อน")}
+        {tt("PDF slides also go into the learner's whiteboard, chapter after chapter. Slides are added as PDF, not PowerPoint.", "สไลด์ที่เป็น PDF จะเข้าไปต่อกันในกระดานของผู้เรียนให้เอง สไลด์รับเฉพาะ PDF ไม่รับ PowerPoint")}
       </p>
       <input
         ref={input}
@@ -186,8 +186,8 @@ export function ChapterFiles({
           <span className="min-w-0 flex-1 basis-56 text-xs text-muted">
             {room > 0
               ? tt(
-                  `Drop several at once: PDF, Word, PowerPoint, Excel, pictures or ZIP, up to ${MEDIA_LIMITS.file.maxMB} MB each.`,
-                  `ลากมาวางได้หลายไฟล์พร้อมกัน: PDF, Word, PowerPoint, Excel, รูปภาพ หรือ ZIP ไฟล์ละไม่เกิน ${MEDIA_LIMITS.file.maxMB} MB`,
+                  `Drop several at once: PDF, Word, Excel, pictures or ZIP, up to ${MEDIA_LIMITS.file.maxMB} MB each.`,
+                  `ลากมาวางได้หลายไฟล์พร้อมกัน: PDF, Word, Excel, รูปภาพ หรือ ZIP ไฟล์ละไม่เกิน ${MEDIA_LIMITS.file.maxMB} MB`,
                 )
               : tt(`That is all ${MAX_CHAPTER_FILES} a chapter can hold.`, `ครบ ${MAX_CHAPTER_FILES} ไฟล์ต่อบทแล้ว`)}
           </span>

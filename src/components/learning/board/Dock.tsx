@@ -107,7 +107,7 @@ function Barrel({ kind, color }: { kind: "pen" | "brush" | "mark" | "eraser"; co
 }
 
 const flat =
-  "grid size-9 shrink-0 place-items-center rounded-lg text-ink transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-30 pointer-coarse:size-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:pointer-coarse:w-auto";
+  "grid size-9 shrink-0 place-items-center rounded-lg text-ink transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-30 pointer-coarse:size-11 @max-[640px]:w-auto @max-[640px]:min-w-0 @max-[640px]:flex-1 @max-[640px]:pointer-coarse:w-auto";
 
 /**
  * The tray under the paper: the tools stand in it like pens in a cup, and the
@@ -164,7 +164,7 @@ export function Dock({
         aria-label={name}
         title={`${name} (${hint})`}
         onClick={() => onTool(k)}
-        className="group relative h-[58px] w-9 shrink-0 overflow-hidden pointer-coarse:w-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:pointer-coarse:w-auto"
+        className="group relative h-[58px] w-9 shrink-0 overflow-hidden pointer-coarse:w-11 @max-[640px]:w-auto @max-[640px]:min-w-0 @max-[640px]:flex-1 @max-[640px]:pointer-coarse:w-auto"
       >
         <span
           className={cn(
@@ -179,9 +179,9 @@ export function Dock({
   };
 
   return (
-    <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-x-5 border-t border-line bg-white px-3 max-sm:px-1.5">
+    <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-x-5 border-t border-line bg-white px-3 @max-[640px]:px-1.5">
       {/* ------------------------------------------------------- the tools */}
-      <div className="flex items-center gap-0.5 max-sm:w-full max-sm:gap-0">
+      <div className="flex items-center gap-0.5 @max-[640px]:w-full @max-[640px]:gap-0">
         <button type="button" className={flat} disabled={!undo} onClick={() => undo?.()} aria-label={tt("Undo", "เลิกทำ")} title={`${tt("Undo", "เลิกทำ")} (Ctrl+Z)`}>
           <Undo2 size={18} />
         </button>
@@ -199,7 +199,7 @@ export function Dock({
         >
           <Lasso size={18} />
         </button>
-        <span className="flex px-1 max-sm:min-w-0 max-sm:flex-[4] max-sm:px-0">
+        <span className="flex px-1 @max-[640px]:min-w-0 @max-[640px]:flex-[4] @max-[640px]:px-0">
           {standing("pen", tt("Pen", "ปากกา"), "P")}
           {standing("brush", tt("Brush", "พู่กัน"), "B")}
           {standing("mark", tt("Highlighter", "ไฮไลต์"), "H")}
@@ -215,7 +215,7 @@ export function Dock({
         >
           <Type size={18} />
         </button>
-        <div ref={menu} className="relative flex max-sm:min-w-0 max-sm:flex-[2]">
+        <div ref={menu} className="relative flex @max-[640px]:min-w-0 @max-[640px]:flex-[2]">
           <button
             type="button"
             aria-pressed={kit.tool === "shape"}
@@ -285,12 +285,12 @@ export function Dock({
       </div>
 
       {/* ------------------------------------------------- size and colour */}
-      <div className="flex items-center gap-3 py-1.5 max-sm:w-full max-sm:gap-1">
+      <div className="flex items-center gap-3 py-1.5 @max-[640px]:w-full @max-[640px]:gap-1">
         <div
           role="group"
           aria-label={tt("Size", "ขนาด")}
           inert={!sizes}
-          className={cn("flex items-center transition-opacity duration-200 max-sm:min-w-0 max-sm:flex-[4]", !sizes && "opacity-25")}
+          className={cn("flex items-center transition-opacity duration-200 @max-[640px]:min-w-0 @max-[640px]:flex-[4]", !sizes && "opacity-25")}
         >
           {[5, 9, 13, 19].map((d, n) => (
             <button
@@ -300,7 +300,7 @@ export function Dock({
               aria-label={tt(`Size ${n + 1} of 4`, `ขนาด ${n + 1} จาก 4`)}
               onClick={() => onStep(n)}
               className={cn(
-                "grid size-8 place-items-center rounded-lg transition-colors hover:bg-surface pointer-coarse:size-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:pointer-coarse:w-auto",
+                "grid size-8 place-items-center rounded-lg transition-colors hover:bg-surface pointer-coarse:size-10 @max-[640px]:w-auto @max-[640px]:min-w-0 @max-[640px]:flex-1 @max-[640px]:pointer-coarse:w-auto",
                 kit.tool !== "select" && kit.step[kit.tool] === n && "bg-surface ring-1 ring-line",
               )}
             >
@@ -313,7 +313,7 @@ export function Dock({
           role="group"
           aria-label={tt("Colour", "สี")}
           inert={!colors}
-          className={cn("flex items-center transition-opacity duration-200 max-sm:min-w-0 max-sm:flex-[10]", !colors && "opacity-25")}
+          className={cn("flex items-center transition-opacity duration-200 @max-[640px]:min-w-0 @max-[640px]:flex-[10]", !colors && "opacity-25")}
         >
           {COLORS.map(([c, en, th]) => (
             <button
@@ -323,7 +323,7 @@ export function Dock({
               title={tt(en, th)}
               aria-pressed={color === c}
               onClick={() => onColor(c)}
-              className="grid size-[30px] place-items-center pointer-coarse:h-11 pointer-coarse:w-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:pointer-coarse:w-auto"
+              className="grid size-[30px] place-items-center pointer-coarse:h-11 pointer-coarse:w-9 @max-[640px]:w-auto @max-[640px]:min-w-0 @max-[640px]:flex-1 @max-[640px]:pointer-coarse:w-auto"
             >
               <span
                 className={cn(
@@ -335,7 +335,7 @@ export function Dock({
             </button>
           ))}
           <label
-            className="relative grid size-[30px] cursor-pointer place-items-center pointer-coarse:h-11 pointer-coarse:w-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:pointer-coarse:w-auto"
+            className="relative grid size-[30px] cursor-pointer place-items-center pointer-coarse:h-11 pointer-coarse:w-9 @max-[640px]:w-auto @max-[640px]:min-w-0 @max-[640px]:flex-1 @max-[640px]:pointer-coarse:w-auto"
             title={tt("Any colour", "เลือกสีเอง")}
           >
             <span

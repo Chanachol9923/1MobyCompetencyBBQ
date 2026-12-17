@@ -18,6 +18,7 @@ import {
   Presentation,
   Loader2,
   Maximize,
+  Maximize2,
   PanelBottom,
   PanelRight,
   PictureInPicture2,
@@ -98,6 +99,47 @@ function rectOf(p: Place, s: Screen) {
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/**
+ * What the small board and the large one share, so going from one to the other
+ * is the same notes at the same page, with everything still there to undo.
+ */
+export type BoardMemory = { left: Map<string, { at: string; lesson: string | null }>; trail: Trail; pair: Pair; key: string | null };
+
+/** The board that is open, and the two sides of the course it can turn to. */
+function useBoardKey(boardKey: string, memory: BoardMemory) {
+  const [key, setKey] = useState(boardKey);
+  /** goes to a place in what is open already, if it is there */
+  const find = useRef<((key: string) => boolean) | null>(null);
+  const open = useCallback((k: string) => {
+    if (!find.current?.(k)) setKey(k);
+  }, []);
+  useEffect(() => open(boardKey), [boardKey, open]);
+  useEffect(() => void (memory.key = key), [memory, key]);
+  const [pair, setPair] = useState<Pair>(memory.pair);
+  const onPair = useCallback((p: Pair) => setPair((memory.pair = p)), [memory]);
+  return { key, open, find, pair, onPair };
+}
+
+/** The same board, small: in the column beside the lesson, which stays as it is. */
+export function SmallBoard({
+  boardKey,
+  lesson,
+  finished,
+  memory,
+  onSaved,
+  onExpand,
+}: {
+  boardKey: string;
+  lesson: string | null;
+  finished: number;
+  memory: BoardMemory;
+  onSaved: (key: string) => void;
+  onExpand: (key: string) => void;
+}) {
+  const { key, open, ...rest } = useBoardKey(boardKey, memory);
+  return <Board key={key} boardKey={key} lesson={lesson} finished={finished} memory={memory} {...rest} frame={null} onOpen={open} onClose={() => onExpand(key)} onSaved={onSaved} />;
+}
+
 type Frame = {
   bar: { onPointerDown: (e: PointerEvent<HTMLElement>) => void };
   floating: boolean;
@@ -117,6 +159,7 @@ export function Whiteboard({
   boardKey,
   lesson,
   finished,
+  memory,
   onClose,
   onSaved,
   onEdge,
@@ -126,24 +169,13 @@ export function Whiteboard({
   lesson: string | null;
   /** how many chapters are done; one more may open the next slides */
   finished: number;
+  memory: BoardMemory;
   onClose: () => void;
   onSaved: (key: string) => void;
   onEdge: (edge: BoardEdge) => void;
 }) {
   const { tt } = useT();
-  const [key, setKey] = useState(boardKey);
-  /** goes to a place in what is open already, if it is there */
-  const find = useRef<((key: string) => boolean) | null>(null);
-  const open = useCallback((k: string) => {
-    if (!find.current?.(k)) setKey(k);
-  }, []);
-  useEffect(() => open(boardKey), [boardKey, open]);
-  /** the slides and the notebook of this course, to turn from one to the other */
-  const [pair, setPair] = useState<Pair>(null);
-  /** where each of them was left, and the chapter on the page then */
-  const left = useRef(new Map<string, { at: string; lesson: string | null }>());
-  /** what can be undone in each of them */
-  const trail = useRef<Trail>(new Map());
+  const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -324,7 +356,7 @@ export function Whiteboard({
           />
         </span>
       ) : null}
-      <Board key={key} boardKey={key} lesson={lesson} finished={finished} pair={pair} onPair={setPair} left={left} trail={trail} find={find} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
+      <Board key={key} boardKey={key} lesson={lesson} finished={finished} memory={memory} pair={pair} onPair={onPair} find={find} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
       {floating
         ? (["nw", "ne", "sw", "se"] as const).map((c) => (
             <span
@@ -382,10 +414,9 @@ function Board({
   boardKey,
   lesson,
   finished,
+  memory,
   pair,
   onPair,
-  left,
-  trail,
   find,
   frame,
   onOpen,
@@ -395,12 +426,12 @@ function Board({
   boardKey: string;
   lesson: string | null;
   finished: number;
+  memory: BoardMemory;
   pair: Pair;
   onPair: (pair: Pair) => void;
-  left: RefObject<Map<string, { at: string; lesson: string | null }>>;
-  trail: RefObject<Trail>;
   find: RefObject<((key: string) => boolean) | null>;
-  frame: Frame;
+  /** null for the small one */
+  frame: Frame | null;
   onOpen: (key: string) => void;
   onClose: () => void;
   onSaved: (key: string) => void;
@@ -501,6 +532,12 @@ function Board({
 
   /* -------------------------------------------------------------- opening */
 
+  /** The same name for the slides whichever chapter they were opened from. */
+  const kind = useRef(boardKey);
+  const steps = useRef<{ past: Step[]; future: Step[] }>({ past: [], future: [] });
+  /** kept outside too: turning to the notebook, or making it large, forgets nothing */
+  const stepped = (next: { past: Step[]; future: Step[] }) => void memory.trail.set(kind.current, (steps.current = next));
+
   useEffect(() => {
     let gone = false;
     setFailed(false);
@@ -510,7 +547,9 @@ function Board({
         if (!b) return setFailed(true);
         onPair(b.pair);
         // turning back to it finds the page it was left at
-        const before = left.current.get(b.book ? b.pair!.slides : boardKey);
+        kind.current = b.book ? b.pair!.slides : boardKey;
+        steps.current = memory.trail.get(kind.current) ?? steps.current;
+        const before = memory.left.get(kind.current);
         const stays = before && before.lesson === lessonNow.current && b.sections[partsOf(before.at)[0]];
         const first = stays ? before.at : idOf(b.start, 1);
         setAnchor(first);
@@ -523,7 +562,7 @@ function Board({
     return () => {
       gone = true;
     };
-  }, [boardKey, attempt, onPair, left]);
+  }, [boardKey, attempt, onPair, memory]);
 
   // Another chapter, or one more finished, may open the slides that follow. The
   // ones that are here stay as they are; the new ones come after them.
@@ -550,10 +589,12 @@ function Board({
     if (under) return under;
     const { key, file } = open.current!.sections[section]!;
     const work = (async () => {
+      // the small board may be sending its last strokes while the large one opens
+      const sent = kept<Pending>(shelf(section));
       const [ink, ground] = await Promise.all([readBoard(key), groundOf(file)]);
       const heights = ground.pages === null ? null : await Promise.all(Array.from({ length: ground.pages }, (_, n) => ground.height(n + 1)));
       const pending = kept<Pending>(shelf(section));
-      const drawn: Record<string, Item[]> = { ...Object.fromEntries(ink.pages.map((p) => [p.page, p.items])), ...pending?.pages };
+      const drawn: Record<string, Item[]> = { ...Object.fromEntries(ink.pages.map((p) => [p.page, p.items])), ...sent?.pages, ...pending?.pages };
       const next = { ...now.current.pages };
       for (const [p, items] of Object.entries(drawn)) next[idOf(section, Number(p))] = items;
       now.current = { pages: next, papers: { ...now.current.papers, [section]: pending?.paper ?? ink.paper } };
@@ -667,12 +708,15 @@ function Board({
     setNear((v) =>
       from - room * 0.35 < v.from || to + room * 0.35 > v.to || v.to - v.from > room * 5 ? { from: from - room, to: to + room } : v,
     );
-    const middle = (from + to) / 2;
+    // the page under the upper part of the view; at the very end, the last one
+    const middle = from + Math.min(room / 2, 500);
     const open = sections.at(-1)?.locked ? stack.slice(0, stack.at(-1)?.id === idOf(sections.length - 1, 1) ? -1 : undefined) : stack;
-    const at = open.find((s) => middle < s.top + s.height + GAP) ?? open.at(-1);
+    const last = open.at(-1);
+    const ended = last && to > last.top + last.height && from > open[0]!.top + 60;
+    const at = ended ? last : open.find((s) => middle < s.top + s.height + GAP) ?? last;
     if (!at) return;
     setHere(at.id);
-    left.current.set(board!.book ? board!.pair!.slides : boardKey, { at: at.id, lesson });
+    memory.left.set(kind.current, { at: at.id, lesson });
   };
 
   /** Where to glide once it has been laid out. */
@@ -730,12 +774,6 @@ function Board({
 
   /* ---------------------------------------------------------------- steps */
 
-  // turning to the notebook and back forgets nothing
-  const steps = useRef(trail.current.get(boardKey) ?? { past: [] as Step[], future: [] as Step[] });
-  useEffect(() => {
-    const all = trail.current;
-    return () => void all.set(open.current?.book ? open.current.pair!.slides : boardKey, steps.current);
-  }, [boardKey, trail]);
   /** each page as it was after its last step */
   const base = useRef<Pages>({});
   const put = (id: string, items: Item[]) => {
@@ -746,7 +784,7 @@ function Board({
   const items = pages[active] ?? NO_ITEMS;
   const commitTo = (id: string, next: Item[]) => {
     const from = base.current[id] ?? now.current.pages[id] ?? [];
-    steps.current = { past: [...steps.current.past.slice(-199), { id, from, to: next }], future: [] };
+    stepped({ past: [...steps.current.past.slice(-199), { id, from, to: next }], future: [] });
     base.current[id] = next;
     wrote.current = Date.now();
     put(id, next);
@@ -761,7 +799,7 @@ function Board({
     const step = steps.current[from].at(-1);
     if (!step) return;
     const next = from === "past" ? step.from : step.to;
-    steps.current = { ...steps.current, [from]: steps.current[from].slice(0, -1), [to]: [...steps.current[to], step] };
+    stepped({ ...steps.current, [from]: steps.current[from].slice(0, -1), [to]: [...steps.current[to], step] });
     base.current[step.id] = next;
     setPicked(new Set());
     put(step.id, next);
@@ -872,10 +910,10 @@ function Board({
 
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
+    <div className="@container flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
       <header
-        {...frame.bar}
-        className={cn("@container relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pr-1.5", pair ? "pl-2" : "pl-4", frame.floating && "cursor-grab touch-none active:cursor-grabbing")}
+        {...frame?.bar}
+        className={cn("@container relative z-20 flex shrink-0 select-none items-center gap-0.5 border-b border-line py-1 pr-1.5", pair ? "pl-2" : "pl-4", frame?.floating && "cursor-grab touch-none active:cursor-grabbing")}
       >
         {pair ? (
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -937,6 +975,8 @@ function Board({
             }}
           />
         ) : null}
+        {frame ? (
+        <>
         <div className="mx-1 flex rounded-lg bg-surface p-0.5" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
           {frame.modes.map((m) => {
             const [Icon, label] = {
@@ -965,6 +1005,12 @@ function Board({
         <button type="button" className={tool} onClick={onClose} aria-label={tt("Close the whiteboard", "ปิดกระดาน")}>
           <X size={19} />
         </button>
+        </>
+        ) : (
+          <button type="button" className={tool} onClick={onClose} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
+            <Maximize2 size={17} />
+          </button>
+        )}
       </header>
 
       {failed ? (
@@ -1013,13 +1059,13 @@ function Board({
               {board.book ? (
                 <Contents sections={sections} ahead={board.ahead} at={section} onGo={(n) => setSeek(idOf(n, 1))} />
               ) : null}
-              <button type="button" className={cn(round, "max-sm:hidden")} disabled={index <= 0} onClick={() => turn(-1)} aria-label={tt("Previous page", "หน้าก่อนหน้า")}>
+              <button type="button" className={cn(round, "@max-[430px]:hidden")} disabled={index <= 0} onClick={() => turn(-1)} aria-label={tt("Previous page", "หน้าก่อนหน้า")}>
                 <ChevronUp size={17} />
               </button>
               <span className="min-w-11 px-1 text-center text-xs font-medium tabular-nums">
                 {page} / {count ?? "…"}
               </span>
-              <button type="button" className={cn(round, "max-sm:hidden")} disabled={index >= stack.length - 1} onClick={() => turn(1)} aria-label={tt("Next page", "หน้าถัดไป")}>
+              <button type="button" className={cn(round, "@max-[430px]:hidden")} disabled={index >= stack.length - 1} onClick={() => turn(1)} aria-label={tt("Next page", "หน้าถัดไป")}>
                 <ChevronDown size={17} />
               </button>
               {blank >= 0 ? (
@@ -1146,7 +1192,7 @@ function Menu({
     return () => removeEventListener("pointerdown", away, true);
   }, [open]);
   return (
-    <div ref={me} className="relative max-sm:static" onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))}>
+    <div ref={me} className="relative @max-[640px]:static" onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))}>
       <button type="button" className={cn(look ?? tool, open && "bg-surface text-ink")} aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen((o) => !o)}>
         {icon}
       </button>
@@ -1154,8 +1200,8 @@ function Menu({
         <div
           className={cn(
             "animate-board-in absolute z-40 cursor-default rounded-xl border border-line bg-white p-1.5 shadow-[0_10px_30px_rgba(16,24,40,.18)]",
-            up ? "bottom-[calc(100%+10px)] left-0" : "right-0 top-[calc(100%+6px)] max-sm:right-2",
-            wide ? "w-[min(340px,calc(100vw-24px))]" : "w-64",
+            up ? "bottom-[calc(100%+10px)] left-0" : "right-0 top-[calc(100%+6px)] @max-[640px]:right-2",
+            wide ? "w-[min(340px,calc(100cqw-16px))]" : "w-64",
           )}
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
