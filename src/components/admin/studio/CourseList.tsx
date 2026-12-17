@@ -36,7 +36,7 @@ type StatusTab = "all" | AdminCourseRow["status"];
 /**
  * Every course, the way YouTube Studio lists a channel's videos: the cover and
  * name open the editor, and each number opens the part of it that it counts.
- * Shorts and documents have no list of their own; they live in their course.
+ * Shorts have no list of their own; they live in their course.
  */
 export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAdminData }) {
   const { t, tt, lang } = useT();
@@ -65,14 +65,13 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
     );
 
   const filesOf = useMemo(() => {
-    const map = new Map<string, { shorts: number; documents: number }>();
+    const map = new Map<string, { shorts: number }>();
     const at = (id: string) => {
-      const found = map.get(id) ?? { shorts: 0, documents: 0 };
+      const found = map.get(id) ?? { shorts: 0 };
       map.set(id, found);
       return found;
     };
     for (const s of media.shorts) if (s.courseId) at(s.courseId).shorts++;
-    for (const d of media.documents) if (d.courseId) at(d.courseId).documents++;
     return map;
   }, [media]);
 
@@ -99,8 +98,8 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         <PageHeading
           title={tt("Manage learning", "จัดการการเรียนรู้")}
           subtitle={tt(
-            "Open a course to edit its chapters, test questions, Shorts and documents in one place.",
-            "เปิดคอร์สเพื่อแก้ไขบทเรียน ข้อสอบ Shorts และเอกสารได้ในหน้าเดียว",
+            "Open a course to edit its chapters, test questions and Shorts in one place.",
+            "เปิดคอร์สเพื่อแก้ไขบทเรียน ข้อสอบ และ Shorts ได้ในหน้าเดียว",
           )}
         />
         <Button onClick={() => setCreating(true)}>
@@ -193,7 +192,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
             </thead>
             <tbody>
               {visible.filter((c) => !held.has(c.id)).map((c) => {
-                const files = filesOf.get(c.id) ?? { shorts: 0, documents: 0 };
+                const files = filesOf.get(c.id) ?? { shorts: 0 };
                 const name = pick(c.titleEn, c.titleTh);
                 const live = c.status === "PUBLISHED";
                 return (
@@ -243,8 +242,6 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                           label={tt(`${c.questionCount} test questions`, `ข้อสอบ ${c.questionCount} ข้อ`)} course={name} />
                         <Part id={c.id} section="shorts" icon={Clapperboard} n={files.shorts}
                           label={tt(`${files.shorts} Shorts`, `Shorts ${files.shorts} คลิป`)} course={name} />
-                        <Part id={c.id} section="documents" icon={FileText} n={files.documents}
-                          label={tt(`${files.documents} documents`, `เอกสาร ${files.documents} รายการ`)} course={name} />
                       </div>
                     </Td>
                     <Td className="whitespace-nowrap tabular-nums text-muted">

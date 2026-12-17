@@ -7,7 +7,6 @@ import {
   Check,
   ClipboardCheck,
   Clapperboard,
-  FileText,
   Info,
   ListVideo,
   Redo2,
@@ -44,8 +43,9 @@ type Readiness = { key: string; done: boolean; text: string; section: CourseSect
  * edits a video: a rail of sections on the left, the section in the middle and
  * one Save for all of it. Details, chapters and test questions are held here
  * until they are saved, so going from one section to another loses nothing.
- * Shorts and documents are files of their own with their own published state,
- * so each is saved in its own dialog.
+ * Shorts are files of their own with their own published state, so each is saved
+ * in its own dialog. A document is a chapter (owner, 2026-12-17); the ones from
+ * before that are listed under the chapters of the courses that have them.
  */
 export function CourseEditor({
   course,
@@ -261,13 +261,13 @@ export function CourseEditor({
   }
 
   // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) over the whole course, from inside a
-  // field too. Shorts and documents are saved one by one and have the undo every
+  // field too. Shorts are saved one by one and have the undo every
   // admin screen has, and so does publishing when it is the latest thing done.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     const again = (e.ctrlKey || e.metaKey) && !e.altKey && (e.shiftKey ? e.code === "KeyZ" : e.code === "KeyY");
     if (!again && !isUndoKey(e)) return;
-    if (busy || section === "shorts" || section === "documents") return;
+    if (busy || section === "shorts") return;
     if (document.querySelector("[role=dialog]")) return;
     if (again ? !history.canRedo : !history.canUndo || latestAt() > history.changedAt()) return;
     e.preventDefault();
@@ -343,7 +343,6 @@ export function CourseEditor({
     { key: "chapters", label: tt("Chapters", "บทเรียน"), icon: ListVideo, count: chapters.length },
     { key: "test", label: tt("Test questions", "คลังข้อสอบ"), icon: ClipboardCheck, count: questions },
     { key: "shorts", label: "Shorts", icon: Clapperboard, count: shorts },
-    { key: "documents", label: tt("Documents", "เอกสาร"), icon: FileText, count: documents },
   ];
 
   const isDraft = course.status === "DRAFT";
@@ -550,21 +549,14 @@ export function CourseEditor({
                 </div>
               </div>
             ) : section === "chapters" ? (
-              <div className="space-y-4">
+              <div className="space-y-10">
                 <ChapterEditor
                   chapters={draft.chapters}
                   update={updateChapters}
                   uploader={uploader}
                   takeIncoming={() => takeFiles(course.id)}
                 />
-                {draft.chapters.length ? (
-                  <p className="text-sm leading-relaxed text-muted">
-                    {tt(
-                      "Reordering keeps what people have finished. Removing a chapter removes their progress in it.",
-                      "สลับลำดับได้โดยไม่กระทบบทที่ผู้เรียนเรียนจบแล้ว แต่ถ้าลบบทใด ความคืบหน้าของบทนั้นจะหายไปด้วย",
-                    )}
-                  </p>
-                ) : null}
+                {documents ? <DocumentsAdmin data={media} course={home} /> : null}
               </div>
             ) : section === "test" ? (
               <>
@@ -576,10 +568,8 @@ export function CourseEditor({
                 </p>
                 <QuestionBankPanel bank={bank} />
               </>
-            ) : section === "shorts" ? (
-              <ShortsAdmin data={media} course={home} />
             ) : (
-              <DocumentsAdmin data={media} course={home} />
+              <ShortsAdmin data={media} course={home} />
             )}
           </SmoothPanel>
         </div>

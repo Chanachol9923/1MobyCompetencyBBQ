@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
   FileText,
+  GripVertical,
   Paperclip,
   Plus,
   RefreshCw,
@@ -23,6 +22,8 @@ import { checkFile, readVideo, uploadMedia, type PickedFile } from "@/components
 import { countPdfPages } from "@/components/learning/PdfReader";
 import { MEDIA_LIMITS } from "@/components/learning/model";
 import { ChapterFiles, type FileDraft } from "@/components/admin/studio/ChapterFiles";
+import { useSortable } from "@/components/admin/studio/useSortable";
+import { useUi } from "@/lib/ui-state";
 import { formatBytes } from "@/components/learning/media-types";
 import type { AdminChapterRow, Bilingual, ChapterKindValue } from "@/components/admin/content-types";
 import { discardUpload } from "@/server/learning-media";
@@ -302,11 +303,14 @@ export type ChapterUploader = ReturnType<typeof useChapterUploader>;
 
 /* ----------------------------------------------------------------- editor */
 
+const ROW_GAP = 8;
+
 /**
  * The chapters of a course. Uploading is the main way in: drop a batch of
  * videos and PDFs and each becomes a chapter, named after its file, with its
- * length or page count already filled in. Chapters are compact rows that open
- * for the details; a document without a PDF is written here directly.
+ * length or page count already filled in. Rows are put in order by their
+ * handles and open for the details. There is no other way to add one (owner,
+ * 2026-12-17); a document written as text before that is still edited here.
  */
 export function ChapterEditor({
   chapters,
@@ -321,6 +325,7 @@ export function ChapterEditor({
   takeIncoming?: () => File[];
 }) {
   const { tt } = useT();
+  const { notify } = useUi();
   const bulkInput = useRef<HTMLInputElement>(null);
   const oneInput = useRef<HTMLInputElement>(null);
   const target = useRef<string | null>(null);
@@ -353,10 +358,11 @@ export function ChapterEditor({
     if (!good.length) return;
     // "01 intro", "02 basics", "10 wrap-up" stay in that order
     good.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const added = good.map((f) => ({
-      ...newChapter(kindOfFile(f)!),
-      titleEn: titleFromFile(f.name),
-    }));
+    const added = good.map((f) => {
+      const title = titleFromFile(f.name).slice(0, 160);
+      // a Thai name is the Thai title too; the English one can be written from it
+      return { ...newChapter(kindOfFile(f)!), titleEn: title, titleTh: /[\u0E00-\u0E7F]/.test(title) ? title : "" };
+    });
     update((chs) => [...chs.filter((c) => !isBlankChapter(c)), ...added]);
     added.forEach((ch, i) => uploader.start(ch.uid, good[i]!));
   }
@@ -368,24 +374,20 @@ export function ChapterEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function addManual(kind: ChapterKindValue) {
-    const ch = newChapter(kind);
-    update((chs) => [...chs, ch]);
-    toggle(ch.uid, true);
-  }
-
-  function move(index: number, by: -1 | 1) {
+  const { itemRef, handle, style, dragging } = useSortable(chapters.length, ROW_GAP, (from, to) =>
     update((chs) => {
       const next = [...chs];
-      const to = index + by;
-      if (to < 0 || to >= next.length) return chs;
-      [next[index], next[to]] = [next[to]!, next[index]!];
+      next.splice(to, 0, ...next.splice(from, 1));
       return next;
-    });
-  }
+    }),
+  );
 
   function remove(ch: ChapterDraft) {
     update((chs) => chs.filter((c) => c.uid !== ch.uid));
+    if (ch.id)
+      notify(
+        tt("Chapter removed. Saving also removes what learners have done in it. Ctrl+Z brings it back.", "ลบบทแล้ว เมื่อบันทึก ความคืบหน้าของผู้เรียนในบทนี้จะหายไปด้วย กด Ctrl+Z เพื่อเอากลับมา"),
+      );
   }
 
   // subtitles for the videos that are already saved with this course
@@ -398,8 +400,25 @@ export function ChapterEditor({
   const withFile = needFile.filter((c) => c.media).length;
   const uploading = chapters.reduce((n, c) => n + (c.upload ? 1 : 0) + filesOnTheWay(c), 0);
 
+  const carries = (e: DragEvent) => e.dataTransfer.types.includes("Files");
   return (
-    <div className="space-y-4">
+    // files may be let go anywhere in the list; the box for files to take away keeps its own
+    <div
+      className="space-y-4"
+      onDragOver={(e) => {
+        if (!carries(e)) return;
+        if (e.defaultPrevented) return setOver(false);
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (e.defaultPrevented || !carries(e)) return;
+        e.preventDefault();
+        addFiles(e.dataTransfer.files);
+      }}
+    >
       <input
         ref={bulkInput}
         type="file"
@@ -427,54 +446,6 @@ export function ChapterEditor({
         }}
       />
 
-      {/* the main way in */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          addFiles(e.dataTransfer.files);
-        }}
-        className={cn(
-          "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line bg-surface/50 px-4 text-center transition",
-          chapters.length ? "py-4 sm:flex-row sm:text-left" : "py-9",
-          over && "border-brand bg-brand-tint/50",
-        )}
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-tint text-brand">
-          <UploadCloud size={20} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-ink">
-            {tt("Drop videos and PDFs to add chapters", "ลากวิดีโอและไฟล์ PDF มาวางเพื่อสร้างบทเรียน")}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">
-            {tt(
-              `Each file becomes one chapter, in file-name order, with its length or page count filled in. Video up to ${MEDIA_LIMITS.video.maxMB} MB, PDF up to ${MEDIA_LIMITS.pdf.maxMB} MB.`,
-              `ไฟล์ละ 1 บท เรียงตามชื่อไฟล์ ระบบใส่ความยาวหรือจำนวนหน้าให้ วิดีโอไม่เกิน ${MEDIA_LIMITS.video.maxMB} MB, PDF ไม่เกิน ${MEDIA_LIMITS.pdf.maxMB} MB`,
-            )}
-          </p>
-        </div>
-        <Button size="sm" variant={chapters.length ? "outline" : "primary"} onClick={() => bulkInput.current?.click()}>
-          <UploadCloud size={15} /> {tt("Choose files", "เลือกไฟล์")}
-        </Button>
-      </div>
-
-      {rejected.length ? (
-        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
-          <p className="font-medium">{tt("These files were skipped:", "ไฟล์เหล่านี้ไม่ถูกเพิ่ม:")}</p>
-          <ul className="mt-1 list-disc pl-4">
-            {rejected.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
       <AiWork transcripts={subtitles} readings={readings} />
 
       {chapters.length ? (
@@ -494,17 +465,20 @@ export function ChapterEditor({
         </p>
       ) : null}
 
-      <ol className="space-y-2">
+      <ol className="flex flex-col empty:hidden" style={{ gap: ROW_GAP }}>
         {chapters.map((ch, i) => (
           <ChapterRow
             key={ch.uid}
             ch={ch}
             index={i}
-            last={i === chapters.length - 1}
+            of={chapters.length}
+            rowRef={itemRef(i)}
+            style={style(i)}
+            lifted={dragging === i}
+            grip={handle(i)}
             open={open.has(ch.uid)}
             onToggle={() => toggle(ch.uid)}
             onPatch={(p) => patch(ch.uid, p)}
-            onMove={(by) => move(i, by)}
             onRemove={() => remove(ch)}
             onPickFile={() => {
               target.current = ch.uid;
@@ -528,15 +502,42 @@ export function ChapterEditor({
         ))}
       </ol>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted">{tt("Or add one by hand:", "หรือเพิ่มเอง:")}</span>
-        <Button size="sm" variant="secondary" onClick={() => addManual("VIDEO")}>
-          <Plus size={14} /> {tt("Video", "วิดีโอ")}
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => addManual("PDF")}>
-          <Plus size={14} /> {tt("Document", "เอกสาร")}
-        </Button>
-      </div>
+      {rejected.length ? (
+        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
+          <p className="font-medium">{tt("These files were skipped:", "ไฟล์เหล่านี้ไม่ถูกเพิ่ม:")}</p>
+          <ul className="mt-1 list-disc pl-4">
+            {rejected.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {/* the one way in: whatever is dropped is told apart and joins the end of the list */}
+      <button
+        type="button"
+        onClick={() => bulkInput.current?.click()}
+        className={cn(
+          "group flex w-full items-center justify-center gap-4 rounded-xl border-2 border-dashed px-5 text-left outline-none transition-colors duration-200 focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/25",
+          chapters.length ? "min-h-28 py-5" : "min-h-56 flex-col py-10 text-center",
+          over ? "border-brand bg-brand-tint" : "border-line-2 bg-surface/50 hover:border-brand hover:bg-brand-tint/50",
+        )}
+      >
+        <span className={cn("grid size-12 shrink-0 place-items-center rounded-full bg-brand text-white transition-transform duration-200", over ? "scale-110" : "group-hover:scale-105")}>
+          <Plus size={24} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-base font-bold text-ink">
+            {over ? tt("Let go to add them", "ปล่อยเพื่อเพิ่มเป็นบทเรียน") : tt("Add videos or PDFs", "เพิ่มวิดีโอหรือ PDF")}
+          </span>
+          <span className="mt-0.5 block text-sm leading-relaxed text-muted">
+            {tt("Drop files here or press to choose. Each one becomes the next chapter.", "ลากไฟล์มาวาง หรือกดเพื่อเลือก ไฟล์ละ 1 บท ต่อท้ายให้ตามลำดับ")}
+          </span>
+          <span className="mt-0.5 block text-xs text-muted">
+            {tt(`Video up to ${MEDIA_LIMITS.video.maxMB} MB, PDF up to ${MEDIA_LIMITS.pdf.maxMB} MB`, `วิดีโอไม่เกิน ${MEDIA_LIMITS.video.maxMB} MB, PDF ไม่เกิน ${MEDIA_LIMITS.pdf.maxMB} MB`)}
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
@@ -546,11 +547,14 @@ export function ChapterEditor({
 function ChapterRow({
   ch,
   index,
-  last,
+  of,
+  rowRef,
+  style,
+  lifted,
+  grip,
   open,
   onToggle,
   onPatch,
-  onMove,
   onRemove,
   onPickFile,
   onRemoveFile,
@@ -562,11 +566,15 @@ function ChapterRow({
   subtitles?: ReactNode;
   ch: ChapterDraft;
   index: number;
-  last: boolean;
+  of: number;
+  rowRef: (el: HTMLElement | null) => void;
+  style?: CSSProperties;
+  /** it is being carried to another place */
+  lifted: boolean;
+  grip: HTMLAttributes<HTMLButtonElement>;
   open: boolean;
   onToggle: () => void;
   onPatch: (p: Partial<ChapterDraft>) => void;
-  onMove: (by: -1 | 1) => void;
   onRemove: () => void;
   onPickFile: () => void;
   onRemoveFile: () => void;
@@ -595,31 +603,45 @@ function ChapterRow({
   ) : ch.uploadError ? (
     <span className="text-accent">{tt(ch.uploadError.en, ch.uploadError.th)}</span>
   ) : ch.media ? (
-    <span className="inline-flex min-w-0 items-center gap-1 text-success">
-      <CheckCircle2 size={12} className="shrink-0" />
-      <span className="truncate">{ch.media.name}</span>
+    <span className="inline-flex items-center gap-1 text-success">
+      <CheckCircle2 size={12} /> {tt("Uploaded", "อัปโหลดแล้ว")}
     </span>
   ) : ch.kind === "PDF" && written ? (
     <span>{tt("Text written here", "พิมพ์เนื้อหาไว้ในระบบ")}</span>
   ) : (
-    <span className="text-amber">{tt("No file yet — learners see a preview", "ยังไม่มีไฟล์ — ผู้เรียนจะเห็นตัวอย่างแทน")}</span>
+    <span className="text-amber">{tt("No file yet", "ยังไม่มีไฟล์")}</span>
   );
 
   return (
     <li
+      ref={rowRef}
+      style={style}
       className={cn(
-        "overflow-hidden rounded-xl border bg-white transition-colors",
+        "overflow-hidden rounded-xl border bg-white transition-[border-color,box-shadow]",
+        lifted && "shadow-[0_14px_34px_rgb(16_24_40/.2)]",
         open ? "border-brand/40 shadow-sm" : "border-line/70",
         missingTitle && "border-accent/50",
       )}
     >
-      <div className="flex items-center gap-3 p-3">
-        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-surface text-xs font-bold text-muted">
-          {n}
-        </span>
+      <div className="flex items-center gap-2.5 p-3 pl-1.5 max-sm:gap-1.5 max-sm:pl-0 max-sm:pr-2">
+        <button
+          type="button"
+          data-handle
+          {...grip}
+          disabled={of < 2}
+          aria-label={tt(
+            `Move ${title || "chapter"}, number ${n} of ${of}. Use the up and down arrows.`,
+            `ย้าย ${title || "บทนี้"} ลำดับที่ ${n} จาก ${of} ใช้ลูกศรขึ้นลง`,
+          )}
+          title={tt("Drag to reorder", "ลากเพื่อสลับลำดับ")}
+          className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink active:cursor-grabbing disabled:invisible max-lg:w-10"
+        >
+          <GripVertical size={18} />
+        </button>
+        <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted">{n}</span>
         <span
           className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-lg",
+            "grid size-8 shrink-0 place-items-center rounded-lg max-sm:hidden",
             ch.kind === "VIDEO" && "bg-accent/10 text-accent",
             ch.kind === "PDF" && "bg-brand-tint text-brand",
           )}
@@ -627,37 +649,20 @@ function ChapterRow({
           <Icon size={16} />
         </span>
         <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left" aria-expanded={open}>
-          <span className={cn("block truncate text-sm font-bold", title ? "text-ink" : "text-line-2")}>
+          <span className={cn("line-clamp-2 break-words text-sm font-bold leading-snug", title ? "text-ink" : "text-muted")}>
             {title || tt("Untitled chapter", "บทที่ยังไม่มีชื่อ")}
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
-            <span className="shrink-0">{kindLabel}</span>
-            <span className="shrink-0">·</span>
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted">
+            <span>{kindLabel}</span>
             {status}
             {ch.files.length ? (
-              <span className="inline-flex shrink-0 items-center gap-1">
-                · <Paperclip size={11} /> {tt(`${ch.files.length} to download`, `ไฟล์แนบ ${ch.files.length}`)}
+              <span className="inline-flex items-center gap-1">
+                <Paperclip size={11} /> {tt(`${ch.files.length} to download`, `ไฟล์แนบ ${ch.files.length}`)}
               </span>
             ) : null}
           </span>
         </button>
         <div className="flex shrink-0 gap-1.5">
-          <IconAction
-            disabled={index === 0}
-            aria-label={tt(`Move chapter ${n} up`, `เลื่อนบทที่ ${n} ขึ้น`)}
-            onClick={() => onMove(-1)}
-            className="max-sm:hidden"
-          >
-            <ArrowUp size={14} />
-          </IconAction>
-          <IconAction
-            disabled={last}
-            aria-label={tt(`Move chapter ${n} down`, `เลื่อนบทที่ ${n} ลง`)}
-            onClick={() => onMove(1)}
-            className="max-sm:hidden"
-          >
-            <ArrowDown size={14} />
-          </IconAction>
           <IconAction
             tone="brand"
             aria-label={open ? tt(`Close chapter ${n}`, `ปิดบทที่ ${n}`) : tt(`Edit chapter ${n}`, `แก้ไขบทที่ ${n}`)}

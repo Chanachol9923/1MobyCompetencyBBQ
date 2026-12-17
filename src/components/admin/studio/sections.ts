@@ -1,7 +1,7 @@
 import type { CompetencyGroupValue } from "@/components/admin/content-types";
 
 /** The parts of the course editor; also what `?section=` may say. */
-export const SECTIONS = ["details", "chapters", "test", "shorts", "documents"] as const;
+export const SECTIONS = ["details", "chapters", "test", "shorts"] as const;
 export type CourseSection = (typeof SECTIONS)[number];
 
 export const editHref = (id: string, section?: CourseSection) =>

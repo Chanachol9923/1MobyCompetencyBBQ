@@ -31,7 +31,8 @@ export default async function EditCoursePage({
       course={course}
       data={data}
       media={media}
-      section={SECTIONS.find((s) => s === section) ?? "details"}
+      // documents had a section of their own once
+      section={section === "documents" ? "chapters" : (SECTIONS.find((s) => s === section) ?? "details")}
     />
   );
 }

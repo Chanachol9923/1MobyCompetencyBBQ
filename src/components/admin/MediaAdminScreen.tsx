@@ -666,7 +666,10 @@ const fromDoc = (d: AdminDocumentRow): DocDraft => ({
   courseId: d.courseId ?? "",
 });
 
-/** Upload and publish PDF handbooks, guides and slide decks. */
+/**
+ * The documents a course had before documents became chapters (owner,
+ * 2026-12-17): they can be edited, hidden and deleted, and no more are added.
+ */
 export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course: CourseHome }) {
   const { t, tt, lang } = useT();
   const { hold, held } = useUndo();
@@ -761,18 +764,13 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
     <div>
       <ResultBanner result={ed.result} onDismiss={() => ed.setResult(null)} />
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="max-w-[52ch] text-sm leading-relaxed text-muted">
-          {tt(
-            "PDFs to read alongside the chapters: a handbook, a checklist, slides. The study assistant reads them too.",
-            "ไฟล์ PDF อ่านประกอบบทเรียน เช่น คู่มือ เช็กลิสต์ สไลด์ ผู้ช่วย AI จะอ่านไว้ใช้ตอบคำถามด้วย",
-          )}
-        </p>
-        <Button size="sm" onClick={() => openEditor()}>
-          <Plus size={15} />
-          {tt("Upload PDF", "อัปโหลด PDF")}
-        </Button>
-      </div>
+      <h3 className="text-base font-bold text-ink">{tt("Documents added before", "เอกสารที่เพิ่มไว้เดิม")}</h3>
+      <p className="mt-1 max-w-[65ch] text-sm leading-relaxed text-muted">
+        {tt(
+          "Learners still find these beside the chapters. Add new ones as chapters above.",
+          "ผู้เรียนยังเปิดอ่านได้เหมือนเดิม เอกสารใหม่ให้เพิ่มเป็นบทเรียนด้านบน",
+        )}
+      </p>
 
       <AiWork className="mt-4" transcripts={NO_STATES} readings={readings} />
 
