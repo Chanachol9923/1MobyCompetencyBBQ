@@ -137,7 +137,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   /* ------------------------------------------------------- going on and on */
 
   const [playOn, setPlayOn] = usePlayOn();
-  /** the chapter that was finished just now, from which the next one follows by itself */
+  /** the chapter that just came to its end, from which the next one follows by itself */
   const [from, setFrom] = useState<string | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
   /** a test was just passed: the stronghold may have fallen with it */
@@ -276,7 +276,6 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         setJustDone((prev) =>
           prev.includes(chapterId) ? prev : [...prev, chapterId],
         );
-        setFrom(chapterId);
         const data = result.data;
         if (data.courseComplete) {
           const goal = data.goals[0];
@@ -709,6 +708,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 place={placeHere}
                 here={here}
                 onComplete={() => completeChapter(chapter.id)}
+                onEnd={() => setFrom(chapter.id)}
                 onAsk={askAbout}
               />
             )}

@@ -263,7 +263,7 @@ export function PdfReader({
     <div
       ref={shell}
       className={cn(
-        "flex h-[min(80dvh,920px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line bg-[#e9ebef]",
+        "flex h-[min(calc(100dvh-224px),920px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line bg-[#e9ebef]",
         className,
         full && "h-full max-h-none rounded-none border-0",
       )}

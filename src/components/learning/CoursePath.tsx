@@ -522,7 +522,7 @@ function Gate({
                 {tt("See what is next", "ดูว่าไปไหนต่อ")} <ArrowRight size={13} />
               </>
             ) : (
-              tt(`${left} stops left to win`, `เคลียร์อีก ${left} ด่านเพื่อชนะ`)
+              tt(`${left} ${left === 1 ? "stop" : "stops"} left to win`, `เคลียร์อีก ${left} ด่านเพื่อชนะ`)
             )}
           </span>
         </span>

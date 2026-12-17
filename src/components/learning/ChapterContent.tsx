@@ -76,6 +76,9 @@ type PanelProps = {
   /** kept at where the learner is, for the assistant */
   here: RefObject<Whereabouts>;
   onComplete: () => void;
+  /** it is over: the video played out, the text said to be read. A video counts as
+   *  watched a little earlier, and a PDF is never over by itself. */
+  onEnd: () => void;
   onAsk: (text: string) => void;
 };
 
@@ -94,7 +97,7 @@ export function ChapterContent(props: PanelProps) {
 }
 
 /** A document without a PDF: its text is the document, or its summary until there is more. */
-function WrittenPanel({ chapter, complete, place, onComplete, onAsk }: PanelProps) {
+function WrittenPanel({ chapter, complete, place, onComplete, onEnd, onAsk }: PanelProps) {
   const { lang } = useT();
   return (
     <TextDocument
@@ -105,7 +108,10 @@ function WrittenPanel({ chapter, complete, place, onComplete, onAsk }: PanelProp
       minutes={chapter.minutes}
       place={place}
       complete={complete}
-      onComplete={onComplete}
+      onComplete={() => {
+        onComplete();
+        onEnd();
+      }}
       onAsk={onAsk}
     />
   );
@@ -116,7 +122,7 @@ function WrittenPanel({ chapter, complete, place, onComplete, onAsk }: PanelProp
 /** How much of a video counts as watched: the closing credits are optional. */
 const WATCHED = 0.9;
 
-function UploadedVideoPanel({ course, chapter, index, complete, place, here, onComplete }: PanelProps) {
+function UploadedVideoPanel({ course, chapter, index, complete, place, here, onComplete, onEnd }: PanelProps) {
   const { tt, lang } = useT();
   const video = useRef<HTMLVideoElement>(null);
   const finished = useRef(complete);
@@ -168,7 +174,10 @@ function UploadedVideoPanel({ course, chapter, index, complete, place, here, onC
             here.current = { sec: v.currentTime };
             if (v.duration && v.currentTime / v.duration >= WATCHED) finish();
           }}
-          onEnded={finish}
+          onEnded={() => {
+            finish();
+            onEnd();
+          }}
         >
           {hasCaptions && transcript ? (
             <track kind="subtitles" src={`/api/captions/${transcript.id}`} srcLang="th" label="ไทย" default={captions} />
@@ -357,7 +366,7 @@ function PanelHeader({
 
 /* ------------------------------------------------------------------ video */
 
-function VideoPanel({ course, chapter, index, complete, onComplete }: PanelProps) {
+function VideoPanel({ course, chapter, index, complete, onComplete, onEnd }: PanelProps) {
   const { tt } = useT();
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(complete ? 100 : 0);
@@ -384,8 +393,9 @@ function VideoPanel({ course, chapter, index, complete, onComplete }: PanelProps
       finished.current = true;
       setPlaying(false);
       onComplete();
+      onEnd();
     }
-  }, [pos, onComplete]);
+  }, [pos, onComplete, onEnd]);
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-ink">

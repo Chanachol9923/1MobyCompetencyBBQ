@@ -98,7 +98,7 @@ export function TextDocument({
     "grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-35 max-lg:size-10";
 
   return (
-    <div className="flex h-[min(80dvh,920px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line bg-[#e9ebef]">
+    <div className="flex h-[min(calc(100dvh-224px),920px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-line bg-[#e9ebef]">
       <div className="relative flex shrink-0 items-center gap-2 border-b border-line bg-white px-3 py-1.5">
         <FileText size={16} className="shrink-0 text-brand" />
         <p className="min-w-0 flex-1 truncate text-sm text-muted">{tt(`About ${minutes} min to read`, `อ่านประมาณ ${minutes} นาที`)}</p>
