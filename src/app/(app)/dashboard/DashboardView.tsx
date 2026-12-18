@@ -33,7 +33,6 @@ import type { Milestone, StreakState } from "@/lib/streak";
 export type TeamHeatRow = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   cells: Record<
     string,

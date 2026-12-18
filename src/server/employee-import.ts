@@ -106,7 +106,6 @@ export async function applyEmployeeImport(input: { cells: unknown; source: strin
     const data = {
       ...(d.name ? { name: d.name, firstName: d.firstName ?? null, lastName: d.lastName ?? null } : {}),
       ...(d.email ? { email: d.email } : {}),
-      ...(d.nickname ? { nickname: d.nickname } : {}),
       ...(d.businessUnit ? { businessUnit: d.businessUnit } : {}),
       ...(d.remark ? { remark: d.remark } : {}),
       ...(d.jobRoleId ? { jobRoleId: d.jobRoleId } : {}),

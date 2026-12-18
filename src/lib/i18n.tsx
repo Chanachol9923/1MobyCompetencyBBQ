@@ -102,7 +102,6 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "label.employee": { en: "Employee", th: "พนักงาน" },
   "label.employeeId": { en: "Employee ID", th: "รหัสพนักงาน" },
   "label.name": { en: "Name", th: "ชื่อ" },
-  "label.nickname": { en: "Nickname", th: "ชื่อเล่น" },
   "label.role": { en: "Role", th: "บทบาท" },
   "label.grade": { en: "Grade", th: "เกรด" },
   "label.businessUnit": { en: "Business unit", th: "หน่วยธุรกิจ" },

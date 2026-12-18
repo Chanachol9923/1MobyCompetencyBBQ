@@ -83,7 +83,6 @@ export async function getNamedGapRows(
 export type TeamMember = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   level: string;
@@ -98,7 +97,6 @@ export const getDirectReports = cache(
       select: {
         id: true,
         name: true,
-        nickname: true,
         position: { select: { name: true } },
         jobRole: { select: { name: true, level: true } },
       },
@@ -106,7 +104,6 @@ export const getDirectReports = cache(
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
-      nickname: r.nickname,
       position: r.position?.name ?? null,
       jobRole: r.jobRole.name,
       level: r.jobRole.level,
@@ -605,7 +602,6 @@ export type ReportAggRow = {
 export type ReportPerson = {
   employeeId: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   department: string | null;
@@ -655,7 +651,6 @@ type CompetencyAggregate = {
 type PersonAggregate = {
   employeeId: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   department: string | null;
@@ -773,7 +768,6 @@ export async function getScopeReport(
       SELECT
         p.employee_id                                                  AS "employeeId",
         emp.name                                                       AS "name",
-        emp.nickname                                                   AS "nickname",
         pos.name                                                       AS "position",
         jr.name                                                        AS "jobRole",
         dep.name                                                       AS "department",
@@ -810,7 +804,7 @@ export async function getScopeReport(
   const topPeople = topIds.length
     ? await db.employee.findMany({
         where: { id: { in: topIds } },
-        select: { id: true, name: true, nickname: true },
+        select: { id: true, name: true },
       })
     : [];
   const topById = new Map(topPeople.map((p) => [p.id, p]));
@@ -840,7 +834,7 @@ export async function getScopeReport(
         // with one person in scope the highest score is simply their score
         score: headcount === 1 ? r.topScore : null,
         self: headcount === 1 ? r.topSelf : null,
-        topName: top ? (top.nickname ?? top.name) : null,
+        topName: top ? top.name : null,
         topScore: r.topScore,
         sortOrder: meta?.sortOrder ?? 0,
       };
@@ -854,7 +848,6 @@ export async function getScopeReport(
     return {
       employeeId: p.employeeId,
       name: p.name,
-      nickname: p.nickname,
       position: p.position,
       jobRole: p.jobRole,
       department: p.department,

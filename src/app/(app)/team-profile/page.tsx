@@ -75,7 +75,6 @@ export default async function TeamProfilePage() {
     return {
       id: m.id,
       name: m.name,
-      nickname: m.nickname,
       position: m.position,
       jobRole: m.jobRole,
       level: m.level,

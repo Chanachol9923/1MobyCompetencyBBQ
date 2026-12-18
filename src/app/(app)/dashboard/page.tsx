@@ -51,7 +51,6 @@ export default async function DashboardPage() {
   const team: TeamHeatRow[] = members.map((m) => ({
     id: m.id,
     name: m.name,
-    nickname: m.nickname,
     position: m.position,
     cells: Object.fromEntries(matrix?.cells.get(m.id) ?? new Map()),
   }));

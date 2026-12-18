@@ -134,7 +134,6 @@ export const getGapRows = cache(async (employeeId: string): Promise<GapRow[]> =>
 export type PersonSummary = {
   id: string;
   name: string;
-  nickname: string | null;
   email: string;
   employeeCode: string;
   jobRole: string;
@@ -154,7 +153,6 @@ export async function getPersonSummary(employeeId: string): Promise<PersonSummar
       select: {
         id: true,
         name: true,
-        nickname: true,
         email: true,
         employeeCode: true,
         managerId: true,
@@ -172,7 +170,6 @@ export async function getPersonSummary(employeeId: string): Promise<PersonSummar
   return {
     id: employee.id,
     name: employee.name,
-    nickname: employee.nickname,
     email: employee.email,
     employeeCode: employee.employeeCode,
     jobRole: employee.jobRole.name,

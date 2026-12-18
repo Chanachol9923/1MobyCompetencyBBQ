@@ -304,7 +304,6 @@ async function seedOrg() {
       name: p.name,
       firstName: firstName!,
       lastName: lastName || null,
-      nickname: p.nickname,
       email,
       grade: p.grade,
       businessUnit: p.businessUnit,

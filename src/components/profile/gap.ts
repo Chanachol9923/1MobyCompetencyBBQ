@@ -185,7 +185,6 @@ export type AggRow = {
 export type ScopePerson = {
   employeeId: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   department: string | null;

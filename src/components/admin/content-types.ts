@@ -165,7 +165,6 @@ export type OverviewEmployeeRow = {
   id: string;
   employeeCode: string;
   name: string;
-  nickname: string | null;
   email: string;
   jobRoleName: string;
   level: string;
@@ -425,7 +424,6 @@ export type AdminEmployeeRow = {
   id: string;
   employeeCode: string;
   name: string;
-  nickname: string | null;
   email: string;
   grade: string | null;
   businessUnit: string | null;

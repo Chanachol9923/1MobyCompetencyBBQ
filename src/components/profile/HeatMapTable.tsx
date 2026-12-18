@@ -8,7 +8,6 @@ import { definitionOf, nameOf } from "./gap";
 export type HeatMember = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
 };
 
@@ -108,7 +107,7 @@ export function HeatMapTable({
                   </span>
                   <span className="min-w-0 text-left">
                     <span className="block truncate text-[12px] font-bold leading-tight text-ink">
-                      {m.nickname || m.name}
+                      {m.name}
                     </span>
                     <span className="block truncate text-[10px] leading-tight text-muted">
                       {m.position ?? ""}

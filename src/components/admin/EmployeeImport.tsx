@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * The columns of the staff data set, named and ordered as in the requirement
  * brief (§4 Data Set & Field): Employee_ID, Level, Role, Business Unit,
  * Department, Division, Report to, Remark — with Name and Email, which a new
- * person needs, and Nickname. Level is the career level (Senior,
+ * person needs. Level is the career level (Senior,
  * Specialist…), Role is the job title (HROD…), Report to is the manager's
  * Employee_ID. The export, the template and the import all use these, so a
  * downloaded list can be edited and brought straight back in.
@@ -32,10 +32,9 @@ export const SHEET_COLUMNS = [
   "Division",
   "Report to",
   "Remark",
-  "Nickname",
 ] as const;
 
-const COLUMN_WIDTHS = [12, 26, 30, 16, 32, 28, 28, 40, 12, 24, 12];
+const COLUMN_WIDTHS = [12, 26, 30, 16, 32, 28, 28, 40, 12, 24];
 
 /** The staff list as a real .xlsx, in the brief's columns. */
 export async function exportEmployeesXlsx(rows: AdminEmployeeRow[], all: AdminEmployeeRow[]) {
@@ -54,7 +53,6 @@ export async function exportEmployeesXlsx(rows: AdminEmployeeRow[], all: AdminEm
       p.divisions.map((d) => d.name).join("; "),
       p.managerId ? (codeOf.get(p.managerId) ?? "") : "",
       p.remark ?? "",
-      p.nickname ?? "",
     ].map((value) => ({ value, type: String })),
   );
   await writeXlsxFile([header, ...body], {
@@ -79,7 +77,6 @@ export async function downloadTemplate(data: EmployeeAdminData) {
     ["Division", "จำเป็นสำหรับคนใหม่", "แผนกภายใต้ Department อย่างน้อย 1 แผนก หลายแผนกคั่นด้วย ; เช่น Project Development; Software Production แผนกแรกคือแผนกหลัก"],
     ["Report to", "", "หัวหน้า: Employee_ID (แนะนำ) อีเมล ชื่อ หรือชื่อตำแหน่งที่มีคนเดียว เช่น Chief Executive Officer"],
     ["Remark", "", "หมายเหตุ"],
-    ["Nickname", "", "ชื่อเล่น"],
   ];
   const bold = (value: string) => ({ value, fontWeight: "bold" as const });
   await writeXlsxFile([

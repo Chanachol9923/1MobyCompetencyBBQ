@@ -30,7 +30,6 @@ import { cn } from "@/lib/utils";
 type Draft = {
   employeeCode: string;
   name: string;
-  nickname: string;
   email: string;
   businessUnit: string;
   remark: string;
@@ -45,7 +44,6 @@ type Draft = {
 const emptyDraft = (jobRoleId: string): Draft => ({
   employeeCode: "",
   name: "",
-  nickname: "",
   email: "",
   businessUnit: "",
   remark: "",
@@ -62,7 +60,6 @@ const NO_POSITION = { positionId: "", jobRoleId: "", managerId: "" } as const;
 const fromRow = (p: AdminEmployeeRow): Draft => ({
   employeeCode: p.employeeCode,
   name: p.name,
-  nickname: p.nickname ?? "",
   email: p.email,
   businessUnit: p.businessUnit ?? "",
   remark: p.remark ?? "",
@@ -110,7 +107,6 @@ export function EmployeesTab({
       if (!q) return true;
       return [
         p.name,
-        p.nickname ?? "",
         p.employeeCode,
         p.email,
         p.positionName ?? "",
@@ -345,7 +341,6 @@ export function EmployeesTab({
                       <span className="block font-bold text-ink">{p.name}</span>
                       <span className="block text-[11px] text-muted">
                         <span className="font-mono">{p.employeeCode}</span>
-                        {p.nickname ? ` · ${p.nickname}` : ""}
                       </span>
                     </span>
                   </div>
@@ -496,13 +491,6 @@ export function EmployeesTab({
               value={draft.name}
               placeholder={tt("First and last name", "ชื่อและนามสกุล")}
               onChange={(e) => set("name", e.target.value)}
-            />
-          </Field>
-          <Field label={t("label.nickname")}>
-            <Input
-              value={draft.nickname}
-              placeholder={tt("Optional", "ไม่บังคับ")}
-              onChange={(e) => set("nickname", e.target.value)}
             />
           </Field>
           <Field

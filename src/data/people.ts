@@ -7,7 +7,6 @@ export type Person = {
   id: string;
   employeeId: string;
   name: string;
-  nickname: string;
   /** job title shown under the name in the sidebar */
   title: string;
   level: string;
@@ -88,7 +87,6 @@ function build(): Person[] {
       id: raw.id,
       employeeId: raw.employeeId,
       name: raw.name,
-      nickname: raw.nickname,
       title: raw.position,
       level: raw.level,
       grade: raw.grade,
@@ -117,7 +115,6 @@ export const ADMIN: Person = {
   id: "neo",
   employeeId: "808",
   name: "Neo",
-  nickname: "Neo",
   title: "HROD (System Administrator)",
   level: "Admin",
   grade: "MG1",

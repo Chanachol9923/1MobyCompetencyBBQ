@@ -124,7 +124,6 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
     return employees.filter((p) =>
       [
         p.name,
-        p.nickname ?? "",
         p.positionName ?? "",
         p.jobRoleName,
         p.departmentName ?? "",
@@ -595,7 +594,6 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
             {(
               [
                 [t("label.employeeId"), detail.employeeCode],
-                [t("label.nickname"), detail.nickname ?? "—"],
                 [t("label.email"), detail.email],
                 [t("label.role"), detail.jobRoleName],
                 [t("label.businessUnit"), detail.businessUnit ?? "—"],

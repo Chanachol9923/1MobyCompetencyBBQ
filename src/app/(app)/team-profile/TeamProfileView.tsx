@@ -70,7 +70,6 @@ export type MemberCells = Record<
 export type TeamProfileMember = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   level: string;
@@ -334,7 +333,8 @@ export function TeamProfileView({
     );
   }
 
-  const firstName = selected.nickname || selected.name.split(" ")[0] || selected.name;
+  // the real name, never a nickname (owner, 2026-12-18)
+  const firstName = selected.name;
 
   return (
     <div>

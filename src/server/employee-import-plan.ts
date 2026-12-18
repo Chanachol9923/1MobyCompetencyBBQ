@@ -26,8 +26,7 @@ type Field =
   | "name"
   | "firstName"
   | "lastName"
-  | "email"
-  | "nickname";
+  | "email";
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s_\-.()/:]+/g, "");
 
@@ -44,7 +43,6 @@ const HEADERS: Record<Field, string[]> = {
   firstName: ["firstname", "givenname", "ชื่อจริง"],
   lastName: ["lastname", "surname", "familyname", "นามสกุล"],
   email: ["email", "workemail", "emailaddress", "อีเมล", "อีเมลล์"],
-  nickname: ["nickname", "ชื่อเล่น"],
 };
 
 /** a Division cell can name several, split by ";" (names themselves may hold commas) */
@@ -96,7 +94,6 @@ export type Planned = ImportRowPlan & {
     firstName?: string | null;
     lastName?: string | null;
     email?: string;
-    nickname?: string;
     businessUnit?: string;
     remark?: string;
     jobRoleId?: string;
@@ -120,7 +117,6 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
         employeeCode: true,
         name: true,
         email: true,
-        nickname: true,
         businessUnit: true,
         remark: true,
         jobRoleId: true,
@@ -220,7 +216,6 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
       const now = splitDivisions(r.division).join("; ");
       if (diff("Division", had, now)) data.division = now;
     }
-    if (r.nickname && diff(["Nickname", "ชื่อเล่น"], existing?.nickname, r.nickname)) data.nickname = r.nickname;
     if (r.remark && diff("Remark", existing?.remark, r.remark)) data.remark = r.remark;
     // a division is filed under a department: keep the pair together
     if (data.division && !data.department) data.department = r.department ?? existing?.department?.name ?? undefined;

@@ -254,7 +254,6 @@ export function statusOf(
 export type WizardSubject = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   level: string;
@@ -297,7 +296,6 @@ export async function getWizardData(input: {
     select: {
       id: true,
       name: true,
-      nickname: true,
       position: { select: { name: true } },
       jobRole: { select: { name: true, level: true } },
     },
@@ -323,7 +321,6 @@ export async function getWizardData(input: {
     subject: {
       id: subject.id,
       name: subject.name,
-      nickname: subject.nickname,
       position: subject.position?.name ?? null,
       jobRole: subject.jobRole.name,
       level: subject.jobRole.level,
@@ -354,7 +351,6 @@ export type HubProgress = {
 export type HubReport = {
   id: string;
   name: string;
-  nickname: string | null;
   position: string | null;
   jobRole: string;
   level: string;
@@ -425,7 +421,6 @@ export async function getHubData(input: {
       select: {
         id: true,
         name: true,
-        nickname: true,
         jobRoleId: true,
         positionId: true,
         position: { select: { name: true } },
@@ -498,7 +493,6 @@ export async function getHubData(input: {
       return {
         id: p.id,
         name: p.name,
-        nickname: p.nickname,
         position: p.position?.name ?? null,
         jobRole: p.jobRole.name,
         level: p.jobRole.level,
