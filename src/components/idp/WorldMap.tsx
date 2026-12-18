@@ -399,7 +399,7 @@ function Strongholds({
                   <i className="block h-full rounded-full" style={{ width: `${Math.max(k.percent, k.done ? 4 : 0)}%`, background: biome.main }} />
                 </span>
               ) : null}
-              <span className={cn("mt-1 flex items-center justify-center gap-1 whitespace-nowrap text-xs", won ? "font-bold text-[#9a6b00]" : late ? "font-bold text-[#c2410c]" : "text-muted")}>
+              <span className={cn("mt-1 flex items-center justify-center gap-1 whitespace-nowrap text-xs", won ? "font-bold text-[#9a6b00]" : late ? "font-bold text-[#c2410c]" : k.state === "ready" ? "font-bold text-[#c8302f]" : "text-muted")}>
                 {won ? <Check size={13} strokeWidth={3} /> : k.state === "fog" ? <Hourglass size={12} /> : late ? <Clock size={12} /> : null}
                 {stateText(k, late, tt)}
               </span>

@@ -256,7 +256,7 @@ function OverviewSheet({
                             <span
                               className={cn(
                                 "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                                won(k) ? "bg-[#e3f6ea] text-[#0b7a3a]" : late ? "bg-[#fde8e6] text-[#ae1d16]" : k.state === "battle" ? "bg-[#fff2d9] text-[#8a5a00]" : "bg-white text-muted",
+                                won(k) ? "bg-[#e3f6ea] text-[#0b7a3a]" : late ? "bg-[#fde8e6] text-[#ae1d16]" : k.state === "battle" ? "bg-[#fff2d9] text-[#8a5a00]" : k.state === "ready" ? "bg-[#fdecec] text-[#c8302f]" : "bg-white text-muted",
                               )}
                             >
                               {stateText(k, late, tt)}
