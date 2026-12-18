@@ -1384,3 +1384,35 @@ video::cue {
   .reward-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgb(13 42 74 / .12); }
 }
 @media (prefers-reduced-motion: reduce) { .reward-card { transition: none; } }
+
+/* The light look (owner, 2026-12-19): a computer that lags gets it by itself
+   (`LiteWatch`, cookie `1moby-lite`). The page looks the same at rest; what
+   costs a weak computer goes: frosted glass, blurs and soft drop shadows, the
+   poster grain, and the loops that only decorate. What says something is
+   happening (loading bars, Moby thinking) and the zoom and gates stay. */
+html[data-lite] *,
+html[data-lite] *::before,
+html[data-lite] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-lite] [class*="drop-shadow"],
+html[data-lite] [class*="blur-"],
+html[data-lite] .biome-behind,
+html[data-lite] .keep-cut,
+html[data-lite] .keep-cut-mist {
+  filter: none !important;
+}
+html[data-lite] .keep-cut-grey { filter: none !important; opacity: .55; }
+html[data-lite] .map-grain { display: none; }
+html[data-lite] :is(
+  .animate-flame, .animate-flame-inner, .animate-streak-glint, .streak-rays, .animate-streak-rise,
+  .animate-today-pulse, .animate-cert-rays, .animate-look, .animate-beacon, .animate-hop, .animate-drift,
+  .animate-chest-call, .journey-rays, .animate-chest-strain, .wind-line,
+  .biome-mote-forest, .biome-mote-forge, .biome-mote-peaks, .guardian-glow, .keep-window, .hall-light, .hall-float,
+  .moby-float, .moby-jump, .moby-tail, .moby-fin, .moby-fin-fast, .moby-blink, .moby-glass,
+  .keep-halo-next, .keep-flag, .flag-bob, .animate-guardian, .guardian-zz,
+  .sky-drift, .sea-swell, .sea-sail, .sea-rock, .kraken-sway, .sea-swim, .gulls, .flap
+) {
+  animation-play-state: paused !important;
+}

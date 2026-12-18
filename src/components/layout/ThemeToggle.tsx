@@ -31,7 +31,8 @@ export function ThemeToggle({ className }: { className?: string }) {
     const next: Theme = theme === "dark" ? "light" : "dark";
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
-    if (still || !doc.startViewTransition || !ref.current) return apply(next);
+    // the spreading circle is heavy for a computer on the light look
+    if (still || !doc.startViewTransition || !ref.current || "lite" in document.documentElement.dataset) return apply(next);
     const r = ref.current.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { LITE_COOKIE } from "@/lib/lite-cookie";
+import { LiteWatch } from "@/components/layout/LiteWatch";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -33,12 +35,15 @@ export default async function RootLayout({
   const lang = jar.get(LANG_COOKIE)?.value === "th" ? "th" : "en";
   // the theme likewise, so a dark page is dark from its first paint
   const theme = jar.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
+  // a computer found to lag gets the light look from the first paint (LiteWatch)
+  const lite = jar.get(LITE_COOKIE)?.value === "1";
   return (
-    <html lang={lang} data-theme={theme} className={geologica.variable}>
+    <html lang={lang} data-theme={theme} data-lite={lite ? "" : undefined} className={geologica.variable}>
       <body className="min-h-screen bg-[var(--color-page)] antialiased">
         <UiProvider initialLang={lang}>
           <UndoProvider>{children}</UndoProvider>
           <Toast />
+          <LiteWatch />
         </UiProvider>
       </body>
     </html>
