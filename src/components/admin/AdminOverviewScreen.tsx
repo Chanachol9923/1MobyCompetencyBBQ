@@ -371,8 +371,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     {tt("On target", "ถึงเป้า")}
                     <InfoTip
                       text={tt(
-                        "How many competencies the supervisor scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a group shows — until the supervisor has scored it.",
-                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกตามกลุ่มหลัก ตามสายงาน และการบริหาร ไม่นับคะแนนประเมินตนเอง กลุ่มที่หัวหน้ายังไม่ประเมินจะแสดง —",
+                        "How many competencies the supervisor scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a category shows — until the supervisor has scored it.",
+                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกตามหมวดหมู่หลัก ตามสายงาน และการบริหาร ไม่นับคะแนนประเมินตนเอง หมวดหมู่ที่หัวหน้ายังไม่ประเมินจะแสดง —",
                       )}
                     />
                   </Th>

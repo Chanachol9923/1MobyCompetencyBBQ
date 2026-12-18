@@ -169,8 +169,8 @@ export function IdpView({
             <h1 className="truncate text-xl font-medium tracking-tight 2xl:text-2xl">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
             <p className="line-clamp-2 max-w-[60ch] text-xs text-white/75 lg:text-sm">
               {tt(
-                "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
-                "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+                "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
+                "แต่ละเกาะคือสมรรถนะหนึ่งหมวดหมู่ แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
               )}
             </p>
           </div>
@@ -198,8 +198,8 @@ export function IdpView({
       <PageHeading
         title={tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}
         subtitle={tt(
-          "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
-          "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+          "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
+          "แต่ละเกาะคือสมรรถนะหนึ่งหมวดหมู่ แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
         )}
       />
 

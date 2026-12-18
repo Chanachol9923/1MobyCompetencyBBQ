@@ -166,7 +166,7 @@ export function GuardianTalk({ keep, shape, late, onClose }: { keep: Keep | null
           </div>
           {keep.learned.length ? (
             <div className="mt-5">
-              <p className="mb-3 text-sm font-bold text-ink">{tt("What you have learned here", "สิ่งที่คุณเรียนจบแล้วในด้านนี้")}</p>
+              <p className="mb-3 text-sm font-bold text-ink">{tt("What you have learned here", "สิ่งที่คุณเรียนจบแล้วในสมรรถนะนี้")}</p>
               <Learned courses={keep.learned} biome={biome} most={6} />
             </div>
           ) : null}

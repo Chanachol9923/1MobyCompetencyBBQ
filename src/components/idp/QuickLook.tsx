@@ -115,7 +115,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
           {k.learned.length ? (
             <>
               <p className="mb-2.5 text-xs font-bold" style={{ color: biome.main }}>
-                {tt("What you have learned here", "เรียนจบแล้วในด้านนี้")}
+                {tt("What you have learned here", "เรียนจบแล้วในสมรรถนะนี้")}
               </p>
               <Learned courses={k.learned} biome={biome} />
             </>
@@ -135,7 +135,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
         <>
           {k.state === "cleared" ? (
             <p className="px-4 pt-3 text-xs font-bold" style={{ color: biome.main }}>
-              {tt("What you have learned here", "เรียนจบแล้วในด้านนี้")}
+              {tt("What you have learned here", "เรียนจบแล้วในสมรรถนะนี้")}
             </p>
           ) : null}
           <ol className="space-y-2.5 px-4 py-3">

@@ -382,14 +382,14 @@ export function TeamProfileView({
         </h2>
         <p className="mt-1 mb-4 text-sm text-muted">
           {tt(
-            "Pick a competency group. The chart and the heat map below both show that group.",
-            "เลือกกลุ่มสมรรถนะ กราฟและฮีตแมปด้านล่างจะแสดงเฉพาะกลุ่มที่เลือก",
+            "Pick a category. The chart and the heat map below both show that category.",
+            "เลือกหมวดหมู่ กราฟและฮีตแมปด้านล่างจะแสดงเฉพาะหมวดหมู่ที่เลือก",
           )}
         </p>
 
         <div
           role="tablist"
-          aria-label={tt("Competency group", "กลุ่มสมรรถนะ")}
+          aria-label={tt("Category", "หมวดหมู่")}
           className="relative z-10 -mb-px flex gap-1 overflow-x-auto"
         >
           {groupChoices.map((g) => {
