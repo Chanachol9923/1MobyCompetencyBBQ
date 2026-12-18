@@ -456,7 +456,7 @@ function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
   );
 }
 
-function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => string) {
+export function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => string) {
   switch (k.state) {
     case "fog":
       return tt("Waiting for your supervisor", "รอหัวหน้าประเมิน");

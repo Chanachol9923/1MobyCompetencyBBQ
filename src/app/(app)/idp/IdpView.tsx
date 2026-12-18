@@ -3,10 +3,10 @@
 import type { SideIsles } from "@/server/side-isles";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Card, EmptyState, Modal, PageHeading, Progress } from "@/components/ui";
+import { Card, EmptyState, Modal, PageHeading, Progress } from "@/components/ui";
 import { DEEP } from "@/components/idp/WorldArt";
 import { PlanHud } from "@/components/idp/PlanHud";
+import { PlanOverview } from "@/components/idp/PlanOverview";
 import { firstOf, WorldMap } from "@/components/idp/WorldMap";
 import { pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
@@ -60,7 +60,6 @@ export function IdpView({
   isles?: SideIsles;
 }) {
   const { tt, lang } = useT();
-  const router = useRouter();
   const statusLabel = useStatusLabel();
 
   /** the goal whose details (evidence, other courses) are open */
@@ -163,19 +162,19 @@ export function IdpView({
     // under the bar at the top, the title on it, no box round the map
     return (
       <div className="idp-full -mb-16 flex flex-col pb-16 md:pb-0" style={{ background: DEEP.sea }}>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-1 pt-3 text-white sm:px-6 lg:px-8">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-medium tracking-tight">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
-            <p className="text-sm text-white/75">
+        {/* the title on the left, the whole plan at a glance on the right (owner, 2026-12-18);
+            the full report is in Team Profile, not here */}
+        <div className="flex items-center justify-between gap-x-5 gap-y-2 px-4 pb-1 pt-3 text-white max-lg:flex-wrap sm:px-6 lg:px-8">
+          <div className="min-w-0 flex-1 max-lg:basis-full">
+            <h1 className="truncate text-xl font-medium tracking-tight 2xl:text-2xl">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
+            <p className="line-clamp-2 max-w-[60ch] text-xs text-white/75 lg:text-sm">
               {tt(
                 "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
                 "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
               )}
             </p>
           </div>
-          <Button variant="outline" onClick={() => router.push("/reports")}>
-            {tt("View full report", "ดูรายงานฉบับเต็ม")}
-          </Button>
+          <PlanOverview keeps={keeps} groups={groups} isles={isles} />
         </div>
         <div className="idp-full-map min-h-0 flex-1">
           <WorldMap
@@ -202,11 +201,6 @@ export function IdpView({
           "Each island is a group of competencies, each landmark on it one competency. Walk its trail to raise it.",
           "แต่ละเกาะคือสมรรถนะหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
         )}
-        right={
-          <Button variant="outline" onClick={() => router.push("/reports")}>
-            {tt("View full report", "ดูรายงานฉบับเต็ม")}
-          </Button>
-        }
       />
 
       {(
