@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { BIOMES, Emblem } from "./biomes";
 import { KeepArt } from "./KeepArt";
-import { road, wide } from "./places";
+import { road, spotsOn } from "./places";
 import { flagOf } from "./StatusFlag";
 import type { IsleCourse, SideIsles } from "@/server/side-isles";
 import { BeachIsland, DEEP, Islet, Ship, SmallIsland, Turtle, ZoneIsland } from "./WorldArt";
@@ -36,7 +36,7 @@ const TWO: [number, number, number][] = [
 ];
 /** the two small islands: what the manager assigned (top left) and what the person took up (bottom right); x, y, width of a 600 x 380 box */
 const SMALL = 380 / 600;
-const FROM_BOSS: [number, number, number] = [50, 240, 390];
+const FROM_BOSS: [number, number, number] = [30, 190, 360];
 const OWN: [number, number, number] = [1190, 770, 340];
 /** where the courses stand on a small island, in percent of its box: no path, just places on the grass */
 const PINS: [number, number][] = [[30, 48], [52, 38], [72, 52], [40, 68], [62, 72], [50, 55]];
@@ -125,12 +125,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
           <g className="sea-sail">
             <g transform="translate(1300 186) scale(.62)">
               <g className="sea-rock sea-svg-anim">
-                <ellipse cx="0" cy="26" rx="56" ry="9" fill="#0b2a4f" opacity=".3" />
-                <path d="M-46 4 H46 L32 22 H-34 Z" fill="#7a4a2c" />
-                <path d="M-46 4 H46 L42 10 H-42 Z" fill="#a8693d" />
-                <path d="M0 2 V-76" stroke="#5b4636" strokeWidth="4" />
-                <path d="M3 -72 L42 -6 H3 Z" fill="#ff6b4a" />
-                <path d="M-3 -60 L-34 -6 H-3 Z" fill="#fff" />
+                <image href="/idp/boat.webp" x={-60} y={-110} width={120} height={135} preserveAspectRatio="xMidYMid meet" />
               </g>
               <path d="M-80 26 q12 -6 24 0 M58 26 q12 -6 24 0" stroke="#bfe6ff" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".7" />
             </g>
@@ -151,7 +146,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
           const [x, y, w] = place(g);
           const all = keeps.filter((k) => k.group === g);
           const done = all.filter((k) => k.state === "cleared" || k.state === "held").length;
-          const spots = wide(all.length);
+          const spots = spotsOn(b.id, all.length);
           const whole = done === all.length && all.length > 0;
           return (
             <button

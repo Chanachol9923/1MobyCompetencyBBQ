@@ -20,7 +20,7 @@ import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { flagOf } from "./StatusFlag";
 import { QuickLook, useQuickLook } from "./QuickLook";
-import { road, wide } from "./places";
+import { road, spotsOn } from "./places";
 import { SkyMap } from "./SkyMap";
 import type { SideIsles } from "@/server/side-isles";
 
@@ -344,7 +344,8 @@ function Strongholds({
   const { tt, lang } = useT();
   const biome = BIOMES[land];
   // in the middle band of the map: the tabs sit above it and the plan's cards below
-  const places = wide(keeps.length).map(([x, y]): [number, number] => [50 + (x - 50) * ISLAND_FIT, 40 + (y - 40) * 0.7]);
+  // the island is drawn ISLAND_FIT of its 1200 x 760 box, and the box (about 1.75 wide to 1 high, `.idp-lands`) cuts a little off its top and bottom
+  const places = spotsOn(biome.id, keeps.length).map(([x, y]): [number, number] => [50 + (x - 50) * ISLAND_FIT, (380 + (y * 7.6 - 380) * ISLAND_FIT - 37) / 6.86]);
   const placesTall = tall(keeps.length);
   const next = firstOf(keeps, land);
   const roads: [number, number][][] = [
