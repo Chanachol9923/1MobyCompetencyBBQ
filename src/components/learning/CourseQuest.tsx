@@ -39,10 +39,12 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
 
   return (
     <section aria-label={tt("Course in progress", "คอร์สที่กำลังเรียน")} className={cn("flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white shadow-[0_2px_10px_rgb(16_24_40/.06)]", className)}>
-      <div className="relative min-h-[168px] flex-1 overflow-hidden" style={{ background: `linear-gradient(var(--quest-sky, #d7f0fa), var(--quest-ground, ${MAP.ground}) 70%)` }}>
+      <div
+        className={cn("relative min-h-[168px] flex-1 overflow-hidden", `quest-${isle.id}`)}
+        style={{ background: `linear-gradient(var(--quest-sky, #d7f0fa), var(--quest-ground, ${MAP.ground}) 70%)` }}
+      >
         <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
-          <path d="M0 40 L18 26 L30 34 L50 8 L70 30 L84 22 L100 36 V100 H0 Z" fill={`var(--quest-ground-deep, ${MAP.groundDeep})`} />
-          <path d="M44 15 L50 8 L56 15 L52 14 L50 17 L48 14 Z" fill="var(--quest-snow, #fff)" />
+          <LandOf id={isle.id} />
           <path d={path} fill="none" stroke={`var(--quest-path-edge, ${MAP.pathEdge})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           <path d={path} fill="none" stroke={`var(--quest-path, ${MAP.path})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           <path d={path} fill="none" stroke={isle.main} strokeWidth="2" strokeDasharray="4 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".55" />
@@ -111,5 +113,42 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
         </Link>
       </div>
     </section>
+  );
+}
+
+/** The land behind the trail, after the course's category: a forest hill, an ice field or the desert. */
+function LandOf({ id }: { id: "forest" | "forge" | "peaks" }) {
+  const far = "var(--quest-far)";
+  const deep = `var(--quest-ground-deep, ${MAP.groundDeep})`;
+  const cap = "var(--quest-cap, #fff)";
+  const prop = "var(--quest-prop)";
+  if (id === "peaks")
+    return (
+      <>
+        {/* far dunes, a pyramid where the flag stands, near dunes */}
+        <path d="M0 42 Q20 30 40 40 T80 36 T100 38 V100 H0 Z" fill={far} />
+        <path d="M36 32 L50 9 L64 32 Z" fill={cap} />
+        <path d="M50 9 L64 32 L54 32 Z" fill={deep} opacity=".7" />
+        <path d="M0 58 Q25 46 50 56 T100 52 V100 H0 Z" fill={deep} />
+        <circle cx="86" cy="14" r="6" fill={prop} opacity=".55" />
+      </>
+    );
+  if (id === "forge")
+    return (
+      <>
+        {/* sharp ice peaks with wide snow, a frozen field in front */}
+        <path d="M0 44 L14 24 L26 36 L50 6 L72 32 L86 18 L100 38 V100 H0 Z" fill={far} />
+        <path d="M42 17 L50 6 L58 17 L54 15 L50 20 L46 15 Z M10 30 L14 24 L18 30 Z M82 24 L86 18 L90 24 Z" fill={cap} />
+        <path d="M0 60 Q30 52 60 58 T100 56 V100 H0 Z" fill={deep} />
+        <path d="M8 74 l3 -6 l3 6 Z M88 70 l3 -6 l3 6 Z" fill={prop} opacity=".8" />
+      </>
+    );
+  return (
+    <>
+      {/* a green hill with a snowy top and pines at its feet */}
+      <path d="M0 40 L18 26 L30 34 L50 8 L70 30 L84 22 L100 36 V100 H0 Z" fill={deep} />
+      <path d="M44 15 L50 8 L56 15 L52 14 L50 17 L48 14 Z" fill={cap} />
+      <path d="M6 80 l5 -12 l5 12 Z M84 76 l5 -12 l5 12 Z M12 64 l4 -9 l4 9 Z" fill={prop} />
+    </>
   );
 }

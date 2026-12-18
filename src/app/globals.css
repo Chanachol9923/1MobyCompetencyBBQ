@@ -136,18 +136,16 @@ html[data-theme="dark"] .learn-banner-fade {
   }
 }
 
-/* the hill on the "Learning now" card (CourseQuest): a mountain at night */
-html[data-theme="dark"] {
-  --quest-sky: #10213d;
-  --quest-ground: #173326;
-  --quest-ground-deep: #1d4030;
-  --quest-snow: #c9d6e8;
-  --quest-path: #5a6552;
-  --quest-path-edge: #34402f;
-  --quest-badge-ink: #e8ebf1;
-  --quest-stop: #2b3240;
-  --quest-stop-ink: #c3cad4;
-}
+/* the "Learning now" card (CourseQuest) wears the land of the course it shows
+   (owner, 2026-12-18): Core a forest hill, Functional an ice field, Managerial
+   the desert; each with a night version */
+.quest-forest { --quest-sky: #d7f0fa; --quest-ground: #e7f4e4; --quest-ground-deep: #cfe8ca; --quest-far: #b9dcb2; --quest-cap: #fff; --quest-path: #fbf5e3; --quest-path-edge: #e4d8b6; --quest-prop: #3fa36b; }
+.quest-forge { --quest-sky: #dcefff; --quest-ground: #eef6fd; --quest-ground-deep: #d6e8f7; --quest-far: #bcd7ef; --quest-cap: #ffffff; --quest-path: #ffffff; --quest-path-edge: #c6dcef; --quest-prop: #8cc6f5; }
+.quest-peaks { --quest-sky: #fff1d6; --quest-ground: #fbe6bd; --quest-ground-deep: #f3d49b; --quest-far: #ecc684; --quest-cap: #d9a85c; --quest-path: #fff7e6; --quest-path-edge: #e6c890; --quest-prop: #c98a3c; }
+html[data-theme="dark"] .quest-forest { --quest-sky: #10213d; --quest-ground: #173326; --quest-ground-deep: #1d4030; --quest-far: #16301f; --quest-cap: #c9d6e8; --quest-path: #5a6552; --quest-path-edge: #34402f; --quest-prop: #2c7a4f; }
+html[data-theme="dark"] .quest-forge { --quest-sky: #0d1b33; --quest-ground: #1b2c42; --quest-ground-deep: #22374f; --quest-far: #1a2a40; --quest-cap: #cfe2f5; --quest-path: #4b6380; --quest-path-edge: #2c3f57; --quest-prop: #5b8fc0; }
+html[data-theme="dark"] .quest-peaks { --quest-sky: #1a1433; --quest-ground: #3a2a1a; --quest-ground-deep: #4a3520; --quest-far: #33251a; --quest-cap: #8a6a3c; --quest-path: #6b5638; --quest-path-edge: #45361f; --quest-prop: #a8743a; }
+html[data-theme="dark"] [class*="quest-"] { --quest-badge-ink: #e8ebf1; --quest-stop: #2b3240; --quest-stop-ink: #c3cad4; }
 html[data-theme="dark"] .app-side {
   background: linear-gradient(180deg, #11295a 0%, #0c1c40 55%, #0a1631 100%);
   --color-brand-dark: #1f4ea6;
