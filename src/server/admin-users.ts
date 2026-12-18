@@ -25,6 +25,7 @@ import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   LOGIN_DOMAIN,
+  isAdminLoginId,
   isValidLoginId,
   normaliseLoginId,
   suggestLoginId,
@@ -668,6 +669,12 @@ export async function createAccount(
     if (!role) return fail("That role no longer exists.", "ไม่พบบทบาทนี้แล้ว");
     const roleError = staffRoleError(Boolean(employeeId), role.key);
     if (roleError) return roleError;
+    if (!employeeId && !isAdminLoginId(loginId)) {
+      return fail(
+        `An admin ID belongs to a job, not a person: use admin.team@${LOGIN_DOMAIN}, e.g. admin.hrod@${LOGIN_DOMAIN}.`,
+        `ไอดีแอดมินเป็นของหน้าที่ ไม่ใช่ของคน ใช้ admin.ทีม@${LOGIN_DOMAIN} เช่น admin.hrod@${LOGIN_DOMAIN}`,
+      );
+    }
     if (employeeId && !employee) {
       return fail("That employee no longer exists.", "ไม่พบข้อมูลพนักงานนี้แล้ว");
     }

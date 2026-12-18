@@ -47,3 +47,12 @@ export function isValidLoginId(value: string): boolean {
   const escaped = LOGIN_DOMAIN.replace(/[.]/g, "\\.");
   return new RegExp(`^[a-z]+(\\.[a-z]+)?[0-9]{0,2}@${escaped}$`).test(v);
 }
+
+/**
+ * An admin ID belongs to a job, not a person, so it can be handed over inside
+ * the company: "admin." and the team, e.g. admin.hrod@1moby.com (owner, 2026-12-18).
+ */
+export function isAdminLoginId(value: string): boolean {
+  const v = normaliseLoginId(value);
+  return isValidLoginId(v) && /^admin\.[a-z]+[0-9]{0,2}@/.test(v);
+}

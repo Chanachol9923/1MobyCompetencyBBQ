@@ -71,7 +71,7 @@ import {
   unlinkUser,
   unlockAccount,
 } from "@/server/admin-users";
-import { isValidLoginId, normaliseLoginId } from "@/lib/login-id";
+import { isAdminLoginId, isValidLoginId, normaliseLoginId } from "@/lib/login-id";
 import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -674,22 +674,27 @@ function LoginIdField({
   loginDomain,
   hint,
   disabled,
+  admin = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   loginDomain: string;
   hint?: string;
+  /** an admin ID: admin.<team>, not a person's name */
+  admin?: boolean;
   /** a grey, locked box until the step before it is done */
   disabled?: boolean;
 }) {
   const { tt } = useT();
   const normalised = normaliseLoginId(value);
-  const ok = isValidLoginId(normalised);
+  const ok = admin ? isAdminLoginId(normalised) : isValidLoginId(normalised);
   return (
     <Field
       label={tt("Login ID", "ไอดีเข้าสู่ระบบ")}
       hint={
-        value && !ok
+        value && !ok && admin
+          ? tt(`Use admin.team@${loginDomain}, e.g. admin.hrod@${loginDomain}.`, `ใช้รูปแบบ admin.ทีม@${loginDomain} เช่น admin.hrod@${loginDomain}`)
+          : value && !ok
           ? tt(
               `Use name.sur@${loginDomain} — lower-case English letters, one dot, optionally a number before the @.`,
               `ใช้รูปแบบ name.sur@${loginDomain} ตัวอักษรภาษาอังกฤษพิมพ์เล็ก จุดหนึ่งตัว และตัวเลขก่อน @ ได้`,
@@ -706,7 +711,7 @@ function LoginIdField({
             const v = normaliseLoginId(value);
             onChange(v && !v.includes("@") ? `${v}@${loginDomain}` : v);
           }}
-          placeholder={`name.sur@${loginDomain}`}
+          placeholder={admin ? `admin.hrod@${loginDomain}` : `name.sur@${loginDomain}`}
           autoCapitalize="none"
           spellCheck={false}
           className={cn("pr-9", value && !ok && "border-accent focus:border-accent")}
@@ -759,7 +764,7 @@ function CreateAccountModal({
   // for a staff member, the ID and role come after picking who it is for
   const locked = kind === "staff" && !employeeId;
   const canSubmit =
-    isValidLoginId(normaliseLoginId(loginId)) &&
+    (kind === "standalone" ? isAdminLoginId(loginId) : isValidLoginId(normaliseLoginId(loginId))) &&
     Boolean(roleId) &&
     (kind === "staff" ? Boolean(employeeId) : displayName.trim().length > 0);
 
@@ -839,8 +844,14 @@ function CreateAccountModal({
             onChange={setLoginId}
             loginDomain={loginDomain}
             disabled={locked}
+            admin={kind === "standalone"}
             hint={
-              locked
+              kind === "standalone"
+                ? tt(
+                    "An ID for the job, not for a person, so it can be handed over: admin. and the team, e.g. admin.hrod.",
+                    "ไอดีของหน้าที่ ไม่ใช่ของคนใดคนหนึ่ง ส่งต่อกันในองค์กรได้ ใช้ admin. ตามด้วยชื่อทีม เช่น admin.hrod",
+                  )
+                : locked
                 ? tt("Pick a staff member first", "เลือกพนักงานก่อน")
                 : proposing
                 ? tt("Working out the ID…", "กำลังสร้างไอดี…")
