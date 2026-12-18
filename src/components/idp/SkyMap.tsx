@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, Compass, ScrollText, UserCheck, X } from "lucide-react";
+import { Anchor, ArrowRight, BookOpen, Check, Compass, TreePalm, UserCheck, X } from "lucide-react";
 import { categoryDictKey, pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -406,6 +406,7 @@ function Isle({
 /** On a phone the ship and the beach are rows under the map, each opening its quest board. */
 function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "boss" | "own"; title: string }) {
   const { tt } = useT();
+  const say = (w: readonly [string, string]) => tt(w[0], w[1]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   if (!courses.length) return null;
@@ -415,16 +416,17 @@ function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "b
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#8a5a2c] px-3 text-left text-white shadow"
+        data-theme={from}
+        className="quest-row flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left shadow"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbf1d6] text-[#6b3f1d]">
-          <ScrollText size={20} />
+        <span className="quest-row-mark grid size-10 shrink-0 place-items-center rounded-xl">
+          {from === "boss" ? <Anchor size={20} /> : <TreePalm size={20} />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{title}</span>
-          <span className="block text-xs text-[#f0d3a0]">{tt("Open the quest board", "เปิดบอร์ดภารกิจ")}</span>
+          <span className="qb-sub block text-xs">{say(BOARD_WORDS[from].open)}</span>
         </span>
-        <span className="rounded-full bg-[#3b220e]/60 px-2 py-0.5 text-xs font-bold tabular-nums">
+        <span className="qb-chip rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">
           {courses.filter((c) => c.complete).length}/{courses.length}
         </span>
       </button>
@@ -438,8 +440,29 @@ function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "b
  * wooden bulletin board with one pinned note per course, each opening through
  * its land's gate. Rendered on the page body so no zoom of the map moves it.
  */
+/** What each board says, so it reads like the place that was pressed. */
+const BOARD_WORDS = {
+  boss: {
+    kicker: ["The ship", "เรือของหัวหน้า"],
+    name: ["Captain's orders", "คำสั่งกัปตัน"],
+    lead: ["Courses your manager posted on the ship for you", "คอร์สที่หัวหน้าสั่งไว้บนเรือให้คุณ"],
+    start: ["Set sail", "ออกเรือ"],
+    done: ["Done", "เสร็จแล้ว"],
+    open: ["Open the captain's orders", "เปิดคำสั่งกัปตัน"],
+  },
+  own: {
+    kicker: ["Beach island", "เกาะพักร้อน"],
+    name: ["Beach board", "กระดานริมหาด"],
+    lead: ["Courses you picked up yourself, at your own pace", "คอร์สที่คุณเลือกเอง เรียนตามจังหวะของคุณ"],
+    start: ["Dive in", "เริ่มเลย"],
+    done: ["Finished", "เรียนจบ"],
+    open: ["Open the beach board", "เปิดกระดานริมหาด"],
+  },
+} as const;
+
 function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; title: string; from: "boss" | "own"; onClose: () => void }) {
   const { tt, lang } = useT();
+  const say = (w: readonly [string, string]) => tt(w[0], w[1]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
@@ -461,36 +484,39 @@ function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; 
         ref={box}
         role="dialog"
         aria-modal="true"
-        aria-label={`${tt("Quest board", "บอร์ดภารกิจ")}: ${title}`}
+        aria-label={say(BOARD_WORDS[from].name)}
         tabIndex={-1}
+        data-theme={from}
         className="quest-board relative flex max-h-[86dvh] w-[min(680px,100%)] flex-col rounded-[22px] p-3 pt-0 outline-none"
       >
         {/* the hanging sign */}
         <div className="relative z-10 mx-auto -mt-5 mb-2 flex flex-col items-center">
           <span className="quest-sign rounded-xl px-6 py-2 text-center">
-            <span className="block text-[11px] font-black uppercase tracking-[0.25em] text-[#ffd98a]">{tt("Bulletin", "กระดานประกาศ")}</span>
-            <span className="block text-lg font-black leading-tight text-white">{tt("Quest board", "บอร์ดภารกิจ")}</span>
+            <span className="qb-kicker block text-[11px] font-black uppercase tracking-[0.25em]">
+              {say(BOARD_WORDS[from].kicker)}
+            </span>
+            <span className="qb-title block text-lg font-black leading-tight">{say(BOARD_WORDS[from].name)}</span>
           </span>
         </div>
-        <div className="mb-2 flex items-center gap-2 px-1 text-[#fbe7c0]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#3b220e]/60">
-            {from === "boss" ? <UserCheck size={16} /> : <Compass size={16} />}
+        <div className="qb-ink mb-2 flex items-center gap-2 px-1">
+          <span className="qb-chip grid size-8 shrink-0 place-items-center rounded-full">
+            {from === "boss" ? <Anchor size={16} /> : <TreePalm size={16} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold leading-tight">{title}</span>
-            <span className="block text-xs text-[#f0d3a0]">
-              {from === "boss" ? tt("Quests your manager posted for you", "ภารกิจที่หัวหน้าติดประกาศให้คุณ") : tt("Quests you took up yourself", "ภารกิจที่คุณรับมาเอง")}
+            <span className="qb-sub block text-xs">
+              {say(BOARD_WORDS[from].lead)}
               <span className="tabular-nums sm:hidden"> · {done}/{courses.length}</span>
             </span>
           </span>
-          <span className="shrink-0 rounded-full bg-[#3b220e]/60 px-2.5 py-1 text-xs font-bold tabular-nums max-sm:hidden">
-            {tt(`${done} of ${courses.length} cleared`, `สำเร็จ ${done}/${courses.length}`)}
+          <span className="qb-chip shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums max-sm:hidden">
+            {tt(`${done} of ${courses.length} done`, `เสร็จ ${done}/${courses.length}`)}
           </span>
           <button
             type="button"
             onClick={onClose}
-            aria-label={tt("Close the quest board", "ปิดบอร์ดภารกิจ")}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#3b220e]/70 text-white transition-transform hover:scale-105 active:scale-95"
+            aria-label={tt("Close", "ปิด")}
+            className="qb-close grid size-9 shrink-0 place-items-center rounded-full transition-transform hover:scale-105 active:scale-95"
           >
             <X size={18} />
           </button>
@@ -507,21 +533,21 @@ function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; 
                   onClick={onClose}
                   className="quest-note relative flex h-full min-h-[104px] sm:min-h-[132px] flex-col rounded-md px-3 pb-3 pt-4 text-[#3b2a14]"
                 >
-                  <i aria-hidden className="quest-pin" style={{ background: from === "boss" ? "#d8443a" : b.main }} />
+                  {from === "boss" ? <i aria-hidden className="quest-seal" /> : <i aria-hidden className="quest-tape" style={{ background: b.bright }} />}
                   <span className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider" style={{ color: b.edge }}>
                     <Emblem id={b.id} size={12} />
                     {pick(lang, b.nameEn, b.nameTh)}
                   </span>
                   <span className="line-clamp-3 flex-1 text-sm font-bold leading-snug">{pick(lang, c.titleEn, c.titleTh)}</span>
                   {state === "done" ? (
-                    <span className="quest-stamp mt-2 self-end">{tt("Cleared", "สำเร็จ")}</span>
+                    <span className="quest-stamp mt-2 self-end">{say(BOARD_WORDS[from].done)}</span>
                   ) : (
                     <span className="mt-2 flex items-center gap-2">
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e3cfa4]">
                         <span className="block h-full rounded-full" style={{ width: `${c.progress}%`, background: b.main }} />
                       </span>
                       <span className="shrink-0 text-xs font-bold tabular-nums">
-                        {state === "new" ? tt("Start", "รับภารกิจ") : `${c.progress}%`}
+                        {state === "new" ? say(BOARD_WORDS[from].start) : `${c.progress}%`}
                       </span>
                     </span>
                   )}
