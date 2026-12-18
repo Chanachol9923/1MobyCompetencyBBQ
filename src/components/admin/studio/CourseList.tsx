@@ -191,8 +191,8 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 small
                 on={competency === "all"}
                 onClick={() => setCompetency("all")}
-                mark={<Layers size={15} />}
-                label={tt("All competencies", "ทุกสมรรถนะ")}
+                narrow
+                label={tt("All", "ทั้งหมด")}
                 count={courses.filter(ofSide).length}
               />
               {competencies.filter((c) => c.group === category).map((c) => (
@@ -620,6 +620,7 @@ function FilterBox({
   label,
   count,
   small,
+  narrow,
 }: {
   on: boolean;
   onClick: () => void;
@@ -628,6 +629,8 @@ function FilterBox({
   label: string;
   count: number;
   small?: boolean;
+  /** a short one-line box that does not share the row's width */
+  narrow?: boolean;
 }) {
   const { tt } = useT();
   return (
@@ -635,17 +638,26 @@ function FilterBox({
       type="button"
       aria-pressed={on}
       onClick={onClick}
+      title={mark === undefined && !narrow ? label : undefined}
       className={cn(
-        "flex shrink-0 items-center rounded-xl border text-left transition-colors",
+        "flex items-center rounded-xl border text-left transition-colors",
         // wide enough for any count, so a count that changes never moves the boxes beside it
-        mark === undefined ? "min-h-12 gap-2 px-3" : small ? "min-h-12 min-w-[164px] gap-2.5 px-3" : "min-h-14 min-w-[150px] gap-3 px-4",
+        // a long competency name is cut short with … so the whole row fits on one line;
+        // the full name shows on hover (owner, 2026-12-18)
+        mark === undefined && narrow
+          ? "min-h-12 shrink-0 gap-2 px-3"
+          : mark === undefined
+          ? "min-h-12 min-w-[140px] max-w-[260px] flex-1 basis-0 gap-1.5 px-3 sm:min-w-[96px]"
+          : small
+            ? "min-h-12 min-w-[164px] shrink-0 gap-2.5 px-3"
+            : "min-h-14 min-w-[150px] shrink-0 gap-3 px-4",
         on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
       )}
     >
       {mark === undefined ? (
         <>
-          <span className={cn("whitespace-nowrap text-sm font-bold", on ? "text-brand" : "text-ink")}>{label}</span>
-          <span className={cn("min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums", on ? "bg-brand text-white" : "bg-surface text-muted")}>
+          <span className={cn("min-w-0 flex-1 truncate text-sm font-bold", on ? "text-brand" : "text-ink")}>{label}</span>
+          <span className={cn("min-w-7 shrink-0 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums", on ? "bg-brand text-white" : "bg-surface text-muted")}>
             {count}
           </span>
         </>
