@@ -39,7 +39,7 @@ export function LearningBanner({
     : tt("Nothing is waiting. Pick anything you like.", "ไม่มีคอร์สค้างแล้ว เลือกที่สนใจได้เลย");
 
   return (
-    <section className="relative isolate mb-6 overflow-hidden rounded-[28px] border border-[#d6e9f2] bg-[#eef8fd] text-ink shadow-[0_10px_30px_rgb(16_24_40/.08)]">
+    <section className="keep-light relative isolate mb-6 overflow-hidden rounded-[28px] border border-[#d6e9f2] bg-[#eef8fd] text-ink shadow-[0_10px_30px_rgb(16_24_40/.08)]">
       <div aria-hidden className="absolute inset-0 -z-10">
         <TrailScene className="absolute inset-0 size-full" />
         {/* the words are read on the left, over the sky */}

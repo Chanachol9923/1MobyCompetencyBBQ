@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Bell, Languages, Menu, Pin, Users } from "lucide-react";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Modal, Pill } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -188,6 +189,9 @@ export function Topbar() {
           </button>
         ))}
       </div>
+
+      {/* light or dark, beside the language (owner, 2026-12-18) */}
+      <ThemeToggle />
 
       {/* notifications */}
       <div className="relative shrink-0" ref={ref}>

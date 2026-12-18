@@ -141,7 +141,7 @@ export function CatalogueView({
 
   return (
     <div
-      className="-mb-16 min-h-full pb-16 transition-colors duration-700"
+      className="page-wash -mb-16 min-h-full pb-16 transition-colors duration-700"
       style={{ background: state.category === "ALL" || state.view !== "courses" ? "#eef6ff" : TRAILS[state.category].wash }}
     >
     <div className="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-10">

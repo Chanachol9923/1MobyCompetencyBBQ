@@ -43,7 +43,7 @@ export function Sidebar() {
   const body = (drawer: boolean) => (
     <div
       className={cn(
-        "flex h-full w-[250px] shrink-0 flex-col bg-brand",
+        "app-side flex h-full w-[250px] shrink-0 flex-col bg-brand",
         drawer && "pb-[env(safe-area-inset-bottom)]",
       )}
     >

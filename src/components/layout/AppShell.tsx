@@ -25,7 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DraftWatcher />
       {/* the day's first page feeds the streak fire and plays it */}
       <StreakCheckIn />
-      <div className="flex min-h-screen bg-white">
+      <div className="flex min-h-screen bg-[var(--color-page)]">
         <Sidebar />
         <div className="app-body flex min-w-0 flex-1 flex-col">
           <Topbar />

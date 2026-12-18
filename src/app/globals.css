@@ -66,6 +66,101 @@
 
 :root {
   color-scheme: light;
+  --color-card: #ffffff;
+  --color-page: #ffffff;
+}
+
+/* ===============================================================
+   Dark theme (owner, 2026-12-18)
+   ---------------------------------------------------------------
+   The same tokens with dark values, so every page follows without
+   classes of its own. Calm and easy to read: a deep blue-grey page,
+   cards one step lighter, text off-white, the brand blue lifted a
+   little so it keeps its contrast. White surfaces become cards;
+   text-white stays white, because it sits on coloured buttons.
+   Chosen with the moon button by the language switch (`ThemeToggle`).
+   =============================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-brand: #3d8bff;
+  --color-brand-dark: #2c6fdc;
+  --color-brand-tint: #15294a;
+  --color-ink: #e8ebf1;
+  --color-ink-2: #dde1e8;
+  --color-muted: #a3abb6;
+  --color-muted-2: #808a96;
+  --color-line: #2a303b;
+  --color-line-2: #3a414e;
+  --color-surface: #1b2029;
+  --color-card: #151a22;
+  --color-page: #0f1218;
+  --color-heat-good: #173d27;
+  --color-heat-mid: #3a3a1c;
+  --color-heat-low: #43301f;
+  --color-heat-bad: #452127;
+}
+html[data-theme="dark"] .bg-white {
+  background-color: var(--color-card);
+}
+/* only the nearly opaque whites are surfaces (a sticky bar, a panel); the
+   faint ones are washes over colour, such as hovers on the menu, and stay */
+html[data-theme="dark"] :is(.bg-white\/70, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95) {
+  background-color: color-mix(in srgb, var(--color-card) 88%, transparent);
+}
+/* dark chips and tooltips (bg-ink with white text) stay dark, a step above the card */
+html[data-theme="dark"] .bg-ink {
+  background-color: #2b3240;
+}
+html[data-theme="dark"] .bg-ink-2 {
+  background-color: #262c38;
+}
+html[data-theme="dark"] .hover\:bg-white:hover {
+  background-color: var(--color-surface);
+}
+/* the menu keeps the brand blue, deepened to a night navy so it does not glare;
+   the page you are on is a clear brighter blue with the white bar */
+html[data-theme="dark"] .app-side {
+  background: linear-gradient(180deg, #11295a 0%, #0c1c40 55%, #0a1631 100%);
+  --color-brand-dark: #1f4ea6;
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
+}
+html[data-theme="dark"] .app-side .bg-white {
+  background-color: #ffffff;
+}
+html[data-theme="dark"] .app-side .bg-accent {
+  background-color: #d9481d;
+}
+/* a page tinted with its trail's pale wash is plain night instead */
+html[data-theme="dark"] .page-wash {
+  background: var(--color-page) !important;
+}
+/* gradients that start from the ink colour start from a dark slate instead */
+html[data-theme="dark"] .from-ink {
+  --color-ink: #232a38;
+}
+/* pictures drawn for a light page (the Learning banner's trail) keep the light colours */
+html[data-theme="dark"] .keep-light {
+  --color-ink: #1c1e29;
+  --color-ink-2: #21272a;
+  --color-muted: #697077;
+  --color-muted-2: #878d96;
+  --color-line: #dde1e6;
+  --color-surface: #f2f0f2;
+  --color-card: #ffffff;
+  color: var(--color-ink);
+}
+html[data-theme="dark"] .keep-light .bg-white {
+  background-color: #ffffff;
+}
+html[data-theme="dark"] img:not([src$=".svg"]) {
+  filter: brightness(0.92);
+}
+
+/* the switch of theme spreads as a circle from its button (`ThemeToggle`) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 html,
@@ -74,7 +169,7 @@ body {
 }
 
 body {
-  background: #ffffff;
+  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

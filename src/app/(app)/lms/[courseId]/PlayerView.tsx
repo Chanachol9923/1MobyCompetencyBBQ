@@ -1103,7 +1103,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 /** The ground a lesson stands on: the pale of its land, to every edge of the page. */
 function Ground({ biome, children }: { biome: Biome; children: ReactNode }) {
   return (
-    <div className="lesson-ground -mb-16 min-h-full pb-16" style={{ background: biome.wash }}>
+    <div className="page-wash lesson-ground -mb-16 min-h-full pb-16" style={{ background: biome.wash }}>
       <div className="mx-auto max-w-[1560px] px-4 pb-6 pt-4 sm:px-6 lg:px-8">{children}</div>
     </div>
   );

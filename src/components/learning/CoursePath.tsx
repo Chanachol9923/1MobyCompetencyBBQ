@@ -186,7 +186,7 @@ export function CoursePath({
   return (
     <nav
       aria-label={tt("Course content", "เนื้อหาคอร์ส")}
-      className="relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
+      className="keep-light relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
       style={{ background: MAP.ground }}
     >
       <div className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 pt-3.5">

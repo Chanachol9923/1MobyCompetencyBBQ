@@ -5,6 +5,7 @@ import "./globals.css";
 import { UiProvider } from "@/lib/ui-state";
 import { UndoProvider } from "@/lib/undo";
 import { LANG_COOKIE } from "@/lib/lang-cookie";
+import { THEME_COOKIE } from "@/lib/theme-cookie";
 import { Toast } from "@/components/layout/Toast";
 
 // Self-hosted from npm rather than fetched from Google Fonts at build time, so
@@ -28,10 +29,13 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   // the language is a cookie as well as a local preference, so the server
   // renders the page in Thai straight away instead of flashing English first
-  const lang = (await cookies()).get(LANG_COOKIE)?.value === "th" ? "th" : "en";
+  const jar = await cookies();
+  const lang = jar.get(LANG_COOKIE)?.value === "th" ? "th" : "en";
+  // the theme likewise, so a dark page is dark from its first paint
+  const theme = jar.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
   return (
-    <html lang={lang} className={geologica.variable}>
-      <body className="min-h-screen bg-white antialiased">
+    <html lang={lang} data-theme={theme} className={geologica.variable}>
+      <body className="min-h-screen bg-[var(--color-page)] antialiased">
         <UiProvider initialLang={lang}>
           <UndoProvider>{children}</UndoProvider>
           <Toast />
