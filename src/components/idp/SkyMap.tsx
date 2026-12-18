@@ -445,12 +445,13 @@ const BOARD_WORDS = {
     open: ["Open the captain's orders", "เปิดคำสั่งกัปตัน"],
   },
   own: {
-    kicker: ["Beach island", "เกาะพักร้อน"],
-    name: ["Beach board", "กระดานริมหาด"],
+    // the same name as its tag on the map, in plain words (owner, 2026-12-18)
+    kicker: ["", ""],
+    name: ["Your own picks", "คอร์สที่เลือกเรียนเอง"],
     lead: ["Courses you picked up yourself, at your own pace", "คอร์สที่คุณเลือกเอง เรียนตามจังหวะของคุณ"],
     start: ["Dive in", "เริ่มเลย"],
     done: ["Finished", "เรียนจบ"],
-    open: ["Open the beach board", "เปิดกระดานริมหาด"],
+    open: ["Open your own picks", "เปิดคอร์สที่เลือกเรียนเอง"],
   },
 } as const;
 
@@ -486,9 +487,9 @@ function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; 
         {/* the hanging sign */}
         <div className="relative z-10 mx-auto -mt-5 mb-2 flex flex-col items-center">
           <span className="quest-sign rounded-xl px-6 py-2 text-center">
-            <span className="qb-kicker block text-[11px] font-black uppercase tracking-[0.25em]">
-              {say(BOARD_WORDS[from].kicker)}
-            </span>
+            {BOARD_WORDS[from].kicker[0] ? (
+              <span className="qb-kicker block text-[11px] font-black uppercase tracking-[0.25em]">{say(BOARD_WORDS[from].kicker)}</span>
+            ) : null}
             <span className="qb-title block text-lg font-black leading-tight">{say(BOARD_WORDS[from].name)}</span>
           </span>
         </div>
@@ -497,7 +498,8 @@ function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; 
             {from === "boss" ? <Anchor size={16} /> : <TreePalm size={16} />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold leading-tight">{title}</span>
+            {/* said once: the sign already carries it when they are the same */}
+            {title !== say(BOARD_WORDS[from].name) ? <span className="block text-sm font-bold leading-tight">{title}</span> : null}
             <span className="qb-sub block text-xs">
               {say(BOARD_WORDS[from].lead)}
               <span className="tabular-nums sm:hidden"> · {done}/{courses.length}</span>
