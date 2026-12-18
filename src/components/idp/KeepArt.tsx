@@ -413,8 +413,13 @@ export const KeepArt = memo(function KeepArt({
     <svg viewBox="0 -38 200 212" aria-hidden className={cn("block overflow-visible", className)}>
       <ellipse cx="100" cy="156" rx="88" ry="12" fill="#000" opacity=".12" />
       {body}
+      {/* big, and bouncing: neighbours take turns, by the shape of the landmark (owner, 2026-12-18) */}
       <g transform={`translate(${flag[0]} ${flag[1]})`}>
-        <FlagShape kind={kind} biome={biome} />
+        <g className="flag-bob" style={{ animationDelay: shape % 2 ? "-0.8s" : "0s" }}>
+          <g transform="scale(1.9)">
+            <FlagShape kind={kind} biome={biome} />
+          </g>
+        </g>
       </g>
     </svg>
   );

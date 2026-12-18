@@ -1047,6 +1047,10 @@ video::cue {
 @keyframes keep-flag { 0%, 100% { transform: none; } 50% { transform: skewY(7deg) scaleX(.93); } }
 .keep-flag { transform-box: fill-box; transform-origin: left center; }
 .keep-alive .keep-flag, .group:hover .keep-flag { animation: keep-flag 1.9s ease-in-out infinite; }
+/* the flags on the map bounce, neighbours in turn (the delay is set per landmark) */
+@keyframes flag-bob { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-16px); } 60% { transform: translateY(-14px); } }
+.flag-bob { transform-box: view-box; animation: flag-bob 1.6s cubic-bezier(.45, 0, .35, 1) infinite; }
+@media (prefers-reduced-motion: reduce) { .flag-bob { animation: none; } }
 @keyframes quick-look { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 .animate-quick-look { animation: quick-look .18s cubic-bezier(.2, .9, .3, 1.2) both; }
 /* going in: the land rushes up to the gate */
