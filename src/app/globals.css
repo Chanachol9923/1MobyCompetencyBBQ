@@ -1414,3 +1414,8 @@ video::cue {
 @media (prefers-reduced-motion: reduce) {
   .overview-landed, .overview-landed::after { animation: none; }
 }
+
+/* the team heat map's cells come in a calm wave when a category is shown */
+@keyframes heat-in { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+.heat-cell { animation: heat-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .heat-cell { animation: none; } }

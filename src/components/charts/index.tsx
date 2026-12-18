@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { AnimatedNumber } from "@/components/ui";
 
 /** Grey stand-in with the chart's exact footprint, so nothing moves when it arrives. */
 function ChartPlaceholder({ round }: { round?: boolean }) {
@@ -87,11 +88,11 @@ export function DonutLegend({
             style={{ background: d.color }}
           />
           <span className={dark ? "text-white/85" : "text-muted"}>{d.name}</span>
-          <span
-            className={`ml-auto font-semibold ${dark ? "text-white" : "text-ink"}`}
-          >
-            {d.value}
-          </span>
+          <AnimatedNumber
+            value={d.value}
+            duration={700}
+            className={`ml-auto font-semibold tabular-nums ${dark ? "text-white" : "text-ink"}`}
+          />
         </li>
       ))}
     </ul>

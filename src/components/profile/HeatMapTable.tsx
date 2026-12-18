@@ -98,7 +98,7 @@ export function HeatMapTable({
 
         {/* --------------------------------------------------------- rows */}
         <div className="mt-1 flex flex-col gap-1">
-          {members.map((m) => {
+          {members.map((m, row) => {
             const active = selectedId === m.id;
             const cells = (
               <>
@@ -116,7 +116,9 @@ export function HeatMapTable({
                   </span>
                 </span>
 
-                {competencies.map((c) => {
+                {competencies.map((c, col) => {
+                  // cells arrive in a calm wave from the top left
+                  const wave = { animationDelay: `${Math.min(row + col, 14) * 40}ms` };
                   const score = scoreOf(m.id, c.id);
                   const name = nameOf(c, lang);
                   if (score == null) {
@@ -127,7 +129,8 @@ export function HeatMapTable({
                         title={tt(`${m.name} is not assessed on ${name}`,
                           `${m.name} ไม่ได้ประเมิน ${name}`,
                         )}
-                        className="grid h-9 place-items-center rounded-md bg-surface text-[10px] text-muted"
+                        className="heat-cell grid h-9 place-items-center rounded-md bg-surface text-[10px] text-muted"
+                        style={wave}
                       >
                         {tt("N/A", "ไม่ประเมิน")}
                       </span>
@@ -138,8 +141,8 @@ export function HeatMapTable({
                     <span
                       key={c.id}
                       role="cell"
-                      className="grid h-9 place-items-center rounded-md text-[13px] font-medium text-ink"
-                      style={{ background: heatColor(score) }}
+                      className="heat-cell grid h-9 place-items-center rounded-md text-[13px] font-medium text-ink"
+                      style={{ ...wave, background: heatColor(score) }}
                       title={
                         expected != null
                           ? `${m.name} · ${name} — ${score} / ${t("label.expected")} ${expected}`

@@ -22,6 +22,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { Donut, DonutLegend, type DonutSlice } from "@/components/charts";
+import { SweepDonut } from "@/components/charts/SweepDonut";
 import {
   ACTIVITY_LABEL,
   GoalFormModal,
@@ -427,13 +428,7 @@ export function TeamProfileView({
         <div role="tabpanel" className="rounded-2xl rounded-tl-none border border-line bg-white p-4 sm:p-5">
           {/* how the team spreads on this group */}
           <div className="flex flex-col items-center gap-5 rounded-xl bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_35%,#006bff_100%)] p-5 sm:flex-row sm:gap-10">
-            <Donut
-              data={distribution}
-              total={rated}
-              totalLabel={tt("Total", "ทั้งหมด")}
-              size={140}
-              dark
-            />
+            <SweepDonut data={distribution} total={rated} totalLabel={tt("Total", "ทั้งหมด")} size={140} dark />
             <div className="w-full max-w-[300px]">
               <p className="mb-3 text-base font-bold text-white">
                 {tt(
@@ -454,6 +449,8 @@ export function TeamProfileView({
           {/* who scores what on this group */}
           <div className="mt-5">
             <HeatMapTable
+              // a new category draws its cells in again, in a wave from the top left
+              key={activeGroup}
               members={members}
               competencies={groupCompetencies}
               scoreOf={(id, cid) =>
