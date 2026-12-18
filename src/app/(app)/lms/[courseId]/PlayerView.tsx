@@ -14,6 +14,7 @@ import {
   Loader2,
   Lock,
   Map as MapIcon,
+  X,
 } from "lucide-react";
 import { Button, Card, IconSwap, PageHeading, Progress, Tabs } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
@@ -27,7 +28,9 @@ import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import type { BoardEdge, BoardMemory } from "@/components/learning/board/Whiteboard";
+import { GrowButtons, ModeSwitch, PanelWindow } from "@/components/learning/board/PanelWindow";
 import { Easel, LessonFiles } from "@/components/learning/LessonFiles";
 import { reducedMotion } from "@/lib/motion";
 import { placeOfSpot, ReviewList, useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
@@ -375,6 +378,36 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     setSide("note");
     setBig("half");
     setBoard(key);
+  };
+  /*
+   * Moby can come out of its tab, large or floating, like the note (owner,
+   * 2026-12-18). Its panel is drawn once into a node of its own that moves
+   * between the tab and the window, so the conversation is never lost.
+   */
+  const [mobyOut, setMobyOut] = useState<false | "large" | "float">(false);
+  const [mobyHost, setMobyHost] = useState<HTMLDivElement | null>(null);
+  const [mobyTab, setMobyTab] = useState<HTMLDivElement | null>(null);
+  const [mobyWin, setMobyWin] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const host = document.createElement("div");
+    host.className = "h-full";
+    setMobyHost(host);
+    return () => host.remove();
+  }, []);
+  useEffect(() => {
+    if (!mobyHost) return;
+    const to = mobyOut ? mobyWin : mobyTab;
+    if (to && mobyHost.parentNode !== to) to.appendChild(mobyHost);
+    // large, it fills its window edge to edge
+    mobyHost.classList.toggle("moby-out", Boolean(mobyOut));
+  }, [mobyHost, mobyOut, mobyWin, mobyTab]);
+  // only one large window at a time: the note going large brings Moby home
+  useEffect(() => {
+    if (board) setMobyOut(false);
+  }, [board]);
+  const growMoby = (as?: "float") => {
+    setBoard(null);
+    setMobyOut(as ?? "large");
   };
   /** A page of the slides opens in the note and the lesson stays; anything else is in the lesson itself. */
   const goToPlace = (to: LessonPlace) => (to.file ? openNote(`file:${to.file}`, to.page) : goTo(to));
@@ -754,6 +787,47 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           asked={asked.n}
         />
       ) : null}
+      {mobyOut ? (
+        <PanelWindow
+          store="1moby-moby-place"
+          label={tt("Ask Moby", "ถามโมบี้")}
+          start={mobyOut === "float" ? "float" : undefined}
+          onClose={() => {
+            setMobyOut(false);
+            setSide("ai");
+          }}
+          onEdge={(to) => {
+            topWas.current = stage.current?.getBoundingClientRect().top ?? 0;
+            setEdge(to);
+          }}
+        >
+          {(frame, close) => (
+            <>
+              <header
+                {...frame.bar}
+                className={cn("flex shrink-0 select-none items-center gap-2 border-b border-line py-1 pl-3 pr-1.5", frame.floating && "cursor-grab touch-none active:cursor-grabbing")}
+              >
+                <Moby still land={biome.id} className="-my-1 w-7" />
+                <p className="min-w-0 flex-1 truncate text-sm font-bold">{tt("Ask Moby", "ถามโมบี้")}</p>
+                <ModeSwitch frame={frame} label={tt("Where Moby stands", "ตำแหน่งโมบี้")} />
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={tt("Put Moby back in its tab", "ย่อโมบี้กลับเข้าแท็บ")}
+                  title={tt("Put Moby back in its tab", "ย่อโมบี้กลับเข้าแท็บ")}
+                  className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink pointer-coarse:size-11"
+                >
+                  <X size={19} />
+                </button>
+              </header>
+              <div ref={setMobyWin} className="min-h-0 flex-1" />
+            </>
+          )}
+        </PanelWindow>
+      ) : null}
+      {mobyHost
+        ? createPortal(<AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goToPlace} handle={ai} land={biome.id} />, mobyHost)
+        : null}
 
       {/* Wide: the lesson on the left, the contents and the assistant beside it.
           On a phone the same parts follow one another, the assistant right
@@ -1060,8 +1134,22 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             <div inert={side !== "contents"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "contents" && "opacity-0")}>
               {path}
             </div>
-            <div inert={side !== "ai"} className={cn("absolute inset-0 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
-              <AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goToPlace} handle={ai} land={biome.id} />
+            <div inert={side !== "ai"} className={cn("absolute inset-0 flex flex-col gap-1.5 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
+              {mobyOut ? (
+                <div className="grid flex-1 place-content-center justify-items-center gap-3 rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
+                  {mobyOut === "float" ? tt("Moby is floating over the page.", "โมบี้ลอยอยู่เหนือหน้า") : tt("Moby is open large.", "โมบี้เปิดอยู่แบบใหญ่")}
+                  <Button variant="outline" size="sm" onClick={() => setMobyOut(false)}>
+                    {tt("Bring it back here", "ย่อกลับมาตรงนี้")}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex shrink-0 items-center justify-end gap-1.5">
+                    <GrowButtons onGrow={growMoby} />
+                  </div>
+                  <div ref={setMobyTab} className="min-h-0 flex-1" />
+                </>
+              )}
             </div>
             {/* one board at a time: while the large one is open this waits for it */}
             {side === "note" && !board ? (

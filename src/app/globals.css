@@ -1426,3 +1426,6 @@ video::cue {
   opacity: .12;
   mix-blend-mode: soft-light;
 }
+
+/* Moby out of its tab fills its window edge to edge (owner, 2026-12-18) */
+.moby-out > section { border: 0; border-radius: 0; }
