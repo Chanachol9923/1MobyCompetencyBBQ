@@ -6,10 +6,13 @@ import type { ResumeCourse } from "@/server/learning";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, User } from "lucide-react";
+import { ArrowRight, BarChart3, User } from "lucide-react";
 import { Button, Card, Progress } from "@/components/ui";
 import { BadgeSlots, useBadgePins, type PinChoice } from "@/components/profile/BadgePins";
-import { BadgeTile, type EarnedBadge } from "@/components/profile/BadgeTile";
+import type { EarnedBadge } from "@/components/profile/BadgeTile";
+import { badgeIcon, badgeTone } from "@/components/profile/BadgeMedal";
+import { formatDateLocale } from "@/lib/datetime";
+import Link from "next/link";
 import { CompetencyPanel } from "@/components/profile/CompetencyPanel";
 import {
   HeatMapTable,
@@ -173,17 +176,20 @@ export function DashboardView({
         </div>
 
         {/* ------------------------------------------------------- bottom grid */}
-        <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
+        {/* owner, 2026-12-19: this row looked odd. Each card now carries its
+            own heading and a quiet "View all"; the badges are a short list of
+            the latest, and the two stand side by side only where the heat map
+            has room for its names and columns */}
+        <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
           {/* badges */}
-          <section className="flex min-w-0 flex-col">
-            <h2 className="mb-4 text-lg text-ink">{t("nav.achievements")}</h2>
-            <Card className="flex flex-1 items-center p-5">
+          <Card className="flex min-w-0 flex-col p-5">
+            <SectionHead title={t("nav.achievements")} href="/badges" />
               {badges.length ? (
-                <div className="grid w-full grid-cols-2 gap-5">
-                  {badges.slice(0, 2).map((b) => (
-                    <BadgeTile key={b.key} badge={b} />
+                <ul className="divide-y divide-line/70">
+                  {badges.slice(0, 4).map((b) => (
+                    <BadgeRow key={`${b.key}-${String(b.earnedAt)}`} badge={b} />
                   ))}
-                </div>
+                </ul>
               ) : (
                 <div className="w-full text-center">
                   <p className="text-3xl font-bold text-brand">
@@ -198,23 +204,14 @@ export function DashboardView({
                   </p>
                 </div>
               )}
-            </Card>
-            <Button
-              className="mt-4 min-h-12 w-full py-3 text-base font-bold"
-              onClick={() => router.push("/badges")}
-            >
-              {t("action.viewMore")}
-            </Button>
-          </section>
+          </Card>
 
           {/* manager: heat map — employee: development plan */}
-          <section className="flex min-w-0 flex-col">
-            <h2 className="mb-4 text-lg text-ink">
-              {isManager
-                ? tt("Team competency heat map", "ฮีตแมปสมรรถนะของทีม")
-                : tt("My development plan", "แผนพัฒนาของฉัน")}
-            </h2>
-            <Card className="flex flex-1 flex-col p-4">
+          <Card className="flex min-w-0 flex-col p-5">
+            <SectionHead
+              title={isManager ? tt("Team competency heat map", "ฮีตแมปสมรรถนะของทีม") : tt("My development plan", "แผนพัฒนาของฉัน")}
+              href={isManager ? "/team-profile" : "/idp"}
+            />
               {isManager ? (
                 <HeatMapTable
                   className="flex-1"
@@ -265,17 +262,45 @@ export function DashboardView({
                   ) : null}
                 </ul>
               )}
-            </Card>
-            <Button
-              className="mt-4 min-h-12 w-full py-3 text-base font-bold"
-              onClick={() => router.push(isManager ? "/team-profile" : "/idp")}
-            >
-              {t("action.viewMore")}
-            </Button>
-          </section>
+          </Card>
         </div>
       </div>
     </div>
+  );
+}
+
+/** A card's heading with a quiet way to the page it summarises. */
+function SectionHead({ title, href }: { title: string; href: string }) {
+  const { tt } = useT();
+  return (
+    <div className="mb-4 flex items-baseline justify-between gap-3">
+      <h2 className="min-w-0 text-lg font-bold text-ink">{title}</h2>
+      <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-md text-sm font-semibold text-brand hover:underline">
+        {tt("View all", "ดูทั้งหมด")} <ArrowRight size={14} aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
+/** One earned badge: its medal, its name, when, and what it paid. */
+function BadgeRow({ badge }: { badge: EarnedBadge }) {
+  const { tt, lang } = useT();
+  const Icon = badgeIcon(badge.key);
+  return (
+    <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", badgeTone(badge))}>
+        <Icon size={20} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-bold text-ink">{pick(lang, badge.nameEn, badge.nameTh)}</span>
+        <span className="block text-xs text-muted">{formatDateLocale(badge.earnedAt, lang === "th" ? "th-TH" : "en-GB")}</span>
+      </span>
+      {badge.points > 0 ? (
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-ink">
+          {tt(`+${badge.points} pts`, `+${badge.points} แต้ม`)}
+        </span>
+      ) : null}
+    </li>
   );
 }
 
