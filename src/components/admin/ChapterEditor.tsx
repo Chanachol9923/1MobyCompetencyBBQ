@@ -591,6 +591,8 @@ function ChapterRow({
   const title = (lang === "th" ? ch.titleTh || ch.titleEn : ch.titleEn) || "";
   const written = Boolean(ch.bodyEn.trim() || ch.bodyTh.trim());
   const missingTitle = !ch.titleEn.trim() && !isBlankChapter(ch);
+  const parts = ch.media ? ch.files.filter((f) => f.inLesson).length : 0;
+  const downloads = ch.files.filter((f) => !f.inLesson).length;
 
   const kindLabel =
     ch.kind === "VIDEO"
@@ -658,9 +660,10 @@ function ChapterRow({
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted">
             <span>{kindLabel}</span>
             {status}
-            {ch.files.length ? (
+            {parts ? <span>{tt(`${parts + 1} parts`, `${parts + 1} ส่วน`)}</span> : null}
+            {downloads ? (
               <span className="inline-flex items-center gap-1">
-                <Paperclip size={11} /> {tt(`${ch.files.length} to download`, `ไฟล์แนบ ${ch.files.length}`)}
+                <Paperclip size={11} /> {tt(`${downloads} to download`, `ไฟล์แนบ ${downloads}`)}
               </span>
             ) : null}
           </span>
@@ -741,7 +744,11 @@ function ChapterRow({
               </div>
             ) : ch.media ? (
               <div className="flex items-center gap-3 rounded-lg border border-success/40 bg-success/5 px-3 py-2.5">
-                <CheckCircle2 size={18} className="shrink-0 text-success" />
+                {ch.files.some((f) => f.inLesson) ? (
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success text-[11px] font-bold text-white">1</span>
+                ) : (
+                  <CheckCircle2 size={18} className="shrink-0 text-success" />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{ch.media.name}</p>
                   <p className="text-[11px] text-muted">{formatBytes(ch.media.bytes)}</p>
@@ -801,16 +808,16 @@ function ChapterRow({
                 </Button>
               </div>
             )}
+            {ch.media ? (
+              <ChapterParts
+                parts={ch.files.filter((f) => f.inLesson)}
+                room={MAX_CHAPTER_FILES - ch.files.length}
+                onAdd={(list) => onAttach(list, true)}
+                onChange={(parts) => onPatch({ files: [...parts, ...ch.files.filter((f) => !f.inLesson)] })}
+                onRetry={onResend}
+              />
+            ) : null}
           </div>
-
-          <ChapterParts
-            parts={ch.files.filter((f) => f.inLesson)}
-            first={ch.media ? { name: ch.media.name, kind: ch.kind } : ch.upload ? { name: tt("Uploading…", "กำลังอัปโหลด…"), kind: ch.kind } : null}
-            room={MAX_CHAPTER_FILES - ch.files.length}
-            onAdd={(list) => onAttach(list, true)}
-            onChange={(parts) => onPatch({ files: [...parts, ...ch.files.filter((f) => !f.inLesson)] })}
-            onRetry={onResend}
-          />
 
           <ChapterFiles
             files={ch.files.filter((f) => !f.inLesson)}

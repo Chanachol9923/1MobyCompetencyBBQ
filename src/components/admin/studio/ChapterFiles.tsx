@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, RefreshCw, UploadCloud, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { FileTile } from "@/components/learning/LessonFiles";
 import { FILE_TYPES, MAX_CHAPTER_FILES, MEDIA_LIMITS } from "@/components/learning/model";
@@ -78,14 +78,28 @@ export function ChapterFiles({
     onChange(next);
   };
 
+  const [shown, setShown] = useState(files.length > 0);
+  if (!shown && !files.length)
+    return (
+      <div className="sm:col-span-2">
+        <button
+          type="button"
+          onClick={() => setShown(true)}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-brand hover:bg-brand-tint max-lg:min-h-11"
+        >
+          <Plus size={15} /> {tt("Add files to download (handouts, slides)", "เพิ่มไฟล์ให้ดาวน์โหลด (เอกสาร สไลด์)")}
+        </button>
+      </div>
+    );
+
   return (
     <div className="sm:col-span-2">
-      <p className="text-sm font-medium text-ink">{tt("Files learners can download", "ไฟล์ให้ผู้เรียนดาวน์โหลด")}</p>
+      <p className="text-sm font-medium text-ink">
+        {tt("Files to download", "ไฟล์ให้ดาวน์โหลด")} <span className="font-normal text-muted">{tt("· optional", "· ไม่บังคับ")}</span>
+      </p>
       <p className="mb-1.5 mt-0.5 text-xs text-muted">
-        {ownPdf
-          ? tt("The PDF of this chapter can be downloaded already. Add anything else here.", "ผู้เรียนดาวน์โหลด PDF ของบทนี้ได้อยู่แล้ว เพิ่มไฟล์อื่นได้ที่นี่")
-          : tt("Handouts, slides, templates. They stand under the lesson.", "เอกสารประกอบ สไลด์ เทมเพลต จะอยู่ใต้บทเรียน")}{" "}
-        {tt("PDF slides also go into the learner's whiteboard, chapter after chapter. Slides are added as PDF, not PowerPoint.", "สไลด์ที่เป็น PDF จะเข้าไปต่อกันในกระดานของผู้เรียนให้เอง สไลด์รับเฉพาะ PDF ไม่รับ PowerPoint")}
+        {ownPdf ? tt("The chapter's PDF is downloadable already. ", "PDF ของบทดาวน์โหลดได้อยู่แล้ว ") : ""}
+        {tt("PDF slides also open in the learner's whiteboard.", "สไลด์ PDF จะเปิดในกระดานของผู้เรียนด้วย")}
       </p>
       <input
         ref={input}
@@ -214,21 +228,18 @@ export function ChapterFiles({
 const PART_TYPES = [...MEDIA_LIMITS.video.types, ...MEDIA_LIMITS.pdf.types];
 
 /**
- * More clips or PDFs inside one chapter (owner, 2026-12-18): the chapter's own
- * file is part 1 and these follow it, played or read one after another in the
- * lesson. They are `ChapterFile`s marked `inLesson`.
+ * More clips or PDFs inside one chapter (owner, 2026-12-18), shown right under
+ * the chapter's own file, which is part 1: a plain numbered list and one
+ * button to add another. They are `ChapterFile`s marked `inLesson`.
  */
 export function ChapterParts({
   parts,
-  first,
   room,
   onAdd,
   onChange,
   onRetry,
 }: {
   parts: FileDraft[];
-  /** the chapter's own video or PDF, part 1; null until there is one */
-  first: { name: string; kind: "VIDEO" | "PDF" } | null;
   /** how many more files the chapter can hold */
   room: number;
   onAdd: (files: File[]) => void;
@@ -237,7 +248,6 @@ export function ChapterParts({
 }) {
   const { tt } = useT();
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<string[]>([]);
 
   function add(list: FileList | null) {
@@ -245,7 +255,7 @@ export function ChapterParts({
     const good: File[] = [];
     for (const f of Array.from(list ?? [])) {
       const kind = f.type.startsWith("video/") ? "video" : "pdf";
-      const problem = (PART_TYPES as readonly string[]).includes(f.type) ? checkFile(f, kind) : { en: "only a video or a PDF can be a part of the lesson.", th: "ส่วนของบทเรียนต้องเป็นวิดีโอหรือ PDF" };
+      const problem = (PART_TYPES as readonly string[]).includes(f.type) ? checkFile(f, kind) : { en: "only a video or a PDF can be added here.", th: "เพิ่มได้เฉพาะวิดีโอหรือ PDF" };
       if (problem) bad.push(`${f.name}: ${tt(problem.en, problem.th)}`);
       else if (good.length >= room) bad.push(`${f.name}: ${tt(`a chapter holds up to ${MAX_CHAPTER_FILES} files.`, `1 บทมีไฟล์ได้ไม่เกิน ${MAX_CHAPTER_FILES} ไฟล์`)}`);
       else good.push(f);
@@ -258,17 +268,9 @@ export function ChapterParts({
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
     onChange(next);
   };
-  const kindOf = (name: string) => (/\.pdf$/i.test(name) ? "PDF" : tt("Video", "วิดีโอ"));
 
   return (
-    <div className="sm:col-span-2">
-      <p className="text-sm font-medium text-ink">{tt("Parts of this lesson", "ส่วนต่างๆ ของบทนี้")}</p>
-      <p className="mb-1.5 mt-0.5 text-xs text-muted">
-        {tt(
-          "A chapter can hold several clips or PDFs. Learners go through them in this order, and the chapter is done after the last one.",
-          "1 บทมีได้หลายคลิปหรือหลาย PDF ผู้เรียนจะดูตามลำดับนี้ และบทจะจบเมื่อดูส่วนสุดท้ายจบ",
-        )}
-      </p>
+    <div className="mt-2">
       <input
         ref={input}
         type="file"
@@ -280,55 +282,20 @@ export function ChapterParts({
           e.target.value = "";
         }}
       />
-      <div
-        onDragOver={(e) => {
-          if (!first) return;
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          if (!first) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(false);
-          add(e.dataTransfer.files);
-        }}
-        className={cn("rounded-lg border border-line bg-white transition-colors", over && "border-brand bg-brand-tint/50")}
-      >
-        <ol className="divide-y divide-line/60">
-          <li className="flex items-center gap-2.5 px-3 py-2">
-            <b className="grid size-6 shrink-0 place-items-center rounded-full bg-ink text-[11px] text-white">1</b>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-ink">
-                {first ? first.name : tt("The chapter's own video or PDF, above", "วิดีโอหรือ PDF หลักของบทนี้ (ด้านบน)")}
-              </span>
-              <span className="block text-xs text-muted">
-                {first ? (first.kind === "PDF" ? "PDF" : tt("Video", "วิดีโอ")) + tt(" · the chapter's own file", " · ไฟล์หลักของบท") : tt("Upload it first, then add more parts here.", "อัปโหลดไฟล์หลักก่อน แล้วค่อยเพิ่มส่วนต่อที่นี่")}
-              </span>
-            </span>
-          </li>
+      {parts.length ? (
+        <ol className="mb-2 divide-y divide-line/60 rounded-lg border border-line bg-white">
           {parts.map((f, i) => (
             <li key={f.key} className="px-3 py-2">
               <div className="flex items-center gap-2.5">
-                <b className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] text-white">{i + 2}</b>
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-bold text-ink">{i + 2}</span>
                 <span className="min-w-0 flex-1">
-                  <input
-                    value={f.name}
-                    maxLength={180}
-                    aria-label={tt(`Name of part ${i + 2}`, `ชื่อส่วนที่ ${i + 2}`)}
-                    onChange={(e) => onChange(parts.map((x) => (x.key === f.key ? { ...x, name: e.target.value } : x)))}
-                    onBlur={(e) => {
-                      if (!e.target.value.trim()) onChange(parts.map((x) => (x.key === f.key ? { ...x, name: `part-${i + 2}` } : x)));
-                    }}
-                    className="-ml-1.5 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-medium text-ink outline-none hover:border-line focus:border-brand focus:bg-white max-sm:text-base"
-                  />
-                  <span className={cn("block text-xs", f.error ? "text-accent" : "text-muted")}>
+                  <span className="block truncate text-sm font-medium text-ink">{f.name}</span>
+                  <span className={cn("block text-[11px]", f.error ? "text-accent" : "text-muted")}>
                     {f.error
                       ? tt(f.error.en, f.error.th)
                       : f.progress !== null
                         ? tt(`Uploading ${f.progress}%`, `กำลังอัปโหลด ${f.progress}%`)
-                        : `${kindOf(f.name)} · ${formatBytes(f.bytes)}`}
+                        : formatBytes(f.bytes)}
                   </span>
                 </span>
                 {f.error ? (
@@ -338,10 +305,10 @@ export function ChapterParts({
                 ) : null}
                 {parts.length > 1 ? (
                   <span className="flex max-sm:hidden">
-                    <button type="button" className={small} disabled={i === 0} aria-label={tt(`Move part ${i + 2} up`, `เลื่อนส่วนที่ ${i + 2} ขึ้น`)} onClick={() => move(i, -1)}>
+                    <button type="button" className={small} disabled={i === 0} aria-label={tt(`Move ${f.name} up`, `เลื่อน ${f.name} ขึ้น`)} onClick={() => move(i, -1)}>
                       <ArrowUp size={14} />
                     </button>
-                    <button type="button" className={small} disabled={i === parts.length - 1} aria-label={tt(`Move part ${i + 2} down`, `เลื่อนส่วนที่ ${i + 2} ลง`)} onClick={() => move(i, 1)}>
+                    <button type="button" className={small} disabled={i === parts.length - 1} aria-label={tt(`Move ${f.name} down`, `เลื่อน ${f.name} ลง`)} onClick={() => move(i, 1)}>
                       <ArrowDown size={14} />
                     </button>
                   </span>
@@ -349,7 +316,7 @@ export function ChapterParts({
                 <button
                   type="button"
                   className={cn(small, "hover:bg-accent/10 hover:text-accent")}
-                  aria-label={tt(`Remove part ${i + 2}`, `นำส่วนที่ ${i + 2} ออก`)}
+                  aria-label={tt(`Remove ${f.name}`, `นำ ${f.name} ออก`)}
                   onClick={() => onChange(parts.filter((x) => x.key !== f.key))}
                 >
                   <X size={15} />
@@ -363,24 +330,21 @@ export function ChapterParts({
             </li>
           ))}
         </ol>
-        {first ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-line px-3 py-2.5">
-            <span className="min-w-0 flex-1 basis-56 text-xs text-muted">
-              {tt(
-                `Drop clips or PDFs here: video up to ${MEDIA_LIMITS.video.maxMB} MB, PDF up to ${MEDIA_LIMITS.pdf.maxMB} MB.`,
-                `ลากคลิปหรือ PDF มาวางได้ วิดีโอไม่เกิน ${MEDIA_LIMITS.video.maxMB} MB, PDF ไม่เกิน ${MEDIA_LIMITS.pdf.maxMB} MB`,
-              )}
-            </span>
-            {room > 0 ? (
-              <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
-                <UploadCloud size={14} /> {tt("Add a part", "เพิ่มส่วนต่อ")}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      ) : null}
+      {room > 0 ? (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-brand-tint max-lg:min-h-11"
+        >
+          <Plus size={14} /> {tt("Add another video or PDF to this chapter", "เพิ่มวิดีโอหรือ PDF อีกไฟล์ในบทนี้")}
+        </button>
+      ) : null}
+      {parts.length ? (
+        <p className="px-2 text-[11px] text-muted">{tt("Learners go through them in this order; the chapter is done after the last one.", "ผู้เรียนจะดูเรียงตามลำดับนี้ และบทจะจบเมื่อดูไฟล์สุดท้ายจบ")}</p>
+      ) : null}
       {refused.length ? (
-        <ul role="alert" className="mt-1.5 space-y-0.5 text-xs text-accent">
+        <ul role="alert" className="mt-1 space-y-0.5 px-2 text-xs text-accent">
           {refused.map((r) => (
             <li key={r}>{r}</li>
           ))}
