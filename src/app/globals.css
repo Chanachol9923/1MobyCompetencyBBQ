@@ -1276,3 +1276,15 @@ video::cue {
   .quest-board, .quest-note-wrap, .quest-dim { animation: none; }
   .quest-note { transition: none; }
 }
+
+/* The Overview button takes the plan overview back in: a soft press and a ring going out from it. */
+.overview-landed { animation: overview-land .5s cubic-bezier(.22, 1.3, .36, 1) both; position: relative; }
+.overview-landed::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 0 rgb(255 255 255 / .8); animation: overview-ring 1s ease-out .15s both;
+}
+@keyframes overview-land { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes overview-ring { to { box-shadow: 0 0 0 14px rgb(255 255 255 / 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .overview-landed, .overview-landed::after { animation: none; }
+}

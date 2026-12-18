@@ -33,8 +33,8 @@ export type Biome = {
 export const BIOMES: Record<CourseCategory, Biome> = {
   CORE: {
     id: "forest",
-    nameEn: "Forest Island",
-    nameTh: "เกาะป่าไม้",
+    nameEn: "Core",
+    nameTh: "สมรรถนะหลัก",
     guardianEn: "Forest ranger",
     guardianTh: "เรนเจอร์ประจำป่า",
     main: "#11805a",
@@ -61,8 +61,8 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   },
   FUNCTIONAL: {
     id: "forge",
-    nameEn: "Ice Island",
-    nameTh: "เกาะน้ำแข็ง",
+    nameEn: "Functional",
+    nameTh: "สมรรถนะตามสายงาน",
     guardianEn: "Ice guide",
     guardianTh: "ไกด์ประจำเกาะน้ำแข็ง",
     main: "#1667a6",
@@ -90,8 +90,8 @@ export const BIOMES: Record<CourseCategory, Biome> = {
   MANAGERIAL: {
     id: "peaks",
     // the desert island (owner, 2026-12-18: Managerial took the desert with the pyramids)
-    nameEn: "Desert Island",
-    nameTh: "เกาะทะเลทราย",
+    nameEn: "Managerial",
+    nameTh: "สมรรถนะการบริหาร",
     guardianEn: "Desert guide",
     guardianTh: "ไกด์ประจำทะเลทราย",
     main: "#b5650f",

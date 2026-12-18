@@ -67,7 +67,7 @@ export function PlanHud({
           under: tt("This one is due first. Shall we start here?", "ที่นี่ครบกำหนดก่อนเพื่อน เริ่มจากตรงนี้กันไหม"),
           percent: null,
           count: null,
-          go: tt("Go in", "เข้าไปเลย"),
+          go: tt("Open", "เปิดดู"),
         }
       : null;
 

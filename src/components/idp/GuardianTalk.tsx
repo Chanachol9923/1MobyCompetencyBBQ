@@ -160,7 +160,7 @@ export function GuardianTalk({ keep, shape, late, onClose }: { keep: Keep | null
             </p>
             <p className="text-lg font-bold leading-snug text-ink">{name}</p>
             <p className="text-xs text-muted">
-              {t(categoryDictKey(keep.group))} · {pick(lang, biome.nameEn, biome.nameTh)}
+              {t(categoryDictKey(keep.group))}
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-ink">{guardianLine(keep, tt)}</p>
           </div>

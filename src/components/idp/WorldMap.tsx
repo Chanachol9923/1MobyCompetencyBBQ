@@ -242,7 +242,6 @@ export function WorldMap({
               <Emblem id={b.id} size={20} className="shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
-                <span className={cn("block truncate text-[11px] leading-tight max-sm:hidden", on ? "text-white/85" : "text-muted")}>{pick(lang, b.nameEn, b.nameTh)}</span>
               </span>
               <span
                 className={cn(
@@ -450,27 +449,26 @@ function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
       )}
       style={{ color: biome.main }}
     >
-      {k.chestWaiting ? tt("Open the chest", "เปิดหีบ") : k.state === "battle" ? tt("Keep going", "เดินต่อ") : tt("Go in", "เข้าไปเลย")}
+      {k.chestWaiting ? tt("Collect points", "รับแต้ม") : k.state === "battle" ? tt("Continue", "เรียนต่อ") : tt("Open", "เปิดดู")}
       <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
     </span>
   );
 }
 
+/** What a competency's state is, in plain words (owner, 2026-12-18: not everything a game). */
 export function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => string) {
   switch (k.state) {
     case "fog":
-      return tt("Waiting for your supervisor", "รอหัวหน้าประเมิน");
+      return tt("Waiting for your supervisor's assessment", "รอหัวหน้าประเมิน");
     case "held":
-      return tt("Already yours", "เป็นของคุณแล้ว");
+      return tt("No skill gap", "ไม่มีช่องว่างทักษะ");
     case "sealed":
-      return tt("No course yet", "ยังไม่มีคอร์ส");
+      return tt("No course assigned", "ยังไม่มีคอร์สที่มอบหมาย");
     case "cleared":
-      return tt("Summit reached", "ถึงยอดแล้ว");
-    default: {
-      if (late) return tt("Past its due date", "เลยกำหนดแล้ว");
-      const left = k.total - k.done;
-      return k.state === "ready" ? tt(`${left} ${left === 1 ? "stop" : "stops"} inside`, `มี ${left} จุด`) : tt(`${left} ${left === 1 ? "stop" : "stops"} left`, `เหลืออีก ${left} จุด`);
-    }
+      return tt("Completed", "เรียนครบแล้ว");
+    default:
+      if (late) return tt("Overdue", "เลยกำหนด");
+      return k.state === "ready" ? tt("Not started", "ยังไม่เริ่ม") : tt("In progress", "กำลังเรียน");
   }
 }
 

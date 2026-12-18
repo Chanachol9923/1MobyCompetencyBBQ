@@ -277,7 +277,7 @@ function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Bio
       </div>
       <p className="mt-1.5 text-xs text-muted">
         {won
-          ? tt("Summit reached. This competency is done.", "ถึงยอดแล้ว สมรรถนะนี้ผ่านแล้ว")
+          ? tt("Completed. This competency has no gap left.", "เรียนครบแล้ว สมรรถนะนี้ไม่มีช่องว่างแล้ว")
           : tt(`${left} ${left === 1 ? "stop" : "stops"} to the top.`, `อีก ${left} จุดถึงยอด`)}
       </p>
     </div>

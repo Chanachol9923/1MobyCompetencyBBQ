@@ -10,13 +10,13 @@ export const FLAG_KINDS: FlagKind[] = ["cleared", "held", "battle", "ready", "la
 
 /** Colour and sign together, so nobody has to tell them apart by colour alone. */
 const FLAG: Record<FlagKind, { cloth: string | null; fold: string; ink: string; icon: LucideIcon | null; en: string; th: string }> = {
-  cleared: { cloth: "#ffc21a", fold: "#e09a00", ink: "#5a3a00", icon: Trophy, en: "Summit reached", th: "ถึงยอดแล้ว" },
-  held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "Already at your level", th: "ถึงระดับแล้ว" },
-  battle: { cloth: "#1f6fff", fold: "#134dc0", ink: "#fff", icon: Footprints, en: "In progress", th: "กำลังเดิน" },
-  ready: { cloth: null, fold: "rgb(0 0 0 / .28)", ink: "#fff", icon: null, en: "Ready to start", th: "พร้อมเริ่ม" },
-  late: { cloth: "#e5342b", fold: "#ae1d16", ink: "#fff", icon: Clock, en: "Past its due date", th: "เลยกำหนด" },
-  fog: { cloth: "#8a93a3", fold: "#687182", ink: "#fff", icon: Hourglass, en: "Waiting for a review", th: "รอหัวหน้าประเมิน" },
-  sealed: { cloth: "#4a4f5c", fold: "#31353f", ink: "#fff", icon: Lock, en: "No course yet", th: "ยังไม่มีคอร์ส" },
+  cleared: { cloth: "#ffc21a", fold: "#e09a00", ink: "#5a3a00", icon: Trophy, en: "Completed", th: "เรียนครบแล้ว" },
+  held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "No skill gap", th: "ไม่มีช่องว่างทักษะ" },
+  battle: { cloth: "#1f6fff", fold: "#134dc0", ink: "#fff", icon: Footprints, en: "In progress", th: "กำลังเรียน" },
+  ready: { cloth: null, fold: "rgb(0 0 0 / .28)", ink: "#fff", icon: null, en: "Not started", th: "ยังไม่เริ่ม" },
+  late: { cloth: "#e5342b", fold: "#ae1d16", ink: "#fff", icon: Clock, en: "Overdue", th: "เลยกำหนด" },
+  fog: { cloth: "#8a93a3", fold: "#687182", ink: "#fff", icon: Hourglass, en: "Waiting for assessment", th: "รอหัวหน้าประเมิน" },
+  sealed: { cloth: "#4a4f5c", fold: "#31353f", ink: "#fff", icon: Lock, en: "No course assigned", th: "ยังไม่มีคอร์สที่มอบหมาย" },
 };
 export const flagLabel = (kind: FlagKind) => [FLAG[kind].en, FLAG[kind].th] as const;
 

@@ -174,7 +174,7 @@ export function IdpView({
               )}
             </p>
           </div>
-          <PlanOverview keeps={keeps} groups={groups} isles={isles} />
+          <PlanOverview keeps={keeps} groups={groups} autoOpen={!asked && !onTo} />
         </div>
         <div className="idp-full-map min-h-0 flex-1">
           <WorldMap

@@ -140,7 +140,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
               key={g}
               type="button"
               onClick={() => pickIsland(g)}
-              aria-label={`${t(categoryDictKey(g))}, ${pick(lang, b.nameEn, b.nameTh)}, ${tt(`${done} of ${all.length} done`, `ผ่านแล้ว ${done} จาก ${all.length}`)}`}
+              aria-label={`${t(categoryDictKey(g))}, ${tt(`${done} of ${all.length} done`, `ผ่านแล้ว ${done} จาก ${all.length}`)}`}
               className="group absolute rounded-[40%] outline-offset-4 focus-visible:outline-4 focus-visible:outline-white max-md:pointer-events-none"
               style={{ ...box(x, y, w), zIndex: Math.round(y / 10) }}
             >
@@ -181,7 +181,6 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
                 </span>
                 <span>
                   <span className="block text-sm font-bold leading-tight">{t(categoryDictKey(g))}</span>
-                  <span className="block text-[11px] text-muted">{pick(lang, b.nameEn, b.nameTh)}</span>
                 </span>
                 <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", whole ? "bg-[#ffd75e] text-[#4a3200]" : "bg-surface text-ink")}>
                   {whole ? <Check size={12} strokeWidth={3.4} /> : null}
@@ -244,7 +243,6 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold leading-tight">{t(categoryDictKey(g))}</span>
-                <span className="block text-xs text-muted">{pick(lang, b.nameEn, b.nameTh)}</span>
               </span>
               <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold tabular-nums">
                 {done}/{all.length}
@@ -263,7 +261,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
       ) : null}
 
       <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[60] text-center max-md:hidden">
-        <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-ink shadow">{tt("Pick an island to fly down to it", "เลือกเกาะที่จะบินลงไป")}</span>
+        <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-ink shadow">{tt("Pick a side to see its competencies", "เลือกด้านเพื่อดูสมรรถนะในด้านนั้น")}</span>
       </p>
     </div>
   );
