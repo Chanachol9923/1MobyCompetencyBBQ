@@ -366,7 +366,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         window.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
       }, 60);
   };
-  /** Open Slide: the note fills the screen straight away (owner, 2026-12-18) */
+  /** Open Slide: the note takes half the page straight away (owner, 2026-12-18) */
   const [big, setBig] = useState(false);
   const openLarge = (key: string) => {
     memory.current.want = null;
@@ -742,7 +742,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             setBoard(null);
             setBig(false);
           }}
-          full={big}
+          half={big}
           lesson={item.kind === "chapter" ? chapter.id : null}
           finished={doneCount}
           onEdge={(to) => {

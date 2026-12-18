@@ -170,12 +170,12 @@ export function Whiteboard({
   onClose,
   onSaved,
   onEdge,
-  full = false,
+  half = false,
 }: {
   boardKey: string;
   asked: number;
-  /** open filling the screen, whatever way it was left (Open Slide; owner, 2026-12-18) */
-  full?: boolean;
+  /** open as half the page beside the lesson, whatever way it was left (Open Slide; owner, 2026-12-18) */
+  half?: boolean;
   /** the chapter on the page now; the slides follow it */
   lesson: string | null;
   /** how many chapters are done; one more may open the next slides */
@@ -200,7 +200,7 @@ export function Whiteboard({
     const h = Math.min(640, s.h - 120);
     const p = { mode: "beside" as Mode, side: 0.48, low: 0.56, x: s.w - w - 24, y: s.h - h - 24, w, h, ...kept<Partial<Place>>(PLACE) };
     setScreen(s);
-    setPlace({ ...p, mode: full ? "full" : s.modes.includes(p.mode) ? p.mode : "beside" });
+    setPlace(half ? { ...p, mode: "beside", side: 0.5, low: 0.5 } : { ...p, mode: s.modes.includes(p.mode) ? p.mode : "beside" });
     const fitted = () => {
       const next = look();
       setScreen(next);
