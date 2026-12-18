@@ -63,8 +63,8 @@ function Art({ name, x, y, w, h }: { name: string; x: number; y: number; w: numb
 /**
  * One land, filling the 1200 x 760 box, all in the same minimal style; each
  * has a shoreline of its own (owner, 2026-12-18): Core round with a cove,
- * Functional cut straight like broken ice, Managerial a long sandbar with a
- * spit. Where the landmarks may
+ * Functional cut straight like broken ice, Managerial a wide bean with a soft
+ * dip in the front. Where the landmarks may
  * stand on each is in `places.ts` (`spotsOn`).
  */
 export function ZoneIsland({ id }: { id: Biome["id"] }) {

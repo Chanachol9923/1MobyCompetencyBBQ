@@ -15,7 +15,7 @@ export const wide = (n: number): [number, number][] =>
  * Where the landmarks stand on each island, in percent of its 1200 x 760 box.
  * Each land has a shoreline of its own (owner, 2026-12-18): Core round with a
  * cove at the front left, Functional cut straight like broken ice, Managerial
- * a long sandbar with a spit at the front right, so each has its own open
+ * a wide bean with a soft dip in the front, so each has its own open
  * ground in the middle, and the landmarks keep to it.
  */
 const ON: Record<"forest" | "forge" | "peaks", Record<number, [number, number][]>> = {
@@ -36,12 +36,12 @@ const ON: Record<"forest" | "forge" | "peaks", Record<number, [number, number][]
     6: [[20, 52], [34, 68], [44, 44], [56, 76], [66, 48], [82, 56]],
   },
   peaks: {
-    1: [[50, 58]],
-    2: [[32, 60], [66, 56]],
-    3: [[24, 58], [48, 64], [72, 58]],
-    4: [[22, 58], [40, 66], [56, 48], [74, 60]],
-    5: [[20, 58], [36, 66], [50, 48], [60, 66], [80, 58]],
-    6: [[18, 58], [32, 66], [42, 48], [56, 66], [64, 50], [80, 58]],
+    1: [[50, 54]],
+    2: [[30, 58], [68, 56]],
+    3: [[24, 58], [48, 56], [74, 60]],
+    4: [[22, 58], [40, 60], [56, 46], [76, 60]],
+    5: [[20, 58], [34, 62], [48, 46], [64, 60], [82, 58]],
+    6: [[18, 58], [30, 62], [40, 46], [56, 58], [64, 44], [82, 58]],
   },
 };
 export const spotsOn = (land: "forest" | "forge" | "peaks", n: number): [number, number][] => ON[land][n] ?? wide(n);
