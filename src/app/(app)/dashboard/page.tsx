@@ -68,7 +68,7 @@ export default async function DashboardPage() {
       points={engagement.points}
       choices={
         viewer.roleKey !== "admin" && can(viewer.permissions, PERMISSIONS.REDEEM_REWARDS)
-          ? allBadges.map(({ id, key, nameEn, nameTh, tone, times }) => ({ id, key, nameEn, nameTh, tone, times }))
+          ? allBadges.map(({ id, key, nameEn, nameTh, tone, icon, times }) => ({ id, key, nameEn, nameTh, tone, icon, times }))
           : null
       }
       badges={engagement.badges.map((b) => ({
@@ -77,6 +77,7 @@ export default async function DashboardPage() {
         nameTh: b.badge.nameTh,
         points: b.badge.points,
         tone: b.badge.tone,
+        icon: b.badge.icon,
         earnedAt: b.earnedAt,
       }))}
       courses={[...courseByCompetency.entries()].map(([competencyId, c]) => ({

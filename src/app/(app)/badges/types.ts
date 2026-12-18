@@ -55,6 +55,7 @@ export type BadgeCard = {
   requirementEn: string | null;
   requirementTh: string | null;
   tone: string | null;
+  icon?: string | null;
   points: number;
   source: BadgeSourceValue;
   /** null for a manual badge — there is no counter to measure it against */

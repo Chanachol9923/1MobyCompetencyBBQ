@@ -222,7 +222,7 @@ function Picker({
       )}
       <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-5">
         {choices.map((c) => {
-          const Icon = badgeIcon(c.key);
+          const Icon = badgeIcon(c);
           const place = pins.indexOf(c.key);
           const locked = c.times === 0;
           return (

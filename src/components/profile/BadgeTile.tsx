@@ -11,12 +11,13 @@ export type EarnedBadge = {
   nameTh: string | null;
   points: number;
   tone: string | null;
+  icon?: string | null;
   earnedAt: Date | string;
 };
 
 export function BadgeTile({ badge }: { badge: EarnedBadge }) {
   const { tt, lang } = useT();
-  const Icon = badgeIcon(badge.key);
+  const Icon = badgeIcon(badge);
   return (
     <div className="text-center">
       <div

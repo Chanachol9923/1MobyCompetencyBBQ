@@ -126,7 +126,7 @@ function PlainDay({ day, today, icy }: { day: StreakDay; today: boolean; icy: bo
 function RewardDay({ reward, today }: { reward: Reward; today: boolean }) {
   const { points, badge, got } = reward;
   const kind = badge ? "badge" : points >= TREASURE_FROM ? "treasure" : "coin";
-  const Icon = badge ? badgeIcon(badge.key) : null;
+  const Icon = badge ? badgeIcon(badge) : null;
 
   const face: ReactNode = Icon ? <Icon className="size-4 sm:size-[21px]" strokeWidth={2.3} /> : `+${points}`;
   return (

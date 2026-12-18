@@ -43,7 +43,7 @@ export type Viewer = {
 export const PIN_SELECT = {
   select: {
     slot: true,
-    badge: { select: { key: true, nameEn: true, nameTh: true, tone: true, active: true } },
+    badge: { select: { key: true, nameEn: true, nameTh: true, tone: true, icon: true, active: true } },
   },
 } as const;
 
@@ -57,7 +57,7 @@ export function pinsOf(
   return [1, 2, 3].map((slot) => {
     const badge = rows?.find((r) => r.slot === slot)?.badge;
     if (!badge?.active) return null;
-    return { key: badge.key, nameEn: badge.nameEn, nameTh: badge.nameTh, tone: badge.tone };
+    return { key: badge.key, nameEn: badge.nameEn, nameTh: badge.nameTh, tone: badge.tone, icon: badge.icon };
   });
 }
 

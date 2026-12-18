@@ -359,7 +359,7 @@ function Prize({ event, shown }: { event: FedFire; shown: boolean }) {
           </span>
         ))}
         {badges.map((b, i) => {
-          const Icon = badgeIcon(b.key);
+          const Icon = badgeIcon(b);
           return (
             <span key={b.key} {...pop(1 + prize.milestones.length + i)}>
               <span className={cn(chip, "bg-white pl-1.5 text-ink")}>

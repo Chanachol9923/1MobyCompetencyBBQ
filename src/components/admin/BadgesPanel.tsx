@@ -2,18 +2,12 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  Award,
-  Crown,
   Flame,
   Infinity as InfinityIcon,
-  Medal,
   Pencil,
   Plus,
   Repeat,
-  Route,
-  Star,
   Trash2,
-  Trophy,
   UserMinus,
   UserPlus,
 } from "lucide-react";
@@ -51,15 +45,7 @@ import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { twin } from "@/components/ui/TranslateOffer";
-
-const BADGE_ICON: Record<string, typeof Trophy> = {
-  courses: Star,
-  certificates: Award,
-  assessments: Medal,
-  paths: Route,
-  streak: Flame,
-  manual: Crown,
-};
+import { BADGE_ICONS, badgeIcon } from "@/components/profile/BadgeMedal";
 
 const SOURCES = [
   { value: "manual", en: "Granted by hand", th: "มอบด้วยตนเอง" },
@@ -94,6 +80,8 @@ type Draft = {
   source: SourceKey;
   target: string;
   tone: string;
+  /** a name in BADGE_ICONS; "" is the badge's own picture */
+  icon: string;
   perCycle: boolean;
 };
 
@@ -106,6 +94,7 @@ const emptyDraft = (): Draft => ({
   source: "manual",
   target: "1",
   tone: TONES[0].value,
+  icon: "",
   perCycle: false,
 });
 
@@ -222,6 +211,7 @@ export function BadgesPanel({
         "manual") as SourceKey,
       target: String(b.target ?? 1),
       tone: b.tone ?? TONES[0].value,
+      icon: b.icon ?? "",
       perCycle: b.perCycle,
     });
     setEditing(b);
@@ -236,6 +226,7 @@ export function BadgesPanel({
       requirementTh: draft.requirementTh,
       points: draft.points,
       tone: draft.tone,
+      icon: draft.icon,
       source: draft.source,
       target: draft.source === "manual" ? undefined : draft.target,
       perCycle: draft.perCycle,
@@ -254,6 +245,7 @@ export function BadgesPanel({
                 requirementTh: target.requirementTh ?? "",
                 points: target.points,
                 tone: target.tone ?? "",
+                icon: target.icon ?? "",
                 source: target.source as SourceKey,
                 target: target.target ?? undefined,
                 perCycle: target.perCycle,
@@ -299,7 +291,8 @@ export function BadgesPanel({
 
         <div className="grid gap-4 border-t border-line/70 p-5 sm:grid-cols-2 xl:grid-cols-3">
           {visible.filter((b) => !held.has(b.id)).map((b) => {
-            const Icon = BADGE_ICON[b.source] ?? Trophy;
+            // the same picture the person sees (owner, 2026-12-19: an administrator picks it)
+            const Icon = badgeIcon(b);
             return (
               <div
                 key={b.id}
@@ -592,6 +585,33 @@ export function BadgesPanel({
               ))}
             </Select>
           </Field>
+          {/* the picture on the medal, shown in the colour picked above (owner, 2026-12-19) */}
+          <div className="sm:col-span-2">
+            <p id="badge-icon-label" className="mb-2 text-sm font-medium text-ink">{tt("Picture", "รูปบนเหรียญ")}</p>
+            <div role="radiogroup" aria-labelledby="badge-icon-label" className="flex flex-wrap gap-2">
+              {[["", badgeIcon({ key: editing?.key ?? "" })] as const, ...Object.entries(BADGE_ICONS)].map(([name, Pic]) => {
+                const on = draft.icon === name;
+                return (
+                  <button
+                    key={name || "own"}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={name ? name.replace(/-/g, " ") : tt("Its own picture", "รูปเดิมของเหรียญ")}
+                    title={name ? name.replace(/-/g, " ") : tt("Its own picture", "รูปเดิมของเหรียญ")}
+                    onClick={() => set("icon", name)}
+                    className={cn(
+                      "grid size-11 place-items-center rounded-full bg-gradient-to-br text-white transition-[transform,box-shadow] duration-150 active:scale-95",
+                      draft.tone || "from-brand to-brand-dark",
+                      on ? "ring-[3px] ring-ink ring-offset-2" : "opacity-70 hover:opacity-100",
+                    )}
+                  >
+                    <Pic size={20} aria-hidden />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </Modal>
 

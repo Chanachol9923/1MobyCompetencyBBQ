@@ -2,7 +2,12 @@
 
 import {
   Award,
+  BookOpen,
+  Brain,
+  Code,
+  Compass,
   Crown,
+  Flag,
   Flame,
   FlameKindling,
   Gem,
@@ -10,10 +15,15 @@ import {
   HeartHandshake,
   Lightbulb,
   Medal,
+  Mountain,
   Puzzle,
+  Rocket,
   Route,
+  Shield,
+  Sparkles,
   Star,
   Sun,
+  Target,
   Trophy,
   Users,
   Zap,
@@ -27,6 +37,36 @@ export type PinnedBadge = {
   nameEn: string;
   nameTh: string | null;
   tone: string | null;
+  icon?: string | null;
+};
+
+/** The pictures an administrator can give a badge (`Badge.icon`), in the order the picker shows them. */
+export const BADGE_ICONS: Record<string, typeof Trophy> = {
+  trophy: Trophy,
+  medal: Medal,
+  award: Award,
+  crown: Crown,
+  star: Star,
+  gem: Gem,
+  sparkles: Sparkles,
+  zap: Zap,
+  flame: Flame,
+  rocket: Rocket,
+  target: Target,
+  flag: Flag,
+  mountain: Mountain,
+  compass: Compass,
+  route: Route,
+  "graduation-cap": GraduationCap,
+  "book-open": BookOpen,
+  brain: Brain,
+  lightbulb: Lightbulb,
+  puzzle: Puzzle,
+  code: Code,
+  users: Users,
+  "heart-handshake": HeartHandshake,
+  shield: Shield,
+  sun: Sun,
 };
 
 const ICONS: Record<string, typeof Trophy> = {
@@ -48,7 +88,8 @@ const ICONS: Record<string, typeof Trophy> = {
 };
 
 /** One picture per badge, the same on every screen. */
-export const badgeIcon = (key: string) => ICONS[key] ?? Medal;
+export const badgeIcon = (badge: { key: string; icon?: string | null }) =>
+  (badge.icon ? BADGE_ICONS[badge.icon] : undefined) ?? ICONS[badge.key] ?? Medal;
 
 export const badgeTone = (badge: { tone: string | null }) =>
   badge.tone ?? "from-brand to-brand-dark";
@@ -64,7 +105,7 @@ export function BadgeMedal({
   className?: string;
 }) {
   const { lang } = useT();
-  const Icon = badgeIcon(badge.key);
+  const Icon = badgeIcon(badge);
   const name = lang === "th" ? (badge.nameTh ?? badge.nameEn) : badge.nameEn;
   return (
     <span

@@ -312,7 +312,7 @@ function BadgeTile({
   onPin?: () => void;
 }) {
   const { t, tt, lang } = useT();
-  const Icon = badgeIcon(b.key);
+  const Icon = badgeIcon(b);
   const showProgress = !b.earned && b.current !== null && b.target !== null;
   // had in an earlier cycle: still theirs to pin, still to earn this time
   const before = !b.earned && b.times > 0;

@@ -105,7 +105,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0034_course_ai_enabled`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0035_badge_icon`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -177,6 +177,7 @@ Signing in from a script on the localhost page:
 - **The streak card stands in two places, the dashboard and Achievements** (`src/components/streak/StreakCard.tsx`). On the dashboard it replaced the Core / Functional / Goals met tiles for everyone (owner, 2026-12-16). It shows seven days with today in the middle, so only three days ahead. Today is the biggest circle; a day with a reward stands between it and an ordinary day, a grey dashed circle until it is collected and coloured after, with **no animation**; the owner had it removed on 2026-12-16 (`StreakDays.tsx`).
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
+  - **An administrator picks a badge's picture** (owner, 2026-12-19; `Badge.icon`, the Picture row in the badge dialog): a name in `BADGE_ICONS` (`components/profile/BadgeMedal.tsx`), drawn in the badge's colour. Empty keeps the picture it has by its key. Always draw a badge with `badgeIcon(badge)`, and select `icon` wherever `tone` is.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
 - **One colour per category across the site** (owner, 2026-12-19): result charts (radar, skill bars, level ladders) use `groupColor(g)` from `components/profile/gap.ts`, which is the island's `BIOMES[g].main` (Core green, Functional blue, Managerial orange).
 - **The Rewards page wears the IDP map's look** (owner, 2026-12-19): the balance on a sky-and-sea banner with a treasure chest, then the rewards (each with a nano banana picture, `public/reward/<image>.webp`; an unknown `image` is a gift, an https address is used as is), then How to earn points.

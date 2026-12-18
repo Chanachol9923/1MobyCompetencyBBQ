@@ -808,6 +808,8 @@ model Badge {
   requirementTh String?
   points        Int     @default(0)
   tone          String?
+  /// a picture an administrator picked (a name in BADGE_ICONS); empty: the badge's own by its key
+  icon          String?
   /// courses | certificates | assessments | paths | streak | manual
   source        String  @default("manual")
   target        Int?

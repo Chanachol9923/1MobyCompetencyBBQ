@@ -285,7 +285,7 @@ function SectionHead({ title, href }: { title: string; href: string }) {
 /** One earned badge: its medal, its name, when, and what it paid. */
 function BadgeRow({ badge }: { badge: EarnedBadge }) {
   const { tt, lang } = useT();
-  const Icon = badgeIcon(badge.key);
+  const Icon = badgeIcon(badge);
   return (
     <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
       <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", badgeTone(badge))}>

@@ -170,6 +170,7 @@ export async function settleBadges(employeeId: string): Promise<{
         requirementEn: true,
         requirementTh: true,
         tone: true,
+        icon: true,
         points: true,
         source: true,
         target: true,
@@ -208,6 +209,7 @@ export async function settleBadges(employeeId: string): Promise<{
       requirementEn: b.requirementEn,
       requirementTh: b.requirementTh,
       tone: b.tone,
+      icon: b.icon,
       // what it pays today, which is what this person would get
       points: pay(b),
       source,
@@ -280,7 +282,7 @@ function streakTrack(days: number, cards: BadgeCard[], rules: PointRules): Miles
       // which for a run that began before it is later than day `target`
       day: b.earned ? b.target : days + (b.target - (b.current ?? 0)),
       points: b.earned && days < b.target ? 0 : b.points,
-      badge: { key: b.key, nameEn: b.nameEn, nameTh: b.nameTh, tone: b.tone },
+      badge: { key: b.key, nameEn: b.nameEn, nameTh: b.nameTh, tone: b.tone, icon: b.icon },
       done: b.earned,
     });
   }

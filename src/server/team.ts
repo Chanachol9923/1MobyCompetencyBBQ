@@ -540,7 +540,7 @@ export async function getEngagement(employeeId: string) {
       select: {
         earnedAt: true,
         badge: {
-          select: { key: true, nameEn: true, nameTh: true, points: true, source: true, tone: true },
+          select: { key: true, nameEn: true, nameTh: true, points: true, source: true, tone: true, icon: true },
         },
       },
     }),

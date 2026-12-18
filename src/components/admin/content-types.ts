@@ -91,6 +91,7 @@ export type AdminBadgeRow = {
   requirementTh: string | null;
   points: number;
   tone: string | null;
+  icon: string | null;
   /** courses | certificates | assessments | paths | streak | manual */
   source: string;
   target: number | null;

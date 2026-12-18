@@ -763,6 +763,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
         requirementTh: true,
         points: true,
         tone: true,
+        icon: true,
         source: true,
         target: true,
         active: true,
@@ -835,6 +836,8 @@ const badgeFields = z.object({
   requirementTh: z.string().trim().max(200).optional().default(""),
   points: z.coerce.number().int().min(0).max(100_000),
   tone: z.string().trim().max(120).optional().default(""),
+  /** a name in BADGE_ICONS; empty keeps the badge's own picture */
+  icon: z.string().trim().max(40).regex(/^[a-z-]*$/).optional().default(""),
   source: z.enum(BADGE_SOURCES),
   /** ignored for a manual badge — there is no counter to compare it against */
   target: z.coerce.number().int().min(1).max(3000).optional(),
@@ -876,6 +879,7 @@ export async function createBadge(
         requirementTh: d.requirementTh || null,
         points: d.points,
         tone: d.tone || null,
+        icon: d.icon || null,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,
@@ -928,6 +932,7 @@ export async function updateBadge(
         requirementTh: d.requirementTh || null,
         points: d.points,
         tone: d.tone || null,
+        icon: d.icon || null,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,
