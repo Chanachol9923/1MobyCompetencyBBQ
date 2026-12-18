@@ -497,9 +497,12 @@ export function Modal({
   width = "max-w-xl",
   fixedHeight,
   hero,
+  locked = false,
 }: {
   open: boolean;
   onClose: () => void;
+  /** no way out but its own buttons: no X, no Escape, no click outside (a test under way) */
+  locked?: boolean;
   title: ReactNode;
   subtitle?: ReactNode;
   children: ReactNode;
@@ -532,6 +535,8 @@ export function Modal({
   }, [leaving]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
 
   useEffect(() => setMounted(true), []);
 
@@ -556,7 +561,7 @@ export function Modal({
       if (dialogs.length > 1 && dialogs[dialogs.length - 1] !== dialogRef.current) return;
       if (e.key === "Escape") {
         e.stopPropagation();
-        onCloseRef.current();
+        if (!lockedRef.current) onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !dialogRef.current) return;
@@ -617,7 +622,7 @@ export function Modal({
       onMouseUp={(e) => {
         // only a click that both starts and ends on the backdrop closes it,
         // so selecting text in a field and releasing outside does not
-        if (pressedOnBackdrop.current && e.target === e.currentTarget) onClose();
+        if (pressedOnBackdrop.current && e.target === e.currentTarget && !locked) onClose();
         pressedOnBackdrop.current = false;
       }}
     >
@@ -651,6 +656,7 @@ export function Modal({
             {view.hero}
             <button
               type="button"
+              hidden={locked}
               onClick={onClose}
               aria-label={tt("Close", "ปิด")}
               className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/55 max-sm:size-11"
@@ -668,6 +674,7 @@ export function Modal({
           </div>
           <button
             type="button"
+            hidden={locked}
             onClick={onClose}
             aria-label={tt("Close", "ปิด")}
             className="-mr-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink max-sm:size-11"

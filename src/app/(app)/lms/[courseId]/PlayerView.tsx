@@ -407,6 +407,13 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   useEffect(() => {
     if (board) setMobyOut(false);
   }, [board]);
+  // a test is taken alone (owner, 2026-12-19): Moby, the note and the side panel step away while it is open
+  useEffect(() => {
+    if (!testOpen) return;
+    setMobyOut(false);
+    setBoard(null);
+    setSide("contents");
+  }, [testOpen, setSide]);
   const growMoby = (as?: "float") => {
     setBoard(null);
     setMobyOut(as ?? "large");
@@ -1097,7 +1104,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             side === "note" && item.kind === "chapter" && chapter.kind === "VIDEO"
               ? "max-lg:h-[clamp(350px,calc(100dvh-56.25vw-190px),620px)]"
               : "max-lg:h-[min(72dvh,620px)]",
-            quiet && "hidden",
+            (quiet || testOpen) && "hidden",
           )}
         >
           <Tabs

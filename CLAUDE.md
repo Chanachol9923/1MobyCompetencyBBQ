@@ -145,6 +145,7 @@ Signing in from a script on the localhost page:
 - **No move to shadcn/antd/class-validator.** This is listed in README under "Deliberate differences from the brief".
 - **Pre-test** is mandatory and taken once.
   - A pre-test shows the score only.
+  - **A test under way holds the page** (owner, 2026-12-19): once its questions are in, the dialog has no X or Cancel, Escape and a click outside do nothing (`locked` on `Modal`), the browser's Back stays on it and a reload asks first; the side panel, Moby's window and the note step away while it is open. Only handing it in ends it.
   - A post-test pass reveals the answer key; a failed post-test shows right/wrong only.
 - **Functional competencies depend on the employee's Position** (`PositionCompetency`). With no set, they fall back to `Competency.defaultFunctional`. Single source: `src/server/assessed-competencies.ts`.
 - **Course assignment:**

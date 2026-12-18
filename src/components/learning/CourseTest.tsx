@@ -128,12 +128,33 @@ export function CourseTestModal({
 
   const score = outcome?.score ?? null;
 
+  // a test under way holds the page (owner, 2026-12-19): no way back to the
+  // lesson until it is handed in, by the dialog, the browser's Back or a reload
+  const taking = open && paper !== null && score === null;
+  useEffect(() => {
+    if (!taking) return;
+    const url = window.location.href;
+    window.history.pushState({ test: true }, "", url);
+    const stay = () => window.history.pushState({ test: true }, "", url);
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("popstate", stay);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("popstate", stay);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [taking]);
+
   const spotText = useSpotText();
 
   return (
     <Modal
       open={open}
       onClose={onClose}
+      locked={taking || pending}
       width="max-w-2xl"
       title={`${heading} — ${title}`}
       subtitle={
@@ -151,9 +172,16 @@ export function CourseTestModal({
       footer={
         score === null ? (
           <>
-            <Button variant="outline" onClick={onClose}>
-              {tt("Cancel", "ยกเลิก")}
-            </Button>
+            {/* nothing to leave by while it is under way: answer every question and hand it in */}
+            {taking ? (
+              <span className="mr-auto self-center text-xs text-muted">
+                {tt("Stay on the test until you submit it.", "ทำแบบทดสอบให้เสร็จแล้วส่งก่อนออกจากหน้านี้")}
+              </span>
+            ) : (
+              <Button variant="outline" onClick={onClose}>
+                {tt("Cancel", "ยกเลิก")}
+              </Button>
+            )}
             <Button onClick={submit} disabled={!ready || pending}>
               <IconSwap
                 on={pending}
