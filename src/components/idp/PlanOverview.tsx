@@ -178,14 +178,6 @@ function OverviewSheet({
     onClosed(false);
   };
 
-  // where "Start learning" goes: a competency already being studied, else the
-  // first one with a course that can be begun, in the order of the sides
-  const ahead = groups.flatMap((g) => keeps.filter((k) => k.group === g && !won(k)));
-  const canGo = (k: Keep) => k.courses.some((c) => !c.locked && courseState(c) !== "done");
-  const doing = ahead.find((k) => canGo(k) && k.courses.some((c) => courseState(c) === "doing"));
-  const first = doing ?? ahead.find(canGo);
-  const next = first ? { keep: first, going: Boolean(doing) } : null;
-
   return createPortal(
     <div className="fixed inset-0 z-[90] grid place-items-center p-3 sm:p-6" role="presentation">
       <div ref={dim} aria-hidden className="absolute inset-0 bg-[#04142a]/55 backdrop-blur-[2px]" onClick={close} />
@@ -289,19 +281,17 @@ function OverviewSheet({
             );
           })}
         </div>
-        {next ? (
-          <footer className="flex justify-center border-t border-line/70 px-6 py-4 sm:px-8">
-            <Link
-              href={keepHref(next.keep.key)}
-              data-travel={BIOMES[next.keep.group].id}
-              onClick={go}
-              className="inline-flex min-h-12 min-w-[min(320px,100%)] items-center justify-center gap-2 rounded-2xl bg-brand px-8 text-base font-bold text-white shadow-[0_10px_24px_rgb(0_107_255/.3)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
-            >
-              {next.going ? tt("Continue learning", "เรียนต่อ") : tt("Start learning", "เริ่มเรียน")}
-              <ArrowRight size={18} />
-            </Link>
-          </footer>
-        ) : null}
+        {/* only closes the sheet, down into the Overview button: the map is where learning starts */}
+        <footer className="flex justify-center border-t border-line/70 px-6 py-4 sm:px-8">
+          <button
+            type="button"
+            onClick={close}
+            className="inline-flex min-h-12 min-w-[min(320px,100%)] items-center justify-center gap-2 rounded-2xl bg-brand px-8 text-base font-bold text-white shadow-[0_10px_24px_rgb(0_107_255/.3)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+          >
+            {tt("Start learning", "เริ่มเรียน")}
+            <ArrowRight size={18} />
+          </button>
+        </footer>
       </div>
     </div>,
     document.body,
