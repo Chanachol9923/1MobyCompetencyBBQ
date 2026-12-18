@@ -25,6 +25,9 @@ import { usePointedOut } from "@/lib/point-out";
 import { cn, formatNumber, initials } from "@/lib/utils";
 import { BadgeMedals, BadgeSlots, useBadgePins } from "@/components/profile/BadgePins";
 import type { BadgeCard, BadgesScreenData, LeaderRow } from "./types";
+
+/** The type filter over the badge collection. */
+type BadgeKind = "all" | "good" | "cycle";
 import type { StreakPhase } from "@/lib/streak";
 import { StreakFlame } from "@/components/streak/StreakFlame";
 import { RotatingPodium } from "./Podium";
@@ -83,13 +86,21 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
     ? certificates
     : certificates.filter((c) => c.isMine);
 
-  const earned = badges.filter((b) => b.earned).length;
+  // a badge of every cycle is never taken away (owner, 2026-12-19): once
+  // earned it counts as collected, and earning it again stacks
+  const earned = badges.filter((b) => b.times > 0).length;
   const completion = Math.round((earned / Math.max(1, badges.length)) * 100);
-  const visibleBadges = showAllBadges ? badges : badges.slice(0, 8);
+  const [kind, setKind] = useState<BadgeKind>("all");
+  const ofKind = badges.filter((b) => kind === "all" || (kind === "cycle") === b.perCycle);
+  const visibleBadges = showAllBadges ? ofKind : ofKind.slice(0, 8);
 
-  // a notification about a badge brings it out from behind "see all"
+  // a notification about a badge brings it out from behind the filter and "see all"
   usePointedOut((id) => {
-    if (!showAllBadges && badges.findIndex((b) => `badge-${b.key}` === id) >= 8) setShowAllBadges(true);
+    const b = badges.find((x) => `badge-${x.key}` === id);
+    if (!b) return;
+    const shown = kind === "all" || (kind === "cycle") === b.perCycle;
+    if (!shown) setKind("all");
+    if (!showAllBadges && (shown ? ofKind : badges).indexOf(b) >= 8) setShowAllBadges(true);
   });
 
   return (
@@ -196,6 +207,32 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
               `ความคืบหน้าของคุณ: เรียนจบ ${counters.coursesCompleted} หลักสูตร · ใบรับรอง ${counters.certificatesEarned} ใบ · ส่งแบบประเมินตนเอง ${counters.assessmentsSubmitted} ครั้ง · จบเส้นทางการเรียนรู้ ${counters.pathsFinished} จาก ${counters.pathsAvailable} เส้นทาง`,
             )}
           </p>
+          {/* by type (owner, 2026-12-19) */}
+          <div role="radiogroup" aria-label={tt("Badge type", "ประเภทเหรียญ")} className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1 sm:inline-flex sm:rounded-full">
+            {(
+              [
+                ["all", tt("All", "ทั้งหมด"), badges.length, null],
+                ["good", tt("Yours for good", "เก็บถาวร"), badges.filter((b) => !b.perCycle).length, InfinityIcon],
+                ["cycle", tt("Every cycle", "รับได้ทุกรอบ"), badges.filter((b) => b.perCycle).length, Repeat],
+              ] as const
+            ).map(([k, label, n, Mark]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={cn(
+                  "inline-flex min-h-9 items-center justify-center gap-x-1.5 rounded-xl px-3.5 text-sm font-semibold leading-tight transition-colors max-lg:min-h-11 max-sm:flex-wrap max-sm:px-1.5 max-sm:py-1.5 max-sm:text-xs sm:whitespace-nowrap sm:rounded-full",
+                  kind === k ? "bg-[var(--color-card)] text-ink shadow-[0_1px_4px_rgb(16_24_40/.12)]" : "text-muted hover:text-ink",
+                )}
+              >
+                {Mark ? <Mark size={13} aria-hidden className="max-sm:hidden" /> : null}
+                {label}
+                <span className="tabular-nums text-xs font-medium text-muted">{n}</span>
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-5 lg:grid-cols-4">
             {visibleBadges.map((b) => (
               <BadgeTile
@@ -208,7 +245,7 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
             ))}
           </div>
 
-          {badges.length > 8 ? (
+          {ofKind.length > 8 ? (
             <div className="mt-5 flex justify-end">
               <button
                 type="button"
@@ -314,34 +351,49 @@ function BadgeTile({
   const { t, tt, lang } = useT();
   const Icon = badgeIcon(b);
   const showProgress = !b.earned && b.current !== null && b.target !== null;
-  // had in an earlier cycle: still theirs to pin, still to earn this time
+  // had in an earlier cycle: still theirs, never taken away; to earn again this time
   const before = !b.earned && b.times > 0;
+  const have = b.times > 0;
   const pct = showProgress ? Math.round((b.current! / b.target!) * 100) : 0;
+  // earned more than once: the tile sits on a small stack, one card per time up to three
+  const under = Math.min(b.times, 3) - 1;
 
   return (
     <div id={`badge-${b.key}`} className="flex flex-col">
+      {/* the stack peeks into the gap above, so the row stays level */}
+      <div className="relative">
+        {Array.from({ length: under }, (_, i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={cn("absolute inset-x-0 h-24 rounded-xl bg-gradient-to-br", badgeTone(b))}
+            style={{ top: -(under - i) * 5, transform: `scale(${1 - (under - i) * 0.06})`, opacity: 0.35 + i * 0.25 }}
+          />
+        ))}
       <div
         className={cn(
           "relative grid h-24 place-items-center rounded-xl bg-gradient-to-br",
-          b.earned || before ? badgeTone(b) : "from-[#e6e6e6] to-[#f2f2f2]",
-          before && "opacity-60",
+          have ? badgeTone(b) : "from-[#e6e6e6] to-[#f2f2f2]",
         )}
       >
         <span
           className={cn(
             "grid size-12 place-items-center rounded-full",
-            b.earned || before ? "bg-white/25 text-white" : "bg-white/60 text-line-2",
+            have ? "bg-white/25 text-white" : "bg-white/60 text-line-2",
           )}
         >
           <Icon size={24} />
         </span>
-        {!b.earned ? (
+        {!have ? (
           <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-white/80 text-muted">
             <Lock size={11} />
           </span>
         ) : null}
-        {b.times > 1 ? (
-          <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-extrabold tabular-nums text-ink">
+        {b.perCycle && have ? (
+          <span
+            className="absolute -right-1.5 -top-2 grid min-w-8 place-items-center rounded-full bg-ink px-2 py-0.5 text-sm font-extrabold tabular-nums text-white ring-2 ring-[var(--color-card)]"
+            aria-label={tt(`Earned ${b.times} ${b.times === 1 ? "time" : "times"}`, `ได้รับ ${b.times} ครั้ง`)}
+          >
             ×{b.times}
           </span>
         ) : null}
@@ -349,17 +401,18 @@ function BadgeTile({
           <span
             className={cn(
               "absolute bottom-2 right-2 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
-              b.earned ? "bg-white text-ink" : "bg-white/80 text-muted",
+              have ? "bg-white text-ink" : "bg-white/80 text-muted",
             )}
           >
             +{b.points}
           </span>
         ) : null}
       </div>
+      </div>
       <p
         className={cn(
           "mt-2 text-center text-sm font-bold",
-          b.earned ? "text-ink" : "text-muted",
+          have ? "text-ink" : "text-muted",
         )}
       >
         {lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
@@ -374,7 +427,7 @@ function BadgeTile({
       {showProgress ? (
         <div className="mt-2">
           <div className="mb-1 flex justify-between text-[11px] text-muted">
-            <span>{t("label.progress")}</span>
+            <span>{before ? tt("Again this cycle", "รอบนี้อีกครั้ง") : t("label.progress")}</span>
             <span>
               {b.current}/{b.target}
             </span>
@@ -383,11 +436,17 @@ function BadgeTile({
         </div>
       ) : b.earned ? (
         <p className="mt-2 text-center text-[11px] font-medium text-success">
-          {b.perCycle ? tt("Earned this cycle", "ได้รับแล้วในรอบนี้") : tt("Earned", "ได้รับแล้ว")}
+          {b.perCycle
+            ? b.times > 1
+              ? tt(`Earned this cycle · ${b.times} in all`, `ได้รับแล้วในรอบนี้ · รวม ${b.times} ครั้ง`)
+              : tt("Earned this cycle", "ได้รับแล้วในรอบนี้")
+            : tt("Earned", "ได้รับแล้ว")}
         </p>
       ) : (
         <p className="mt-2 text-center text-[11px] font-medium text-muted">
-          {before ? tt("Not yet this cycle", "รอบนี้ยังไม่ได้รับ") : tt("Not earned yet", "ยังไม่ได้รับ")}
+          {before
+            ? tt(`Earned ${b.times} ${b.times === 1 ? "time" : "times"} · again this cycle to stack`, `ได้รับแล้ว ${b.times} ครั้ง · รับอีกในรอบนี้เพื่อสะสม`)
+            : tt("Not earned yet", "ยังไม่ได้รับ")}
         </p>
       )}
       {onPin ? (
