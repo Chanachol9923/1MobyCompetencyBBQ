@@ -45,7 +45,8 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
     loadAssessmentRules(),
     db.course.findMany({
       where: { status: "PUBLISHED", level: { not: null }, competencyId: { not: null } },
-      orderBy: [{ level: "asc" }, { titleEn: "asc" }],
+      // the lower level first, and within a level the order of its path
+      orderBy: [{ level: "asc" }, { pathOrder: { sort: "asc", nulls: "last" } }, { titleEn: "asc" }],
       select: { id: true, slug: true, competencyId: true, level: true },
     }),
     db.courseAssignment.findMany({

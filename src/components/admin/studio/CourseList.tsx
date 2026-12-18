@@ -27,6 +27,7 @@ import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/compon
 import { deleteCourse, setCourseStatus } from "@/server/admin-content";
 import { moveToCourse } from "@/server/learning-media";
 import { undoable, useUndo } from "@/lib/undo";
+import { CoursePaths } from "@/components/admin/studio/CoursePaths";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -181,6 +182,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
+      {level !== "none" ? <CoursePaths level={level} courses={inLevel} competencies={competencies} onResult={setResult} /> : null}
 
       <Tabs
         className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"

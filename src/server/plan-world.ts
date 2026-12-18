@@ -105,7 +105,7 @@ export const getPlanWorld = cache(async (employeeId: string) => {
     courseIds.length
       ? db.course.findMany({
           where: { id: { in: courseIds }, ...USABLE_COURSE },
-          select: { ...WALK_COURSE, level: true },
+          select: { ...WALK_COURSE, level: true, pathOrder: true },
         })
       : [],
     getAllPrerequisiteIds(),
@@ -134,8 +134,14 @@ export const getPlanWorld = cache(async (employeeId: string) => {
       const legs = neededFirst(
         courses
         .filter((x) => mine.some((g) => g.courseId === x.id))
-        // the lower level first, as the courses build on each other
-        .sort((a, b) => (a.level ?? 9) - (b.level ?? 9) || dueOf(a.id).localeCompare(dueOf(b.id)) || a.titleEn.localeCompare(b.titleEn)),
+        // the lower level first, as the courses build on each other, then the order of the level's path
+        .sort(
+          (a, b) =>
+            (a.level ?? 9) - (b.level ?? 9) ||
+            (a.pathOrder ?? 99) - (b.pathOrder ?? 99) ||
+            dueOf(a.id).localeCompare(dueOf(b.id)) ||
+            a.titleEn.localeCompare(b.titleEn),
+        ),
         needs,
       ).map((course) => ({
           course,

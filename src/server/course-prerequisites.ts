@@ -70,9 +70,46 @@ type Link = {
   requires: { id: string; slug: string; titleEn: string; titleTh: string | null; chapters: number };
 };
 
-/** The published courses each of these courses requires (all courses when no ids). */
+/**
+ * What a course's place on a path requires (owner, 2026-12-18): the published
+ * courses before it on the path of the same competency at the same level.
+ */
+async function loadPathLinks(courseIds?: string[]): Promise<Link[]> {
+  const targets = await db.course.findMany({
+    where: { ...(courseIds ? { id: { in: courseIds } } : {}), pathOrder: { gt: 1 }, competencyId: { not: null }, level: { not: null } },
+    select: { id: true, competencyId: true, level: true, pathOrder: true },
+  });
+  if (!targets.length) return [];
+  const before = await db.course.findMany({
+    where: {
+      status: "PUBLISHED",
+      pathOrder: { not: null },
+      OR: [...new Map(targets.map((c) => [`${c.competencyId}:${c.level}`, { competencyId: c.competencyId, level: c.level }])).values()],
+    },
+    orderBy: { pathOrder: "asc" },
+    select: { id: true, slug: true, titleEn: true, titleTh: true, competencyId: true, level: true, pathOrder: true, _count: { select: { chapters: true } } },
+  });
+  return targets.flatMap((c) =>
+    before
+      .filter((b) => b.competencyId === c.competencyId && b.level === c.level && b.pathOrder! < c.pathOrder!)
+      .map((b) => ({
+        courseId: c.id,
+        requires: { id: b.id, slug: b.slug, titleEn: b.titleEn, titleTh: b.titleTh, chapters: b._count.chapters },
+      })),
+  );
+}
+
+/** The published courses each of these courses requires (all courses when no ids):
+ *  the ones before it on its path first, then the ones an administrator named. */
 async function loadLinks(courseIds?: string[]): Promise<Link[]> {
   if (courseIds && !courseIds.length) return [];
+  const [path, named] = await Promise.all([loadPathLinks(courseIds), loadNamedLinks(courseIds)]);
+  const seen = new Set(path.map((l) => `${l.courseId}>${l.requires.id}`));
+  return [...path, ...named.filter((l) => !seen.has(`${l.courseId}>${l.requires.id}`))];
+}
+
+/** The courses an administrator said a course requires. */
+async function loadNamedLinks(courseIds?: string[]): Promise<Link[]> {
   if (!(await prerequisiteTableExists())) return [];
   try {
     const rows = await db.coursePrerequisite.findMany({

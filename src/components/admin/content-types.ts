@@ -385,6 +385,8 @@ export type AdminCourseRow = {
   glossary: string[];
   /** the competency level (1-4) the course brings a learner up to */
   level: number | null;
+  /** its place on the path of its competency at its level; null = not on a path */
+  pathOrder: number | null;
   chapters: AdminChapterRow[];
   enrolledCount: number;
   completedCount: number;

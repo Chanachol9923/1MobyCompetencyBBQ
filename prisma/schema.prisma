@@ -533,6 +533,9 @@ model Course {
   /// assigned to people whose assessed score is below it and whose position
   /// expects at least it; null means it is never assigned automatically
   level         Int?
+  /// its place on the path of its competency at its level: 1, 2, 3 are taken in
+  /// that order, each locked until the ones before are complete; null = no path
+  pathOrder     Int?
 
   competency  Competency?        @relation(fields: [competencyId], references: [id], onDelete: SetNull)
   chapters    Chapter[]
@@ -555,6 +558,7 @@ model Course {
 
   @@index([competencyId])
   @@index([status])
+  @@index([competencyId, level, pathOrder])
 }
 
 /// "Take the earlier course first": `courseId` stays locked for a learner until

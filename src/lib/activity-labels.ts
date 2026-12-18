@@ -31,6 +31,7 @@ const ACTION_TH: Record<string, string> = {
   "Published training journey": "เผยแพร่เส้นทางการฝึกอบรม",
   "Unpublished training journey": "ซ่อนเส้นทางการฝึกอบรม",
   "Deleted training journey": "ลบเส้นทางการฝึกอบรม",
+  "Changed a course path": "เปลี่ยนลำดับคอร์สในระดับ",
   "Completed post-test": "ทำแบบทดสอบหลังเรียน",
   "Completed pre-test": "ทำแบบทดสอบก่อนเรียน",
   "Created account": "สร้างบัญชี",
