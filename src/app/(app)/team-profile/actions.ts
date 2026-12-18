@@ -32,6 +32,7 @@ export type ActionError =
   | "unknown_course"
   | "bad_dates"
   | "bad_levels"
+  | "duplicate"
   | "not_found";
 
 export type ActionResult =
@@ -74,13 +75,21 @@ export async function saveGoalAction(input: GoalInput): Promise<ActionResult> {
   const row = rows.find((r) => r.competencyId === data.competencyId);
   if (!row) return { ok: false, error: "unknown_competency" };
 
-  if (data.courseId) {
-    const course = await db.course.findUnique({
-      where: { id: data.courseId },
-      select: { id: true },
-    });
-    if (!course) return { ok: false, error: "unknown_course" };
-  }
+  // a goal is a course to take (owner, 2026-12-18: coaching and on-the-job
+  // training are not in the system)
+  if (!data.courseId) return { ok: false, error: "unknown_course" };
+  const course = await db.course.findUnique({
+    where: { id: data.courseId },
+    select: { id: true },
+  });
+  if (!course) return { ok: false, error: "unknown_course" };
+  // the same course once in a plan; pressing Add twice must not make two
+  const twin = await db.idpGoal.findFirst({
+    where: { employeeId: data.employeeId, courseId: data.courseId, ...(data.goalId ? { NOT: { id: data.goalId } } : {}) },
+    select: { id: true },
+  });
+  if (twin) return { ok: false, error: "duplicate" };
+  data.activity = "ONLINE_COURSE";
 
   const [employee, competency] = await Promise.all([
     db.employee.findUnique({

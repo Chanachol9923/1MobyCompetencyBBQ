@@ -112,9 +112,6 @@ export function GoalFormModal({
   const [courseId, setCourseId] = useState<string>(
     goal?.courseId ?? NO_COURSE,
   );
-  const [activity, setActivity] = useState<ActivityKey>(
-    goal?.activity ?? "ONLINE_COURSE",
-  );
   const [startDate, setStartDate] = useState(goal?.startDate ?? isoIn(0));
   const [dueDate, setDueDate] = useState(goal?.dueDate ?? isoIn(90));
   const [toLevel, setToLevel] = useState<number | null>(goal?.toLevel ?? null);
@@ -129,6 +126,9 @@ export function GoalFormModal({
     () => courses.filter((c) => c.competencyId === competencyId || c.id === goal?.courseId),
     [courses, competencyId, goal?.courseId],
   );
+
+  // the course picked, or the first that teaches this competency
+  const picked = courseChoices.some((c) => c.id === courseId) ? courseId : (courseChoices[0]?.id ?? null);
 
   const currentLevel = goal?.fromLevel ?? row?.score ?? 0;
   const targetLevel =
@@ -159,6 +159,10 @@ export function GoalFormModal({
       );
       return;
     }
+    if (!picked) {
+      setLocalError(tt("Pick the course to take", "เลือกคอร์สที่จะเรียน"));
+      return;
+    }
     if (Date.parse(dueDate) <= Date.parse(startDate)) {
       setLocalError(
         tt(
@@ -171,10 +175,12 @@ export function GoalFormModal({
     setLocalError(null);
     onSubmit({
       competencyId,
-      courseId: courseId === NO_COURSE ? null : courseId,
+      courseId: picked,
       fromLevel: currentLevel,
       toLevel: targetLevel,
-      activity,
+      // the system teaches through its courses only; coaching and on-the-job
+      // training were offered but nothing in it follows them (owner, 2026-12-18)
+      activity: "ONLINE_COURSE",
       startDate,
       dueDate,
       note: note.trim(),
@@ -193,8 +199,8 @@ export function GoalFormModal({
           ? tt(`Edit goal for ${memberName}`, `แก้ไขเป้าหมายของ ${memberName}`)
           : tt(`Add a goal for ${memberName}`, `เพิ่มเป้าหมายให้ ${memberName}`)
       }
-      subtitle={tt("Choose online course, coaching or on-the-job training, the target level and the timeline.",
-        "เลือกวิธีพัฒนา เรียนออนไลน์ โค้ชชิ่ง หรือฝึกจากงานจริง พร้อมระดับเป้าหมายและกรอบเวลา",
+      subtitle={tt("Choose the competency, the target level, the course to take and the timeline.",
+        "เลือกสมรรถนะ ระดับเป้าหมาย คอร์สที่จะเรียน และกรอบเวลา",
       )}
       footer={
         <>
@@ -263,32 +269,18 @@ export function GoalFormModal({
             <Locked text={tt("Already at the highest level", "อยู่ในระดับสูงสุดแล้ว")} />
           )}
         </Step>
-        <Step n={3} done label={t("label.course")}>
-          <Select
-            value={courseId}
-            onChange={(e) => setCourseId(e.target.value)}
-          >
-            <option value={NO_COURSE}>
-              {tt("No course — coaching or on the job", "ไม่มีหลักสูตร — โค้ชชิ่งหรือฝึกจากงานจริง")}
-            </option>
-            {courseChoices.map((c) => (
-              <option key={c.id} value={c.id}>
-                {pick(lang, c.titleEn, c.titleTh)}
-              </option>
-            ))}
-          </Select>
-        </Step>
-        <Step n={4} done label={tt("Development activity", "วิธีการพัฒนา")}>
-          <Select
-            value={activity}
-            onChange={(e) => setActivity(e.target.value as ActivityKey)}
-          >
-            {ACTIVITIES.map((a) => (
-              <option key={a} value={a}>
-                {ACTIVITY_LABEL[a][lang]}
-              </option>
-            ))}
-          </Select>
+        <Step n={3} done={Boolean(picked)} label={t("label.course")}>
+          {courseChoices.length ? (
+            <Select value={picked ?? ""} onChange={(e) => setCourseId(e.target.value)}>
+              {courseChoices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {pick(lang, c.titleEn, c.titleTh)}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Locked text={tt("No course teaches this competency yet", "ยังไม่มีคอร์สสำหรับสมรรถนะนี้")} />
+          )}
         </Step>
         </div>
 

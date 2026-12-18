@@ -152,6 +152,7 @@ Signing in from a script on the localhost page:
   - It is due in 30 days.
   - It creates an IDP goal automatically.
   - It is withdrawn when the gap closes, unless the employee has started it.
+- **A goal is a course to take** (owner, 2026-12-18): the manager's Add goal form has no "Development activity" and no "No course"; coaching and on-the-job training are not in the system (`activity` is always ONLINE_COURSE; the enum stays for old rows). The server refuses a goal without a course and the same course twice in one plan.
 - **Employees cannot add, edit or delete their own IDP goals.** The system and their manager do that. Employees attach evidence.
 - **Courses are taken in the order of their learning path** (see the admin bullet below), enforced on the server. Anyone who already has progress in a course keeps access. The per-course list of "courses to finish first" was removed (owner, 2026-12-18); `CoursePrerequisite` stays, unread, until a migration drops it. A locked course's card says "Locked: see what comes first" and opens "Learning path" (`WayIn` in `CourseCard.tsx`; owner, 2026-12-18): a trail drawn top to bottom, few words. Each stop is a round mark with its path number (1.1, 1.2; a check once done, green line behind it, dashed ahead), the next one has "Start here", and the trail ends at an orange flag: "The course you want" and its name.
 - **C Suite** (level 6, G11) is not assessed.

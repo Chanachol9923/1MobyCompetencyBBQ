@@ -152,6 +152,7 @@ export function TeamProfileView({
         "บทบาทนี้ไม่ได้ประเมินสมรรถนะดังกล่าว",
       ),
       unknown_course: tt("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว"),
+      duplicate: tt("This course is in their plan already.", "คอร์สนี้อยู่ในแผนของเขาแล้ว"),
       bad_dates: tt(
         "Due date must be after the start date.",
         "วันสิ้นสุดต้องอยู่หลังวันเริ่มต้น",
