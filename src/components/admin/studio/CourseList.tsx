@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  LayoutGrid,
   ListVideo,
   Pencil,
   Plus,
@@ -33,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 type StatusTab = "all" | AdminCourseRow["status"];
 /** the level a course brings a learner up to; "none" for the courses not given one yet */
-type Level = 1 | 2 | 3 | 4 | "none";
+type Level = "all" | 1 | 2 | 3 | 4 | "none";
 
 /**
  * Every course, the way YouTube Studio lists a channel's videos: the cover and
@@ -46,17 +47,17 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   // the courses are kept apart by the level they bring a learner up to (owner, 2026-12-18):
   // a tab per level, and a course is created in the level whose tab is open
   const levels = useMemo(() => {
-    const list: Level[] = [1, 2, 3, 4];
+    const list: Level[] = ["all", 1, 2, 3, 4];
     if (courses.some((c) => !c.level)) list.push("none");
     return list;
   }, [courses]);
-  const [level, setLevelState] = useState<Level>(1);
+  const [level, setLevelState] = useState<Level>("all");
   // a refresh or Back lands on the level that was open (read after hydration)
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("level");
-    if (asked === "none" || ["1", "2", "3", "4"].includes(asked ?? "")) setLevelState(asked === "none" ? "none" : (Number(asked) as Level));
-    // otherwise the first level that has courses
-    else setLevelState(levels.find((l) => courses.some((c) => (l === "none" ? !c.level : c.level === l))) ?? 1);
+    // otherwise every course (owner, 2026-12-18)
+    if (asked === "none" || asked === "all") setLevelState(asked);
+    else if (["1", "2", "3", "4"].includes(asked ?? "")) setLevelState(Number(asked) as Level);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setLevel = (l: Level) => {
@@ -65,7 +66,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
     url.searchParams.set("level", String(l));
     window.history.replaceState(window.history.state, "", url);
   };
-  const ofLevel = (c: AdminCourseRow, l: Level) => (l === "none" ? !c.level : c.level === l);
+  const ofLevel = (c: AdminCourseRow, l: Level) => (l === "all" ? true : l === "none" ? !c.level : c.level === l);
   const inLevel = courses.filter((c) => ofLevel(c, level));
   const counts = {
     total: inLevel.length,
@@ -137,7 +138,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         />
         <Button onClick={() => setCreating(true)}>
           <Plus size={17} />
-          {level === "none" ? tt("Create course", "สร้างคอร์ส") : tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`)}
+          {level === "none" || level === "all" ? tt("Create course", "สร้างคอร์ส") : tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`)}
         </Button>
       </div>
 
@@ -167,11 +168,11 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                   on ? "bg-brand text-white" : "bg-surface text-ink",
                 )}
               >
-                {l === "none" ? "–" : l}
+                {l === "all" ? <LayoutGrid size={16} /> : l === "none" ? "–" : l}
               </span>
               <span className="min-w-0">
                 <span className={cn("block text-sm font-bold", on ? "text-brand" : "text-ink")}>
-                  {l === "none" ? tt("No level", "ไม่ระบุระดับ") : tt(`Level ${l}`, `ระดับ ${l}`)}
+                  {l === "all" ? tt("All courses", "คอร์สทั้งหมด") : l === "none" ? tt("No level", "ไม่ระบุระดับ") : tt(`Level ${l}`, `ระดับ ${l}`)}
                 </span>
                 <span className="block text-xs tabular-nums text-muted">{tt(`${n} ${n === 1 ? "course" : "courses"}`, `${n} คอร์ส`)}</span>
               </span>
@@ -182,7 +183,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
-      {level !== "none" ? <CoursePaths level={level} courses={inLevel} competencies={competencies} onResult={setResult} /> : null}
+      {typeof level === "number" ? <CoursePaths level={level} courses={inLevel} competencies={competencies} onResult={setResult} /> : null}
 
       <Tabs
         className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
@@ -293,6 +294,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                           </span>
                           <span className="mt-1 line-clamp-1 text-xs text-muted">
                             {[
+                              level === "all" ? (c.level ? tt(`Level ${c.level}`, `ระดับ ${c.level}`) : tt("No level", "ไม่ระบุระดับ")) : null,
                               c.competencyName ? pick(c.competencyName, c.competencyNameTh) : null,
                             ]
                               .filter(Boolean)
@@ -358,7 +360,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                   <Td colSpan={5} className="py-12 text-center text-muted">
                     {inLevel.length
                       ? t("admin.noMatch")
-                      : level === "none"
+                      : level === "none" || level === "all"
                         ? tt("No courses here.", "ไม่มีคอร์สในส่วนนี้")
                         : tt(`No level ${level} courses yet. Create the first one above.`, `ยังไม่มีคอร์สระดับ ${level} กดสร้างคอร์สด้านบนเพื่อเริ่ม`)}
                   </Td>
@@ -369,7 +371,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         </TableWrap>
       </Card>
 
-      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} level={level === "none" ? null : level} />
+      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} level={typeof level === "number" ? level : null} />
 
       <Modal
         open={Boolean(confirm)}
