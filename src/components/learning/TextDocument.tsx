@@ -50,7 +50,7 @@ export function TextDocument({
   place: PlaceRequest | null;
   complete: boolean;
   onComplete: () => void;
-  onAsk: (text: string) => void;
+  onAsk?: (text: string) => void;
 }) {
   const { tt } = useT();
   const stage = useRef<HTMLDivElement>(null);
@@ -175,7 +175,7 @@ export function TextDocument({
         </div>
         {quote ? <QuoteNote text={mark ? null : quote} onClose={() => setClosed(place!.n)} /> : null}
       </div>
-      <AskSelection within={stage} onAsk={onAsk} />
+      {onAsk ? <AskSelection within={stage} onAsk={onAsk} /> : null}
     </div>
   );
 }

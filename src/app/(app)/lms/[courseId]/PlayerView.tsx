@@ -190,7 +190,9 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const here = useRef<Whereabouts>({});
   const stage = useRef<HTMLDivElement>(null);
   const ai = useRef<AiPanelHandle>(null);
-  const [side, setSide] = useState<"contents" | "ai" | "note">("contents");
+  const [side, pickSide] = useState<"contents" | "ai" | "note">("contents");
+  // Moby can be switched off per course (owner, 2026-12-19): its tab and every way to it go
+  const setSide = useCallback((s: "contents" | "ai" | "note") => pickSide(s === "ai" && !view.aiEnabled ? "contents" : s), [view.aiEnabled]);
 
   const openItem = useCallback((next: LessonItem, how: "replace" | "push" = "replace") => {
     const q = new URLSearchParams(
@@ -924,7 +926,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 </Card>
               </div>
             ) : openDoc ? (
-              <DocumentPanel key={openDoc.id} doc={openDoc} place={placeHere} here={here} onAsk={askAbout} onFinished={() => router.refresh()} />
+              <DocumentPanel key={openDoc.id} doc={openDoc} place={placeHere} here={here} onAsk={view.aiEnabled ? askAbout : undefined} onFinished={() => router.refresh()} />
             ) : (
               <ChapterContent
                 key={chapter.id}
@@ -936,7 +938,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 here={here}
                 onComplete={() => completeChapter(chapter.id)}
                 onEnd={() => setFrom(chapter.id)}
-                onAsk={askAbout}
+                onAsk={view.aiEnabled ? askAbout : undefined}
               />
             )}
           </div>
@@ -1111,14 +1113,14 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   </span>
                 ),
               },
-              {
-                value: "ai",
+              ...(view.aiEnabled ? [{
+                value: "ai" as const,
                 label: (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Moby still land={biome.id} className="-my-1 w-6" /> {tt("Ask Moby", "ถามโมบี้")}
                   </span>
                 ),
-              },
+              }] : []),
               {
                 value: "note",
                 label: (

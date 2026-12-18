@@ -10,6 +10,7 @@ import { CATEGORIES, CATEGORY_KEY } from "@/components/admin/studio/sections";
 import type { CourseDraft } from "@/components/admin/studio/course-draft";
 import { useT } from "@/lib/i18n";
 import { twin } from "@/components/ui/TranslateOffer";
+import { Toggle } from "@/components/admin/shared";
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -165,6 +166,20 @@ export function CourseDetails({
             <Locked text={tt("Pick a competency and a level first", "เลือกสมรรถนะและระดับก่อน")} />
           )}
         </Step>
+      </Group>
+
+      {/* an administrator can switch Moby off for a course (owner, 2026-12-19) */}
+      <Group
+        title={tt("Ask Moby", "ถามโมบี้")}
+        hint={tt(
+          "Learners can ask Moby, the AI study assistant, about this course while they study.",
+          "ผู้เรียนถามโมบี้ ผู้ช่วย AI เรื่องเนื้อหาคอร์สนี้ได้ระหว่างเรียน",
+        )}
+      >
+        <label className="flex items-center gap-3 text-sm font-medium">
+          <Toggle checked={draft.aiEnabled} onChange={(aiEnabled) => onChange({ aiEnabled })} label={tt("Moby in this course", "โมบี้ในคอร์สนี้")} />
+          {draft.aiEnabled ? tt("On", "เปิด") : tt("Off: learners won't see Ask Moby in this course", "ปิด: ผู้เรียนจะไม่เห็นแท็บถามโมบี้ในคอร์สนี้")}
+        </label>
       </Group>
 
       <Group

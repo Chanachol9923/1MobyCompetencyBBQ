@@ -91,10 +91,11 @@ export async function POST(request: Request) {
     select: {
       titleEn: true,
       titleTh: true,
-      course: { select: { titleEn: true, titleTh: true } },
+      course: { select: { titleEn: true, titleTh: true, aiEnabled: true } },
     },
   });
   if (!chapter) return json(404, { error: "Chapter not found." });
+  if (!chapter.course.aiEnabled) return json(403, { error: lang === "th" ? "คอร์สนี้ปิดการใช้โมบี้ไว้" : "Moby is switched off for this course." });
 
   const since = new Date(Date.now() - 24 * 3600_000);
   const used = await db.aiQuestion.count({ where: { userId: viewer.userId, createdAt: { gte: since } } });

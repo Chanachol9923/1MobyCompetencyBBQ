@@ -81,9 +81,10 @@ export async function POST(request: Request) {
 
   const course = await db.course.findFirst({
     where: { id: courseId, status: "PUBLISHED" },
-    select: { id: true, titleEn: true, titleTh: true },
+    select: { id: true, titleEn: true, titleTh: true, aiEnabled: true },
   });
   if (!course) return text(404, "Course not found.");
+  if (!course.aiEnabled) return text(403, say("Moby is switched off for this course.", "คอร์สนี้ปิดการใช้โมบี้ไว้"));
 
   const since = new Date(Date.now() - 24 * 3600_000);
   const used = await db.aiQuestion.count({ where: { userId: viewer.userId, createdAt: { gte: since } } });

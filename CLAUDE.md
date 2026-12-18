@@ -105,7 +105,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0033_chapter_parts`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0034_course_ai_enabled`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -218,6 +218,7 @@ Signing in from a script on the localhost page:
   - It is **Moby**, a small flying whale that keeps the learner company (`src/components/learning/Moby.tsx`; owner, 2026-12-17). It wears something of the land it is in. Say "Ask Moby", and say once where it is introduced that it is an AI and can be wrong.
   - It also reads the PDFs that come with a chapter, its slides for one (`ChapterFile`; owner, 2026-12-17). A citation from one opens that page in the small note and the lesson stays where it is. After a failed test the marks still point to the lesson itself, never to its slides.
   - A PDF somebody uploads is read by OCR, which can take minutes for a page; the run every night queues whatever nobody has queued. The words of our own slides are written down straight away (`scripts/course-slides.ts --text`).
+  - **An administrator can switch Moby off for a course** (owner, 2026-12-19; `Course.aiEnabled`, the "Ask Moby" switch in the editor's details): the tab, the ask-about-a-selection button and both AI routes (`ask`, `quiz`, 403) go.
   - **It speaks of the course only** (owner, 2026-12-19): a question the course does not cover gets one sentence naming what it does not cover and an invitation to ask about the course material, never a general answer (`refuse` in `api/learn/ask/route.ts`; the model's own answer after `[[OUTSIDE]]` is cut off unseen). "Not reached yet" is said only for this course's own chapters still ahead.
   - It answers in the language the question was typed in, and each claim links to the minute, page or line it comes from. The tab stands beside the lesson, not under it.
   - **Moby comes out large or floating, like the note** (owner, 2026-12-18): its tab has the same blue Float and outlined Large buttons (`GrowButtons`), and the large window is the note's own (`PanelWindow` in `board/PanelWindow.tsx`: beside / floating / full screen, the lesson makes room, kept as it was left under `1moby-moby-place`). Only one large window at a time. The panel is drawn once into a node of its own that moves between the tab and the window (`mobyHost` in `PlayerView.tsx`), so the conversation is never lost; the X puts it back in its tab.

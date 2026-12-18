@@ -2780,6 +2780,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
         cover: true,
         status: true,
         glossary: true,
+        aiEnabled: true,
         level: true,
         pathOrder: true,
         competency: { select: { nameEn: true, nameTh: true } },
@@ -2837,6 +2838,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     cover: c.cover,
     status: c.status,
     glossary: c.glossary,
+    aiEnabled: c.aiEnabled,
     level: c.level,
     pathOrder: c.pathOrder,
     chapters: c.chapters.map((ch) => ({ ...ch, kind: chapterKind(ch.kind) })),
@@ -2923,6 +2925,8 @@ const courseFields = z.object({
     .refine((c) => !c || BLOB_URL.test(c) || /^from-\[#[0-9a-fA-F]{3,8}\] to-\[#[0-9a-fA-F]{3,8}\]$/.test(c))
     .optional()
     .default(""),
+  /** Moby can be asked in it; a switch in the editor (owner, 2026-12-19) */
+  aiEnabled: z.boolean().optional().default(true),
   /** comma- or line-separated words the subtitles should spell this way */
   glossary: z
     .string()
@@ -3043,6 +3047,7 @@ export async function saveCourse(
       hours,
       cover: d.cover || null,
       glossary: d.glossary,
+      aiEnabled: d.aiEnabled,
       level: d.level,
     };
 

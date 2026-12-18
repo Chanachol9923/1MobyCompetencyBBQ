@@ -309,6 +309,8 @@ export type PlayerView = {
   category: CourseCategory;
   hours: number;
   cover: string | null;
+  /** Moby can be asked here */
+  aiEnabled: boolean;
   chapters: PlayerChapter[];
   progress: number;
   complete: boolean;
@@ -367,6 +369,7 @@ export async function getPlayerView(
       category: true,
       hours: true,
       cover: true,
+      aiEnabled: true,
       status: true,
       chapters: {
         orderBy: { sortOrder: "asc" },
@@ -481,6 +484,7 @@ export async function getPlayerView(
     category: course.category,
     hours: course.hours,
     cover: course.cover,
+    aiEnabled: course.aiEnabled,
     chapters: course.chapters.map((ch) => ({
       ...ch,
       kind: chapterKind(ch.kind),

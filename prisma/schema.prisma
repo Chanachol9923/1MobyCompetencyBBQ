@@ -536,6 +536,8 @@ model Course {
   /// its place on the path of its competency at its level: 1, 2, 3 are taken in
   /// that order, each locked until the ones before are complete; null = no path
   pathOrder     Int?
+  /// Moby, the study assistant, can be asked in this course (owner, 2026-12-19)
+  aiEnabled     Boolean        @default(true)
 
   competency  Competency?        @relation(fields: [competencyId], references: [id], onDelete: SetNull)
   chapters    Chapter[]

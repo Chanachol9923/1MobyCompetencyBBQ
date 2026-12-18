@@ -20,6 +20,8 @@ export type CourseDraft = {
   competencyId: string;
   cover: string;
   glossary: string;
+  /** Moby can be asked in this course */
+  aiEnabled: boolean;
   level: string;
   /** the learning path of its competency and level in the order the
    *  administrator set, this course included; empty until it is changed */
@@ -36,6 +38,7 @@ export const draftOf = (c: AdminCourseRow): CourseDraft => ({
   competencyId: c.competencyId ?? "",
   cover: c.cover ?? COVERS[0]!,
   glossary: c.glossary.join(", "),
+  aiEnabled: c.aiEnabled,
   level: c.level ? String(c.level) : "",
   path: [],
   chapters: c.chapters.map(chapterFromRow),
@@ -52,6 +55,7 @@ export const payloadOf = (courseId: string, d: CourseDraft) => ({
   competencyId: d.competencyId,
   cover: d.cover,
   glossary: d.glossary,
+  aiEnabled: d.aiEnabled,
   level: d.level,
   ...(d.path.length ? { path: d.path } : {}),
   chapters: d.chapters.filter((ch) => !isBlankChapter(ch)).map(chapterPayload),

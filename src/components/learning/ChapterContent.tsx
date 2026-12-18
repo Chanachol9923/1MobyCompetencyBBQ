@@ -80,7 +80,7 @@ type PanelProps = {
   /** it is over: the video played out, the text said to be read. A video counts as
    *  watched a little earlier, and a PDF is never over by itself. */
   onEnd: () => void;
-  onAsk: (text: string) => void;
+  onAsk?: (text: string) => void;
 };
 
 /**
