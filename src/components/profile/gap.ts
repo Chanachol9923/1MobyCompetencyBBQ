@@ -14,6 +14,7 @@
  */
 
 import type { GapRow as ServerGapRow, GapVerdict } from "@/server/competency";
+import { BIOMES } from "@/components/idp/biomes";
 
 // `import type` is erased at compile time, so importing the shape of a
 // server-only module costs the client bundle nothing.
@@ -25,6 +26,9 @@ export type GapRow = ServerGapRow & { nameTh: string | null };
 /* ---------------------------------------------------------------- groups */
 
 export type CompetencyGroup = "CORE" | "FUNCTIONAL" | "MANAGERIAL";
+
+/** A category's colour, the same as its island on the IDP (owner, 2026-12-19: one colour per category across the site). */
+export const groupColor = (g: CompetencyGroup): string => BIOMES[g].main;
 
 export const COMPETENCY_GROUPS: CompetencyGroup[] = [
   "CORE",

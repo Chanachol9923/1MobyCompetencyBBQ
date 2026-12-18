@@ -16,11 +16,14 @@ export function RadarPanel({
   label,
   className,
   fill = false,
+  color,
 }: {
   data: RadarDatum[];
   height?: number;
   label?: string;
   className?: string;
+  /** the category's own colour, as on its IDP island (owner, 2026-12-19) */
+  color?: string;
   /** stretch to the container height and centre the chart inside it */
   fill?: boolean;
 }) {
@@ -68,7 +71,7 @@ export function RadarPanel({
             {t("label.expected")}
           </li>
           <li className="flex items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full bg-amber" />
+            <span className="size-2 shrink-0 rounded-full bg-amber" style={color ? { background: color } : undefined} />
             {t("label.actual")}
           </li>
           {ladder ? (
@@ -79,7 +82,7 @@ export function RadarPanel({
           ) : null}
         </ul>
       </div>
-      {ladder ? <FewSkillLadder data={data} /> : <CompetencyRadar data={data} height={height} />}
+      {ladder ? <FewSkillLadder data={data} color={color} /> : <CompetencyRadar data={data} height={height} color={color} />}
     </div>
   );
 }
@@ -89,7 +92,7 @@ export function RadarPanel({
  * collapses into a line. Instead each competency is a ladder of the four
  * rating levels.
  */
-function FewSkillLadder({ data }: { data: RadarDatum[] }) {
+function FewSkillLadder({ data, color }: { data: RadarDatum[]; color?: string }) {
   const { tt } = useT();
   return (
     <div className="flex flex-col gap-7">
@@ -113,7 +116,7 @@ function FewSkillLadder({ data }: { data: RadarDatum[] }) {
                 <b className="text-base leading-none tabular-nums text-ink">{score ?? "—"}</b>
               </span>
             </div>
-            <LevelBar score={score} expected={expected} />
+            <LevelBar score={score} expected={expected} color={color} />
           </div>
         );
       })}

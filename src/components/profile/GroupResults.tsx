@@ -2,7 +2,7 @@
 
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { groupDictKey, tallyByGroup, type CompetencyGroup } from "./gap";
+import { groupColor, groupDictKey, tallyByGroup, type CompetencyGroup } from "./gap";
 import { CompetencyRadar } from "@/components/charts";
 import { LevelBar, LevelKey, TargetPill } from "./LevelBar";
 
@@ -71,6 +71,7 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
               <div aria-hidden className="mt-3">
                 <CompetencyRadar
                   height={250}
+                  color={groupColor(g.group)}
                   data={rows
                     .filter((r) => r.group === g.group)
                     .map((r) => ({ skill: r.name, expectation: r.expected, actual: r.score ?? 0 }))}
@@ -93,7 +94,7 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
                       </span>
                     </div>
                     {g.total < 3 ? (
-                      <LevelBar score={r.score} expected={r.expected} className="h-2.5" />
+                      <LevelBar score={r.score} expected={r.expected} color={groupColor(g.group)} className="h-2.5" />
                     ) : null}
                   </li>
                 ))}

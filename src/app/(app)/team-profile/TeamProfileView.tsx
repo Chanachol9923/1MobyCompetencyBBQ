@@ -39,6 +39,7 @@ import { SkillPointsList } from "@/components/profile/SkillPointsList";
 import { RATING_LEVELS } from "@/components/profile/LevelBar";
 import {
   COMPETENCY_GROUPS,
+  groupColor,
   groupDictKey,
   pick,
   tallyByGroup,
@@ -524,8 +525,9 @@ export function TeamProfileView({
                 data={toRadarData(groupRows, lang)}
                 height={230}
                 label={groupLabel(activeGroup)}
+                color={groupColor(activeGroup)}
               />
-              <SkillPointsList rows={groupRows} compact className="lg:pt-4" />
+              <SkillPointsList rows={groupRows} color={groupColor(activeGroup)} compact className="lg:pt-4" />
             </div>
             <div className="flex flex-col rounded-xl bg-white p-4">
               <p className="mb-2 text-base font-medium text-ink">

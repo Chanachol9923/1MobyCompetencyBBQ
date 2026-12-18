@@ -20,10 +20,13 @@ export function LevelBar({
   score,
   expected,
   className,
+  color,
 }: {
   score: number | null;
   expected: number;
   className?: string;
+  /** the category's own colour, as on its IDP island; amber without one */
+  color?: string;
 }) {
   return (
     <div className="grid grid-cols-4 gap-1.5" aria-hidden>
@@ -40,12 +43,13 @@ export function LevelBar({
               className={cn(
                 "h-4 rounded transition-colors duration-300",
                 reached
-                  ? "bg-amber"
+                  ? !color && "bg-amber"
                   : missing
                     ? "border-[1.5px] border-dashed border-[#e24b4a] bg-heat-bad/60"
                     : "bg-surface",
                 className,
               )}
+              style={reached && color ? { background: color } : undefined}
             />
           </div>
         );

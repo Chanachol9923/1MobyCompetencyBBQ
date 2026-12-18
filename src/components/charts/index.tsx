@@ -27,13 +27,16 @@ export type RadarDatum = { skill: string; expectation: number; actual: number };
 export function CompetencyRadar({
   data,
   height = 260,
+  color,
 }: {
   data: RadarDatum[];
   height?: number;
+  /** the category's own colour, as on its IDP island */
+  color?: string;
 }) {
   return (
     <div style={{ height }} className="w-full">
-      <RadarImpl data={data} height={height} />
+      <RadarImpl data={data} height={height} color={color} />
     </div>
   );
 }

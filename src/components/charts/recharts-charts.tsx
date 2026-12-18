@@ -78,9 +78,12 @@ function SpokeName({
 export default function CompetencyRadarChart({
   data,
   height = 260,
+  color = "#faa21b",
 }: {
   data: RadarDatum[];
   height?: number;
+  /** the category's own colour, as on its IDP island */
+  color?: string;
 }) {
   return (
     <div style={{ height }} className="w-full">
@@ -102,9 +105,9 @@ export default function CompetencyRadarChart({
           <Radar
             name="Employee Skill Point"
             dataKey="actual"
-            stroke="#faa21b"
-            fill="#faa21b"
-            fillOpacity={0.6}
+            stroke={color}
+            fill={color}
+            fillOpacity={0.55}
           />
           <Tooltip
             contentStyle={{

@@ -412,11 +412,14 @@ export function Progress({
   className,
   tone = "brand",
   showLabel = false,
+  color,
 }: {
   value: number;
   className?: string;
   tone?: "brand" | "amber" | "success";
   showLabel?: boolean;
+  /** a colour of its own, over the tone */
+  color?: string;
 }) {
   const v = Math.max(0, Math.min(100, value));
   // start empty and fill to the value, so a progress bar reads as progress
@@ -435,7 +438,7 @@ export function Progress({
             tone === "amber" && "bg-amber",
             tone === "success" && "bg-success",
           )}
-          style={{ width: `${shown}%` }}
+          style={{ width: `${shown}%`, ...(color ? { background: color } : {}) }}
         />
       </div>
       {showLabel ? (

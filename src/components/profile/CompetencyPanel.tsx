@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { RadarPanel } from "./RadarPanel";
 import { SkillPointsList } from "./SkillPointsList";
-import { groupDictKey, tallyByGroup, toRadarData, type CompetencyGroup, type GapRow } from "./gap";
+import { groupColor, groupDictKey, tallyByGroup, toRadarData, type CompetencyGroup, type GapRow } from "./gap";
 
 /**
  * One person's result: a tab per competency group, its radar and its scores.
@@ -84,9 +84,9 @@ export function CompetencyPanel({
         className={cn("mt-6 grid items-stretch gap-8", withRadar && "lg:grid-cols-2")}
       >
         {withRadar ? (
-          <RadarPanel data={radar} height={300} label={group ? groupLabel(group) : undefined} fill />
+          <RadarPanel data={radar} height={300} label={group ? groupLabel(group) : undefined} color={group ? groupColor(group) : undefined} fill />
         ) : null}
-        <SkillPointsList rows={groupRows} fill />
+        <SkillPointsList rows={groupRows} color={group ? groupColor(group) : undefined} fill />
       </SmoothPanel>
 
       <p className="mt-5 text-xs text-muted">

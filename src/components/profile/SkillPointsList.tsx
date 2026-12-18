@@ -27,8 +27,11 @@ export function SkillPointsList({
   compact = false,
   showSelf = true,
   fill = false,
+  color,
 }: {
   rows: GapRow[];
+  /** the category's own colour, as on its IDP island */
+  color?: string;
   className?: string;
   compact?: boolean;
   showSelf?: boolean;
@@ -104,6 +107,7 @@ export function SkillPointsList({
               <Progress
                 className="min-w-0 flex-1"
                 tone="amber"
+                color={color}
                 value={((r.score ?? 0) / 4) * 100}
               />
               <span
