@@ -1,5 +1,6 @@
 "use client";
 
+import { Tally } from "./Tally";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -182,10 +183,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
                 <span>
                   <span className="block text-sm font-bold leading-tight">{t(categoryDictKey(g))}</span>
                 </span>
-                <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", whole ? "bg-[#ffd75e] text-[#4a3200]" : "bg-surface text-ink")}>
-                  {whole ? <Check size={12} strokeWidth={3.4} /> : null}
-                  {done}/{all.length}
-                </span>
+                <Tally done={done} total={all.length} label={tt("done", "ผ่านแล้ว")} className="bg-surface ring-0" />
                 <ArrowRight size={15} className="text-muted transition-transform group-hover:translate-x-0.5" />
                 <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
               </span>
@@ -244,9 +242,7 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
               <span className="min-w-0 flex-1">
                 <span className="block font-bold leading-tight">{t(categoryDictKey(g))}</span>
               </span>
-              <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold tabular-nums">
-                {done}/{all.length}
-              </span>
+              <Tally done={done} total={all.length} label={tt("done", "ผ่านแล้ว")} className="bg-surface ring-0" />
               <ArrowRight size={16} className="text-muted" />
             </button>
           );
@@ -345,7 +341,7 @@ function Isle({
       >
         <span className="grid size-6 place-items-center rounded-full bg-ink text-white">{icon}</span>
         {title}
-        <span className="rounded-full bg-surface px-1.5 tabular-nums">{courses.length ? `${done}/${courses.length}` : "0"}</span>
+        <Tally done={done} total={courses.length} label={tt("done", "เสร็จแล้ว")} className="bg-surface ring-0" />
       </button>
       {open ? <QuestBoard courses={courses} title={title} from={ship ? "boss" : "own"} onClose={close} /> : null}
       {shown.length === 0 ? (

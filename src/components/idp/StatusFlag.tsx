@@ -1,4 +1,4 @@
-import { Check, Clock, Hourglass, Lock, Footprints, Trophy, type LucideIcon } from "lucide-react";
+import { BookOpen, Check, Clock, Hourglass, Lock, Trophy, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Keep } from "@/server/plan-world";
 import { Emblem, type Biome } from "./biomes";
@@ -15,7 +15,7 @@ export const FLAG_KINDS: FlagKind[] = ["cleared", "held", "battle", "ready", "la
 const FLAG: Record<FlagKind, { cloth: string | null; fold: string; ink: string; icon: LucideIcon | null; en: string; th: string }> = {
   cleared: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Trophy, en: "Completed", th: "เรียนครบแล้ว" },
   held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "No skill gap", th: "ไม่มีช่องว่างทักษะ" },
-  battle: { cloth: "#f5a524", fold: "#c98200", ink: "#3d2800", icon: Footprints, en: "In progress", th: "กำลังเรียน" },
+  battle: { cloth: "#f5a524", fold: "#c98200", ink: "#3d2800", icon: BookOpen, en: "In progress", th: "กำลังเรียน" },
   ready: { cloth: "#e5484d", fold: "#b4262b", ink: "#fff", icon: null, en: "Not started", th: "ยังไม่เริ่ม" },
   late: { cloth: "#ae1d16", fold: "#7d120d", ink: "#fff", icon: Clock, en: "Overdue", th: "เลยกำหนด" },
   fog: { cloth: "#8a93a3", fold: "#687182", ink: "#fff", icon: Hourglass, en: "Waiting for assessment", th: "รอหัวหน้าประเมิน" },

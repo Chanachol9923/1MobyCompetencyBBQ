@@ -415,7 +415,8 @@ export const KeepArt = memo(function KeepArt({
       {body}
       {/* big, and bouncing: neighbours take turns, by the shape of the landmark (owner, 2026-12-18) */}
       <g transform={`translate(${flag[0]} ${flag[1]})`}>
-        <g className="flag-bob" style={{ animationDelay: shape % 2 ? "-0.8s" : "0s" }}>
+        {/* a green flag is done and stands still; the rest bounce */}
+        <g className={kind === "cleared" || kind === "held" ? undefined : "flag-bob"} style={{ animationDelay: shape % 2 ? "-0.8s" : "0s" }}>
           <g transform="scale(1.9)">
             <FlagShape kind={kind} biome={biome} />
           </g>

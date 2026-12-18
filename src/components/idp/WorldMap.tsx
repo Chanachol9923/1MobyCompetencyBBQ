@@ -1,5 +1,6 @@
 "use client";
 
+import { Tally } from "./Tally";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Clock, Hourglass, Lock, Map as MapIcon } from "lucide-react";
@@ -243,17 +244,7 @@ export function WorldMap({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
               </span>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums max-sm:py-0.5 max-sm:text-[11px]",
-                  whole ? "bg-[#ffd75e] text-[#4a3200]" : on ? "bg-black/20" : "bg-ink/10",
-                )}
-              >
-                {whole ? <Check size={13} strokeWidth={3.4} /> : null}
-                {whole ? <span className="max-sm:hidden">{tt("Cleared", "เคลียร์แล้ว")}</span> : null}
-                <span className="sr-only">{tt("done", "ผ่านแล้ว")} </span>
-                {won}/{all.length}
-              </span>
+              <Tally done={won} total={all.length} label={tt("done", "ผ่านแล้ว")} className="max-sm:py-0.5" />
             </button>
           );
         })}
