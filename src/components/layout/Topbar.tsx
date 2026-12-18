@@ -171,23 +171,37 @@ export function Topbar() {
       </button>
 
       <span className="flex-1" />
-      {/* language */}
-      <div className="flex shrink-0 items-center overflow-hidden rounded-lg border border-line">
-        <Languages size={14} className="ml-2 text-muted" />
-        {(["en", "th"] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            aria-pressed={lang === l}
-            onClick={() => setLang(l)}
+      {/* language: one control the height of its neighbours, a thumb that slides to
+          the language picked (owner, 2026-12-18: "make it nice") */}
+      <div
+        role="group"
+        aria-label={tt("Language", "ภาษา")}
+        className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface/60 p-[3px] pl-2 max-lg:h-11"
+      >
+        <Languages size={15} aria-hidden className="shrink-0 text-muted" />
+        <span className="relative grid h-full grid-cols-2">
+          <i
+            aria-hidden
             className={cn(
-              "px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 max-lg:min-h-11 max-lg:px-3",
-              lang === l ? "bg-brand text-white" : "text-muted hover:bg-surface",
+              "absolute inset-y-0 left-0 w-1/2 rounded-md bg-brand shadow-[0_1px_2px_rgb(16_24_40/.12),0_2px_6px_rgb(0_102_255/.3)] transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none",
+              lang === "th" && "translate-x-full",
             )}
-          >
-            {l === "en" ? "EN" : "ไทย"}
-          </button>
-        ))}
+          />
+          {(["en", "th"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={lang === l}
+              onClick={() => setLang(l)}
+              className={cn(
+                "relative z-10 min-w-10 rounded-md px-2 text-xs font-bold transition-colors duration-200 max-lg:min-w-11",
+                lang === l ? "text-white" : "text-muted hover:text-ink",
+              )}
+            >
+              {l === "en" ? "EN" : "ไทย"}
+            </button>
+          ))}
+        </span>
       </div>
 
       {/* light or dark, beside the language (owner, 2026-12-18) */}
