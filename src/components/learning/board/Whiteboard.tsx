@@ -1194,13 +1194,21 @@ function Head({
           <button
             type="button"
             onClick={() => onClose("float")}
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-brand px-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-dark pointer-coarse:h-10"
+            aria-label={tt("Floating", "ลอย")}
+            className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand px-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-dark pointer-coarse:h-10"
             title={tt("Float it over the page", "ให้ลอยเหนือหน้า")}
           >
-            <PictureInPicture2 size={15} /> {tt("Floating", "ลอย")}
+            <PictureInPicture2 size={15} /> {tt("Float", "ลอย")}
           </button>
-          <button type="button" className={tool} onClick={() => onClose()} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
-            <Maximize2 size={17} />
+          {/* and Make it large beside it, as easy to see (owner, 2026-12-18) */}
+          <button
+            type="button"
+            onClick={() => onClose()}
+            aria-label={tt("Make it large", "ขยายใหญ่")}
+            className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-brand px-2 text-xs font-bold text-brand transition-colors hover:bg-brand-tint pointer-coarse:h-10"
+            title={tt("Make it large", "ขยายใหญ่")}
+          >
+            <Maximize2 size={15} /> {tt("Large", "ขยาย")}
           </button>
         </>
       )}
