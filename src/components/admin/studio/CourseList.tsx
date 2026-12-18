@@ -184,7 +184,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
       </div>
 
       {/* one tab per level; everything below is about the level that is open */}
-      <nav aria-label={tt("Course level", "ระดับคอร์ส")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <nav aria-label={tt("Course level", "ระดับคอร์ส")} className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {levels.map((l) => (
           <FilterBox
             key={l}
@@ -200,23 +200,80 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           />
         ))}
       </nav>
-      {/* the category is a row of boxes too, like the level (owner, 2026-12-18) */}
-      <div role="group" aria-label={t("label.category")} className="mb-5 mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+
+      {/* every other filter in one panel, a labelled row each, so the level stays the main choice (owner, 2026-12-18) */}
+      <section aria-label={tt("Filter courses", "ตัวกรองคอร์ส")} className="mb-5 rounded-2xl border border-line bg-surface/60 px-4 py-1">
+        <FilterRow boxes label={t("label.category")}>
         {(["all", ...CATEGORIES] as const).map((g) => (
-          <FilterBox
-            key={g}
-            small
-            on={category === g}
-            onClick={() => {
-              setCategory(g);
-              setCompetency("all");
-            }}
-            mark={g === "all" ? <Layers size={15} /> : t(CATEGORY_KEY[g]).charAt(0)}
-            label={g === "all" ? tt("Every category", "ทุกหมวดหมู่") : t(CATEGORY_KEY[g])}
-            count={inLevel.filter((c) => g === "all" || c.category === g).length}
+            <FilterBox
+              key={g}
+              small
+              on={category === g}
+              onClick={() => {
+                setCategory(g);
+                setCompetency("all");
+              }}
+              mark={g === "all" ? <Layers size={15} /> : t(CATEGORY_KEY[g]).charAt(0)}
+              label={g === "all" ? tt("Every category", "ทุกหมวดหมู่") : t(CATEGORY_KEY[g])}
+              count={inLevel.filter((c) => g === "all" || c.category === g).length}
+            />
+          ))}
+        </FilterRow>
+        <FilterRow boxes label={tt("Show only", "แสดงเฉพาะ")}>
+        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => (
+            <FilterBox
+              key={value}
+              small
+              on={need === value}
+              onClick={() => setNeed(need === value ? "all" : value)}
+              mark={<Icon size={15} />}
+              label={tt(en, th)}
+              count={needCount(value)}
+            />
+          ))}
+        </FilterRow>
+        <FilterRow label={tt("Find", "ค้นหา")}>
+        <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder={tt("Search courses", "ค้นหาคอร์ส")}
+            className="col-span-2 w-full sm:w-64"
           />
-        ))}
-      </div>
+          <Select
+            value={competency}
+            disabled={category === "all"}
+            onChange={(e) => setCompetency(e.target.value)}
+            className="col-span-2 w-full sm:w-60"
+            aria-label={t("label.competency")}
+          >
+            <option value="all">
+              {category === "all" ? tt("Pick a category first", "เลือกหมวดหมู่ก่อน") : tt("Every competency", "ทุกสมรรถนะ")}
+            </option>
+            {competencies.filter((c) => c.group === category).map((c) => (
+              <option key={c.id} value={c.id}>
+                {pick(c.nameEn, c.nameTh)}
+              </option>
+            ))}
+          </Select>
+        <Select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            className="col-span-2 w-full sm:w-52"
+            aria-label={tt("Sort by", "เรียงตาม")}
+          >
+            <option value="path">{tt("Sort: path order", "เรียง: ตามลำดับเส้นทาง")}</option>
+            <option value="name">{tt("Sort: name A–Z", "เรียง: ชื่อ ก–ฮ")}</option>
+            <option value="learners">{tt("Sort: most learners", "เรียง: ผู้เรียนมากสุด")}</option>
+            <option value="chapters">{tt("Sort: most chapters", "เรียง: บทมากสุด")}</option>
+          </Select>
+          {filtered ? (
+            <button type="button" onClick={clearFilters} className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11 sm:ml-auto">
+              <X size={14} />
+              {tt("Clear filters", "ล้างตัวกรอง")}
+            </button>
+          ) : null}
+        </FilterRow>
+      </section>
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
@@ -233,63 +290,6 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           { value: "ARCHIVED" as const, label: tt(`Archived ${counts.archived}`, `คลัง ${counts.archived}`) },
         ]}
       />
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder={tt("Search courses", "ค้นหาคอร์ส")}
-          className="w-full sm:w-64"
-        />
-        <Select
-          value={competency}
-          disabled={category === "all"}
-          onChange={(e) => setCompetency(e.target.value)}
-          className="w-full sm:w-60"
-          aria-label={t("label.competency")}
-        >
-          <option value="all">
-            {category === "all" ? tt("Pick a category first", "เลือกหมวดหมู่ก่อน") : tt("Every competency", "ทุกสมรรถนะ")}
-          </option>
-          {competencies.filter((c) => c.group === category).map((c) => (
-            <option key={c.id} value={c.id}>
-              {pick(c.nameEn, c.nameTh)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
-          className="w-full sm:w-52 lg:ml-auto"
-          aria-label={tt("Sort by", "เรียงตาม")}
-        >
-          <option value="path">{tt("Sort: path order", "เรียง: ตามลำดับเส้นทาง")}</option>
-          <option value="name">{tt("Sort: name A–Z", "เรียง: ชื่อ ก–ฮ")}</option>
-          <option value="learners">{tt("Sort: most learners", "เรียง: ผู้เรียนมากสุด")}</option>
-          <option value="chapters">{tt("Sort: most chapters", "เรียง: บทมากสุด")}</option>
-        </Select>
-      </div>
-
-      <div className="mt-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" role="group" aria-label={tt("Show only", "แสดงเฉพาะ")}>
-        <span className="col-span-2 mr-1 text-xs font-semibold text-muted">{tt("Show only", "แสดงเฉพาะ")}</span>
-        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => (
-          <FilterBox
-            key={value}
-            small
-            on={need === value}
-            onClick={() => setNeed(need === value ? "all" : value)}
-            mark={<Icon size={15} />}
-            label={tt(en, th)}
-            count={needCount(value)}
-          />
-        ))}
-        {filtered ? (
-          <button type="button" onClick={clearFilters} className="ml-1 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11">
-            <X size={14} />
-            {tt("Clear filters", "ล้างตัวกรอง")}
-          </button>
-        ) : null}
-      </div>
 
       <Card className="mt-4 overflow-hidden">
         <TableWrap>
@@ -660,7 +660,7 @@ function FilterBox({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "flex items-center rounded-xl border text-left transition-colors",
+        "flex shrink-0 items-center rounded-xl border text-left transition-colors",
         small ? "min-h-12 min-w-[132px] gap-2.5 px-3" : "min-h-14 min-w-[150px] gap-3 px-4",
         on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
       )}
@@ -675,9 +675,27 @@ function FilterBox({
         {mark}
       </span>
       <span className="min-w-0">
-        <span className={cn("block text-sm font-bold leading-tight", on ? "text-brand" : "text-ink")}>{label}</span>
+        <span className={cn("block whitespace-nowrap text-sm font-bold leading-tight", on ? "text-brand" : "text-ink")}>{label}</span>
         <span className="block text-xs tabular-nums text-muted">{tt(`${count} ${count === 1 ? "course" : "courses"}`, `${count} คอร์ส`)}</span>
       </span>
     </button>
+  );
+}
+
+/** One labelled row of the filter panel. */
+function FilterRow({ label, children, boxes }: { label: string; children: ReactNode; boxes?: boolean }) {
+  return (
+    <div role="group" aria-label={label} className="grid items-center gap-2 border-t border-line/70 py-3 first:border-0 sm:grid-cols-[104px_1fr]">
+      <span className="text-sm font-bold text-ink">{label}</span>
+      <div
+        className={cn(
+          "items-center gap-2 sm:flex sm:flex-wrap",
+          // on a phone a row of boxes slides sideways rather than wrapping every word
+          boxes ? "-mx-4 flex overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0" : "grid grid-cols-2",
+        )}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
