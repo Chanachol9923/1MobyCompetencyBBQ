@@ -15,7 +15,7 @@ import { FlagShape, type FlagKind } from "./StatusFlag";
 const SPRITES: Record<Biome["id"], [number, number][]> = {
   forest: [[294, 285], [300, 241], [250, 286], [232, 293], [300, 266], [300, 190]],
   forge: [[300, 198], [300, 297], [221, 291], [252, 277], [300, 209], [300, 223]],
-  peaks: [[300, 218], [300, 220], [300, 227], [233, 289], [300, 221], [300, 245]],
+  peaks: [[300, 217], [300, 261], [300, 268], [253, 286], [300, 227], [300, 242]],
 };
 const FILE: Record<Biome["id"], string> = { forest: "forest", forge: "ice", peaks: "desert" };
 
