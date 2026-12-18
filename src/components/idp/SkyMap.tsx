@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, Compass, UserCheck } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Compass, ScrollText, UserCheck, X } from "lucide-react";
 import { categoryDictKey, pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -256,24 +257,8 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
 
       {isles && isles.fromManager.length + isles.ownChoice.length ? (
         <div className="relative space-y-2 px-3 pb-3 md:hidden">
-          {([
-            [isles.fromManager, tt("From your manager", "หัวหน้ามอบหมาย"), <UserCheck key="m" size={20} />],
-            [isles.ownChoice, tt("Your own picks", "คอร์สที่เลือกเรียนเอง"), <Compass key="o" size={20} />],
-          ] as const).map(([list, name, mark]) =>
-            list.length ? (
-              <details key={name} className="group rounded-2xl bg-white px-3 py-1 text-ink shadow">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-white">{mark}</span>
-                  <span className="min-w-0 flex-1 font-bold">{name}</span>
-                  <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold tabular-nums">
-                    {list.filter((c) => c.complete).length}/{list.length}
-                  </span>
-                  <ArrowRight size={16} className="text-muted transition-transform group-open:rotate-90" />
-                </summary>
-                <IsleList inline courses={[...list]} />
-              </details>
-            ) : null,
-          )}
+          <BoardButton courses={isles.fromManager} from="boss" title={tt("From your manager", "หัวหน้ามอบหมาย")} />
+          <BoardButton courses={isles.ownChoice} from="own" title={tt("Your own picks", "คอร์สที่เลือกเรียนเอง")} />
         </div>
       ) : null}
 
@@ -318,6 +303,7 @@ function Isle({
   const more = courses.length - shown.length;
   const done = courses.filter((c) => c.complete).length;
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   useEffect(() => {
     if (hidden) setOpen(false);
   }, [hidden]);
@@ -341,18 +327,29 @@ function Isle({
           <SmallIsland tone={tone} />
         )}
       </svg>
+      {/* the ship or island itself opens its quest board too */}
+      {courses.length ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={() => setOpen(true)}
+          className="absolute inset-x-[12%] inset-y-[18%] cursor-pointer rounded-full max-md:hidden"
+        />
+      ) : null}
       <button
         type="button"
         disabled={!courses.length}
+        aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}
         className="absolute left-1/2 top-[2%] z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white py-1 pl-1 pr-3 text-xs font-bold text-ink shadow-[0_8px_20px_rgb(5_20_45/.35)] transition-transform enabled:hover:scale-105 max-md:hidden"
       >
         <span className="grid size-6 place-items-center rounded-full bg-ink text-white">{icon}</span>
         {title}
         <span className="rounded-full bg-surface px-1.5 tabular-nums">{courses.length ? `${done}/${courses.length}` : "0"}</span>
       </button>
-      {open ? <IsleList courses={courses} up={!ship} onClose={() => setOpen(false)} /> : null}
+      {open ? <QuestBoard courses={courses} title={title} from={ship ? "boss" : "own"} onClose={close} /> : null}
       {shown.length === 0 ? (
         emptyHref ? (
           <Link href={emptyHref} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-brand shadow max-md:hidden">
@@ -406,47 +403,135 @@ function Isle({
   );
 }
 
-/** Every course of a small island in one list, each opening through its land's gate. */
-function IsleList({ courses, onClose, inline, up }: { courses: IsleCourse[]; onClose?: () => void; inline?: boolean; /** open above, for an island low and to the right */ up?: boolean }) {
+/** On a phone the ship and the beach are rows under the map, each opening its quest board. */
+function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "boss" | "own"; title: string }) {
+  const { tt } = useT();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  if (!courses.length) return null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[#8a5a2c] px-3 text-left text-white shadow"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbf1d6] text-[#6b3f1d]">
+          <ScrollText size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-bold">{title}</span>
+          <span className="block text-xs text-[#f0d3a0]">{tt("Open the quest board", "เปิดบอร์ดภารกิจ")}</span>
+        </span>
+        <span className="rounded-full bg-[#3b220e]/60 px-2 py-0.5 text-xs font-bold tabular-nums">
+          {courses.filter((c) => c.complete).length}/{courses.length}
+        </span>
+      </button>
+      {open ? <QuestBoard courses={courses} title={title} from={from} onClose={close} /> : null}
+    </>
+  );
+}
+
+/**
+ * The quest board of the ship or the beach island (owner, 2026-12-18): a
+ * wooden bulletin board with one pinned note per course, each opening through
+ * its land's gate. Rendered on the page body so no zoom of the map moves it.
+ */
+function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; title: string; from: "boss" | "own"; onClose: () => void }) {
   const { tt, lang } = useT();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (inline || !onClose) return;
+    const back = document.activeElement as HTMLElement | null;
+    box.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const away = (e: PointerEvent) => !box.current?.parentElement?.contains(e.target as Node) && onClose();
     window.addEventListener("keydown", key);
-    window.addEventListener("pointerdown", away);
     return () => {
       window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", away);
+      back?.focus?.();
     };
-  }, [inline, onClose]);
-  return (
-    <div
-      ref={box}
-      className={cn(
-        "rounded-2xl bg-white p-1.5 text-ink",
-        inline ? "mt-1" : cn("absolute z-20 w-[280px] shadow-[0_16px_36px_rgb(5_20_45/.4)]", up ? "bottom-[100%] right-0" : "left-[6%] top-[12%]"),
-      )}
-    >
-      <ul className="max-h-[220px] overflow-y-auto">
-        {courses.map((c) => (
-          <li key={c.slug}>
-            <Link href={`/lms/${c.slug}`} data-travel={gateOf(c)} className="flex min-h-11 items-center gap-2.5 rounded-xl px-2 transition-colors hover:bg-surface">
-              <span
-                className="grid size-7 shrink-0 place-items-center rounded-full p-[2px]"
-                style={{ background: c.complete ? "#ffc21a" : `conic-gradient(${BIOMES[c.category].main} ${c.progress}%, #e6ebf1 ${c.progress}%)` }}
-              >
-                <span className="grid size-full place-items-center rounded-full bg-white" style={{ color: BIOMES[c.category].main }}>
-                  {c.complete ? <Check size={13} strokeWidth={3.4} className="text-[#b07d00]" /> : <BookOpen size={12} />}
-                </span>
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{pick(lang, c.titleEn, c.titleTh)}</span>
-              <span className="shrink-0 text-xs tabular-nums text-muted">{c.complete ? tt("Done", "จบแล้ว") : `${c.progress}%`}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+  }, [onClose]);
+  const done = courses.filter((c) => c.complete).length;
+  // unfinished quests first, the ones under way before the new ones
+  const order = [...courses].sort((a, b) => Number(a.complete) - Number(b.complete) || b.progress - a.progress);
+  return createPortal(
+    <div className="fixed inset-0 z-[90] grid place-items-center p-3" role="presentation">
+      <div aria-hidden className="quest-dim absolute inset-0 bg-[#04142a]/70" onClick={onClose} />
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${tt("Quest board", "บอร์ดภารกิจ")}: ${title}`}
+        tabIndex={-1}
+        className="quest-board relative flex max-h-[86dvh] w-[min(680px,100%)] flex-col rounded-[22px] p-3 pt-0 outline-none"
+      >
+        {/* the hanging sign */}
+        <div className="relative z-10 mx-auto -mt-5 mb-2 flex flex-col items-center">
+          <span className="quest-sign rounded-xl px-6 py-2 text-center">
+            <span className="block text-[11px] font-black uppercase tracking-[0.25em] text-[#ffd98a]">{tt("Bulletin", "กระดานประกาศ")}</span>
+            <span className="block text-lg font-black leading-tight text-white">{tt("Quest board", "บอร์ดภารกิจ")}</span>
+          </span>
+        </div>
+        <div className="mb-2 flex items-center gap-2 px-1 text-[#fbe7c0]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#3b220e]/60">
+            {from === "boss" ? <UserCheck size={16} /> : <Compass size={16} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold leading-tight">{title}</span>
+            <span className="block text-xs text-[#f0d3a0]">
+              {from === "boss" ? tt("Quests your manager posted for you", "ภารกิจที่หัวหน้าติดประกาศให้คุณ") : tt("Quests you took up yourself", "ภารกิจที่คุณรับมาเอง")}
+              <span className="tabular-nums sm:hidden"> · {done}/{courses.length}</span>
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-[#3b220e]/60 px-2.5 py-1 text-xs font-bold tabular-nums max-sm:hidden">
+            {tt(`${done} of ${courses.length} cleared`, `สำเร็จ ${done}/${courses.length}`)}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tt("Close the quest board", "ปิดบอร์ดภารกิจ")}
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#3b220e]/70 text-white transition-transform hover:scale-105 active:scale-95"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <ul className="quest-cork grid min-h-0 flex-1 grid-cols-1 gap-x-4 gap-y-5 overflow-y-auto rounded-2xl p-4 pt-5 sm:grid-cols-2 md:grid-cols-3">
+          {order.map((c, i) => {
+            const b = BIOMES[c.category];
+            const state = c.complete ? "done" : c.progress > 0 ? "going" : "new";
+            return (
+              <li key={c.slug} className="quest-note-wrap" style={{ "--tilt": `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`, animationDelay: `${Math.min(i, 8) * 45}ms` } as CSSProperties}>
+                <Link
+                  href={`/lms/${c.slug}`}
+                  data-travel={gateOf(c)}
+                  onClick={onClose}
+                  className="quest-note relative flex h-full min-h-[104px] sm:min-h-[132px] flex-col rounded-md px-3 pb-3 pt-4 text-[#3b2a14]"
+                >
+                  <i aria-hidden className="quest-pin" style={{ background: from === "boss" ? "#d8443a" : b.main }} />
+                  <span className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider" style={{ color: b.edge }}>
+                    <Emblem id={b.id} size={12} />
+                    {pick(lang, b.nameEn, b.nameTh)}
+                  </span>
+                  <span className="line-clamp-3 flex-1 text-sm font-bold leading-snug">{pick(lang, c.titleEn, c.titleTh)}</span>
+                  {state === "done" ? (
+                    <span className="quest-stamp mt-2 self-end">{tt("Cleared", "สำเร็จ")}</span>
+                  ) : (
+                    <span className="mt-2 flex items-center gap-2">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e3cfa4]">
+                        <span className="block h-full rounded-full" style={{ width: `${c.progress}%`, background: b.main }} />
+                      </span>
+                      <span className="shrink-0 text-xs font-bold tabular-nums">
+                        {state === "new" ? tt("Start", "รับภารกิจ") : `${c.progress}%`}
+                      </span>
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>,
+    document.body,
   );
 }

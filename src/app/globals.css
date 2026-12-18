@@ -1175,3 +1175,51 @@ video::cue {
 @media (min-width: 1024px) {
   .idp-full { height: calc(100dvh - 56px); }
 }
+
+/* The quest board of the ship and the beach island: a wooden bulletin with pinned notes. */
+.quest-board {
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / .08) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #9c6532, #7d4b22);
+  border: 10px solid #5a3417;
+  box-shadow: inset 0 0 0 2px #b77d43, 0 30px 70px rgb(2 12 30 / .55);
+  animation: quest-in .5s cubic-bezier(.22, 1.2, .36, 1) both;
+}
+.quest-sign {
+  background: linear-gradient(180deg, #6b3f1d, #4a2a10);
+  box-shadow: inset 0 0 0 2px #a4703c, 0 8px 18px rgb(0 0 0 / .35);
+}
+.quest-cork {
+  background:
+    radial-gradient(circle at 20% 30%, rgb(255 255 255 / .06) 0 2px, transparent 3px) 0 0 / 22px 22px,
+    #b98a55;
+  box-shadow: inset 0 3px 10px rgb(0 0 0 / .3);
+}
+.quest-note-wrap { animation: quest-note-in .45s cubic-bezier(.22, 1.2, .36, 1) both; }
+.quest-note {
+  background: linear-gradient(180deg, #fff8e6, #f6e6bf);
+  box-shadow: 0 6px 14px rgb(40 20 0 / .3);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform .25s cubic-bezier(.22, 1.2, .36, 1), box-shadow .25s ease-out;
+}
+.quest-pin {
+  position: absolute; left: 50%; top: -7px; width: 16px; height: 16px; margin-left: -8px;
+  border-radius: 9999px; box-shadow: inset -2px -3px 0 rgb(0 0 0 / .25), 0 3px 4px rgb(0 0 0 / .35);
+}
+.quest-stamp {
+  border: 2px solid #1f8a4c; color: #1f8a4c; border-radius: 6px; padding: 0 8px;
+  font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em;
+  transform: rotate(-8deg);
+}
+.quest-dim { animation: quest-fade .3s ease-out both; }
+@media (hover: hover) and (pointer: fine) {
+  .quest-note:hover { transform: rotate(0deg) translateY(-4px); box-shadow: 0 14px 24px rgb(40 20 0 / .35); }
+}
+.quest-note:focus-visible { outline: 3px solid #ffd98a; outline-offset: 3px; transform: rotate(0deg); }
+@keyframes quest-in { from { opacity: 0; transform: translateY(-24px) scale(.96); } }
+@keyframes quest-note-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes quest-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .quest-board, .quest-note-wrap, .quest-dim { animation: none; }
+  .quest-note { transition: none; }
+}
