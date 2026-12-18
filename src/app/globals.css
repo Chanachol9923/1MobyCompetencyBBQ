@@ -1302,100 +1302,24 @@ video::cue {
   .idp-full { height: calc(100dvh - 56px); }
 }
 
-/* The quest boards: the ship's is captain's orders on dark tarred planks with a
-   rope edge and wax seals; the beach's is sun-bleached driftwood in bamboo with
-   postcards taped on. Colours come from --qb-* set per theme. */
-[data-theme="boss"] {
-  --qb-ink: #fbe7c0; --qb-sub: #e2c793; --qb-chip: rgb(10 6 2 / .45); --qb-kicker: #f2b24a; --qb-title: #fff;
-  --qb-done: #b3261e;
-}
-[data-theme="own"] {
-  --qb-ink: #24414a; --qb-sub: #4f6f74; --qb-chip: rgb(255 255 255 / .6); --qb-kicker: #0f8d93; --qb-title: #0d4f57;
-  --qb-done: #0f8d93;
-}
-.qb-ink { color: var(--qb-ink); }
-.qb-sub { color: var(--qb-sub); }
-.qb-chip { background: var(--qb-chip); }
-.qb-kicker { color: var(--qb-kicker); }
-.qb-title { color: var(--qb-title); }
-.qb-close { background: var(--qb-chip); color: var(--qb-ink); }
-.quest-board { animation: quest-in .5s cubic-bezier(.22, 1.2, .36, 1) both; }
-.quest-board[data-theme="boss"] {
+/* The boards of the ship and the beach (owner, 2026-12-19: in the map's look):
+   a plain card, the place's picture over a strip of sky and sea, plain rows. */
+.quest-board { animation: quest-in .4s cubic-bezier(.22, 1, .36, 1) both; }
+.quest-head {
   background:
-    repeating-linear-gradient(0deg, rgb(0 0 0 / .22) 0 2px, transparent 2px 44px),
-    linear-gradient(180deg, #4a2e18, #2e1b0c);
-  border: 12px solid transparent;
-  border-image: repeating-linear-gradient(45deg, #c9a36a 0 6px, #8d6a39 6px 12px) 12;
-  box-shadow: 0 30px 70px rgb(2 12 30 / .6);
+    radial-gradient(ellipse 60% 18% at 50% 96%, rgb(255 255 255 / .35), transparent 70%),
+    linear-gradient(180deg, #cdeaf8 0%, #a9dcf3 58%, #3d8fe0 58%, #2f78d0 100%);
 }
-.quest-board[data-theme="own"] {
-  background:
-    repeating-linear-gradient(90deg, rgb(120 90 50 / .12) 0 2px, transparent 2px 58px),
-    linear-gradient(180deg, #f3e6c8, #e6d2a6);
-  border: 12px solid transparent;
-  border-image: repeating-linear-gradient(180deg, #b99545 0 34px, #7f6427 34px 37px) 12;
-  box-shadow: 0 30px 70px rgb(2 12 30 / .45);
-}
-[data-theme="boss"] .quest-sign {
-  background: linear-gradient(180deg, #7a1f1a, #4d120e);
-  box-shadow: inset 0 0 0 2px #d9a441, 0 8px 18px rgb(0 0 0 / .4);
-}
-[data-theme="own"] .quest-sign {
-  background: linear-gradient(180deg, #fffaf0, #f4e9d0);
-  box-shadow: inset 0 0 0 2px #19aab0, 0 8px 18px rgb(0 0 0 / .25);
-  border-radius: 9999px;
-}
-.quest-cork { box-shadow: inset 0 3px 10px rgb(0 0 0 / .3); }
-[data-theme="boss"] .quest-cork { background: #1f1308; }
-[data-theme="own"] .quest-cork {
-  background:
-    radial-gradient(circle at 30% 40%, rgb(160 120 60 / .18) 0 1.5px, transparent 2px) 0 0 / 14px 14px,
-    linear-gradient(180deg, #f7e6bd, #edd49c);
-  box-shadow: inset 0 3px 10px rgb(120 80 20 / .2);
-}
-.quest-note-wrap { animation: quest-note-in .45s cubic-bezier(.22, 1.2, .36, 1) both; }
-.quest-note {
-  box-shadow: 0 6px 14px rgb(40 20 0 / .3);
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform .25s cubic-bezier(.22, 1.2, .36, 1), box-shadow .25s ease-out;
-}
-/* the ship's orders: aged parchment with burnt-looking edges */
-[data-theme="boss"] .quest-note {
-  background: radial-gradient(ellipse at center, #f6e4b8 55%, #dcbc7e 100%);
-  border-radius: 3px;
-  box-shadow: 0 6px 16px rgb(0 0 0 / .5);
-}
-/* the beach's postcards: clean white with a thin sea-blue frame */
-[data-theme="own"] .quest-note {
-  background: #fffdf7;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px #9fd8da, 0 6px 14px rgb(90 70 30 / .25);
-}
-.quest-seal {
-  position: absolute; left: 50%; top: -9px; width: 22px; height: 22px; margin-left: -11px; border-radius: 9999px;
-  background: radial-gradient(circle at 40% 35%, #e0574c, #a3241c 70%);
-  box-shadow: 0 0 0 2px #8c1c15, 0 3px 5px rgb(0 0 0 / .45);
-}
-.quest-tape {
-  position: absolute; left: 50%; top: -8px; width: 54px; height: 16px; margin-left: -27px;
-  opacity: .8; transform: rotate(-4deg); box-shadow: 0 1px 2px rgb(0 0 0 / .15);
-}
-.quest-sign { display: inline-block; }
-.quest-stamp {
-  border: 2px solid var(--qb-done); color: var(--qb-done); border-radius: 6px; padding: 0 8px;
-  font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em;
-  transform: rotate(-8deg);
-}
-.quest-row[data-theme="boss"] { background: linear-gradient(180deg, #4a2e18, #2e1b0c); color: #fbe7c0; }
-.quest-row[data-theme="own"] { background: linear-gradient(180deg, #fffaf0, #f1e2bd); color: #24414a; }
-.quest-row[data-theme="boss"] .quest-row-mark { background: #7a1f1a; color: #f2b24a; }
-.quest-row[data-theme="own"] .quest-row-mark { background: #19aab0; color: #fff; }
-.quest-dim { animation: quest-fade .3s ease-out both; }
+.quest-note-wrap { animation: quest-note-in .35s cubic-bezier(.22, 1, .36, 1) both; }
+.quest-note { transition: transform .2s cubic-bezier(.22, 1, .36, 1), background-color .2s ease-out; }
 @media (hover: hover) and (pointer: fine) {
-  .quest-note:hover { transform: rotate(0deg) translateY(-4px); box-shadow: 0 14px 24px rgb(40 20 0 / .35); }
+  .quest-note:hover { transform: translateY(-2px); }
 }
-.quest-note:focus-visible { outline: 3px solid #ffd98a; outline-offset: 3px; transform: rotate(0deg); }
-@keyframes quest-in { from { opacity: 0; transform: translateY(-24px) scale(.96); } }
+.quest-note:focus-visible { outline: 3px solid #2f78d0; outline-offset: 2px; }
+.quest-row { background: var(--color-card); color: var(--color-ink); }
+.quest-row-mark { background: #2f78d0; color: #fff; }
+.quest-dim { animation: quest-fade .3s ease-out both; }
+@keyframes quest-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 @keyframes quest-note-in { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes quest-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

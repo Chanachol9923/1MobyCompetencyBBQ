@@ -441,7 +441,6 @@ function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "b
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        data-theme={from}
         className="quest-row flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left shadow"
       >
         <span className="quest-row-mark grid size-10 shrink-0 place-items-center rounded-xl">
@@ -449,9 +448,9 @@ function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "b
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{title}</span>
-          <span className="qb-sub block text-xs">{say(BOARD_WORDS[from].open)}</span>
+          <span className="block text-xs text-muted">{say(BOARD_WORDS[from].open)}</span>
         </span>
-        <span className="qb-chip rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">
+        <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold tabular-nums">
           {courses.filter((c) => c.complete).length}/{courses.length}
         </span>
       </button>
@@ -468,20 +467,13 @@ function BoardButton({ courses, from, title }: { courses: IsleCourse[]; from: "b
 /** What each board says, so it reads like the place that was pressed. */
 const BOARD_WORDS = {
   boss: {
-    kicker: ["The ship", "เรือของหัวหน้า"],
     name: ["Captain's orders", "คำสั่งกัปตัน"],
     lead: ["Courses your manager posted on the ship for you", "คอร์สที่หัวหน้าสั่งไว้บนเรือให้คุณ"],
-    start: ["Set sail", "ออกเรือ"],
-    done: ["Done", "เสร็จแล้ว"],
     open: ["Open the captain's orders", "เปิดคำสั่งกัปตัน"],
   },
   own: {
-    // the same name as its tag on the map, in plain words (owner, 2026-12-18)
-    kicker: ["", ""],
     name: ["Your own picks", "คอร์สที่เลือกเรียนเอง"],
     lead: ["Courses you picked up yourself, at your own pace", "คอร์สที่คุณเลือกเอง เรียนตามจังหวะของคุณ"],
-    start: ["Dive in", "เริ่มเลย"],
-    done: ["Finished", "เรียนจบ"],
     open: ["Open your own picks", "เปิดคอร์สที่เลือกเรียนเอง"],
   },
 } as const;
@@ -505,77 +497,70 @@ function QuestBoard({ courses, title, from, onClose }: { courses: IsleCourse[]; 
   const order = [...courses].sort((a, b) => Number(a.complete) - Number(b.complete) || b.progress - a.progress);
   return createPortal(
     <div className="fixed inset-0 z-[90] grid place-items-center p-3" role="presentation">
-      <div aria-hidden className="quest-dim absolute inset-0 bg-[#04142a]/70" onClick={onClose} />
+      <div aria-hidden className="quest-dim absolute inset-0 bg-[#04142a]/60" onClick={onClose} />
+      {/* the map's own look (owner, 2026-12-19): a plain card with the place's picture over a strip of sky and sea */}
       <div
         ref={box}
         role="dialog"
         aria-modal="true"
         aria-label={say(BOARD_WORDS[from].name)}
         tabIndex={-1}
-        data-theme={from}
-        className="quest-board relative flex max-h-[86dvh] w-[min(680px,100%)] flex-col rounded-[22px] p-3 pt-0 outline-none"
+        className="quest-board relative flex max-h-[86dvh] w-[min(600px,100%)] flex-col overflow-hidden rounded-[28px] bg-[var(--color-card)] text-ink shadow-[0_30px_70px_rgb(2_12_30/.5)] outline-none"
       >
-        {/* the hanging sign */}
-        <div className="relative z-10 mx-auto -mt-5 mb-2 flex flex-col items-center">
-          <span className="quest-sign rounded-xl px-6 py-2 text-center">
-            {BOARD_WORDS[from].kicker[0] ? (
-              <span className="qb-kicker block text-[11px] font-black uppercase tracking-[0.25em]">{say(BOARD_WORDS[from].kicker)}</span>
-            ) : null}
-            <span className="qb-title block text-lg font-black leading-tight">{say(BOARD_WORDS[from].name)}</span>
-          </span>
+        <div aria-hidden className="quest-head relative h-32 shrink-0 sm:h-40">
+          <img src={from === "boss" ? "/idp/ship.webp" : "/idp/beach.webp"} alt="" className="absolute bottom-1 left-1/2 h-[92%] -translate-x-1/2 object-contain" />
         </div>
-        <div className="qb-ink mb-2 flex items-center gap-2 px-1">
-          <span className="qb-chip grid size-8 shrink-0 place-items-center rounded-full">
-            {from === "boss" ? <Anchor size={16} /> : <TreePalm size={16} />}
-          </span>
-          <span className="min-w-0 flex-1">
-            {/* said once: the sign already carries it when they are the same */}
-            {title !== say(BOARD_WORDS[from].name) ? <span className="block text-sm font-bold leading-tight">{title}</span> : null}
-            <span className="qb-sub block text-xs">
-              {say(BOARD_WORDS[from].lead)}
-              <span className="tabular-nums sm:hidden"> · {done}/{courses.length}</span>
-            </span>
-          </span>
-          <span className="qb-chip shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums max-sm:hidden">
-            {tt(`${done} of ${courses.length} done`, `เสร็จ ${done}/${courses.length}`)}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={tt("Close", "ปิด")}
-            className="qb-close grid size-9 shrink-0 place-items-center rounded-full transition-transform hover:scale-105 active:scale-95"
-          >
-            <X size={18} />
-          </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tt("Close", "ปิด")}
+          className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-ink shadow transition-transform hover:scale-105 active:scale-95"
+        >
+          <X size={18} />
+        </button>
+        <div className="flex items-end gap-3 px-5 pb-3 pt-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-bold leading-tight">{title}</h2>
+            <p className="text-sm text-muted">{say(BOARD_WORDS[from].lead)}</p>
+          </div>
+          <Tally done={done} total={courses.length} label={tt("done", "เสร็จแล้ว")} className="bg-surface ring-0" />
         </div>
-        <ul className="quest-cork grid min-h-0 flex-1 grid-cols-1 gap-x-4 gap-y-5 overflow-y-auto rounded-2xl p-4 pt-5 sm:grid-cols-2 md:grid-cols-3">
+        <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-4">
           {order.map((c, i) => {
             const b = BIOMES[c.category];
             const state = c.complete ? "done" : c.progress > 0 ? "going" : "new";
             return (
-              <li key={c.slug} className="quest-note-wrap" style={{ "--tilt": `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`, animationDelay: `${Math.min(i, 8) * 45}ms` } as CSSProperties}>
+              <li key={c.slug} className="quest-note-wrap" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
                 <Link
                   href={`/lms/${c.slug}`}
                   data-travel={gateOf(c)}
                   onClick={onClose}
-                  className="quest-note relative flex h-full min-h-[104px] sm:min-h-[132px] flex-col rounded-md px-3 pb-3 pt-4 text-[#3b2a14]"
+                  className="quest-note group flex min-h-16 items-center gap-3 rounded-2xl bg-surface px-3 py-2.5"
                 >
-                  {from === "boss" ? <i aria-hidden className="quest-seal" /> : <i aria-hidden className="quest-tape" style={{ background: b.bright }} />}
-                  <span className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider" style={{ color: b.edge }}>
-                    <Emblem id={b.id} size={12} />
-                    {pick(lang, b.nameEn, b.nameTh)}
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: b.main }}>
+                    <Emblem id={b.id} size={20} />
                   </span>
-                  <span className="line-clamp-3 flex-1 text-sm font-bold leading-snug">{pick(lang, c.titleEn, c.titleTh)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-bold" style={{ color: b.edge }}>{pick(lang, b.nameEn, b.nameTh)}</span>
+                    <span className="line-clamp-2 block text-sm font-bold leading-snug">{pick(lang, c.titleEn, c.titleTh)}</span>
+                    {state === "going" ? (
+                      <span className="mt-1 flex items-center gap-2">
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/10">
+                          <span className="block h-full rounded-full bg-[#f5a524]" style={{ width: `${c.progress}%` }} />
+                        </span>
+                        <span className="shrink-0 text-xs font-bold tabular-nums">{c.progress}%</span>
+                      </span>
+                    ) : null}
+                  </span>
                   {state === "done" ? (
-                    <span className="quest-stamp mt-2 self-end">{say(BOARD_WORDS[from].done)}</span>
+                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#2fa55a]/15 px-2.5 py-1 text-xs font-bold text-[#1f7f42]">
+                      <Check size={14} strokeWidth={3} />
+                      {tt("Completed", "เรียนจบแล้ว")}
+                    </span>
                   ) : (
-                    <span className="mt-2 flex items-center gap-2">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e3cfa4]">
-                        <span className="block h-full rounded-full" style={{ width: `${c.progress}%`, background: b.main }} />
-                      </span>
-                      <span className="shrink-0 text-xs font-bold tabular-nums">
-                        {state === "new" ? say(BOARD_WORDS[from].start) : `${c.progress}%`}
-                      </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-muted">
+                      {state === "new" ? tt("Not started", "ยังไม่เริ่ม") : null}
+                      <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   )}
                 </Link>
