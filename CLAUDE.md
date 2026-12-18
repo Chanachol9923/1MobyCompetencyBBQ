@@ -153,7 +153,7 @@ Signing in from a script on the localhost page:
   - It creates an IDP goal automatically.
   - It is withdrawn when the gap closes, unless the employee has started it.
 - **Employees cannot add, edit or delete their own IDP goals.** The system and their manager do that. Employees attach evidence.
-- **Courses can require earlier courses** (`CoursePrerequisite`). This is enforced on the server. Anyone who already has progress in a course keeps access.
+- **Courses can require earlier courses** (`CoursePrerequisite`). This is enforced on the server. Anyone who already has progress in a course keeps access. A locked course's card says "Locked: see what comes first" and opens the way to it (`WayIn` in `CourseCard.tsx`): the courses it needs from the bottom up, the next one to take with its button, the locked course at the top.
 - **C Suite** (level 6, G11) is not assessed.
 - **Org chart rules** (`src/lib/org-rules.ts`, enforced on the server, in the import, and in the admin form):
   - A position carries its career role (`Position.jobRoleId`). Picking the position sets the role, and a mismatch is refused.

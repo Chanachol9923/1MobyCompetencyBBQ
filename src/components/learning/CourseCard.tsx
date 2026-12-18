@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CalendarClock, Clock, Lock, PlayCircle, Target } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, BookOpen, CalendarClock, Check, Clock, Lock, PlayCircle, Target } from "lucide-react";
 import { StatusFlag } from "@/components/idp/StatusFlag";
-import { Card } from "@/components/ui";
+import { Card, Modal } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { formatDateLocale } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ import {
   pick,
 } from "./model";
 import type { CatalogueCourse } from "@/server/learning";
+import type { RequiredCourse } from "@/server/course-prerequisites";
 
 /**
  * One catalogue card. The percentage is this viewer's own progress, computed on
@@ -35,6 +37,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
   // locked until the courses it builds on are completed (decided on the server)
   const missing = course.lock?.locked ? course.lock.missing : [];
   const firstMissing = missing[0];
+  const [way, setWay] = useState(false);
 
   return (
     <Card className="flex flex-col overflow-hidden rounded-2xl transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgb(16_24_40/.14)]">
@@ -166,24 +169,103 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
         </div>
 
         <div className="mt-4 flex-1" />
-        <Link
-          href={href}
-          data-travel={biome.id}
-          className={cn(
-            "flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold transition-transform active:translate-y-0.5",
-            done || firstMissing ? "border-2 bg-white" : "text-white",
-          )}
-          style={done || firstMissing ? { borderColor: biome.tones[0]!.paleEdge, color: biome.edge } : { background: biome.main, boxShadow: `0 3px 0 ${biome.edge}` }}
-        >
-          {done
-            ? tt("Review course", "ทบทวนหลักสูตร")
-            : firstMissing
-              ? tt("Locked: see what comes first", "ล็อกอยู่ ดูคอร์สที่ต้องเรียนก่อน")
-              : started
-                ? t("action.continue")
-                : tt("Start course", "เริ่มเรียน")}
-        </Link>
+        {firstMissing ? (
+          // locked: show the way to it first, rather than a page that only says no
+          <button
+            type="button"
+            onClick={() => setWay(true)}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 bg-white px-4 text-sm font-bold transition-transform active:translate-y-0.5"
+            style={{ borderColor: biome.tones[0]!.paleEdge, color: biome.edge }}
+          >
+            <Lock size={15} />
+            {tt("Locked: see what comes first", "ล็อกอยู่ ดูคอร์สที่ต้องเรียนก่อน")}
+          </button>
+        ) : (
+          <Link
+            href={href}
+            data-travel={biome.id}
+            className={cn(
+              "flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold transition-transform active:translate-y-0.5",
+              done ? "border-2 bg-white" : "text-white",
+            )}
+            style={done ? { borderColor: biome.tones[0]!.paleEdge, color: biome.edge } : { background: biome.main, boxShadow: `0 3px 0 ${biome.edge}` }}
+          >
+            {done ? tt("Review course", "ทบทวนหลักสูตร") : started ? t("action.continue") : tt("Start course", "เริ่มเรียน")}
+          </Link>
+        )}
       </div>
+      {course.lock ? <WayIn open={way} onClose={() => setWay(false)} title={title} required={course.lock.required} /> : null}
     </Card>
+  );
+}
+
+/**
+ * The way to a locked course (owner, 2026-12-18): the courses it needs, from
+ * the bottom up like every way in this app, the one to take next marked, and
+ * the locked course at the top.
+ */
+function WayIn({ open, onClose, title, required }: { open: boolean; onClose: () => void; title: string; required: RequiredCourse[] }) {
+  const { tt, lang } = useT();
+  // finished ones first, then the ones still to do, in the order given
+  const steps = [...required.filter((r) => r.complete), ...required.filter((r) => !r.complete)];
+  const next = steps.find((r) => !r.complete);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width="max-w-md"
+      title={tt("What comes first", "ต้องเรียนอะไรก่อน")}
+      subtitle={tt(`Finish these and "${title}" opens.`, `เรียนคอร์สเหล่านี้ให้จบ แล้ว "${title}" จะเปิดให้เรียน`)}
+    >
+      <ol className="flex flex-col-reverse gap-4">
+        {steps.map((r, i) => {
+          const isNext = r === next;
+          return (
+            <li key={r.id} className="relative flex gap-3">
+              {/* the line up to the step above */}
+              <i aria-hidden className={cn("absolute -top-4 left-[15px] h-4 w-0.5", r.complete ? "bg-success" : "bg-line")} />
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold",
+                  r.complete ? "bg-success text-white" : isNext ? "bg-brand text-white ring-4 ring-brand/20" : "bg-surface text-muted",
+                )}
+              >
+                {r.complete ? <Check size={16} strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1 pt-1">
+                <span className="block text-sm font-semibold leading-snug text-ink">{pick(lang, r.titleEn, r.titleTh)}</span>
+                <span className="block text-xs text-muted">
+                  {r.complete ? tt("Complete", "เรียนจบแล้ว") : r.progress > 0 ? tt(`In progress, ${r.progress}%`, `กำลังเรียน ${r.progress}%`) : tt("Not started", "ยังไม่เริ่ม")}
+                </span>
+                {isNext ? (
+                  <Link
+                    href={`/lms/${r.slug}`}
+                    onClick={onClose}
+                    className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-bold text-white"
+                  >
+                    {r.progress > 0 ? tt("Continue this course", "เรียนคอร์สนี้ต่อ") : tt("Start this course", "เริ่มเรียนคอร์สนี้")}
+                    <ArrowRight size={15} />
+                  </Link>
+                ) : !r.complete ? (
+                  <Link href={`/lms/${r.slug}`} onClick={onClose} className="mt-1 inline-block text-xs font-medium text-brand">
+                    {tt("Open", "เปิดดู")}
+                  </Link>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
+        {/* the goal, at the top */}
+        <li className="relative order-last flex gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted">
+            <Lock size={14} />
+          </span>
+          <span className="min-w-0 flex-1 pt-1">
+            <span className="block text-sm font-semibold leading-snug text-ink">{title}</span>
+            <span className="block text-xs text-muted">{tt("Opens when the ones below are done", "เปิดเมื่อเรียนคอร์สด้านล่างครบ")}</span>
+          </span>
+        </li>
+      </ol>
+    </Modal>
   );
 }
