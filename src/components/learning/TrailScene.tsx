@@ -6,30 +6,42 @@ import { MAP } from "./trail";
  * summit. The three kinds of walk in one view, and nothing to read in it, so
  * the words over it are what is read. The left stays calm for those words.
  */
-export function TrailScene({ className }: { className?: string }) {
+type Land = "forest" | "forge" | "peaks";
+
+/** The scene's colours on each land (owner, 2026-12-19: Learning wears the land of the course in view). */
+const LANDS: Record<Land, { sky: [string, string]; far: string; peak: string; face: string; cap: string; hill: string; field: string; tree: string; treeDark: string; leaf: string; leafLight: string; city: string }> = {
+  forest: { sky: ["#cfeafb", "#eef8fd"], far: "#b9d8e8", peak: "#8fb7cc", face: "#7aa6bd", cap: "#fff", hill: "#9fd39a", field: "#7cc583", tree: MAP.tree, treeDark: MAP.treeDark, leaf: "#5cb87a", leafLight: "#7fcc95", city: "#a9c7d8" },
+  // ice: pale blue peaks, a snowfield, frosted pines
+  forge: { sky: ["#d6ecfd", "#f1f8fe"], far: "#c9e0f2", peak: "#a9cbe6", face: "#8fb6d8", cap: "#fff", hill: "#e6f1fa", field: "#d3e6f5", tree: "#7fb8e6", treeDark: "#5d9fd6", leaf: "#a9d2f2", leafLight: "#d4e9f9", city: "#b8d3ea" },
+  // desert: dunes and a pyramid where the summit was, palms for trees
+  peaks: { sky: ["#fde9c4", "#fff8ec"], far: "#efd09a", peak: "#e2b46a", face: "#c9954a", cap: "#e2b46a", hill: "#f6dcaa", field: "#efca86", tree: "#7aa856", treeDark: "#5e8c40", leaf: "#7aa856", leafLight: "#9cc477", city: "#e0c491" },
+};
+
+export function TrailScene({ className, land = "forest" }: { className?: string; land?: Land }) {
+  const L = LANDS[land];
   const pine = (x: number, y: number, s = 1, k = 0) => (
     <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-2.500" y="-4" width="5" height="12" rx="1.500" fill={MAP.trunk} />
-      <path d="M0 -46 L17 -6 H-17 Z" fill={k ? MAP.treeDark : MAP.tree} />
+      <path d="M0 -46 L17 -6 H-17 Z" fill={k ? L.treeDark : L.tree} />
       <path d="M0 -46 L17 -6 H0 Z" fill="#000" opacity=".08" />
     </g>
   );
   const round = (x: number, y: number, s = 1) => (
     <g key={`r${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-2.500" y="-6" width="5" height="14" rx="1.500" fill={MAP.trunk} />
-      <circle cy="-20" r="16" fill="#5cb87a" />
-      <circle cx="6" cy="-24" r="7" fill="#7fcc95" />
+      <circle cy="-20" r="16" fill={L.leaf} />
+      <circle cx="6" cy="-24" r="7" fill={L.leafLight} />
     </g>
   );
   return (
     <svg viewBox="0 0 1200 380" preserveAspectRatio="xMaxYMid slice" aria-hidden className={className}>
       <defs>
-        <linearGradient id="trail-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#cfeafb" />
-          <stop offset="1" stopColor="#eef8fd" />
+        <linearGradient id={`trail-sky-${land}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={L.sky[0]} />
+          <stop offset="1" stopColor={L.sky[1]} />
         </linearGradient>
       </defs>
-      <rect width="1200" height="380" fill="url(#trail-sky)" />
+      <rect width="1200" height="380" fill={`url(#trail-sky-${land})`} />
       <circle cx="1040" cy="78" r="34" fill="#fff4c2" />
       <circle cx="1040" cy="78" r="24" fill="#ffe27a" />
       {/* clouds */}
@@ -39,20 +51,20 @@ export function TrailScene({ className }: { className?: string }) {
       </g>
 
       {/* far ranges */}
-      <path d="M430 300 L560 170 L640 240 L740 130 L860 250 L930 190 L1060 300 Z" fill="#b9d8e8" />
+      <path d="M430 300 L560 170 L640 240 L740 130 L860 250 L930 190 L1060 300 Z" fill={L.far} />
       {/* the summit, with its snow and the flag the way goes to */}
-      <path d="M760 320 L960 96 L1200 320 Z" fill="#8fb7cc" />
-      <path d="M960 96 L1200 320 H1080 Z" fill="#7aa6bd" />
-      <path d="M960 96 L1000 141 L985 151 L968 138 L950 155 L936 143 L926 134 Z" fill="#fff" />
+      <path d="M760 320 L960 96 L1200 320 Z" fill={L.peak} />
+      <path d="M960 96 L1200 320 H1080 Z" fill={L.face} />
+      <path d="M960 96 L1000 141 L985 151 L968 138 L950 155 L936 143 L926 134 Z" fill={L.cap} />
       <path d="M960 98 V56" stroke="#5b6b78" strokeWidth="3.500" strokeLinecap="round" />
       <path d="M961 57 L992 66 L961 76 Z" fill={MAP.flag} />
 
       {/* the hills */}
-      <path d="M380 330 C520 230 640 220 780 272 C880 230 1000 236 1200 300 V380 H380 Z" fill="#9fd39a" />
-      <path d="M0 340 C140 290 300 296 440 330 C600 280 760 300 920 336 C1040 312 1120 318 1200 330 V380 H0 Z" fill="#7cc583" />
+      <path d="M380 330 C520 230 640 220 780 272 C880 230 1000 236 1200 300 V380 H380 Z" fill={L.hill} />
+      <path d="M0 340 C140 290 300 296 440 330 C600 280 760 300 920 336 C1040 312 1120 318 1200 330 V380 H0 Z" fill={L.field} />
 
       {/* the city at the foot */}
-      <g fill="#a9c7d8">
+      <g fill={L.city}>
         <rect x="430" y="232" width="36" height="110" rx="3" />
         <rect x="472" y="196" width="44" height="146" rx="3" />
         <rect x="522" y="252" width="30" height="90" rx="3" />
