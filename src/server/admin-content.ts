@@ -2788,6 +2788,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
         status: true,
         glossary: true,
         level: true,
+        pathOrder: true,
         competency: { select: { nameEn: true, nameTh: true } },
         chapters: {
           orderBy: { sortOrder: "asc" },
@@ -2805,7 +2806,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
             pages: true,
             mediaUrl: true,
             mediaBytes: true,
-            files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
+            files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true, inLesson: true } },
           },
         },
         _count: {
@@ -2845,6 +2846,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     status: c.status,
     glossary: c.glossary,
     level: c.level,
+    pathOrder: c.pathOrder,
     chapters: c.chapters.map((ch) => ({ ...ch, kind: chapterKind(ch.kind) })),
     enrolledCount: c._count.enrollments,
     completedCount: completedByCourse.get(c.id) ?? 0,
@@ -2900,6 +2902,8 @@ const chapterSchema = z.object({
         name: z.string().trim().min(1).max(200),
         url: z.string().max(600).regex(BLOB_URL),
         bytes: z.coerce.number().int().min(0).max(500 * 1024 * 1024).default(0),
+        /** played or read as a further part of the lesson, not only taken away */
+        inLesson: z.boolean().optional().default(false),
       }),
     )
     .max(MAX_CHAPTER_FILES)
@@ -3162,6 +3166,53 @@ const courseStatusSchema = z.object({
   courseId: idSchema,
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
 });
+
+const coursePathSchema = z.object({
+  competencyId: z.string().min(1).max(64),
+  level: z.number().int().min(1).max(4),
+  /** the courses of the path in the order they are taken; empty = no fixed order */
+  courseIds: z.array(z.string().min(1).max(64)).max(40),
+});
+
+/**
+ * Sets the path of one competency at one level (owner, 2026-12-18): its courses
+ * are taken 1, 2, 3 in this order, each locked until the ones before are
+ * complete. An empty list frees them to be taken in any order. Anyone who has
+ * already started a course keeps it open (`getCourseLocks`).
+ */
+export async function setCoursePath(input: z.input<typeof coursePathSchema>): Promise<ActionResult> {
+  return guarded(PERMISSIONS.MANAGE_LMS, async (viewer) => {
+    const parsed = coursePathSchema.safeParse(input);
+    if (!parsed.success) return fail("That path could not be read.", "อ่านลำดับคอร์สนี้ไม่ได้");
+    const { competencyId, level, courseIds } = parsed.data;
+    if (new Set(courseIds).size !== courseIds.length) return fail("A course is listed twice.", "มีคอร์สซ้ำในลำดับ");
+    const onIt = await db.course.findMany({ where: { competencyId, level }, select: { id: true, titleEn: true } });
+    if (courseIds.some((id) => !onIt.some((c) => c.id === id))) {
+      return fail(
+        "Every course on a path must be of that competency and level.",
+        "คอร์สในลำดับต้องอยู่ในสมรรถนะและระดับเดียวกัน",
+      );
+    }
+    await db.$transaction([
+      db.course.updateMany({ where: { competencyId, level }, data: { pathOrder: null } }),
+      ...courseIds.map((id, i) => db.course.update({ where: { id }, data: { pathOrder: i + 1 } })),
+    ]);
+    await recordActivity({
+      viewer,
+      action: "Changed a course path",
+      targetType: "course",
+      targetLabel: `level ${level}`,
+      detail: courseIds.length ? courseIds.map((id) => onIt.find((c) => c.id === id)!.titleEn).join(" → ") : "any order",
+    });
+    // the order changes who may open what, and in which order courses are assigned
+    await syncCourseAssignments().catch((err) => console.error("course assignment failed", err));
+    revalidateContent("/lms");
+    return done(
+      courseIds.length ? "Saved. Learners take these courses in this order." : "Saved. These courses can be taken in any order.",
+      courseIds.length ? "บันทึกแล้ว ผู้เรียนจะเรียนคอร์สเหล่านี้ตามลำดับนี้" : "บันทึกแล้ว คอร์สเหล่านี้เรียนลำดับไหนก็ได้",
+    );
+  });
+}
 
 export async function setCourseStatus(
   input: z.input<typeof courseStatusSchema>,

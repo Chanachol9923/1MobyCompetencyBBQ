@@ -115,7 +115,13 @@ export type MediaKind = keyof Pick<typeof MEDIA_LIMITS, "video" | "pdf" | "image
 /* --------------------------------------------------- files to take away */
 
 /** A file a learner can take away from a chapter. */
-export type LessonFile = { name: string; url: string; bytes: number };
+export type LessonFile = {
+  name: string;
+  url: string;
+  bytes: number;
+  /** a further part of the lesson (a video or a PDF) after the chapter's own, not only a file to take away */
+  inLesson?: boolean;
+};
 
 export const MAX_CHAPTER_FILES = 20;
 

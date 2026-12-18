@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Captions,
   CaptionsOff,
+  Check,
   ChevronRight,
   Clock,
   FileText,
@@ -91,6 +92,107 @@ type PanelProps = {
  * writes the `ChapterProgress` row. The panel itself never records anything.
  */
 export function ChapterContent(props: PanelProps) {
+  // more clips or PDFs after the chapter's own file (owner, 2026-12-18)
+  const parts = props.chapter.mediaUrl ? props.chapter.files.filter((f) => f.inLesson) : [];
+  return parts.length ? <PartedChapter {...props} parts={parts} /> : <OnePart {...props} />;
+}
+
+type Part = { name: string; url: string; kind: "VIDEO" | "PDF" };
+
+const partsSeenKey = (chapterId: string) => `chapter-parts:${chapterId}`;
+
+/**
+ * A chapter of several parts: they are gone through in order, each video
+ * leading on to the next part by itself, and the chapter is complete once every
+ * part has been watched or read to its end. Which ones were is kept in this
+ * browser, so leaving half way does not start the chapter over.
+ */
+function PartedChapter({ parts, ...props }: PanelProps & { parts: { name: string; url: string }[] }) {
+  const { tt, lang } = useT();
+  const { chapter, complete, place, onComplete, onEnd } = props;
+  const list: Part[] = [
+    { name: pick(lang, chapter.titleEn, chapter.titleTh), url: chapter.mediaUrl!, kind: chapter.kind === "PDF" ? "PDF" : "VIDEO" },
+    ...parts.map((p): Part => ({ name: p.name.replace(/\.[a-z0-9]+$/i, ""), url: p.url, kind: /\.pdf$/i.test(p.name) ? "PDF" : "VIDEO" })),
+  ];
+  const [at, setAt] = useState(0);
+  const [seen, setSeen] = useState<number[]>([]);
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(partsSeenKey(chapter.id)) ?? "[]");
+      if (Array.isArray(kept)) setSeen(kept.filter((n): n is number => typeof n === "number"));
+    } catch {}
+  }, [chapter.id]);
+  // a citation or a mark to review points into the chapter's own file
+  useEffect(() => {
+    if (place) setAt(0);
+  }, [place?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const done = (i: number) => complete || seen.includes(i);
+  const finishPart = (i: number) => {
+    const next = seen.includes(i) ? seen : [...seen, i];
+    setSeen(next);
+    try {
+      localStorage.setItem(partsSeenKey(chapter.id), JSON.stringify(next));
+    } catch {}
+    if (list.every((_, n) => next.includes(n))) onComplete();
+  };
+  const part = list[at]!;
+  const shown: PlayerChapter = at === 0 ? chapter : { ...chapter, kind: part.kind, mediaUrl: part.url, transcript: null };
+
+  return (
+    <div>
+      <OnePart
+        key={at}
+        {...props}
+        chapter={shown}
+        complete={done(at)}
+        place={at === 0 ? place : null}
+        onComplete={() => finishPart(at)}
+        onEnd={() => (at < list.length - 1 ? setAt(at + 1) : onEnd())}
+      />
+      <nav aria-label={tt("Parts of this chapter", "ส่วนต่างๆ ของบทนี้")} className="mt-3">
+        <ol className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+          {list.map((p, i) => {
+            const on = i === at;
+            const Icon = p.kind === "PDF" ? FileText : PlayCircle;
+            return (
+              <li key={p.url} className="shrink-0">
+                <button
+                  type="button"
+                  aria-current={on ? "step" : undefined}
+                  onClick={() => setAt(i)}
+                  className={cn(
+                    "flex max-w-[260px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors",
+                    on ? "border-ink bg-white shadow-sm" : "border-line bg-white/70 hover:border-line-2 hover:bg-white",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
+                      done(i) ? "bg-[#12a150] text-white" : on ? "bg-ink text-white" : "bg-surface text-ink",
+                    )}
+                  >
+                    {done(i) ? <Check size={14} strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={cn("block truncate text-sm", on ? "font-bold text-ink" : "font-medium text-ink")}>{p.name}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted">
+                      <Icon size={12} />
+                      {tt(`Part ${i + 1} of ${list.length}`, `ส่วนที่ ${i + 1} จาก ${list.length}`)}
+                      {done(i) ? tt(" · done", " · ดูจบแล้ว") : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    </div>
+  );
+}
+
+function OnePart(props: PanelProps) {
   const uploaded = Boolean(props.chapter.mediaUrl);
   if (props.chapter.kind === "PDF") return uploaded ? <UploadedPdfPanel {...props} /> : <WrittenPanel {...props} />;
   return uploaded ? <UploadedVideoPanel {...props} /> : <VideoPanel {...props} />;

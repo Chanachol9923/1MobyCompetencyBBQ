@@ -386,7 +386,7 @@ export async function getPlayerView(
           pages: true,
           mediaUrl: true,
           mediaBytes: true,
-          files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
+          files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true, inLesson: true } },
         },
       },
     },

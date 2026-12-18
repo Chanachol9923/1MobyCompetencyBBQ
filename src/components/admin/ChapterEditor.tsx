@@ -20,8 +20,8 @@ import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { IconAction } from "@/components/admin/shared";
 import { checkFile, readVideo, uploadMedia, type PickedFile } from "@/components/admin/media-upload";
 import { countPdfPages } from "@/components/learning/PdfReader";
-import { MEDIA_LIMITS } from "@/components/learning/model";
-import { ChapterFiles, type FileDraft } from "@/components/admin/studio/ChapterFiles";
+import { MAX_CHAPTER_FILES, MEDIA_LIMITS } from "@/components/learning/model";
+import { ChapterFiles, ChapterParts, type FileDraft } from "@/components/admin/studio/ChapterFiles";
 import { useSortable } from "@/components/admin/studio/useSortable";
 import { useUi } from "@/lib/ui-state";
 import { formatBytes } from "@/components/learning/media-types";
@@ -116,7 +116,7 @@ export const chapterPayload = (ch: ChapterDraft) => ({
   pages: ch.pages || undefined,
   mediaUrl: ch.media?.url ?? "",
   mediaBytes: ch.media?.bytes ?? 0,
-  files: ch.files.filter((f) => f.url).map(({ name, url, bytes }) => ({ name, url, bytes })),
+  files: ch.files.filter((f) => f.url).map(({ name, url, bytes, inLesson }) => ({ name, url, bytes, inLesson: Boolean(inLesson) })),
 });
 
 /** Files of this chapter that are still on their way up. */
@@ -257,7 +257,10 @@ export function useChapterUploader({
       const wanted = () => session.current === s && getChapters().some((c) => c.files.some((f) => f.key === key));
       if (!wanted()) return;
       try {
-        const url = await uploadMedia(file, "file", "files", (progress) => {
+        // a part of the lesson goes up as what it is, a video or a PDF; anything else as a file
+        const part = getChapters().some((c) => c.files.some((f) => f.key === key && f.inLesson));
+        const kind = part ? (file.type.startsWith("video/") ? "video" : "pdf") : "file";
+        const url = await uploadMedia(file, kind, part ? "chapters" : "files", (progress) => {
           if (session.current === s) patchFile(key, { progress });
         });
         if (!wanted()) {
@@ -283,8 +286,8 @@ export function useChapterUploader({
   return {
     start,
     /** rows for files just chosen; the caller puts them in the chapter, a step that can be undone */
-    attach: (list: File[]): FileDraft[] => {
-      const added = list.map((f) => ({ key: nextUid(), name: f.name, url: "", bytes: f.size, progress: 0, error: null }));
+    attach: (list: File[], inLesson = false): FileDraft[] => {
+      const added = list.map((f) => ({ key: nextUid(), name: f.name, url: "", bytes: f.size, progress: 0, error: null, inLesson }));
       added.forEach((a, i) => files.current.set(a.key, list[i]!));
       // once they are there to be told how it goes
       window.setTimeout(() => added.forEach((a) => send(a.key)), 50);
@@ -491,7 +494,7 @@ export function ChapterEditor({
               patch(ch.uid, { media: null });
             }}
             onRetry={uploader.canRetry(ch.uid) ? () => uploader.retry(ch.uid) : undefined}
-            onAttach={(list) => patch(ch.uid, { files: [...ch.files, ...uploader.attach(list)] })}
+            onAttach={(list, part) => patch(ch.uid, { files: [...ch.files, ...uploader.attach(list, part)] })}
             onResend={uploader.resend}
             subtitles={
               ch.kind === "VIDEO" && ch.media ? (
@@ -579,7 +582,7 @@ function ChapterRow({
   onPickFile: () => void;
   onRemoveFile: () => void;
   onRetry?: () => void;
-  onAttach: (files: File[]) => void;
+  onAttach: (files: File[], part?: boolean) => void;
   onResend: (key: string) => void;
 }) {
   const { tt, lang } = useT();
@@ -800,11 +803,20 @@ function ChapterRow({
             )}
           </div>
 
+          <ChapterParts
+            parts={ch.files.filter((f) => f.inLesson)}
+            first={ch.media ? { name: ch.media.name, kind: ch.kind } : ch.upload ? { name: tt("Uploading…", "กำลังอัปโหลด…"), kind: ch.kind } : null}
+            room={MAX_CHAPTER_FILES - ch.files.length}
+            onAdd={(list) => onAttach(list, true)}
+            onChange={(parts) => onPatch({ files: [...parts, ...ch.files.filter((f) => !f.inLesson)] })}
+            onRetry={onResend}
+          />
+
           <ChapterFiles
-            files={ch.files}
+            files={ch.files.filter((f) => !f.inLesson)}
             ownPdf={ch.kind === "PDF" && Boolean(ch.media || ch.upload)}
             onAdd={onAttach}
-            onChange={(files) => onPatch({ files })}
+            onChange={(files) => onPatch({ files: [...ch.files.filter((f) => f.inLesson), ...files] })}
             onRetry={onResend}
           />
 

@@ -664,6 +664,8 @@ model ChapterFile {
   name      String
   url       String
   bytes     Int      @default(0)
+  /// played or read as a further part of the lesson (a video or a PDF), not only taken away
+  inLesson  Boolean  @default(false)
   createdAt DateTime @default(now())
 
   chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)

@@ -959,7 +959,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 key={`files-${chapter.id}`}
                 title={title}
                 own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
-                files={chapter.files}
+                files={chapter.files.filter((f) => !f.inLesson || /\.pdf$/i.test(f.name))}
                 board={`lesson:${chapter.id}`}
                 boards={boards}
                 slides={slides}
