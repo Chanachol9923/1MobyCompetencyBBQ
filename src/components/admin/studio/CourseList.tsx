@@ -243,17 +243,26 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         ]}
       />
         <div className="mb-2 flex w-full items-center gap-2 sm:w-auto">
-          {filtered ? (
-            <button type="button" onClick={clearFilters} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11">
-              <X size={14} />
-              {tt("Clear filters", "ล้างตัวกรอง")}
-            </button>
-          ) : null}
+          {/* always there, only shown when something is filtered, so the search box stays put */}
+          <button
+            type="button"
+            onClick={clearFilters}
+            aria-hidden={!filtered}
+            tabIndex={filtered ? 0 : -1}
+            className={cn(
+              "inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand transition-opacity duration-150 hover:underline max-lg:h-11",
+              !filtered && "pointer-events-none opacity-0",
+            )}
+          >
+            <X size={14} />
+            {tt("Clear filters", "ล้างตัวกรอง")}
+          </button>
           <SearchInput value={query} onChange={setQuery} placeholder={tt("Search courses", "ค้นหาคอร์ส")} className="w-full sm:w-64" />
         </div>
       </div>
 
-      <Card className="mt-4 overflow-hidden">
+      {/* keeps its height when a filter leaves few rows, so the page does not jump up */}
+      <Card className="mt-4 min-h-[480px] overflow-hidden">
         <TableWrap>
           <table className="w-full min-w-[900px] border-collapse xl:min-w-0">
             <thead>
@@ -628,14 +637,15 @@ function FilterBox({
       onClick={onClick}
       className={cn(
         "flex shrink-0 items-center rounded-xl border text-left transition-colors",
-        small ? "min-h-12 min-w-[132px] gap-2.5 px-3" : "min-h-14 min-w-[150px] gap-3 px-4",
+        // wide enough for any count, so a count that changes never moves the boxes beside it
+        mark === undefined ? "min-h-12 gap-2 px-3" : small ? "min-h-12 min-w-[164px] gap-2.5 px-3" : "min-h-14 min-w-[150px] gap-3 px-4",
         on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
       )}
     >
       {mark === undefined ? (
         <>
           <span className={cn("whitespace-nowrap text-sm font-bold", on ? "text-brand" : "text-ink")}>{label}</span>
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", on ? "bg-brand text-white" : "bg-surface text-muted")}>
+          <span className={cn("min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums", on ? "bg-brand text-white" : "bg-surface text-muted")}>
             {count}
           </span>
         </>
@@ -669,7 +679,11 @@ function FilterRow({ label, children, boxes }: { label: string; children: ReactN
         className={cn(
           "items-center gap-2 sm:flex sm:flex-wrap",
           // on a phone a row of boxes slides sideways rather than wrapping every word
-          boxes ? "-mx-4 flex overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0" : "grid grid-cols-2",
+          // a row of boxes is always one line that slides sideways, so picking a side
+          // never changes the panel's height and nothing below it jumps (owner, 2026-12-18)
+          boxes
+            ? "-mx-4 flex min-h-12 flex-nowrap overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-nowrap sm:px-0 sm:pr-6"
+            : "grid grid-cols-2",
         )}
       >
         {children}
