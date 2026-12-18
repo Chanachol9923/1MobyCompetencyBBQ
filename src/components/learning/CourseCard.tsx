@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BookOpen, CalendarClock, Check, Clock, Lock, PlayCircle, Target } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, Check, Clock, Flag, Lock, PlayCircle, Target } from "lucide-react";
 import { StatusFlag } from "@/components/idp/StatusFlag";
 import { Card, Modal } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -218,69 +218,52 @@ function WayIn({
   required: RequiredCourse[];
 }) {
   const { tt, lang } = useT();
-  // read top to bottom in the order of the path, with the numbers the path gives
-  // them (3.1, 3.2, ...), this course last (owner, 2026-12-18: easier to follow)
+  // a trail read from the top down to the course the person picked (owner, 2026-12-18):
+  // the path says it, so the words stay few
   const next = required.find((r) => !r.complete);
-  const done = required.filter((r) => r.complete).length;
   const num = (i: number) => (level ? `${level}.${i + 1}` : String(i + 1));
-  const mine = num(required.length);
   return (
     <Modal
       open={open}
       onClose={onClose}
-      width="max-w-md"
+      width="max-w-sm"
       title={tt("Learning path", "เส้นทางการเรียน")}
-      subtitle={tt(
-        `Courses open one after another. This one is ${mine}, so finish the ones before it first.`,
-        `คอร์สจะเปิดให้เรียนทีละคอร์สตามลำดับ คอร์สนี้คือ ${mine} จึงต้องเรียนคอร์สก่อนหน้าให้จบก่อน`,
-      )}
+      subtitle={tt("Follow the path to open it", "เรียนตามเส้นทางเพื่อเปิดคอร์สนี้")}
     >
-      <p className="mb-3 text-xs font-semibold text-muted">
-        {tt(`${done} of ${required.length} done before this course`, `เรียนจบแล้ว ${done} จาก ${required.length} คอร์สก่อนหน้า`)}
-      </p>
-      <ol className="space-y-2">
+      <ol className="relative">
         {required.map((r, i) => {
           const isNext = r === next;
           return (
-            <li
-              key={r.id}
-              className={cn(
-                "flex items-start gap-3 rounded-xl border p-3",
-                isNext ? "border-brand bg-brand-tint" : "border-line",
-              )}
-            >
+            <li key={r.id} className="relative flex gap-3 pb-5">
+              {/* the trail down to the next stop: walked (green) or still ahead (dashed) */}
+              <i
+                aria-hidden
+                className={cn(
+                  "absolute left-[19px] top-10 bottom-0 w-0",
+                  r.complete ? "border-l-[3px] border-success" : "border-l-[3px] border-dashed border-line-2",
+                )}
+              />
               <span
                 className={cn(
-                  "grid h-8 min-w-11 shrink-0 place-items-center rounded-lg px-1.5 text-sm font-extrabold tabular-nums",
-                  r.complete ? "bg-success text-white" : isNext ? "bg-brand text-white" : "bg-surface text-muted",
+                  "relative z-10 grid size-10 shrink-0 place-items-center rounded-full text-[13px] font-extrabold tabular-nums",
+                  r.complete
+                    ? "bg-success text-white"
+                    : isNext
+                      ? "bg-brand text-white ring-[5px] ring-brand/20"
+                      : "border-2 border-line-2 bg-[var(--color-card)] text-muted",
                 )}
               >
-                {num(i)}
+                {r.complete ? <Check size={18} strokeWidth={3} /> : num(i)}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className={cn("min-w-0 flex-1 pt-2", !r.complete && !isNext && "opacity-70")}>
                 <span className="block text-sm font-semibold leading-snug text-ink">{pick(lang, r.titleEn, r.titleTh)}</span>
-                <span
-                  className={cn(
-                    "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold",
-                    r.complete ? "text-success" : isNext ? "text-brand" : "text-muted",
-                  )}
-                >
-                  {r.complete ? <Check size={13} strokeWidth={3} /> : null}
-                  {r.complete
-                    ? tt("Done", "เรียนจบแล้ว")
-                    : isNext
-                      ? r.progress > 0
-                        ? tt(`Take this next · ${r.progress}% done`, `เรียนคอร์สนี้ต่อ · ${r.progress}%`)
-                        : tt("Take this next", "เรียนคอร์สนี้ก่อน")
-                      : tt("After the one above", "ต่อจากคอร์สด้านบน")}
-                </span>
                 {isNext ? (
                   <Link
                     href={`/lms/${r.slug}`}
                     onClick={onClose}
                     className="mt-2 flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-bold text-white"
                   >
-                    {r.progress > 0 ? tt("Continue this course", "เรียนคอร์สนี้ต่อ") : tt("Start this course", "เริ่มเรียนคอร์สนี้")}
+                    {r.progress > 0 ? tt(`Continue · ${r.progress}%`, `เรียนต่อ · ${r.progress}%`) : tt("Start here", "เริ่มที่นี่")}
                     <ArrowRight size={15} />
                   </Link>
                 ) : null}
@@ -288,17 +271,17 @@ function WayIn({
             </li>
           );
         })}
-        {/* this course, last on the way */}
-        <li className="flex items-start gap-3 rounded-xl border border-dashed border-line-2 p-3">
-          <span className="grid h-8 min-w-11 shrink-0 place-items-center rounded-lg bg-surface px-1.5 text-sm font-extrabold tabular-nums text-muted">
-            {mine}
+        {/* the end of the trail: the course they want */}
+        <li className="relative flex gap-3">
+          <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white shadow-[0_6px_16px_rgb(240_81_35/.35)]">
+            <Flag size={18} strokeWidth={2.5} />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold leading-snug text-ink">{title}</span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-muted">
-              <Lock size={12} />
-              {tt("This course · opens when the ones above are done", "คอร์สนี้ · เปิดเมื่อเรียนคอร์สด้านบนจบ")}
+          <span className="min-w-0 flex-1 rounded-xl border-2 border-accent/40 bg-accent/5 px-3 py-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
+              <Lock size={11} />
+              {tt(`The course you want · ${num(required.length)}`, `คอร์สที่คุณเลือก · ${num(required.length)}`)}
             </span>
+            <span className="mt-0.5 block text-sm font-bold leading-snug text-ink">{title}</span>
           </span>
         </li>
       </ol>
