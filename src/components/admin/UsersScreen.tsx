@@ -274,11 +274,14 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
                       }}
                     >
                       {!u.roleId ? <option value="">{tt("No role", "ยังไม่มีบทบาท")}</option> : null}
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {tt(r.nameEn, r.nameTh)}
-                        </option>
-                      ))}
+                      {roles
+                        .filter((r) => r.id === u.roleId || rolesFor(roles, Boolean(u.employeeId)).includes(r))
+                        .map((r) => (
+                          // a role held from before the rule still shows, but cannot be picked again
+                          <option key={r.id} value={r.id} disabled={!rolesFor(roles, Boolean(u.employeeId)).includes(r)}>
+                            {tt(r.nameEn, r.nameTh)}
+                          </option>
+                        ))}
                     </Select>
                   </Td>
                   <Td>
@@ -802,10 +805,13 @@ function CreateAccountModal({
         onChange={(k) => {
           setKind(k);
           setError(null);
+          // an admin ID is the only account without a staff record, and the only one
+          // that can be an administrator (owner, 2026-12-18)
+          setRoleId(rolesFor(roles, k === "staff")[0]?.id ?? "");
         }}
         options={[
           { value: "staff", label: tt("For a staff member", "สำหรับพนักงาน") },
-          { value: "standalone", label: tt("Without a staff record", "ไม่ผูกกับข้อมูลพนักงาน") },
+          { value: "standalone", label: tt("Admin ID", "ไอดีแอดมิน") },
         ]}
       />
 
@@ -845,8 +851,8 @@ function CreateAccountModal({
             }
           />
           <Field label={t("label.role")}>
-            <Select value={roleId} disabled={locked} onChange={(e) => setRoleId(e.target.value)}>
-              {roles.map((r) => (
+            <Select value={roleId} disabled={locked || kind === "standalone"} onChange={(e) => setRoleId(e.target.value)}>
+              {rolesFor(roles, kind === "staff").map((r) => (
                 <option key={r.id} value={r.id}>
                   {tt(r.nameEn, r.nameTh)}
                 </option>
@@ -1362,4 +1368,13 @@ function ConfirmModal({
       <p className="text-sm leading-relaxed text-muted">{copy.body}</p>
     </Modal>
   );
+}
+
+/**
+ * The roles an account may hold: a staff member is an employee or a manager,
+ * never an administrator; an administrator is an admin ID of its own, with no
+ * staff record (owner, 2026-12-18). The server holds to the same rule.
+ */
+function rolesFor(roles: RoleSummary[], staff: boolean) {
+  return roles.filter((r) => (r.key === "admin") !== staff);
 }

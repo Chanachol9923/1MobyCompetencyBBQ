@@ -657,7 +657,7 @@ export async function createAccount(
     }
 
     const [role, employee] = await Promise.all([
-      db.role.findUnique({ where: { id: roleId }, select: { id: true, nameEn: true } }),
+      db.role.findUnique({ where: { id: roleId }, select: { id: true, nameEn: true, key: true } }),
       employeeId
         ? db.employee.findUnique({
             where: { id: employeeId },
@@ -666,6 +666,8 @@ export async function createAccount(
         : null,
     ]);
     if (!role) return fail("That role no longer exists.", "ไม่พบบทบาทนี้แล้ว");
+    const roleError = staffRoleError(Boolean(employeeId), role.key);
+    if (roleError) return roleError;
     if (employeeId && !employee) {
       return fail("That employee no longer exists.", "ไม่พบข้อมูลพนักงานนี้แล้ว");
     }
@@ -938,6 +940,24 @@ export async function linkEmployee(
 
 const roleSchema = z.object({ userId: idSchema, roleId: idSchema });
 
+/**
+ * A staff member's account is an employee or a manager, never an administrator;
+ * an administrator is an admin ID with no staff record (owner, 2026-12-18).
+ */
+function staffRoleError(staff: boolean, roleKey: string) {
+  if (staff && roleKey === "admin")
+    return fail(
+      "A staff member's account cannot be an administrator. Create an admin ID for that.",
+      "บัญชีของพนักงานเป็นผู้ดูแลระบบไม่ได้ ให้สร้างไอดีแอดมินแทน",
+    );
+  if (!staff && roleKey !== "admin")
+    return fail(
+      "An account without a staff record can only be an administrator.",
+      "บัญชีที่ไม่ผูกกับพนักงานเป็นได้เฉพาะผู้ดูแลระบบ",
+    );
+  return null;
+}
+
 export async function setUserRole(
   input: z.input<typeof roleSchema>,
 ): Promise<ActionResult> {
@@ -953,6 +973,7 @@ export async function setUserRole(
           id: true,
           email: true,
           status: true,
+          employee: { select: { id: true } },
           role: {
             select: {
               id: true,
@@ -967,6 +988,7 @@ export async function setUserRole(
         where: { id: roleId },
         select: {
           id: true,
+          key: true,
           nameEn: true,
           nameTh: true,
           permissions: { select: { permission: { select: { key: true } } } },
@@ -975,6 +997,8 @@ export async function setUserRole(
     ]);
     if (!user) return fail("That account no longer exists.", "ไม่พบบัญชีผู้ใช้นี้แล้ว");
     if (!role) return fail("That role no longer exists.", "ไม่พบบทบาทนี้แล้ว");
+    const roleError = staffRoleError(Boolean(user.employee), role.key);
+    if (roleError) return roleError;
     if (user.role?.id === role.id) {
       return done(
         `${user.email} already holds that role.`,

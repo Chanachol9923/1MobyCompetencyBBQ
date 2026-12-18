@@ -260,6 +260,7 @@ Signing in from a script on the localhost page:
 - **After a failed post-test, `ReviewList` groups the missed questions by chapter**, each with one button to the very minute or page, and ticks off the ones reviewed.
 - **God mode is for debugging, and only where nothing can be harmed** (`src/server/god-gate.ts`): login `dev` / `dev` exists on a development server whose database is on this machine, never on the live site or against its database. The password is public, so do not loosen that.
   - It stands in for anybody through `getViewer`, so `god` on the viewer is the only trace. It goes forward with the learner's own actions and goes back by restoring everything the person has (`src/server/god.ts`). A new table of what a person did belongs in `ROOTS` or `KIDS` there.
+- **Administrator is an admin ID, never a staff member's account** (owner, 2026-12-18): a staff account is Employee or Manager; an account without a staff record ("Admin ID" when creating) is Administrator only. `rolesFor` in `UsersScreen.tsx`, `staffRoleError` in `admin-users.ts` (create and role change).
 - **No Roles & permissions screen.** The owner ruled it out of scope. Roles are seeded and given to accounts on the Accounts page.
 - **Course assignment also covers:**
   - A gap with no course at those levels gets the nearest course above the score.
