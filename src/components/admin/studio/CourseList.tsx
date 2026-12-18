@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive,
@@ -13,6 +13,7 @@ import {
   EyeOff,
   FileText,
   LayoutGrid,
+  Layers,
   ListVideo,
   Pencil,
   Plus,
@@ -183,43 +184,39 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
       </div>
 
       {/* one tab per level; everything below is about the level that is open */}
-      <nav aria-label={tt("Course level", "ระดับคอร์ส")} className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {levels.map((l) => {
-          const n = courses.filter((c) => ofLevel(c, l)).length;
-          const on = level === l;
-          return (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                setLevel(l);
-                setTab("all");
-                setCompetency("all");
-              }}
-              className={cn(
-                "flex min-h-14 min-w-[150px] items-center gap-3 rounded-xl border px-4 text-left transition-colors",
-                on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
-              )}
-            >
-              <span
-                className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold",
-                  on ? "bg-brand text-white" : "bg-surface text-ink",
-                )}
-              >
-                {l === "all" ? <LayoutGrid size={16} /> : l}
-              </span>
-              <span className="min-w-0">
-                <span className={cn("block text-sm font-bold", on ? "text-brand" : "text-ink")}>
-                  {l === "all" ? tt("All courses", "คอร์สทั้งหมด") : tt(`Level ${l}`, `ระดับ ${l}`)}
-                </span>
-                <span className="block text-xs tabular-nums text-muted">{tt(`${n} ${n === 1 ? "course" : "courses"}`, `${n} คอร์ส`)}</span>
-              </span>
-            </button>
-          );
-        })}
+      <nav aria-label={tt("Course level", "ระดับคอร์ส")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {levels.map((l) => (
+          <FilterBox
+            key={l}
+            on={level === l}
+            onClick={() => {
+              setLevel(l);
+              setTab("all");
+              setCompetency("all");
+            }}
+            mark={l === "all" ? <LayoutGrid size={16} /> : l}
+            label={l === "all" ? tt("All courses", "คอร์สทั้งหมด") : tt(`Level ${l}`, `ระดับ ${l}`)}
+            count={courses.filter((c) => ofLevel(c, l)).length}
+          />
+        ))}
       </nav>
+      {/* the category is a row of boxes too, like the level (owner, 2026-12-18) */}
+      <div role="group" aria-label={t("label.category")} className="mb-5 mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {(["all", ...CATEGORIES] as const).map((g) => (
+          <FilterBox
+            key={g}
+            small
+            on={category === g}
+            onClick={() => {
+              setCategory(g);
+              setCompetency("all");
+            }}
+            mark={g === "all" ? <Layers size={15} /> : t(CATEGORY_KEY[g]).charAt(0)}
+            label={g === "all" ? tt("Every category", "ทุกหมวดหมู่") : t(CATEGORY_KEY[g])}
+            count={inLevel.filter((c) => g === "all" || c.category === g).length}
+          />
+        ))}
+      </div>
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
@@ -244,22 +241,6 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           placeholder={tt("Search courses", "ค้นหาคอร์ส")}
           className="w-full sm:w-64"
         />
-        <Select
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setCompetency("all");
-          }}
-          className="w-full sm:w-52"
-          aria-label={t("label.category")}
-        >
-          <option value="all">{tt("Every category", "ทุกหมวดหมู่")}</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {t(CATEGORY_KEY[c])}
-            </option>
-          ))}
-        </Select>
         <Select
           value={competency}
           disabled={category === "all"}
@@ -289,28 +270,19 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         </Select>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={tt("Show only", "แสดงเฉพาะ")}>
-        <span className="mr-1 text-xs font-semibold text-muted">{tt("Show only", "แสดงเฉพาะ")}</span>
-        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => {
-          const on = need === value;
-          const n = needCount(value);
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setNeed(on ? "all" : value)}
-              className={cn(
-                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11",
-                on ? "border-brand bg-brand-tint font-medium text-brand" : "border-line bg-white text-muted hover:text-ink",
-              )}
-            >
-              <Icon size={15} />
-              {tt(en, th)}
-              <b className="tabular-nums">{n}</b>
-            </button>
-          );
-        })}
+      <div className="mt-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" role="group" aria-label={tt("Show only", "แสดงเฉพาะ")}>
+        <span className="col-span-2 mr-1 text-xs font-semibold text-muted">{tt("Show only", "แสดงเฉพาะ")}</span>
+        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => (
+          <FilterBox
+            key={value}
+            small
+            on={need === value}
+            onClick={() => setNeed(need === value ? "all" : value)}
+            mark={<Icon size={15} />}
+            label={tt(en, th)}
+            count={needCount(value)}
+          />
+        ))}
         {filtered ? (
           <button type="button" onClick={clearFilters} className="ml-1 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11">
             <X size={14} />
@@ -662,5 +634,50 @@ function Homeless({
         ) : null}
       </Modal>
     </section>
+  );
+}
+
+/** A filter as a box: the levels, the categories and "Show only" all look alike (owner, 2026-12-18). */
+function FilterBox({
+  on,
+  onClick,
+  mark,
+  label,
+  count,
+  small,
+}: {
+  on: boolean;
+  onClick: () => void;
+  mark: ReactNode;
+  label: string;
+  count: number;
+  small?: boolean;
+}) {
+  const { tt } = useT();
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "flex items-center rounded-xl border text-left transition-colors",
+        small ? "min-h-12 min-w-[132px] gap-2.5 px-3" : "min-h-14 min-w-[150px] gap-3 px-4",
+        on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
+      )}
+    >
+      <span
+        className={cn(
+          "grid shrink-0 place-items-center rounded-lg text-sm font-bold",
+          small ? "size-8" : "size-9",
+          on ? "bg-brand text-white" : "bg-surface text-ink",
+        )}
+      >
+        {mark}
+      </span>
+      <span className="min-w-0">
+        <span className={cn("block text-sm font-bold leading-tight", on ? "text-brand" : "text-ink")}>{label}</span>
+        <span className="block text-xs tabular-nums text-muted">{tt(`${count} ${count === 1 ? "course" : "courses"}`, `${count} คอร์ส`)}</span>
+      </span>
+    </button>
   );
 }
