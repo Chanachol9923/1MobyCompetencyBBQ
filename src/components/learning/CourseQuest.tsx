@@ -39,12 +39,12 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
 
   return (
     <section aria-label={tt("Course in progress", "คอร์สที่กำลังเรียน")} className={cn("flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white shadow-[0_2px_10px_rgb(16_24_40/.06)]", className)}>
-      <div className="relative min-h-[168px] flex-1 overflow-hidden" style={{ background: `linear-gradient(#d7f0fa, ${MAP.ground} 70%)` }}>
+      <div className="relative min-h-[168px] flex-1 overflow-hidden" style={{ background: `linear-gradient(var(--quest-sky, #d7f0fa), var(--quest-ground, ${MAP.ground}) 70%)` }}>
         <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
-          <path d="M0 40 L18 26 L30 34 L50 8 L70 30 L84 22 L100 36 V100 H0 Z" fill={MAP.groundDeep} />
-          <path d="M44 15 L50 8 L56 15 L52 14 L50 17 L48 14 Z" fill="#fff" />
-          <path d={path} fill="none" stroke={MAP.pathEdge} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          <path d={path} fill="none" stroke={MAP.path} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d="M0 40 L18 26 L30 34 L50 8 L70 30 L84 22 L100 36 V100 H0 Z" fill={`var(--quest-ground-deep, ${MAP.groundDeep})`} />
+          <path d="M44 15 L50 8 L56 15 L52 14 L50 17 L48 14 Z" fill="var(--quest-snow, #fff)" />
+          <path d={path} fill="none" stroke={`var(--quest-path-edge, ${MAP.pathEdge})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={path} fill="none" stroke={`var(--quest-path, ${MAP.path})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           <path d={path} fill="none" stroke={isle.main} strokeWidth="2" strokeDasharray="4 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".55" />
         </svg>
         {stops.map((c, i) => {
@@ -58,7 +58,7 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
                 "absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] border-white text-[11px] font-bold shadow-[0_2px_6px_rgb(16_24_40/.2)]",
                 here ? "size-9" : "size-7",
               )}
-              style={{ left: `${p.x}%`, top: `${p.y}%`, background: done ? MAP.done : here ? MAP.here : "#fff", color: done || here ? "#fff" : "#8592a0" }}
+              style={{ left: `${p.x}%`, top: `${p.y}%`, background: done ? MAP.done : here ? MAP.here : "var(--quest-stop, #fff)", color: done || here ? "#fff" : "var(--quest-stop-ink, #8592a0)" }}
             >
               {done ? <Check size={13} strokeWidth={3.6} /> : c + 1}
             </span>
@@ -74,7 +74,7 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
             <Moby land={isle.id} mood="happy" />
           </span>
         ) : null}
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold" style={{ color: isle.main }}>
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold" style={{ color: `var(--quest-badge-ink, ${isle.main})` }}>
           {tt("Learning now", "กำลังเรียน")}
         </span>
       </div>
@@ -98,7 +98,7 @@ export function CourseQuest({ course, className }: { course: ResumeCourse | null
           className="flex gap-1"
         >
           {Array.from({ length: n }, (_, i) => (
-            <i key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i < course.doneCount ? isle.main : "#e3e8ee" }} />
+            <i key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i < course.doneCount ? isle.main : "var(--color-line)" }} />
           ))}
         </div>
         <Link

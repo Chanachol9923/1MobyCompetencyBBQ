@@ -39,11 +39,11 @@ export function LearningBanner({
     : tt("Nothing is waiting. Pick anything you like.", "ไม่มีคอร์สค้างแล้ว เลือกที่สนใจได้เลย");
 
   return (
-    <section className="keep-light relative isolate mb-6 overflow-hidden rounded-[28px] border border-[#d6e9f2] bg-[#eef8fd] text-ink shadow-[0_10px_30px_rgb(16_24_40/.08)]">
+    <section className="learn-banner relative isolate mb-6 overflow-hidden rounded-[28px] border border-[#d6e9f2] bg-[#eef8fd] text-ink shadow-[0_10px_30px_rgb(16_24_40/.08)]">
       <div aria-hidden className="absolute inset-0 -z-10">
-        <TrailScene className="absolute inset-0 size-full" />
+        <TrailScene className="learn-banner-scene absolute inset-0 size-full" />
         {/* the words are read on the left, over the sky */}
-        <span className="absolute inset-0 bg-gradient-to-r from-[#eef8fd] via-[#eef8fd]/80 to-transparent to-75% max-lg:bg-gradient-to-b max-lg:via-[#eef8fd]/70 max-lg:to-[#eef8fd]/20" />
+        <span className="learn-banner-fade absolute inset-0 bg-gradient-to-r from-[#eef8fd] via-[#eef8fd]/80 to-transparent to-75% max-lg:bg-gradient-to-b max-lg:via-[#eef8fd]/70 max-lg:to-[#eef8fd]/20" />
       </div>
 
       <div className="grid gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-center">

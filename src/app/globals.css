@@ -119,6 +119,35 @@ html[data-theme="dark"] .hover\:bg-white:hover {
 }
 /* the menu keeps the brand blue, deepened to a night navy so it does not glare;
    the page you are on is a clear brighter blue with the white bar */
+/* the Learning page banner at night: the same trail, dimmed under a night sky */
+html[data-theme="dark"] .learn-banner {
+  background: #10213d;
+  border-color: var(--color-line);
+}
+html[data-theme="dark"] .learn-banner-scene {
+  filter: brightness(0.42) saturate(0.85) hue-rotate(-8deg);
+}
+html[data-theme="dark"] .learn-banner-fade {
+  background: linear-gradient(to right, #10213d, rgb(16 33 61 / 0.8), transparent 75%);
+}
+@media (max-width: 1023.98px) {
+  html[data-theme="dark"] .learn-banner-fade {
+    background: linear-gradient(to bottom, #10213d, rgb(16 33 61 / 0.7), rgb(16 33 61 / 0.2));
+  }
+}
+
+/* the hill on the "Learning now" card (CourseQuest): a mountain at night */
+html[data-theme="dark"] {
+  --quest-sky: #10213d;
+  --quest-ground: #173326;
+  --quest-ground-deep: #1d4030;
+  --quest-snow: #c9d6e8;
+  --quest-path: #5a6552;
+  --quest-path-edge: #34402f;
+  --quest-badge-ink: #e8ebf1;
+  --quest-stop: #2b3240;
+  --quest-stop-ink: #c3cad4;
+}
 html[data-theme="dark"] .app-side {
   background: linear-gradient(180deg, #11295a 0%, #0c1c40 55%, #0a1631 100%);
   --color-brand-dark: #1f4ea6;
