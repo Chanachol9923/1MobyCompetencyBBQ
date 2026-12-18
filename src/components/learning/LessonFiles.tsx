@@ -64,7 +64,8 @@ export function Easel({ className = "-my-1 h-7 w-6" }: { className?: string }) {
 function BoardButton({ slides, onClick }: { slides: boolean; onClick: () => void }) {
   const { tt } = useT();
   return (
-    <Button variant="outline" onClick={onClick} className="grow-me">
+    // the one button to stand out on the Files card (owner, 2026-12-18)
+    <Button variant="primary" onClick={onClick} className="grow-me shadow-[0_4px_14px_rgb(0_102_255/.35)]">
       <Easel /> {slides ? tt("Open Slide", "เปิดสไลด์") : tt("Open whiteboard", "เปิดกระดาน")}
     </Button>
   );
@@ -83,6 +84,7 @@ export function LessonFiles({
   boards,
   slides = false,
   onBoard,
+  onSlides,
 }: {
   title: string;
   /** the document being read, when the lesson is one */
@@ -95,6 +97,8 @@ export function LessonFiles({
   /** the PDFs are in the slides of the course already */
   slides?: boolean;
   onBoard: (key: string) => void;
+  /** Open Slide opens the note large; without it, small like the rest */
+  onSlides?: (key: string) => void;
 }) {
   const { tt, lang } = useT();
   const since = (key: string) => {
@@ -109,7 +113,7 @@ export function LessonFiles({
   const isPdf = (f: LessonFile) => fileType(f.name)?.mime === "application/pdf";
   const deck = board && slides ? all.find(isPdf) : undefined;
   if (deck) all.sort((a, b) => Number(b === deck) - Number(a === deck));
-  const opens = board ? <BoardButton slides={slides} onClick={() => onBoard(board)} /> : null;
+  const opens = board ? <BoardButton slides={slides} onClick={() => (onSlides ?? onBoard)(board)} /> : null;
   return (
     <section aria-labelledby="lesson-files" className="rounded-xl border border-line bg-white">
       <h2 id="lesson-files" className="px-4 pb-1 pt-4 text-base font-bold text-ink sm:px-5">

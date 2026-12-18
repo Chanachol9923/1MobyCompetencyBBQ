@@ -366,6 +366,16 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         window.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
       }, 60);
   };
+  /** Open Slide: the note fills the screen straight away (owner, 2026-12-18) */
+  const [big, setBig] = useState(false);
+  const openLarge = (key: string) => {
+    memory.current.want = null;
+    memory.current.key = key;
+    setAsked((a) => ({ key, item: itemId, n: a.n + 1 }));
+    setSide("note");
+    setBig(true);
+    setBoard(key);
+  };
   /** A page of the slides opens in the note and the lesson stays; anything else is in the lesson itself. */
   const goToPlace = (to: LessonPlace) => (to.file ? openNote(`file:${to.file}`, to.page) : goTo(to));
   // a file asked for in the address, from an answer in another course
@@ -728,7 +738,11 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       {board ? (
         <Whiteboard
           boardKey={board}
-          onClose={() => setBoard(null)}
+          onClose={() => {
+            setBoard(null);
+            setBig(false);
+          }}
+          full={big}
           lesson={item.kind === "chapter" ? chapter.id : null}
           finished={doneCount}
           onEdge={(to) => {
@@ -976,6 +990,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 boards={boards}
                 slides={slides}
                 onBoard={openNote}
+                onSlides={openLarge}
               />
             ) : null}
             </div>
