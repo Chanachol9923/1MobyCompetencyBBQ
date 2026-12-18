@@ -649,10 +649,12 @@ export async function setRedemptionStatus(
     }
 
     if (status === "DELIVERED") {
-      await db.redemption.update({
-        where: { id: redemption.id },
+      // only from PREPARING, in the one statement, so a cancel at the same moment cannot also go through
+      const moved = await db.redemption.updateMany({
+        where: { id: redemption.id, status: "PREPARING" },
         data: { status: "DELIVERED" },
       });
+      if (moved.count !== 1) return fail("That request was changed a moment ago.", "คำขอนี้เพิ่งถูกเปลี่ยนสถานะไป");
       await recordActivity({
         viewer,
         action: "Marked redemption delivered",
@@ -668,11 +670,14 @@ export async function setRedemptionStatus(
       );
     }
 
-    await db.$transaction(async (tx) => {
-      await tx.redemption.update({
-        where: { id: redemption.id },
+    // claimed from PREPARING inside the transaction: two cancels at once (a
+    // double press, two administrators) refund once, never twice
+    const refunded = await db.$transaction(async (tx) => {
+      const claimed = await tx.redemption.updateMany({
+        where: { id: redemption.id, status: "PREPARING" },
         data: { status: "CANCELLED" },
       });
+      if (claimed.count !== 1) return false;
       await tx.reward.update({
         where: { id: redemption.rewardId },
         data: { stock: { increment: 1 } },
@@ -687,7 +692,9 @@ export async function setRedemptionStatus(
           refId: redemption.id,
         },
       });
+      return true;
     });
+    if (!refunded) return fail("That request was changed a moment ago.", "คำขอนี้เพิ่งถูกเปลี่ยนสถานะไป");
 
     await recordActivity({
       viewer,

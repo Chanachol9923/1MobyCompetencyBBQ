@@ -27,6 +27,7 @@ import { redeemReward } from "@/server/engagement";
 import { EarnPoints } from "@/components/reward/EarnPoints";
 import { useT } from "@/lib/i18n";
 import { cn, formatNumber } from "@/lib/utils";
+import { formatDateLocale } from "@/lib/datetime";
 import type {
   ActionResult,
   RedeemResult,
@@ -233,7 +234,7 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
               </div>
               <Pill tone="brand">
                 {tt(
-                  `${visibleHistory.length} records`,
+                  `${visibleHistory.length} ${visibleHistory.length === 1 ? "record" : "records"}`,
                   `${visibleHistory.length} รายการ`,
                 )}
               </Pill>
@@ -256,7 +257,8 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
                     {visibleHistory.map((row) => (
                       <tr key={row.id} className="border-b border-line/60 last:border-0">
                         <td className="py-3 text-muted">
-                          {row.createdAt.slice(0, 10).split("-").reverse().join(" / ")}
+                          {/* the day in Bangkok: the UTC date was a day behind before 7 in the morning */}
+                          {formatDateLocale(row.createdAt, lang === "th" ? "th-TH" : "en-GB")}
                         </td>
                         <td className="py-3 font-medium text-ink">{name(row)}</td>
                         <td className="py-3 text-muted">{points(row.points)}</td>
