@@ -97,7 +97,9 @@ export function disclose(kind: TestKind, passed: boolean, review: GradedAnswer[]
 export async function markSpots(courseId: string, review: ReviewItem[], topics: string[]): Promise<ReviewItem[]> {
   const wrong = review.flatMap((r, i) => (r.correct === false ? [i] : []));
   const spots = await findReviewSpots(courseId, wrong.map((i) => topics[i] ?? ""));
-  return review.map((r, i) => (wrong.includes(i) ? { ...r, spot: spots[wrong.indexOf(i)] ?? null } : r));
+  // only the chapter: no minute, no page (owner, 2026-12-19: the whole chapter is watched again)
+  const chapterOnly = (s: ReviewSpot | null | undefined): ReviewSpot | null => (s ? { ...s, sec: null, endSec: null, page: null } : null);
+  return review.map((r, i) => (wrong.includes(i) ? { ...r, spot: chapterOnly(spots[wrong.indexOf(i)]) } : r));
 }
 
 /** The most questions one paper asks; a bigger bank is sampled per test. */
