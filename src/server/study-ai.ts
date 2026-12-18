@@ -366,8 +366,11 @@ export async function isStillToCome(
     const picked = (Array.isArray(j.chapters) ? j.chapters : [])
       .map((n) => (typeof n === "number" ? list[n - 1] : undefined))
       .filter((c) => c !== undefined);
-    // something they studied teaches it too: that is what the reply draws on
-    return picked.length > 0 && picked.every((c) => !reached.has(c.id));
+    // something they studied teaches it too: that is what the reply draws on.
+    // Only this course's own chapters still to come count: a subject taught in
+    // some other course is not this course's, and gets the plain refusal
+    // (owner, 2026-12-19: Moby speaks of the course only)
+    return picked.length > 0 && picked.every((c) => !reached.has(c.id) && c.courseId === courseId);
   } catch {
     // no answer in time: go by the closest chapter, on the careful side
     return closest.length > 0 && !reached.has(closest[0]!);

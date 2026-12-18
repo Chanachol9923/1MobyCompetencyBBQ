@@ -195,6 +195,44 @@ export async function POST(request: Request) {
       let answer = "";
 
       /** One answer, streamed once its opening is seen to be in the right language; false when it is not. */
+      let outside = false;
+      /**
+       * The course does not cover it: say so, name the subject, and invite a
+       * question on the course. No general answer, however helpful (owner,
+       * 2026-12-19: Moby speaks of the course only).
+       */
+      const refuse = async () => {
+        let line = "";
+        try {
+          const res = await typhoon().chat.completions.create(
+            {
+              model: TYPHOON_CHAT_MODEL,
+              temperature: 0,
+              max_tokens: 80,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "Write one short sentence saying this course does not cover the subject of the question, naming that subject in a few words: " +
+                    say("'This course does not cover <the subject>.'", "'คอร์สนี้ไม่ได้สอนเรื่อง<หัวข้อนั้น>' เขียนเป็นภาษาไทยทั้งประโยค") +
+                    " Nothing else. " +
+                    inLanguage,
+                },
+                { role: "user", content: `Course: ${courseTitle}\nQuestion: ${plan.question}` },
+              ],
+            },
+            { timeout: 15_000, maxRetries: 0 },
+          );
+          line = (res.choices[0]?.message?.content ?? "").trim().split("\n")[0]!.slice(0, 240);
+        } catch {}
+        answer =
+          `${OUTSIDE}\n` +
+          (line || say("This course does not cover that.", "คอร์สนี้ไม่ได้สอนเรื่องนี้")) +
+          "\n\n" +
+          say("You can ask me questions about the course material :)", "ถามเรื่องในเนื้อหาของคอร์สนี้ได้เลยนะ :)");
+        send(answer);
+      };
+
       const write = async (strict: boolean): Promise<boolean> => {
         const completion = await typhoon().chat.completions.create({
           model: TYPHOON_CHAT_MODEL,
@@ -225,6 +263,12 @@ export async function POST(request: Request) {
             continue;
           }
           held += delta;
+          // outside the course: none of what follows is shown (owner, 2026-12-19)
+          if (held.trimStart().startsWith(OUTSIDE)) {
+            completion.controller.abort();
+            outside = true;
+            return true;
+          }
           const words = held.replace(/\[[^\]]*\]?/g, "");
           if (words.length < 90) continue;
           if (!strict && !writtenIn(words, reply)) {
@@ -269,6 +313,7 @@ export async function POST(request: Request) {
           return;
         }
         if (!(await write(false))) await write(true);
+        if (outside) await refuse();
       } catch {
         if (!answer) {
           answer = say(
