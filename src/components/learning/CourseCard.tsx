@@ -226,26 +226,26 @@ function WayIn({
     <Modal
       open={open}
       onClose={onClose}
-      width="max-w-sm"
+      width="max-w-lg"
       title={tt("Learning path", "เส้นทางการเรียน")}
       subtitle={tt("Follow the path to open it", "เรียนตามเส้นทางเพื่อเปิดคอร์สนี้")}
     >
-      <ol className="relative">
+      <ol className="relative px-1 py-2">
         {required.map((r, i) => {
           const isNext = r === next;
           return (
-            <li key={r.id} className="relative flex gap-3 pb-5">
+            <li key={r.id} className="relative flex gap-4 pb-8">
               {/* the trail down to the next stop: walked (green) or still ahead (dashed) */}
               <i
                 aria-hidden
                 className={cn(
-                  "absolute left-[19px] top-10 bottom-0 w-0",
+                  "absolute left-[23px] top-12 bottom-0 w-0",
                   r.complete ? "border-l-[3px] border-success" : "border-l-[3px] border-dashed border-line-2",
                 )}
               />
               <span
                 className={cn(
-                  "relative z-10 grid size-10 shrink-0 place-items-center rounded-full text-[13px] font-extrabold tabular-nums",
+                  "relative z-10 grid size-12 shrink-0 place-items-center rounded-full text-sm font-extrabold tabular-nums",
                   r.complete
                     ? "bg-success text-white"
                     : isNext
@@ -255,13 +255,13 @@ function WayIn({
               >
                 {r.complete ? <Check size={18} strokeWidth={3} /> : num(i)}
               </span>
-              <span className={cn("min-w-0 flex-1 pt-2", !r.complete && !isNext && "opacity-70")}>
-                <span className="block text-sm font-semibold leading-snug text-ink">{pick(lang, r.titleEn, r.titleTh)}</span>
+              <span className={cn("min-w-0 flex-1 pt-2.5", !r.complete && !isNext && "opacity-70")}>
+                <span className="block text-base font-semibold leading-snug text-ink">{pick(lang, r.titleEn, r.titleTh)}</span>
                 {isNext ? (
                   <Link
                     href={`/lms/${r.slug}`}
                     onClick={onClose}
-                    className="mt-2 flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-bold text-white"
+                    className="mt-3 flex min-h-11 w-fit items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-bold text-white"
                   >
                     {r.progress > 0 ? tt(`Continue · ${r.progress}%`, `เรียนต่อ · ${r.progress}%`) : tt("Start here", "เริ่มที่นี่")}
                     <ArrowRight size={15} />
@@ -272,16 +272,16 @@ function WayIn({
           );
         })}
         {/* the end of the trail: the course they want */}
-        <li className="relative flex gap-3">
-          <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white shadow-[0_6px_16px_rgb(240_81_35/.35)]">
-            <Flag size={18} strokeWidth={2.5} />
+        <li className="relative flex gap-4">
+          <span className="relative z-10 grid size-12 shrink-0 place-items-center rounded-full bg-accent text-white shadow-[0_6px_16px_rgb(240_81_35/.35)]">
+            <Flag size={20} strokeWidth={2.5} />
           </span>
-          <span className="min-w-0 flex-1 rounded-xl border-2 border-accent/40 bg-accent/5 px-3 py-2">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
+          <span className="min-w-0 flex-1 rounded-xl border-2 border-accent/40 bg-accent/5 px-4 py-3">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-accent">
               <Lock size={11} />
               {tt(`The course you want · ${num(required.length)}`, `คอร์สที่คุณเลือก · ${num(required.length)}`)}
             </span>
-            <span className="mt-0.5 block text-sm font-bold leading-snug text-ink">{title}</span>
+            <span className="mt-1 block text-base font-bold leading-snug text-ink">{title}</span>
           </span>
         </li>
       </ol>
