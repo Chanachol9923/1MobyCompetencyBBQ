@@ -24,7 +24,7 @@ import { Button, Card, IconSwap, Modal, PageHeading, Pill, Select, Tabs } from "
 import { IconAction, SearchInput, TableWrap, Td, Th, coverStyle } from "@/components/admin/shared";
 import { CourseCascade } from "@/components/admin/CourseCascade";
 import { ResultBanner } from "@/components/admin/rbac-shared";
-import type { ActionResult, AdminCourseRow, CompetencyGroupValue, LmsAdminData } from "@/components/admin/content-types";
+import type { ActionResult, AdminCourseRow, LmsAdminData } from "@/components/admin/content-types";
 import type { MediaAdminData } from "@/components/learning/media-types";
 import { CreateCourse } from "@/components/admin/studio/CreateCourse";
 import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/components/admin/studio/sections";
@@ -156,7 +156,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         />
         <Button onClick={() => setCreating(true)}>
           <Plus size={17} />
-          {level === "all" ? tt("Create course", "สร้างคอร์ส") : tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`)}
+          {tt("Create course", "สร้างคอร์ส")}
         </Button>
       </div>
 
@@ -399,11 +399,8 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         </TableWrap>
       </Card>
 
-      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} level={typeof level === "number" ? level : null}
-        // a course made while a side or a competency is picked starts there
-        side={category === "all" ? null : (category as CompetencyGroupValue)}
-        competencyId={competency === "all" ? null : competency}
-      />
+      {/* nothing is set from the filters: the person picks the level here and the rest in the editor (owner, 2026-12-18) */}
+      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} />
 
       <Modal
         open={Boolean(confirm)}

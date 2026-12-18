@@ -1,6 +1,5 @@
 "use client";
 
-import type { CompetencyGroupValue } from "@/components/admin/content-types";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Modal, Select } from "@/components/ui";
@@ -17,25 +16,17 @@ export function CreateCourse({
   open,
   onClose,
   coverIndex,
-  level,
-  side,
-  competencyId,
 }: {
   open: boolean;
   onClose: () => void;
   coverIndex: number;
-  /** the level whose tab it was created from */
-  level: number | null;
-  /** the side and competency picked in the list, if any; the editor still lets them change */
-  side?: CompetencyGroupValue | null;
-  competencyId?: string | null;
 }) {
   const { t, tt } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
-  // every course has a level (owner, 2026-12-18); from "All courses" it is asked here
+  // every course has a level, and the person picks it here, nothing from the filters (owner, 2026-12-18)
   const [picked, setPicked] = useState("");
-  const chosen = level ?? (picked ? Number(picked) : null);
+  const chosen = picked ? Number(picked) : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -54,8 +45,6 @@ export function CreateCourse({
         descriptionEn: "",
         descriptionTh: "",
         level: chosen,
-        // only with a competency: the editor asks for the side again while a course has none
-        ...(side && competencyId ? { category: side, competencyId } : {}),
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],
       }).catch(() => null);
@@ -75,7 +64,7 @@ export function CreateCourse({
     <Modal
       open={open}
       onClose={onClose}
-      title={level ? tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`) : tt("Create course", "สร้างคอร์ส")}
+      title={tt("Create course", "สร้างคอร์ส")}
       subtitle={tt(
         "It starts as a draft. Staff see nothing until you publish.",
         "เริ่มเป็นฉบับร่าง พนักงานจะยังไม่เห็นจนกว่าจะเผยแพร่",
@@ -113,25 +102,23 @@ export function CreateCourse({
               }}
             />
           </Field>
-          {level ? null : (
-            <Field label={tt("Level", "ระดับ")} className="mt-4">
-              <Select
-                value={picked}
-                aria-invalid={Boolean(error) && !picked}
-                onChange={(e) => {
-                  setPicked(e.target.value);
-                  setError(null);
-                }}
-              >
-                <option value="">{tt("Select a level", "เลือกระดับ")}</option>
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {tt(`Level ${n}`, `ระดับ ${n}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
+          <Field label={tt("Level", "ระดับ")} className="mt-4">
+            <Select
+              value={picked}
+              aria-invalid={Boolean(error) && !picked}
+              onChange={(e) => {
+                setPicked(e.target.value);
+                setError(null);
+              }}
+            >
+              <option value="">{tt("Select a level", "เลือกระดับ")}</option>
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {tt(`Level ${n}`, `ระดับ ${n}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           {error ? (
             <p role="alert" className="mt-1.5 text-sm text-accent">
               {error}
