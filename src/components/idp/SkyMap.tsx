@@ -51,9 +51,32 @@ const isLate = (k: Keep) => k.dueDate !== null && k.dueDate < new Date().toISOSt
  * them. Pressing an island flies down into it; the map of that island then
  * takes over (`WorldMap`).
  */
-export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategory[]; keeps: Keep[]; isles?: SideIsles; onPick: (g: CourseCategory) => void }) {
+export function SkyMap({
+  groups,
+  keeps,
+  isles,
+  onPick,
+  from = null,
+}: {
+  groups: CourseCategory[];
+  keeps: Keep[];
+  isles?: SideIsles;
+  onPick: (g: CourseCategory) => void;
+  /** coming back up out of this island: start zoomed into it and fly up */
+  from?: CourseCategory | null;
+}) {
   const { t, tt, lang } = useT();
-  const [down, setDown] = useState<CourseCategory | null>(null);
+  const [down, setDown] = useState<CourseCategory | null>(() => (from && !reducedMotion() ? from : null));
+  useEffect(() => {
+    if (!from) return;
+    // two frames, so the zoomed-in start is painted before it eases out
+    let b = 0;
+    const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setDown(null))));
+    return () => {
+      cancelAnimationFrame(a);
+      cancelAnimationFrame(b);
+    };
+  }, [from]);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -69,7 +92,8 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
     const [x, y, w] = place(g);
     const cx = ((x + w / 2) / WORLD_W) * 100;
     const cy = ((y + (w * ISLE) / 2) / WORLD_H) * 100;
-    return { transformOrigin: `${cx}% ${cy}%`, transform: `translate(${50 - cx}%, ${50 - cy}%) scale(${(WORLD_W / w).toFixed(3)})` };
+    // the island ends the size it has in the island view (`ISLAND_FIT`), so the change over is one picture
+    return { transformOrigin: `${cx}% ${cy}%`, transform: `translate(${50 - cx}%, ${50 - cy}%) scale(${((WORLD_W / w) * 0.86).toFixed(3)})` };
   };
   const box = (x: number, y: number, w: number): CSSProperties => ({
     left: `${(x / WORLD_W) * 100}%`,
@@ -85,7 +109,10 @@ export function SkyMap({ groups, keeps, isles, onPick }: { groups: CourseCategor
     >
       {/* the world and the buttons over it keep one shape, so each name stays on its island */}
       <div
-        className="sky-world relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]"
+        className={cn(
+          "sky-world relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.65,0,.35,1)] will-change-transform motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]",
+          down && "sky-zooming",
+        )}
         style={down ? zoom(down) : undefined}
       >
         <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">

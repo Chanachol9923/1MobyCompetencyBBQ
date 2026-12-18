@@ -1429,3 +1429,22 @@ video::cue {
 
 /* Moby out of its tab fills its window edge to edge (owner, 2026-12-18) */
 .moby-out > section { border: 0; border-radius: 0; }
+
+/* The IDP zoom (owner, 2026-12-19: "not smooth"): nothing else moves while the sky map flies down or up, and the island view comes in by fading over the last frame of the zoom. */
+.sky-zooming * {
+  animation-play-state: paused !important;
+}
+.isle-arrive {
+  animation: isle-arrive 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes isle-arrive {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .isle-arrive {
+    animation: none;
+  }
+}

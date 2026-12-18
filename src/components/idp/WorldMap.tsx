@@ -83,6 +83,27 @@ export function WorldMap({
   const [dive, setDive] = useState<string | null>(null);
   const look = useQuickLook();
   const [sky, setSky] = useState(Boolean(overview) && groups.length > 1);
+  /** the island the sky map flies up from, and whether the island view has just been flown down into */
+  const [upFrom, setUpFrom] = useState<CourseCategory | null>(null);
+  const [fromSky, setFromSky] = useState(false);
+  const toSky = () => {
+    look.close();
+    setUpFrom(land);
+    setSky(true);
+  };
+  /** pressing the sea round the island, not the island or anything on it, goes back up to every island */
+  const seaClick = (e: MouseEvent<HTMLElement>) => {
+    if (groups.length < 2 || trip || dive) return;
+    const el = e.target as HTMLElement;
+    if (!el.closest(".world-map")) return;
+    if (el.closest("button, a, input, [role=dialog], [role=tablist], [data-keep]")) return;
+    const lands = e.currentTarget.querySelector<HTMLElement>(".idp-lands");
+    if (!lands) return;
+    const r = lands.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width - 0.5;
+    const ny = (e.clientY - r.top) / r.height - 0.5;
+    if ((nx / 0.4) ** 2 + (ny / 0.42) ** 2 > 1) toSky();
+  };
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -168,8 +189,10 @@ export function WorldMap({
           groups={groups}
           keeps={keeps}
           isles={isles}
+          from={upFrom}
           onPick={(g) => {
             setSettled(false);
+            setFromSky(true);
             onLand(g);
             setSky(false);
           }}
@@ -181,8 +204,10 @@ export function WorldMap({
   return (
     <section
       aria-label={tt("Your world", "โลกของคุณ")}
-      className="idp-world relative isolate overflow-hidden text-white"
+      className={cn("idp-world relative isolate overflow-hidden text-white", fromSky && "isle-arrive")}
       style={{ background: DEEP.sea }}
+      onClick={seaClick}
+      onAnimationEnd={(e) => (e.target === e.currentTarget ? setFromSky(false) : undefined)}
     >
       {/* ------------------------------------------------ the lands themselves */}
       {/* the same width as the landmarks over it (`.idp-lands`), so they stay on their island on a wide screen */}
@@ -209,10 +234,7 @@ export function WorldMap({
       {groups.length > 1 ? (
         <button
           type="button"
-          onClick={() => {
-            look.close();
-            setSky(true);
-          }}
+          onClick={toSky}
           title={tt("All islands", "ดูทุกเกาะ")}
           className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/85 px-3.5 text-ink transition-colors hover:bg-white"
         >
