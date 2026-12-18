@@ -47,7 +47,7 @@ export function PlanOverview({ keeps, groups, autoOpen }: { keeps: Keep[]; group
 
   return (
     <>
-      <nav aria-label={tt("Plan overview", "ภาพรวมแผน")} className="flex min-w-0 max-w-full shrink-0 items-stretch gap-0.5 rounded-2xl bg-white/12 p-1 ring-1 ring-white/20 backdrop-blur-sm">
+      <nav aria-label={tt("Learning overview", "ภาพรวมการเรียนรู้")} className="flex min-w-0 max-w-full shrink-0 items-stretch gap-0.5 rounded-2xl bg-white/12 p-1 ring-1 ring-white/20 backdrop-blur-sm">
         {groups.map((g) => {
           const mine = keeps.filter((k) => k.group === g);
           const done = mine.filter(won).length;
@@ -192,7 +192,7 @@ function OverviewSheet({
         <header className="flex flex-wrap items-start gap-x-6 gap-y-3 px-6 pb-4 pt-5 sm:px-8">
           <div className="min-w-0 flex-1">
             <h2 id="overview-title" className="text-xl font-bold tracking-tight text-ink">
-              {tt("Plan overview", "ภาพรวมแผนพัฒนา")}
+              {tt("Learning overview", "ภาพรวมการเรียนรู้")}
             </h2>
             <p className="mt-0.5 text-sm text-muted">{tt("Your competencies and their courses. Press one to open it.", "สมรรถนะและคอร์สของคุณ กดรายการเพื่อเปิดดู")}</p>
           </div>
