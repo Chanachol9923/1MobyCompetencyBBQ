@@ -76,7 +76,7 @@ export function CourseDetails({
           "ระบบจะมอบหมายให้พนักงานที่ผลประเมินสมรรถนะนี้ต่ำกว่าระดับที่เลือก และตำแหน่งคาดหวังอย่างน้อยระดับนี้",
         )}
       >
-        <Step n={1} done label={t("label.category")}>
+        <Step n={1} done={Boolean(draft.category)} label={t("label.category")}>
           <Select
             aria-label={t("label.category")}
             value={draft.category}
@@ -86,6 +86,7 @@ export function CourseDetails({
               onChange({ category: e.target.value as CompetencyGroupValue, competencyId: "", path: [] })
             }
           >
+            {draft.category ? null : <option value="">{tt("Select a category", "เลือกหมวดหมู่")}</option>}
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {t(CATEGORY_KEY[c])}
@@ -97,9 +98,11 @@ export function CourseDetails({
           n={2}
           done={Boolean(draft.competencyId)}
           label={t("label.competency")}
-          aside={tt(`${options.length} to choose from`, `มีให้เลือก ${options.length} ด้าน`)}
+          aside={draft.category ? tt(`${options.length} to choose from`, `มีให้เลือก ${options.length} ด้าน`) : undefined}
         >
-          {options.length ? (
+          {!draft.category ? (
+            <Locked text={tt("Pick a category first", "เลือกหมวดหมู่ก่อน")} />
+          ) : options.length ? (
             <Select
               aria-label={t("label.competency")}
               value={draft.competencyId}

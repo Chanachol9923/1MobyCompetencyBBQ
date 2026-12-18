@@ -15,7 +15,8 @@ export type CourseDraft = {
   titleTh: string;
   descriptionEn: string;
   descriptionTh: string;
-  category: CompetencyGroupValue;
+  /** "" until picked: a course without a competency has not really had one chosen */
+  category: CompetencyGroupValue | "";
   competencyId: string;
   cover: string;
   glossary: string;
@@ -31,7 +32,7 @@ export const draftOf = (c: AdminCourseRow): CourseDraft => ({
   titleTh: c.titleTh ?? "",
   descriptionEn: c.descriptionEn ?? "",
   descriptionTh: c.descriptionTh ?? "",
-  category: c.category,
+  category: c.competencyId ? c.category : "",
   competencyId: c.competencyId ?? "",
   cover: c.cover ?? COVERS[0]!,
   glossary: c.glossary.join(", "),
@@ -47,7 +48,7 @@ export const payloadOf = (courseId: string, d: CourseDraft) => ({
   titleTh: d.titleTh,
   descriptionEn: d.descriptionEn,
   descriptionTh: d.descriptionTh,
-  category: d.category,
+  category: d.category || undefined,
   competencyId: d.competencyId,
   cover: d.cover,
   glossary: d.glossary,

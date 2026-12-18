@@ -47,7 +47,6 @@ export function CreateCourse({
         titleTh: hasThai(title) ? title : "",
         descriptionEn: "",
         descriptionTh: "",
-        category: "CORE",
         level: chosen,
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],

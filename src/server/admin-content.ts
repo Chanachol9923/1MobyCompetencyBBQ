@@ -2912,7 +2912,8 @@ const courseFields = z.object({
   titleTh: optionalText,
   descriptionEn: longText,
   descriptionTh: longText,
-  category: z.enum(["CORE", "FUNCTIONAL", "MANAGERIAL"]),
+  /** absent while the editor has not had one picked: an existing course keeps its own */
+  category: z.enum(["CORE", "FUNCTIONAL", "MANAGERIAL"]).optional(),
   competencyId: z.string().max(64).optional().default(""),
   // hours are not asked: `saveCourse` works them out from the chapters' minutes (owner, 2026-12-18)
   /** the competency level (1-4) the course brings a learner up to; "" for none */
@@ -3030,7 +3031,7 @@ export async function saveCourse(
     const existing = courseId
       ? await db.course.findUnique({
           where: { id: courseId },
-          select: { id: true, titleEn: true, status: true, glossary: true, cover: true, competencyId: true, level: true },
+          select: { id: true, titleEn: true, status: true, glossary: true, cover: true, competencyId: true, level: true, category: true },
         })
       : null;
     if (courseId && !existing) {
@@ -3042,7 +3043,9 @@ export async function saveCourse(
       titleTh: d.titleTh || null,
       descriptionEn: d.descriptionEn || null,
       descriptionTh: d.descriptionTh || null,
-      category: d.category,
+      // a new course has a category in the database before one is picked; the
+      // editor asks for it again while the course has no competency
+      category: d.category ?? existing?.category ?? "CORE",
       competencyId: d.competencyId || null,
       hours,
       cover: d.cover || null,
