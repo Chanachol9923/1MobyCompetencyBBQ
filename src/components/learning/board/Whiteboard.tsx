@@ -139,10 +139,11 @@ export function SmallBoard({
   finished: number;
   memory: BoardMemory;
   onSaved: (key: string) => void;
-  onExpand: (key: string) => void;
+  /** made large; "float" when the Floating button beside "Make it large" was pressed */
+  onExpand: (key: string, as?: "float") => void;
 }) {
   const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory, asked);
-  const same = { boardKey: key, lesson, pair, onPair, frame: null, onOpen: open, onClose: () => onExpand(key), onSaved };
+  const same = { boardKey: key, lesson, pair, onPair, frame: null, onOpen: open, onClose: (as?: "float") => onExpand(key, as), onSaved };
   return key.startsWith("doc:") ? <DocBoard key={key} {...same} /> : <Board key={key} {...same} finished={finished} memory={memory} find={find} />;
 }
 
@@ -170,12 +171,12 @@ export function Whiteboard({
   onClose,
   onSaved,
   onEdge,
-  half = false,
+  start,
 }: {
   boardKey: string;
   asked: number;
-  /** open as half the page beside the lesson, whatever way it was left (Open Slide; owner, 2026-12-18) */
-  half?: boolean;
+  /** how it opens, whatever way it was left: half the page beside the lesson (Open Slide) or floating (owner, 2026-12-18) */
+  start?: "half" | "float";
   /** the chapter on the page now; the slides follow it */
   lesson: string | null;
   /** how many chapters are done; one more may open the next slides */
@@ -200,7 +201,11 @@ export function Whiteboard({
     const h = Math.min(640, s.h - 120);
     const p = { mode: "beside" as Mode, side: 0.48, low: 0.56, x: s.w - w - 24, y: s.h - h - 24, w, h, ...kept<Partial<Place>>(PLACE) };
     setScreen(s);
-    setPlace(half ? { ...p, mode: "beside", side: 0.5, low: 0.5 } : { ...p, mode: s.modes.includes(p.mode) ? p.mode : "beside" });
+    setPlace(
+      start === "half"
+        ? { ...p, mode: "beside", side: 0.5, low: 0.5 }
+        : { ...p, mode: start === "float" && s.modes.includes("float") ? "float" : s.modes.includes(p.mode) ? p.mode : "beside" },
+    );
     const fitted = () => {
       const next = look();
       setScreen(next);
@@ -1095,7 +1100,8 @@ function Head({
   /** null while it opens */
   status: ReactNode;
   onOpen: (key: string) => void;
-  onClose: () => void;
+  /** on the small board, "float" opens it large and floating */
+  onClose: (as?: "float") => void;
   children?: ReactNode;
 }) {
   const { tt } = useT();
@@ -1150,7 +1156,7 @@ function Head({
       {children}
       {frame ? (
       <>
-      <div className="mx-1 flex rounded-lg bg-surface p-0.5" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
+      <div className="mx-1 flex rounded-lg bg-surface p-0.5 ring-1 ring-brand/25" role="group" aria-label={tt("Where the board stands", "ตำแหน่งกระดาน")}>
         {frame.modes.map((m) => {
           const [Icon, label] = {
             beside: [frame.tall ? PanelBottom : PanelRight, frame.tall ? tt("Under the lesson", "ใต้บทเรียน") : tt("Beside the lesson", "ข้างบทเรียน")] as const,
@@ -1166,23 +1172,37 @@ function Head({
               title={label}
               onClick={() => frame.setMode(m)}
               className={cn(
-                "grid h-7 w-8 place-items-center rounded-md text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9 pointer-coarse:w-10",
-                frame.mode === m && "bg-white text-ink shadow-sm",
+                "flex h-7 min-w-8 items-center justify-center gap-1.5 rounded-md text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9 pointer-coarse:min-w-10",
+                // floating is the one to find (owner, 2026-12-18): it says its name and wears the brand
+                m === "float" && "px-2.5 font-bold text-brand hover:text-brand-dark",
+                frame.mode === m && (m === "float" ? "bg-brand text-white shadow-sm hover:text-white" : "bg-white text-ink shadow-sm"),
               )}
             >
               <Icon size={16} />
+              {m === "float" ? <span className="text-xs">{label}</span> : null}
             </button>
           );
         })}
       </div>
-      <button type="button" className={tool} onClick={onClose} aria-label={tt("Close the whiteboard", "ปิดกระดาน")}>
+      <button type="button" className={tool} onClick={() => onClose()} aria-label={tt("Close the whiteboard", "ปิดกระดาน")}>
         <X size={19} />
       </button>
       </>
       ) : (
-        <button type="button" className={tool} onClick={onClose} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
-          <Maximize2 size={17} />
-        </button>
+        <>
+          {/* floating, beside "Make it large", and the one that stands out (owner, 2026-12-18) */}
+          <button
+            type="button"
+            onClick={() => onClose("float")}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-brand px-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-dark pointer-coarse:h-10"
+            title={tt("Float it over the page", "ให้ลอยเหนือหน้า")}
+          >
+            <PictureInPicture2 size={15} /> {tt("Floating", "ลอย")}
+          </button>
+          <button type="button" className={tool} onClick={() => onClose()} aria-label={tt("Make it large", "ขยายใหญ่")} title={tt("Make it large", "ขยายใหญ่")}>
+            <Maximize2 size={17} />
+          </button>
+        </>
       )}
     </header>
   );

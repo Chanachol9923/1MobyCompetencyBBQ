@@ -367,13 +367,13 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       }, 60);
   };
   /** Open Slide: the note takes half the page straight away (owner, 2026-12-18) */
-  const [big, setBig] = useState(false);
+  const [big, setBig] = useState<"half" | "float" | undefined>();
   const openLarge = (key: string) => {
     memory.current.want = null;
     memory.current.key = key;
     setAsked((a) => ({ key, item: itemId, n: a.n + 1 }));
     setSide("note");
-    setBig(true);
+    setBig("half");
     setBoard(key);
   };
   /** A page of the slides opens in the note and the lesson stays; anything else is in the lesson itself. */
@@ -740,9 +740,9 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           boardKey={board}
           onClose={() => {
             setBoard(null);
-            setBig(false);
+            setBig(undefined);
           }}
-          half={big}
+          start={big}
           lesson={item.kind === "chapter" ? chapter.id : null}
           finished={doneCount}
           onEdge={(to) => {
@@ -1074,7 +1074,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   memory={memory.current}
                   asked={asked.n}
                   onSaved={savedNote}
-                  onExpand={setBoard}
+                  onExpand={(key, as) => {
+                    setBig(as);
+                    setBoard(key);
+                  }}
                 />
               </div>
             ) : side === "note" ? (
