@@ -13,8 +13,7 @@ import {
 } from "@/components/learning/model";
 
 /**
- * Everything `/idp`, `/lms` and `/lms/[courseId]` read. Training journeys are in
- * `journeys.ts`.
+ * Everything `/idp`, `/lms` and `/lms/[courseId]` read.
  *
  * Three rules shape the file:
  *

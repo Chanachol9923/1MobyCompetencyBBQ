@@ -60,7 +60,6 @@ export function HistoryView({ items }: { items: HistoryItem[] }) {
           { value: "all" as const, label: `${tt("All", "ทั้งหมด")} (${items.length})` },
           { value: "course" as const, label: `${tt("Courses", "หลักสูตร")} (${count("course")})` },
           { value: "short" as const, label: `Shorts (${count("short")})` },
-          { value: "path" as const, label: `${tt("Journeys", "เส้นทาง")} (${count("path")})` },
         ]}
       />
 

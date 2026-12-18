@@ -23,9 +23,6 @@ export type PointRulesData = {
   /** the amounts as set, whether or not they are switched on */
   rules: PointRules;
   on: PointSwitches;
-  paths: { id: string; titleEn: string; titleTh: string | null; points: number; on: boolean }[];
-  /** what the chests on journeys hold, set on each journey */
-  chests: { min: number; max: number };
   badges: EarnPointsData["badges"];
 };
 
@@ -34,7 +31,6 @@ export type PointRulesData = {
  *  is kept under `on:<key>`. */
 export type PointDraft = Record<string, string>;
 
-const pathKey = (id: string) => `path:${id}`;
 const onKey = (key: string) => `on:${key}`;
 const flag = (on: boolean) => (on ? "1" : "0");
 
@@ -43,12 +39,6 @@ function savedOf(data: PointRulesData): Record<string, string> {
   return {
     ...Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, String(data.rules[k])])),
     ...Object.fromEntries(POINT_SWITCHES.map((k) => [onKey(k), flag(data.on[k])])),
-    ...Object.fromEntries(
-      data.paths.flatMap((p) => [
-        [pathKey(p.id), String(p.points)],
-        [onKey(pathKey(p.id)), flag(p.on)],
-      ]),
-    ),
   };
 }
 
@@ -89,17 +79,12 @@ export function PointRulesPanel({
 
   const save = () =>
     startTransition(async () => {
-      const was = { rules: data.rules, on: data.on, paths: data.paths.map(({ id, points, on }) => ({ id, points, on })) };
+      const was = { rules: data.rules, on: data.on };
       const res = await undoable(
         () =>
           savePointRules({
             rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, amount(k)])) as PointRules,
             on: Object.fromEntries(POINT_SWITCHES.map((k) => [k, isOn(k)])) as PointSwitches,
-            paths: data.paths.map((p) => ({
-              id: p.id,
-              points: amount(pathKey(p.id)),
-              on: isOn(pathKey(p.id)),
-            })),
           }),
         () => savePointRules(was),
       )();
@@ -111,17 +96,12 @@ export function PointRulesPanel({
       }
     });
 
-  const pathAmounts = data.paths.map((p) => pays(pathKey(p.id))).filter((n) => n > 0);
   const preview: EarnPointsData = {
     rules: Object.fromEntries(POINT_RULE_KEYS.map((k) => [k, pays(k)])) as PointRules,
     badges: {
       ...(isOn("badge") ? data.badges : { min: 0, max: 0 }),
       selfAssessment: isOn("selfAssessment") ? data.badges.selfAssessment : 0,
     },
-    chests: data.chests,
-    paths: pathAmounts.length
-      ? { min: Math.min(...pathAmounts), max: Math.max(...pathAmounts) }
-      : { min: 0, max: 0 },
   };
 
   const toggle = (key: string, label: string) => (
@@ -234,14 +214,6 @@ export function PointRulesPanel({
           <h4 className={heading}>{tt("Learning fire", "ไฟแห่งการเรียนรู้")}</h4>
           <ul className="mt-1 divide-y divide-line/70">{fire.map(([k, label]) => field(k, label))}</ul>
         </section>
-        {data.paths.length ? (
-          <section>
-            <h4 className={heading}>{tt("Training journey projects", "โปรเจกต์จบเส้นทางการเรียนรู้")}</h4>
-            <ul className="mt-1 divide-y divide-line/70">
-              {data.paths.map((p) => field(pathKey(p.id), lang === "th" ? (p.titleTh ?? p.titleEn) : p.titleEn))}
-            </ul>
-          </section>
-        ) : null}
         <section>
           <h4 className={heading}>{tt("Badges", "เหรียญตรา")}</h4>
           <ul className="mt-1 divide-y divide-line/70">

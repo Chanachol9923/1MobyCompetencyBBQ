@@ -6,10 +6,10 @@ import type { HistoryItem } from "@/components/learning/history-types";
 /**
  * Everything one person has studied, latest first: courses they have really
  * started (a chapter finished or a test taken; opening one is not enough),
- * shorts they watched to the end, and learning paths they finished.
+ * shorts they watched to the end.
  */
 export async function getLearningHistory(employeeId: string): Promise<HistoryItem[]> {
-  const [enrollments, tests, certificates, shorts, paths] = await Promise.all([
+  const [enrollments, tests, certificates, shorts] = await Promise.all([
     db.enrollment.findMany({
       where: { employeeId },
       select: {
@@ -42,23 +42,6 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
       select: {
         completedAt: true,
         short: { select: { id: true, titleEn: true, titleTh: true, posterUrl: true, status: true, course: { select: { titleEn: true, titleTh: true, status: true } } } },
-      },
-    }),
-    db.pathCompletion.findMany({
-      where: { employeeId },
-      select: {
-        completedAt: true,
-        path: {
-          select: {
-            id: true,
-            slug: true,
-            titleEn: true,
-            titleTh: true,
-            cover: true,
-            status: true,
-            _count: { select: { steps: true } },
-          },
-        },
       },
     }),
   ]);
@@ -122,28 +105,6 @@ export async function getLearningHistory(employeeId: string): Promise<HistoryIte
     });
   }
 
-  for (const p of paths) {
-    const at = p.completedAt.toISOString();
-    items.push({
-      id: `path-${p.path.id}`,
-      type: "path",
-      titleEn: p.path.titleEn,
-      titleTh: p.path.titleTh,
-      partOf: null,
-      cover: p.path.cover,
-      poster: null,
-      href: p.path.status === "PUBLISHED" ? `/lms/path/${p.path.slug}` : null,
-      progress: 100,
-      done: p.path._count.steps,
-      total: p.path._count.steps,
-      preScore: null,
-      postScore: null,
-      startedAt: null,
-      completedAt: at,
-      lastAt: at,
-      certificate: certified.has(p.path.id),
-    });
-  }
 
   return items.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
 }

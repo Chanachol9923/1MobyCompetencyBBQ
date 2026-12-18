@@ -43,10 +43,6 @@ export async function getBadgePay(): Promise<(badge: PaidBadge) => number> {
   return (b) => ((b.source === "assessments" ? on.selfAssessment : on.badge) ? b.points : 0);
 }
 
-/** What finishing a journey's project pays right now. */
-export const projectPay = (path: { projectPoints: number; projectPointsOn: boolean }) =>
-  path.projectPointsOn ? path.projectPoints : 0;
-
 const range = (points: number[]) => {
   const paying = points.filter((p) => p > 0);
   return paying.length ? { min: Math.min(...paying), max: Math.max(...paying) } : { min: 0, max: 0 };
@@ -65,34 +61,14 @@ export async function getBadgePoints() {
   };
 }
 
-/** What the chests on the journeys learners can see hold. */
-export async function getChestPoints() {
-  const chests = await db.learningPathStep.findMany({
-    where: { chestPoints: { gt: 0 }, path: { status: "PUBLISHED" } },
-    select: { chestPoints: true },
-  });
-  return range(chests.map((c) => c.chestPoints));
-}
-
 /** Everything the "how to earn points" list shows. */
 export async function getEarnPoints(): Promise<EarnPointsData> {
-  const [rules, { on }, badges, paths, chests] = await Promise.all([
-    getPointRules(),
-    getPointSettings(),
-    getBadgePoints(),
-    db.learningPath.findMany({
-      where: { status: "PUBLISHED" },
-      select: { projectPoints: true, projectPointsOn: true },
-    }),
-    getChestPoints(),
-  ]);
+  const [rules, { on }, badges] = await Promise.all([getPointRules(), getPointSettings(), getBadgePoints()]);
   return {
     rules,
     badges: {
       ...(on.badge ? { min: badges.min, max: badges.max } : range([])),
       selfAssessment: on.selfAssessment ? badges.selfAssessment : 0,
     },
-    paths: range(paths.map(projectPay)),
-    chests,
   };
 }

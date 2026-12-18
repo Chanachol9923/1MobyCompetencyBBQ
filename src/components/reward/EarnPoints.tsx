@@ -21,13 +21,10 @@ import type { PointRules } from "@/lib/point-rules";
 /** The least and the most a kind of award pays; both 0 when there is none. */
 export type PointRange = { min: number; max: number };
 
-/** Everything the list needs: the rules, and what badges and paths carry themselves. */
+/** Everything the list needs: the rules, and what badges carry themselves. */
 export type EarnPointsData = {
   rules: PointRules;
   badges: PointRange & { selfAssessment: number };
-  paths: PointRange;
-  /** the chests along training journeys */
-  chests: PointRange;
 };
 
 const range = ({ min, max }: PointRange) => (min < max ? `${min}–${max}` : String(max));
@@ -38,7 +35,7 @@ const range = ({ min, max }: PointRange) => (min < max ? `${min}–${max}` : Str
  */
 export function EarnPoints({ data }: { data: EarnPointsData }) {
   const { tt } = useT();
-  const { rules, badges, paths, chests } = data;
+  const { rules, badges } = data;
   const lumps = [rules.streak3, rules.streak14, rules.streak60, rules.streak180, rules.streakLong].filter((p) => p > 0);
   const milestones = lumps.length ? { min: Math.min(...lumps), max: Math.max(...lumps) } : { min: 0, max: 0 };
   const rows = [
@@ -46,8 +43,6 @@ export function EarnPoints({ data }: { data: EarnPointsData }) {
     { icon: ClipboardList, points: String(rules.preTest), label: tt("Take a pre-test", "ทำแบบทดสอบก่อนเรียน") },
     { icon: CheckCircle2, points: String(rules.postTest), label: tt("Pass a post-test", "ผ่านแบบทดสอบหลังเรียน") },
     { icon: FileText, points: String(rules.document), label: tt("Read a document to the end", "อ่านเอกสารจนจบ") },
-    { icon: Flag, points: range(paths), label: tt("Finish a training journey", "เรียนจบเส้นทางการฝึกอบรม") },
-    { icon: Gem, points: range(chests), label: tt("Open a chest on a training journey", "เปิดหีบระหว่างเส้นทางการฝึกอบรม") },
     { icon: Target, points: String(rules.idpGoal), label: tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ") },
     { icon: Gem, points: String(rules.planChest), label: tt("Open a chest in your plan (IDP)", "เปิดหีบในแผนพัฒนา (IDP)") },
     { icon: Castle, points: String(rules.planKeep), label: tt("Conquer a stronghold in your plan (IDP)", "พิชิตป้อมในแผนพัฒนา (IDP)") },

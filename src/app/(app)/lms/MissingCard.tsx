@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n";
  * A server component cannot call `useT()`, so the empty state for a missing row
  * lives here rather than being hard-coded in one language on the page.
  */
-export function MissingCard({ kind }: { kind: "course" | "path" | "document" }) {
+export function MissingCard({ kind }: { kind: "course" | "document" }) {
   const { t, tt } = useT();
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
@@ -20,21 +20,12 @@ export function MissingCard({ kind }: { kind: "course" | "path" | "document" }) 
           title={
             kind === "document"
               ? tt("Document not found", "ไม่พบเอกสารนี้")
-              : kind === "course"
-              ? tt("Course not found", "ไม่พบหลักสูตรนี้")
-              : tt("Learning path not found", "ไม่พบเส้นทางการเรียนรู้นี้")
+              : tt("Course not found", "ไม่พบหลักสูตรนี้")
           }
           hint={
             kind === "document"
               ? tt("It may have been unpublished or removed.", "เอกสารนี้อาจถูกซ่อนหรือลบไปแล้ว")
-              : kind === "course"
-              ? tt("It may have been removed from the course list.",
-                  "หลักสูตรนี้อาจถูกนำออกจากรายการแล้ว",
-                )
-              : tt(
-                  "Pick a path from the training journey tab.",
-                  "กรุณาเลือกเส้นทางจากแท็บเส้นทางการฝึกอบรม",
-                )
+              : tt("It may have been removed from the course list.", "หลักสูตรนี้อาจถูกนำออกจากรายการแล้ว")
           }
         />
         <div className="grid place-items-center pb-8">

@@ -1,16 +1,16 @@
 import "server-only";
-import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCourseLocks } from "@/server/course-prerequisites";
 import { courseProgress, type PlayerCertificate } from "@/server/learning";
-import { getPointRules, projectPay } from "@/server/point-rules";
+import { getPointRules } from "@/server/point-rules";
 import { chapterKind, PASS_MARK, POINT_REF, type ChapterKind, type CourseCategory } from "@/components/learning/model";
 
 /**
- * Training journeys as learners see them: courses in order, each one a section
- * of stops (pre-test, chapters, post-test), a chest after some of them, and a
- * project or a certificate at the end.
+ * The walk through courses that the IDP's trails are drawn from: courses in
+ * order, each one a section of stops (pre-test, chapters, post-test), with a
+ * chest after some of them. Training journeys themselves were taken out
+ * (owner, 2026-12-18); their tables stay, unread, until a migration drops them.
  *
  * Where a person stands is worked out from what they finished on every read,
  * never stored, so it cannot drift from the courses themselves.
@@ -255,106 +255,4 @@ export function walk(rec: LearnerRecord, legs: Leg[], begunStaysOpen = false) {
     };
   });
   return { steps, collected, ahead, reached, cleared };
-}
-
-export const listPathViews = cache(async (employeeId: string): Promise<PathView[]> => {
-  const paths = await db.learningPath.findMany({
-    where: { status: "PUBLISHED", steps: { some: { course: USABLE_COURSE } } },
-    orderBy: { titleEn: "asc" },
-    include: {
-      steps: {
-        where: { course: USABLE_COURSE },
-        orderBy: { sortOrder: "asc" },
-        select: {
-          chestPoints: true,
-          course: { select: WALK_COURSE },
-        },
-      },
-    },
-  });
-  if (!paths.length) return [];
-
-  const pathIds = paths.map((p) => p.id);
-  const chestRefs = paths.flatMap((p) => p.steps.map((s) => chestRef(p.id, s.course.id)));
-  const [rec, certificates, completions] = await Promise.all([
-    loadRecord(
-      employeeId,
-      paths.flatMap((p) => p.steps.map((s) => s.course)),
-      [
-        { refType: POINT_REF.path, refId: { in: pathIds } },
-        { refType: POINT_REF.chest, refId: { in: chestRefs } },
-      ],
-    ),
-    db.certificate.findMany({
-      where: { employeeId, pathId: { in: pathIds } },
-      select: { id: true, code: true, score: true, issuedAt: true, pathId: true },
-    }),
-    db.pathCompletion.findMany({
-      where: { employeeId, pathId: { in: pathIds } },
-      select: { pathId: true, deliverable: true },
-    }),
-  ]);
-  const completionOf = new Map(completions.map((c) => [c.pathId, c]));
-
-  return paths.map((p): PathView => {
-    const way = walk(
-      rec,
-      p.steps.map((s) => ({
-        course: s.course,
-        chestPoints: s.chestPoints,
-        chest: { refType: POINT_REF.chest, refId: chestRef(p.id, s.course.id) },
-      })),
-    );
-    const { steps, reached } = way;
-    const completion = completionOf.get(p.id);
-    const paidEnd = rec.paid.get(`${POINT_REF.path}:${p.id}`);
-    const finalPoints = completion || paidEnd !== undefined ? 0 : projectPay(p);
-    const certificate = certificates.find((c) => c.pathId === p.id);
-    const total = steps.length + 1;
-    const done = steps.filter((s) => s.state === "complete").length + (completion ? 1 : 0);
-
-    return {
-      id: p.id,
-      slug: p.slug,
-      titleEn: p.titleEn,
-      titleTh: p.titleTh,
-      descriptionEn: p.descriptionEn,
-      descriptionTh: p.descriptionTh,
-      targetLevel: p.targetLevel,
-      audience: p.audience,
-      cover: p.cover,
-      project: p.projectTitleEn
-        ? {
-            titleEn: p.projectTitleEn,
-            titleTh: p.projectTitleTh,
-            briefEn: p.projectBriefEn,
-            briefTh: p.projectBriefTh,
-            deliverableEn: p.projectDeliverableEn,
-            deliverableTh: p.projectDeliverableTh,
-          }
-        : null,
-      finalPoints,
-      finalState: completion ? "complete" : reached ? "available" : "locked",
-      steps,
-      deliverable: completion?.deliverable ?? null,
-      certificate: certificate
-        ? {
-            id: certificate.id,
-            code: certificate.code,
-            score: certificate.score,
-            issuedAt: certificate.issuedAt.toISOString(),
-          }
-        : null,
-      collected: way.collected + (paidEnd ?? 0),
-      ahead: way.ahead + finalPoints,
-      done,
-      total,
-      complete: done === total,
-    };
-  });
-});
-
-export async function getPathView(employeeId: string, slug: string): Promise<PathView | null> {
-  const paths = await listPathViews(employeeId);
-  return paths.find((p) => p.slug === slug) ?? null;
 }

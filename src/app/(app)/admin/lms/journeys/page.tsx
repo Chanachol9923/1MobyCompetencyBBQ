@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { PERMISSIONS } from "@/lib/permissions";
-import { requirePermission } from "@/server/session";
-import { listJourneys } from "@/server/journey-admin";
-import { JourneyTable } from "@/components/admin/studio/JourneyTable";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Training journeys" };
-
-export const dynamic = "force-dynamic";
-
-export default async function ManageJourneysPage() {
-  await requirePermission(PERMISSIONS.MANAGE_LMS);
-  return <JourneyTable journeys={await listJourneys()} />;
+/** Training journeys were taken out (owner, 2026-12-18); an old link lands on the courses. */
+export default function OldJourneys() {
+  redirect("/admin/lms");
 }
