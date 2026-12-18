@@ -4,7 +4,10 @@ import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Archive,
+  CircleDashed,
   ClipboardCheck,
+  Users,
+  X,
   Clapperboard,
   Eye,
   EyeOff,
@@ -34,6 +37,22 @@ import { cn } from "@/lib/utils";
 
 type StatusTab = "all" | AdminCourseRow["status"];
 /** the level a course brings a learner up to, or every course */
+type Sort = "path" | "name" | "learners" | "chapters";
+type Need = "all" | "noTest" | "noChapters" | "noCompetency" | "learners";
+const NEEDS: Record<Need, (c: AdminCourseRow) => boolean> = {
+  all: () => true,
+  noTest: (c) => !c.questionCount && c.status !== "ARCHIVED",
+  noChapters: (c) => !c.chapters.length && c.status !== "ARCHIVED",
+  noCompetency: (c) => !c.competencyId && c.status !== "ARCHIVED",
+  learners: (c) => c.enrolledCount > 0,
+};
+const NEED_CHIPS = [
+  { value: "noTest", icon: ClipboardCheck, en: "No test yet", th: "ยังไม่มีข้อสอบ" },
+  { value: "noChapters", icon: ListVideo, en: "No chapters yet", th: "ยังไม่มีบทเรียน" },
+  { value: "noCompetency", icon: CircleDashed, en: "No competency yet", th: "ยังไม่ระบุสมรรถนะ" },
+  { value: "learners", icon: Users, en: "Has learners", th: "มีผู้เรียน" },
+] as const;
+
 type Level = "all" | 1 | 2 | 3 | 4;
 
 /**
@@ -77,8 +96,9 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [competency, setCompetency] = useState("all");
-  /** only the courses that have no test questions yet */
-  const [noTest, setNoTest] = useState(false);
+  /** one quick filter for what still needs work, or who is learning (owner, 2026-12-18) */
+  const [need, setNeed] = useState<Need>("all");
+  const [sort, setSort] = useState<Sort>("path");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState<AdminCourseRow | null>(null);
@@ -107,18 +127,30 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
     return map;
   }, [media]);
 
-  const withoutTest = inLevel.filter((c) => !c.questionCount && c.status !== "ARCHIVED").length;
+  const needCount = (n: Need) => inLevel.filter((c) => NEEDS[n](c)).length;
+  const filtered = query.trim() !== "" || category !== "all" || competency !== "all" || need !== "all" || sort !== "path" || tab !== "all";
+  const clearFilters = () => {
+    setQuery("");
+    setCategory("all");
+    setCompetency("all");
+    setNeed("all");
+    setSort("path");
+    setTab("all");
+  };
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const found = courses.filter(
       (c) =>
         ofLevel(c, level) &&
         (tab === "all" || c.status === tab) &&
-        (!noTest || (!c.questionCount && c.status !== "ARCHIVED")) &&
+        NEEDS[need](c) &&
         (category === "all" || c.category === category) &&
         (competency === "all" || c.competencyId === competency) &&
         (!q || `${c.titleEn} ${c.titleTh ?? ""} ${c.slug}`.toLowerCase().includes(q)),
     );
+    if (sort === "name") return [...found].sort((a, b) => pick(a.titleEn, a.titleTh).localeCompare(pick(b.titleEn, b.titleTh)));
+    if (sort === "learners") return [...found].sort((a, b) => b.enrolledCount - a.enrolledCount);
+    if (sort === "chapters") return [...found].sort((a, b) => b.chapters.length - a.chapters.length);
     // in a level, each competency's path together and in its order
     if (level === "all") return found;
     const place = (c: AdminCourseRow) => Number(numbers.get(c.id)?.split(".")[1] ?? 999);
@@ -129,7 +161,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         place(a) - place(b),
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courses, query, category, competency, noTest, tab, level, numbers]);
+  }, [courses, query, category, competency, need, sort, tab, level, numbers, lang]);
 
   const kept = (c: AdminCourseRow) =>
     c.enrolledCount > 0 || c.certificateCount > 0 || filesOf.has(c.id);
@@ -244,19 +276,47 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
             </option>
           ))}
         </Select>
-        <button
-          type="button"
-          aria-pressed={noTest}
-          onClick={() => setNoTest((v) => !v)}
-          className={cn(
-            "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11",
-            noTest ? "border-brand bg-brand-tint font-medium text-brand" : "border-line bg-white text-muted hover:text-ink",
-          )}
+        <Select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as Sort)}
+          className="w-full sm:w-52 lg:ml-auto"
+          aria-label={tt("Sort by", "เรียงตาม")}
         >
-          <ClipboardCheck size={15} />
-          {tt("No test yet", "ยังไม่มีข้อสอบ")}
-          <b className="tabular-nums">{withoutTest}</b>
-        </button>
+          <option value="path">{tt("Sort: path order", "เรียง: ตามลำดับเส้นทาง")}</option>
+          <option value="name">{tt("Sort: name A–Z", "เรียง: ชื่อ ก–ฮ")}</option>
+          <option value="learners">{tt("Sort: most learners", "เรียง: ผู้เรียนมากสุด")}</option>
+          <option value="chapters">{tt("Sort: most chapters", "เรียง: บทมากสุด")}</option>
+        </Select>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={tt("Show only", "แสดงเฉพาะ")}>
+        <span className="mr-1 text-xs font-semibold text-muted">{tt("Show only", "แสดงเฉพาะ")}</span>
+        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => {
+          const on = need === value;
+          const n = needCount(value);
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setNeed(on ? "all" : value)}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11",
+                on ? "border-brand bg-brand-tint font-medium text-brand" : "border-line bg-white text-muted hover:text-ink",
+              )}
+            >
+              <Icon size={15} />
+              {tt(en, th)}
+              <b className="tabular-nums">{n}</b>
+            </button>
+          );
+        })}
+        {filtered ? (
+          <button type="button" onClick={clearFilters} className="ml-1 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11">
+            <X size={14} />
+            {tt("Clear filters", "ล้างตัวกรอง")}
+          </button>
+        ) : null}
       </div>
 
       <Card className="mt-4 overflow-hidden">
@@ -277,7 +337,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 const name = pick(c.titleEn, c.titleTh);
                 const live = c.status === "PUBLISHED";
                 // in a level, a header over each competency's learning path
-                const head = level !== "all" && (i === 0 || shown[i - 1]!.competencyId !== c.competencyId);
+                const head = level !== "all" && sort === "path" && (i === 0 || shown[i - 1]!.competencyId !== c.competencyId);
                 return (
                   <Fragment key={c.id}>
                   {head ? (
