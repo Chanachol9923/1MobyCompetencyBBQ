@@ -19,10 +19,13 @@ export function CreateCourse({
   open,
   onClose,
   coverIndex,
+  level,
 }: {
   open: boolean;
   onClose: () => void;
   coverIndex: number;
+  /** the level whose tab it was created from */
+  level: number | null;
 }) {
   const { t, tt } = useT();
   const router = useRouter();
@@ -54,6 +57,7 @@ export function CreateCourse({
         descriptionTh: "",
         category: "CORE",
         hours: 1,
+        level: level ?? "",
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],
       }).catch(() => null);
@@ -74,7 +78,7 @@ export function CreateCourse({
     <Modal
       open={open}
       onClose={onClose}
-      title={tt("Create course", "สร้างคอร์ส")}
+      title={level ? tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`) : tt("Create course", "สร้างคอร์ส")}
       subtitle={tt(
         "It starts as a draft. Staff see nothing until you publish.",
         "เริ่มเป็นฉบับร่าง พนักงานจะยังไม่เห็นจนกว่าจะเผยแพร่",
