@@ -178,11 +178,18 @@ export function KeepWalk({
     };
 
     let at = depth.current;
+    /** the camera's step to the side, which trails the trail's bends more slowly
+     *  than the walk itself, so a fast scroll past several bends glides instead of
+     *  swinging left and right (owner, 2026-12-18: it shook and made people dizzy) */
+    let side = NaN;
+    const sideOf = (depth: number) => -bend(depth) * 0.32;
     let frame = 0;
     let before = 0;
-    const draw = () => {
-      const sway = calm ? 0 : Math.sin((at / GAP) * Math.PI * 4) * 5;
-      world.current!.style.transform = `translate3d(${(-bend(at) * 0.45).toFixed(2)}px, ${((at / GAP) * rise + sway).toFixed(2)}px, ${at.toFixed(2)}px)`;
+    const draw = (dt = 0) => {
+      const aim = sideOf(at);
+      if (Number.isNaN(side) || calm) side = aim;
+      else if (dt) side += (aim - side) * (1 - Math.exp(-dt * 2.4));
+      world.current!.style.transform = `translate3d(${side.toFixed(2)}px, ${((at / GAP) * rise).toFixed(2)}px, ${at.toFixed(2)}px)`;
       for (const thing of things) {
         const far = thing.from - at;
         const close = thing.to - at;
@@ -213,7 +220,7 @@ export function KeepWalk({
         // sets off and arrives gently, with an even pace between
         at = t.from + (t.to - t.from) * (k * k * k * (k * (k * 6 - 15) + 10));
         if (k === 1) trip.current = null;
-        draw();
+        draw(before ? Math.min(0.05, (time - before) / 1000) : 0.016);
         before = time;
         frame = requestAnimationFrame(step);
         return;
@@ -221,10 +228,17 @@ export function KeepWalk({
       const to = goal();
       const dt = before ? Math.min(0.05, (time - before) / 1000) : 0.016;
       before = time;
-      at += (to - at) * (calm ? 1 : 1 - Math.exp(-dt * 5.5));
+      if (calm) at = to;
+      else {
+        // follows a little late, and never faster than a brisk walk: a flick of the
+        // wheel glides there instead of jumping the whole scene at once
+        const move = (to - at) * (1 - Math.exp(-dt * 4.5));
+        const most = 1500 * dt;
+        at += Math.max(-most, Math.min(most, move));
+      }
       if (Math.abs(to - at) < 0.3) at = to;
-      draw();
-      if (at !== to) frame = requestAnimationFrame(step);
+      draw(dt);
+      if (at !== to || Math.abs(sideOf(at) - side) > 0.3) frame = requestAnimationFrame(step);
       else before = 0;
     };
     const go = () => {
