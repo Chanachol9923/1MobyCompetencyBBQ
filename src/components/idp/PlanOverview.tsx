@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { LayoutGrid, X } from "lucide-react";
+import { ArrowRight, LayoutGrid, X } from "lucide-react";
 import { categoryDictKey, pick, type CourseCategory } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -14,11 +14,10 @@ import { keepHref, stateText } from "./WorldMap";
 
 const isLate = (k: Keep) => k.dueDate !== null && k.dueDate < new Date().toISOString().slice(0, 10);
 const won = (k: Keep) => k.state === "cleared" || k.state === "held";
-const SEEN = "idp-overview-seen";
 
 /** Three plain states for a course, told by a coloured dot (owner, 2026-12-18). */
 type Progress = "todo" | "doing" | "done";
-const DOT: Record<Progress, string> = { todo: "#c1c7cd", doing: "#f5a524", done: "#12a150" };
+const DOT: Record<Progress, string> = { todo: "#e5484d", doing: "#f5a524", done: "#12a150" };
 const courseState = (c: Keep["courses"][number]): Progress => (c.total > 0 && c.done >= c.total ? "done" : c.done > 0 ? "doing" : "todo");
 
 /**
@@ -33,16 +32,12 @@ export function PlanOverview({ keeps, groups, autoOpen }: { keeps: Keep[]; group
   const [landed, setLanded] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
 
+  // the first thing on the IDP, every time it is opened (owner, 2026-12-18);
+  // coming back to one island (`?land`) goes straight there instead
   useEffect(() => {
     if (!autoOpen) return;
-    let seen = true;
-    try {
-      seen = sessionStorage.getItem(SEEN) === "1";
-      sessionStorage.setItem(SEEN, "1");
-    } catch {}
-    if (seen) return;
-    const id = window.setTimeout(() => setOpen(true), 350);
-    return () => window.clearTimeout(id);
+    const id = requestAnimationFrame(() => setOpen(true));
+    return () => cancelAnimationFrame(id);
   }, [autoOpen]);
 
   const closed = useCallback((animated: boolean) => {
@@ -183,6 +178,14 @@ function OverviewSheet({
     onClosed(false);
   };
 
+  // where "Start learning" goes: a competency already being studied, else the
+  // first one with a course that can be begun, in the order of the sides
+  const ahead = groups.flatMap((g) => keeps.filter((k) => k.group === g && !won(k)));
+  const canGo = (k: Keep) => k.courses.some((c) => !c.locked && courseState(c) !== "done");
+  const doing = ahead.find((k) => canGo(k) && k.courses.some((c) => courseState(c) === "doing"));
+  const first = doing ?? ahead.find(canGo);
+  const next = first ? { keep: first, going: Boolean(doing) } : null;
+
   return createPortal(
     <div className="fixed inset-0 z-[90] grid place-items-center p-3 sm:p-6" role="presentation">
       <div ref={dim} aria-hidden className="absolute inset-0 bg-[#04142a]/55 backdrop-blur-[2px]" onClick={close} />
@@ -286,6 +289,19 @@ function OverviewSheet({
             );
           })}
         </div>
+        {next ? (
+          <footer className="flex justify-center border-t border-line/70 px-6 py-4 sm:px-8">
+            <Link
+              href={keepHref(next.keep.key)}
+              data-travel={BIOMES[next.keep.group].id}
+              onClick={go}
+              className="inline-flex min-h-12 min-w-[min(320px,100%)] items-center justify-center gap-2 rounded-2xl bg-brand px-8 text-base font-bold text-white shadow-[0_10px_24px_rgb(0_107_255/.3)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            >
+              {next.going ? tt("Continue learning", "เรียนต่อ") : tt("Start learning", "เริ่มเรียน")}
+              <ArrowRight size={18} />
+            </Link>
+          </footer>
+        ) : null}
       </div>
     </div>,
     document.body,
