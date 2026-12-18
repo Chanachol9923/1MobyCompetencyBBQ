@@ -178,6 +178,7 @@ Signing in from a script on the localhost page:
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
+- **The Rewards page wears the IDP map's look** (owner, 2026-12-19): the balance on a sky-and-sea banner with a treasure chest, then the rewards (each with a nano banana picture, `public/reward/<image>.webp`; an unknown `image` is a gift, an https address is used as is), then How to earn points.
 - **What pays points is set by an administrator** under Rewards → "Edit How to earn points" (table `PointRule`; the defaults are in `src/lib/point-rules.ts`). Each has an amount and an on/off switch.
   - Read amounts only through `src/server/point-rules.ts` (`getPointRules`, `getBadgePay`), for awards and for screens alike. Something switched off reads as 0, and a screen must say nothing about points that are 0, never "+0".
   - Badges carry their own points (`Badge.points`) under one shared switch; the self assessment badge has its own. A badge is still given while its points are off.

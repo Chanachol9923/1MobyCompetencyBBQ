@@ -1,16 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import {
-  Coffee,
-  CupSoda,
-  Gem,
-  Gift,
-  Search,
-  Shirt,
-  ShoppingCart,
-  Star,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import {
   AnimatedNumber,
   Button,
@@ -36,12 +27,10 @@ import type {
 } from "./types";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
-const REWARD_ICON: Record<string, typeof Coffee> = {
-  voucher: Coffee,
-  gold: Gem,
-  tshirt: Shirt,
-  tumbler: CupSoda,
-};
+/** The reward's picture: one of ours drawn by nano banana, a picture an administrator gave, or a gift. */
+const PICTURES = new Set(["voucher", "gold", "tshirt", "tumbler", "gift"]);
+const pictureOf = (image: string | null | undefined) =>
+  image && /^https:\/\//.test(image) ? image : `/reward/${image && PICTURES.has(image) ? image : "gift"}.webp`;
 
 /**
  * The reward catalogue and the viewer's own redemption history.
@@ -95,48 +84,28 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
       {/* ----------------------------------------------------------- banner */}
-      <div className="rounded-xl bg-gradient-to-r from-ink to-brand px-6 py-6 text-white shadow-[0_2px_10px_rgba(16,24,40,.12)]">
-        <p className="text-xl font-medium sm:text-2xl">
-          {tt("Points remaining", "คะแนนคงเหลือ")}
-        </p>
+      {/* in the IDP map's look (owner, 2026-12-19): sky, a strip of sea, and the chest drawn by nano banana */}
+      <div className="reward-head keep-light relative overflow-hidden rounded-[28px] px-6 pb-16 pt-6 text-[#0d2a4a] sm:px-8 sm:pb-8 sm:pt-7">
+        <img src="/reward/chest.webp" alt="" aria-hidden className="pointer-events-none absolute bottom-3 right-4 h-[58%] max-h-36 object-contain sm:right-10 sm:h-[78%] sm:max-h-44" />
+        <p className="text-sm font-bold opacity-75">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
         {/* after a redemption the balance counts down to its new value, so
             spending points is seen, not just stated */}
-        <p className="mt-1 text-4xl font-bold tabular-nums sm:text-5xl">
+        <p className="mt-0.5 text-5xl font-bold tabular-nums sm:text-6xl">
           <AnimatedNumber value={balance} duration={600} format={(n) => formatNumber(Math.round(n))} />
         </p>
-        <p className="mt-2 text-xs text-white/75">
-          {tt(
-            "Earn points in the ways listed on this page, then spend them on the rewards below.",
-            "สะสมคะแนนตามวิธีที่แสดงในหน้านี้ แล้วนำมาแลกของรางวัลด้านล่าง",
-          )}
-        </p>
+        <div className="relative mt-4 flex flex-wrap gap-2 text-xs font-bold sm:max-w-[60%]">
+          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+            {tt("Earned", "ได้รับทั้งหมด")} {formatNumber(totalEarned)}
+          </span>
+          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+            {tt("Spent", "ใช้ไป")} {formatNumber(spent)}
+          </span>
+          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+            {tt(`${redeemedCount} redeemed`, `แลกแล้ว ${redeemedCount} ชิ้น`)}
+          </span>
+        </div>
       </div>
 
-      {/* ------------------------------------------------------------ stats */}
-      <div className="mt-5 grid gap-5 sm:grid-cols-3">
-        <StatTile
-          icon={<Star size={20} />}
-          label={tt("Total points", "คะแนนสะสมทั้งหมด")}
-          value={formatNumber(totalEarned)}
-          hint={tt("Everything you have earned", "คะแนนทั้งหมดที่เคยได้รับ")}
-        />
-        <StatTile
-          icon={<ShoppingCart size={20} />}
-          label={tt("Points spent", "คะแนนที่ใช้ไป")}
-          value={formatNumber(spent)}
-          hint={tt("Used on rewards", "ใช้แลกของรางวัลไปแล้ว")}
-        />
-        <StatTile
-          icon={<Gift size={20} />}
-          label={tt("Rewards redeemed", "ของรางวัลที่แลกแล้ว")}
-          value={String(redeemedCount)}
-        />
-      </div>
-
-      {/* ------------------------------------------------------- point rules */}
-      <div className="mt-5">
-        <EarnPoints data={data.earn} />
-      </div>
 
       {/* ------------------------------------------------------------- tabs */}
       <div className="mt-6">
@@ -156,28 +125,20 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
             {rewards.map((r) => {
               const affordable = balance >= r.points;
               const disabled = !affordable || r.stock === 0 || busy;
-              const Icon = REWARD_ICON[r.image ?? ""] ?? Gift;
               return (
-                <Card key={r.id} className="flex flex-col overflow-hidden">
-                  <div
-                    className={cn(
-                      "grid h-36 place-items-center bg-gradient-to-br text-white",
-                      r.tone ?? "from-[#006bff] to-[#0b1b3f]",
-                    )}
-                  >
-                    <Icon size={52} strokeWidth={1.2} />
+                <div key={r.id} className="reward-card flex flex-col overflow-hidden rounded-[22px] border border-line bg-[var(--color-card)]">
+                  <div className="grid h-40 place-items-center bg-surface">
+                    <img src={pictureOf(r.image)} alt="" aria-hidden className="h-28 w-40 object-contain drop-shadow-[0_8px_10px_rgb(13_42_74/.15)]" />
                   </div>
                   <div className="flex flex-1 flex-col p-4">
-                    <p className="text-sm font-medium text-ink">{name(r)}</p>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-base font-medium text-ink">{points(r.points)}</p>
-                        <p className="text-xs text-muted">
-                          {tt(`${r.stock} ${r.stock === 1 ? "item" : "items"} in stock`,
-                            `คงเหลือ ${r.stock} ชิ้น`,
-                          )}
-                        </p>
-                      </div>
+                    <p className="text-base font-bold leading-snug text-ink">{name(r)}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {r.stock === 0
+                        ? t("status.outOfStock")
+                        : tt(`${r.stock} left`, `เหลือ ${r.stock} ชิ้น`)}
+                    </p>
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                      <span className="text-lg font-bold tabular-nums text-ink">{points(r.points)}</span>
                       <Button
                         size="sm"
                         disabled={disabled}
@@ -187,18 +148,16 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
                         {t("action.redeem")}
                       </Button>
                     </div>
-                    {!affordable || r.stock === 0 ? (
-                      <p className="mt-2 text-xs text-accent">
-                        {r.stock === 0
-                          ? t("status.outOfStock")
-                          : tt(
-                              `Need ${formatNumber(r.points - balance)} more points`,
-                              `ต้องการอีก ${formatNumber(r.points - balance)} คะแนน`,
-                            )}
+                    {!affordable && r.stock !== 0 ? (
+                      <p className="mt-2 text-xs font-medium text-muted">
+                        {tt(
+                          `${formatNumber(r.points - balance)} more points to go`,
+                          `ขาดอีก ${formatNumber(r.points - balance)} คะแนน`,
+                        )}
                       </p>
                     ) : null}
                   </div>
-                </Card>
+                </div>
               );
             })}
             {rewards.length === 0 ? (
@@ -296,6 +255,11 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
         )}
       </SmoothPanel>
 
+      {/* ------------------------------------------------------- point rules: after what they buy */}
+      <div className="mt-8">
+        <EarnPoints data={data.earn} />
+      </div>
+
       <Modal
         open={Boolean(pending)}
         onClose={() => setPending(null)}
@@ -345,31 +309,5 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
         ) : null}
       </Modal>
     </div>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <Card className="flex items-center gap-4 p-5">
-      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand">
-        {icon}
-      </span>
-      <div className="min-w-0">
-        {/* no truncate — Thai labels run longer and must be allowed to wrap */}
-        <p className="text-sm text-muted">{label}</p>
-        <p className="text-2xl font-bold text-ink">{value}</p>
-        {hint ? <p className="text-[11px] text-line-2">{hint}</p> : null}
-      </div>
-    </Card>
   );
 }
