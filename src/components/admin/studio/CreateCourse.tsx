@@ -1,5 +1,6 @@
 "use client";
 
+import type { CompetencyGroupValue } from "@/components/admin/content-types";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Modal, Select } from "@/components/ui";
@@ -17,12 +18,17 @@ export function CreateCourse({
   onClose,
   coverIndex,
   level,
+  side,
+  competencyId,
 }: {
   open: boolean;
   onClose: () => void;
   coverIndex: number;
   /** the level whose tab it was created from */
   level: number | null;
+  /** the side and competency picked in the list, if any; the editor still lets them change */
+  side?: CompetencyGroupValue | null;
+  competencyId?: string | null;
 }) {
   const { t, tt } = useT();
   const router = useRouter();
@@ -48,6 +54,8 @@ export function CreateCourse({
         descriptionEn: "",
         descriptionTh: "",
         level: chosen,
+        // only with a competency: the editor asks for the side again while a course has none
+        ...(side && competencyId ? { category: side, competencyId } : {}),
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],
       }).catch(() => null);

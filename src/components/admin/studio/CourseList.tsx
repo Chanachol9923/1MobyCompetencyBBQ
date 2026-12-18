@@ -4,9 +4,7 @@ import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode }
 import Link from "next/link";
 import {
   Archive,
-  CircleDashed,
   ClipboardCheck,
-  Users,
   X,
   Clapperboard,
   Eye,
@@ -14,6 +12,7 @@ import {
   FileText,
   LayoutGrid,
   Layers,
+  Lock,
   ListVideo,
   Pencil,
   Plus,
@@ -25,7 +24,7 @@ import { Button, Card, IconSwap, Modal, PageHeading, Pill, Select, Tabs } from "
 import { IconAction, SearchInput, TableWrap, Td, Th, coverStyle } from "@/components/admin/shared";
 import { CourseCascade } from "@/components/admin/CourseCascade";
 import { ResultBanner } from "@/components/admin/rbac-shared";
-import type { ActionResult, AdminCourseRow, LmsAdminData } from "@/components/admin/content-types";
+import type { ActionResult, AdminCourseRow, CompetencyGroupValue, LmsAdminData } from "@/components/admin/content-types";
 import type { MediaAdminData } from "@/components/learning/media-types";
 import { CreateCourse } from "@/components/admin/studio/CreateCourse";
 import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/components/admin/studio/sections";
@@ -38,22 +37,6 @@ import { cn } from "@/lib/utils";
 
 type StatusTab = "all" | AdminCourseRow["status"];
 /** the level a course brings a learner up to, or every course */
-type Sort = "path" | "name" | "learners" | "chapters";
-type Need = "all" | "noTest" | "noChapters" | "noCompetency" | "learners";
-const NEEDS: Record<Need, (c: AdminCourseRow) => boolean> = {
-  all: () => true,
-  noTest: (c) => !c.questionCount && c.status !== "ARCHIVED",
-  noChapters: (c) => !c.chapters.length && c.status !== "ARCHIVED",
-  noCompetency: (c) => !c.competencyId && c.status !== "ARCHIVED",
-  learners: (c) => c.enrolledCount > 0,
-};
-const NEED_CHIPS = [
-  { value: "noTest", icon: ClipboardCheck, en: "No test yet", th: "ยังไม่มีข้อสอบ" },
-  { value: "noChapters", icon: ListVideo, en: "No chapters yet", th: "ยังไม่มีบทเรียน" },
-  { value: "noCompetency", icon: CircleDashed, en: "No competency yet", th: "ยังไม่ระบุสมรรถนะ" },
-  { value: "learners", icon: Users, en: "Has learners", th: "มีผู้เรียน" },
-] as const;
-
 type Level = "all" | 1 | 2 | 3 | 4;
 
 /**
@@ -86,7 +69,12 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   const ofLevel = (c: AdminCourseRow, l: Level) => l === "all" || c.level === l;
   // every course's place on its learning path: 3.1, 3.2, ...
   const numbers = useMemo(() => pathNumbers(courses.filter((c) => c.status !== "ARCHIVED")), [courses]);
-  const inLevel = courses.filter((c) => ofLevel(c, level));
+  // the filters narrow from the top down: side, then competency, then level (owner, 2026-12-18)
+  const [category, setCategory] = useState("all");
+  const [competency, setCompetency] = useState("all");
+  const ofSide = (c: AdminCourseRow) => category === "all" || c.category === category;
+  const ofCompetency = (c: AdminCourseRow) => competency === "all" || c.competencyId === competency;
+  const inLevel = courses.filter((c) => ofSide(c) && ofCompetency(c) && ofLevel(c, level));
   const counts = {
     total: inLevel.length,
     published: inLevel.filter((c) => c.status === "PUBLISHED").length,
@@ -95,11 +83,6 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   };
   const [tab, setTab] = useState<StatusTab>("all");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const [competency, setCompetency] = useState("all");
-  /** one quick filter for what still needs work, or who is learning (owner, 2026-12-18) */
-  const [need, setNeed] = useState<Need>("all");
-  const [sort, setSort] = useState<Sort>("path");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState<AdminCourseRow | null>(null);
@@ -128,14 +111,12 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
     return map;
   }, [media]);
 
-  const needCount = (n: Need) => inLevel.filter((c) => NEEDS[n](c)).length;
-  const filtered = query.trim() !== "" || category !== "all" || competency !== "all" || need !== "all" || sort !== "path" || tab !== "all";
+  const filtered = query.trim() !== "" || category !== "all" || competency !== "all" || level !== "all" || tab !== "all";
   const clearFilters = () => {
     setQuery("");
     setCategory("all");
     setCompetency("all");
-    setNeed("all");
-    setSort("path");
+    setLevel("all");
     setTab("all");
   };
   const visible = useMemo(() => {
@@ -144,14 +125,10 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
       (c) =>
         ofLevel(c, level) &&
         (tab === "all" || c.status === tab) &&
-        NEEDS[need](c) &&
-        (category === "all" || c.category === category) &&
-        (competency === "all" || c.competencyId === competency) &&
+        ofSide(c) &&
+        ofCompetency(c) &&
         (!q || `${c.titleEn} ${c.titleTh ?? ""} ${c.slug}`.toLowerCase().includes(q)),
     );
-    if (sort === "name") return [...found].sort((a, b) => pick(a.titleEn, a.titleTh).localeCompare(pick(b.titleEn, b.titleTh)));
-    if (sort === "learners") return [...found].sort((a, b) => b.enrolledCount - a.enrolledCount);
-    if (sort === "chapters") return [...found].sort((a, b) => b.chapters.length - a.chapters.length);
     // in a level, each competency's path together and in its order
     if (level === "all") return found;
     const place = (c: AdminCourseRow) => Number(numbers.get(c.id)?.split(".")[1] ?? 999);
@@ -162,7 +139,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         place(a) - place(b),
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courses, query, category, competency, need, sort, tab, level, numbers, lang]);
+  }, [courses, query, category, competency, tab, level, numbers]);
 
   const kept = (c: AdminCourseRow) =>
     c.enrolledCount > 0 || c.certificateCount > 0 || filesOf.has(c.id);
@@ -183,103 +160,78 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         </Button>
       </div>
 
-      {/* one tab per level; everything below is about the level that is open */}
-      <nav aria-label={tt("Course level", "ระดับคอร์ส")} className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {levels.map((l) => (
-          <FilterBox
-            key={l}
-            on={level === l}
-            onClick={() => {
-              setLevel(l);
-              setTab("all");
-              setCompetency("all");
-            }}
-            mark={l === "all" ? <LayoutGrid size={16} /> : l}
-            label={l === "all" ? tt("All courses", "คอร์สทั้งหมด") : tt(`Level ${l}`, `ระดับ ${l}`)}
-            count={courses.filter((c) => ofLevel(c, l)).length}
-          />
-        ))}
-      </nav>
-
-      {/* every other filter in one panel, a labelled row each, so the level stays the main choice (owner, 2026-12-18) */}
+      {/* side, then competency, then level, each a row of boxes (owner, 2026-12-18) */}
       <section aria-label={tt("Filter courses", "ตัวกรองคอร์ส")} className="mb-5 rounded-2xl border border-line bg-surface/60 px-4 py-1">
-        <FilterRow boxes label={t("label.category")}>
-        {(["all", ...CATEGORIES] as const).map((g) => (
+        <FilterRow boxes label={tt("Side", "ด้าน")}>
+          {(["all", ...CATEGORIES] as const).map((g) => (
             <FilterBox
               key={g}
               small
               on={category === g}
+              // pressing the box that is on turns it off again (owner, 2026-12-18)
               onClick={() => {
-                setCategory(g);
+                setCategory(category === g ? "all" : g);
                 setCompetency("all");
               }}
               mark={g === "all" ? <Layers size={15} /> : t(CATEGORY_KEY[g]).charAt(0)}
-              label={g === "all" ? tt("Every category", "ทุกหมวดหมู่") : t(CATEGORY_KEY[g])}
-              count={inLevel.filter((c) => g === "all" || c.category === g).length}
+              label={g === "all" ? tt("All sides", "ทุกด้าน") : t(CATEGORY_KEY[g])}
+              count={courses.filter((c) => g === "all" || c.category === g).length}
             />
           ))}
         </FilterRow>
-        <FilterRow boxes label={tt("Show only", "แสดงเฉพาะ")}>
-        {NEED_CHIPS.map(({ value, icon: Icon, en, th }) => (
+        <FilterRow boxes label={t("label.competency")}>
+          {category === "all" ? (
+            <p className="flex min-h-12 items-center gap-2 text-sm text-muted">
+              <Lock size={14} />
+              {tt("Pick a side first", "เลือกด้านก่อน")}
+            </p>
+          ) : (
+            <>
+              <FilterBox
+                small
+                on={competency === "all"}
+                onClick={() => setCompetency("all")}
+                mark={<Layers size={15} />}
+                label={tt("All competencies", "ทุกสมรรถนะ")}
+                count={courses.filter(ofSide).length}
+              />
+              {competencies.filter((c) => c.group === category).map((c) => (
+                <FilterBox
+                  key={c.id}
+                  small
+                  on={competency === c.id}
+                  onClick={() => setCompetency(competency === c.id ? "all" : c.id)}
+                  label={pick(c.nameEn, c.nameTh)}
+                  count={courses.filter((x) => x.competencyId === c.id).length}
+                />
+              ))}
+            </>
+          )}
+        </FilterRow>
+        <FilterRow boxes label={tt("Level", "ระดับ")}>
+          {levels.map((l) => (
             <FilterBox
-              key={value}
+              key={l}
               small
-              on={need === value}
-              onClick={() => setNeed(need === value ? "all" : value)}
-              mark={<Icon size={15} />}
-              label={tt(en, th)}
-              count={needCount(value)}
+              on={level === l}
+              onClick={() => {
+                setLevel(level === l ? "all" : l);
+                setTab("all");
+              }}
+              mark={l === "all" ? <LayoutGrid size={15} /> : l}
+              label={l === "all" ? tt("All levels", "ทุกระดับ") : tt(`Level ${l}`, `ระดับ ${l}`)}
+              count={courses.filter((c) => ofSide(c) && ofCompetency(c) && ofLevel(c, l)).length}
             />
           ))}
-        </FilterRow>
-        <FilterRow label={tt("Find", "ค้นหา")}>
-        <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder={tt("Search courses", "ค้นหาคอร์ส")}
-            className="col-span-2 w-full sm:w-64"
-          />
-          <Select
-            value={competency}
-            disabled={category === "all"}
-            onChange={(e) => setCompetency(e.target.value)}
-            className="col-span-2 w-full sm:w-60"
-            aria-label={t("label.competency")}
-          >
-            <option value="all">
-              {category === "all" ? tt("Pick a category first", "เลือกหมวดหมู่ก่อน") : tt("Every competency", "ทุกสมรรถนะ")}
-            </option>
-            {competencies.filter((c) => c.group === category).map((c) => (
-              <option key={c.id} value={c.id}>
-                {pick(c.nameEn, c.nameTh)}
-              </option>
-            ))}
-          </Select>
-        <Select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            className="col-span-2 w-full sm:w-52"
-            aria-label={tt("Sort by", "เรียงตาม")}
-          >
-            <option value="path">{tt("Sort: path order", "เรียง: ตามลำดับเส้นทาง")}</option>
-            <option value="name">{tt("Sort: name A–Z", "เรียง: ชื่อ ก–ฮ")}</option>
-            <option value="learners">{tt("Sort: most learners", "เรียง: ผู้เรียนมากสุด")}</option>
-            <option value="chapters">{tt("Sort: most chapters", "เรียง: บทมากสุด")}</option>
-          </Select>
-          {filtered ? (
-            <button type="button" onClick={clearFilters} className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11 sm:ml-auto">
-              <X size={14} />
-              {tt("Clear filters", "ล้างตัวกรอง")}
-            </button>
-          ) : null}
         </FilterRow>
       </section>
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
 
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
       <Tabs
-        className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
+        className="-mb-px gap-4 overflow-x-auto whitespace-nowrap border-0 [scrollbar-width:none] sm:gap-6"
         variant="underline"
         value={tab}
         onChange={setTab}
@@ -290,6 +242,16 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           { value: "ARCHIVED" as const, label: tt(`Archived ${counts.archived}`, `คลัง ${counts.archived}`) },
         ]}
       />
+        <div className="mb-2 flex w-full items-center gap-2 sm:w-auto">
+          {filtered ? (
+            <button type="button" onClick={clearFilters} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-brand hover:underline max-lg:h-11">
+              <X size={14} />
+              {tt("Clear filters", "ล้างตัวกรอง")}
+            </button>
+          ) : null}
+          <SearchInput value={query} onChange={setQuery} placeholder={tt("Search courses", "ค้นหาคอร์ส")} className="w-full sm:w-64" />
+        </div>
+      </div>
 
       <Card className="mt-4 overflow-hidden">
         <TableWrap>
@@ -309,7 +271,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 const name = pick(c.titleEn, c.titleTh);
                 const live = c.status === "PUBLISHED";
                 // in a level, a header over each competency's learning path
-                const head = level !== "all" && sort === "path" && (i === 0 || shown[i - 1]!.competencyId !== c.competencyId);
+                const head = level !== "all" && (i === 0 || shown[i - 1]!.competencyId !== c.competencyId);
                 return (
                   <Fragment key={c.id}>
                   {head ? (
@@ -428,7 +390,11 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         </TableWrap>
       </Card>
 
-      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} level={typeof level === "number" ? level : null} />
+      <CreateCourse open={creating} onClose={() => setCreating(false)} coverIndex={courses.length} level={typeof level === "number" ? level : null}
+        // a course made while a side or a competency is picked starts there
+        side={category === "all" ? null : (category as CompetencyGroupValue)}
+        competencyId={competency === "all" ? null : competency}
+      />
 
       <Modal
         open={Boolean(confirm)}
@@ -648,7 +614,8 @@ function FilterBox({
 }: {
   on: boolean;
   onClick: () => void;
-  mark: ReactNode;
+  /** without one the box is a single line, for long names such as competencies */
+  mark?: ReactNode;
   label: string;
   count: number;
   small?: boolean;
@@ -665,6 +632,15 @@ function FilterBox({
         on ? "border-brand bg-brand-tint" : "border-line bg-white hover:border-line-2",
       )}
     >
+      {mark === undefined ? (
+        <>
+          <span className={cn("whitespace-nowrap text-sm font-bold", on ? "text-brand" : "text-ink")}>{label}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", on ? "bg-brand text-white" : "bg-surface text-muted")}>
+            {count}
+          </span>
+        </>
+      ) : (
+      <>
       <span
         className={cn(
           "grid shrink-0 place-items-center rounded-lg text-sm font-bold",
@@ -678,6 +654,8 @@ function FilterBox({
         <span className={cn("block whitespace-nowrap text-sm font-bold leading-tight", on ? "text-brand" : "text-ink")}>{label}</span>
         <span className="block text-xs tabular-nums text-muted">{tt(`${count} ${count === 1 ? "course" : "courses"}`, `${count} คอร์ส`)}</span>
       </span>
+      </>
+      )}
     </button>
   );
 }
