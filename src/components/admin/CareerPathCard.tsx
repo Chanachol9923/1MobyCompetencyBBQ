@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { Milestone } from "lucide-react";
-import { Card, CardHeader, Pill } from "@/components/ui";
-import { Note, TableWrap, Td, Th } from "@/components/admin/shared";
+import { Card, CardHeader } from "@/components/ui";
+import { Note } from "@/components/admin/shared";
 import type { JobRoleRow } from "@/components/admin/content-types";
 import { useT } from "@/lib/i18n";
 
@@ -43,41 +43,45 @@ export function CareerPathCard({ jobRoles }: { jobRoles: JobRoleRow[] }) {
           "ระดับอาชีพของ 1Moby — บทบาท รหัสเกรด และจำนวนพนักงานปัจจุบัน",
         )}
       />
-      <TableWrap>
-        <table className="w-full min-w-[620px] border-collapse">
-          <thead>
-            <tr className="border-y border-line/70 bg-surface/60">
-              <Th className="w-56">{t("label.level")}</Th>
-              <Th>{t("label.role")}</Th>
-              <Th className="w-32 text-right">{t("label.headcount")}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {ladder.map((rung) => (
-              <tr key={rung.level} className="border-b border-line/60 last:border-0">
-                <Td className="whitespace-nowrap font-bold">{lv(rung.level)}</Td>
-                <Td>
-                  <div className="flex flex-wrap gap-1">
-                    {rung.roles.map((r) => (
-                      <Pill key={r.id} tone="brand">
-                        {r.name}
-                      </Pill>
-                    ))}
-                  </div>
-                </Td>
-                <Td className="text-right font-bold">{rung.headcount}</Td>
-              </tr>
-            ))}
-            {ladder.length === 0 ? (
-              <tr>
-                <Td colSpan={3} className="py-8 text-center text-muted">
-                  {tt("No career roles yet.", "ยังไม่มีบทบาทสายอาชีพ")}
-                </Td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </TableWrap>
+      {/* a pyramid, the top of the company at its peak and the widest step at
+          its base (owner, 2026-12-18: "easier to see") */}
+      <div className="px-4 pb-1 pt-2 sm:px-5">
+        {ladder.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted">{tt("No career roles yet.", "ยังไม่มีบทบาทสายอาชีพ")}</p>
+        ) : (
+          <ol className="flex flex-col items-center gap-1.5">
+            {[...ladder].reverse().map((rung, i, all) => {
+              // 0 at the peak, 1 at the base
+              const k = all.length > 1 ? i / (all.length - 1) : 1;
+              return (
+                <li
+                  key={rung.level}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-white shadow-[0_2px_8px_rgb(16_24_40/.12)] max-md:!w-full"
+                  style={{
+                    width: `${42 + k * 58}%`,
+                    background: `linear-gradient(90deg, hsl(218 ${78 - k * 8}% ${18 + k * 26}%), hsl(214 ${88 - k * 6}% ${26 + k * 26}%))`,
+                  }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold leading-tight">{lv(rung.level)}</span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {rung.roles.map((r) => (
+                        <span key={r.id} className="rounded-full bg-white/18 px-2 py-0.5 text-[11px] font-semibold">
+                          {r.name}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-xl font-extrabold leading-none tabular-nums">{rung.headcount}</span>
+                    <span className="block text-[10px] text-white/75">{t("label.headcount")}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
       <div className="p-5 pt-4">
         <Note>
           {tt("A promotion moves the employee up one step, which changes the levels they are expected to reach.",
