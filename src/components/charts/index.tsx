@@ -99,10 +99,11 @@ export function DonutLegend({
 }
 
 /** Pastel cell colours used in the Team Competency heat map. */
+/** The tokens, so the cells turn dark with the dark theme and their numbers stay readable. */
 export function heatColor(score: number) {
-  if (score >= 4) return "#c2ffd4";
-  if (score === 3) return "#f7f9c4";
-  if (score === 2) return "#f7dbc7";
-  return "#f7c1c7";
+  if (score >= 4) return "var(--color-heat-good)";
+  if (score === 3) return "var(--color-heat-mid)";
+  if (score === 2) return "var(--color-heat-low)";
+  return "var(--color-heat-bad)";
 }
 

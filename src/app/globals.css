@@ -94,10 +94,10 @@ html[data-theme="dark"] {
   --color-surface: #1b2029;
   --color-card: #151a22;
   --color-page: #0f1218;
-  --color-heat-good: #173d27;
-  --color-heat-mid: #3a3a1c;
-  --color-heat-low: #43301f;
-  --color-heat-bad: #452127;
+  --color-heat-good: #1d5a37;
+  --color-heat-mid: #565322;
+  --color-heat-low: #6a4325;
+  --color-heat-bad: #6e2a33;
 }
 html[data-theme="dark"] .bg-white {
   background-color: var(--color-card);
