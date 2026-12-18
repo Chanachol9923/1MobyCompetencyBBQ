@@ -17,12 +17,12 @@ export type CourseDraft = {
   descriptionTh: string;
   category: CompetencyGroupValue;
   competencyId: string;
-  hours: string;
   cover: string;
   glossary: string;
   level: string;
-  /** ids of the courses a learner completes before this one */
-  prerequisites: string[];
+  /** the learning path of its competency and level in the order the
+   *  administrator set, this course included; empty until it is changed */
+  path: string[];
   chapters: ChapterDraft[];
 };
 
@@ -33,16 +33,15 @@ export const draftOf = (c: AdminCourseRow): CourseDraft => ({
   descriptionTh: c.descriptionTh ?? "",
   category: c.category,
   competencyId: c.competencyId ?? "",
-  hours: String(c.hours),
   cover: c.cover ?? COVERS[0]!,
   glossary: c.glossary.join(", "),
   level: c.level ? String(c.level) : "",
-  prerequisites: c.prerequisiteIds,
+  path: [],
   chapters: c.chapters.map(chapterFromRow),
 });
 
 /** What `saveCourse` takes; also what tells whether anything was changed. */
-export const payloadOf = (courseId: string, d: CourseDraft, prerequisitesReady: boolean) => ({
+export const payloadOf = (courseId: string, d: CourseDraft) => ({
   courseId,
   titleEn: d.titleEn,
   titleTh: d.titleTh,
@@ -50,12 +49,10 @@ export const payloadOf = (courseId: string, d: CourseDraft, prerequisitesReady: 
   descriptionTh: d.descriptionTh,
   category: d.category,
   competencyId: d.competencyId,
-  hours: d.hours,
   cover: d.cover,
   glossary: d.glossary,
   level: d.level,
-  // before migration 0018 the list is left alone rather than refused
-  ...(prerequisitesReady ? { prerequisites: d.prerequisites } : {}),
+  ...(d.path.length ? { path: d.path } : {}),
   chapters: d.chapters.filter((ch) => !isBlankChapter(ch)).map(chapterPayload),
 });
 

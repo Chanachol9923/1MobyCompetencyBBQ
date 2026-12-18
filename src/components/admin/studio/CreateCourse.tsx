@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Modal } from "@/components/ui";
+import { Button, Field, Input, Modal, Select } from "@/components/ui";
 import { COVERS, hasThai } from "@/components/admin/studio/course-draft";
 import { editHref } from "@/components/admin/studio/sections";
 import { saveCourse } from "@/server/admin-content";
@@ -27,6 +27,9 @@ export function CreateCourse({
   const { t, tt } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
+  // every course has a level (owner, 2026-12-18); from "All courses" it is asked here
+  const [picked, setPicked] = useState("");
+  const chosen = level ?? (picked ? Number(picked) : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -34,6 +37,7 @@ export function CreateCourse({
     if (busy) return;
     const title = name.trim();
     if (!title) return setError(tt("Give the course a name first.", "กรุณาตั้งชื่อคอร์สก่อน"));
+    if (!chosen) return setError(tt("Pick its level.", "กรุณาเลือกระดับของคอร์ส"));
     setError(null);
     startTransition(async () => {
       const res = await saveCourse({
@@ -44,8 +48,7 @@ export function CreateCourse({
         descriptionEn: "",
         descriptionTh: "",
         category: "CORE",
-        hours: 1,
-        level: level ?? "",
+        level: chosen,
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],
       }).catch(() => null);
@@ -103,6 +106,25 @@ export function CreateCourse({
               }}
             />
           </Field>
+          {level ? null : (
+            <Field label={tt("Level", "ระดับ")} className="mt-4">
+              <Select
+                value={picked}
+                aria-invalid={Boolean(error) && !picked}
+                onChange={(e) => {
+                  setPicked(e.target.value);
+                  setError(null);
+                }}
+              >
+                <option value="">{tt("Select a level", "เลือกระดับ")}</option>
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {tt(`Level ${n}`, `ระดับ ${n}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           {error ? (
             <p role="alert" className="mt-1.5 text-sm text-accent">
               {error}

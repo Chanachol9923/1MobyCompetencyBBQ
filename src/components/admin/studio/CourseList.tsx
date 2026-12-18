@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Archive,
@@ -28,13 +28,13 @@ import { CATEGORIES, CATEGORY_KEY, editHref, type CourseSection } from "@/compon
 import { deleteCourse, setCourseStatus } from "@/server/admin-content";
 import { moveToCourse } from "@/server/learning-media";
 import { undoable, useUndo } from "@/lib/undo";
-import { CoursePaths } from "@/components/admin/studio/CoursePaths";
+import { pathNumbers } from "@/lib/course-path";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type StatusTab = "all" | AdminCourseRow["status"];
-/** the level a course brings a learner up to; "none" for the courses not given one yet */
-type Level = "all" | 1 | 2 | 3 | 4 | "none";
+/** the level a course brings a learner up to, or every course */
+type Level = "all" | 1 | 2 | 3 | 4;
 
 /**
  * Every course, the way YouTube Studio lists a channel's videos: the cover and
@@ -47,17 +47,14 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   // the courses are kept apart by the level they bring a learner up to (owner, 2026-12-18):
   // a tab per level, and a course is created in the level whose tab is open
   const levels = useMemo(() => {
-    const list: Level[] = ["all", 1, 2, 3, 4];
-    if (courses.some((c) => !c.level)) list.push("none");
-    return list;
+    return ["all", 1, 2, 3, 4] as Level[];
   }, [courses]);
   const [level, setLevelState] = useState<Level>("all");
   // a refresh or Back lands on the level that was open (read after hydration)
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get("level");
     // otherwise every course (owner, 2026-12-18)
-    if (asked === "none" || asked === "all") setLevelState(asked);
-    else if (["1", "2", "3", "4"].includes(asked ?? "")) setLevelState(Number(asked) as Level);
+    if (["1", "2", "3", "4"].includes(asked ?? "")) setLevelState(Number(asked) as Level);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setLevel = (l: Level) => {
@@ -66,7 +63,9 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
     url.searchParams.set("level", String(l));
     window.history.replaceState(window.history.state, "", url);
   };
-  const ofLevel = (c: AdminCourseRow, l: Level) => (l === "all" ? true : l === "none" ? !c.level : c.level === l);
+  const ofLevel = (c: AdminCourseRow, l: Level) => l === "all" || c.level === l;
+  // every course's place on its learning path: 3.1, 3.2, ...
+  const numbers = useMemo(() => pathNumbers(courses.filter((c) => c.status !== "ARCHIVED")), [courses]);
   const inLevel = courses.filter((c) => ofLevel(c, level));
   const counts = {
     total: inLevel.length,
@@ -111,7 +110,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
   const withoutTest = inLevel.filter((c) => !c.questionCount && c.status !== "ARCHIVED").length;
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return courses.filter(
+    const found = courses.filter(
       (c) =>
         ofLevel(c, level) &&
         (tab === "all" || c.status === tab) &&
@@ -120,8 +119,17 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         (competency === "all" || c.competencyId === competency) &&
         (!q || `${c.titleEn} ${c.titleTh ?? ""} ${c.slug}`.toLowerCase().includes(q)),
     );
+    // in a level, each competency's path together and in its order
+    if (level === "all") return found;
+    const place = (c: AdminCourseRow) => Number(numbers.get(c.id)?.split(".")[1] ?? 999);
+    return [...found].sort(
+      (a, b) =>
+        Number(!a.competencyName) - Number(!b.competencyName) ||
+        (a.competencyName ?? "").localeCompare(b.competencyName ?? "") ||
+        place(a) - place(b),
+    );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courses, query, category, competency, noTest, tab, level]);
+  }, [courses, query, category, competency, noTest, tab, level, numbers]);
 
   const kept = (c: AdminCourseRow) =>
     c.enrolledCount > 0 || c.certificateCount > 0 || filesOf.has(c.id);
@@ -138,7 +146,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         />
         <Button onClick={() => setCreating(true)}>
           <Plus size={17} />
-          {level === "none" || level === "all" ? tt("Create course", "สร้างคอร์ส") : tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`)}
+          {level === "all" ? tt("Create course", "สร้างคอร์ส") : tt(`Create a level ${level} course`, `สร้างคอร์สระดับ ${level}`)}
         </Button>
       </div>
 
@@ -168,11 +176,11 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                   on ? "bg-brand text-white" : "bg-surface text-ink",
                 )}
               >
-                {l === "all" ? <LayoutGrid size={16} /> : l === "none" ? "–" : l}
+                {l === "all" ? <LayoutGrid size={16} /> : l}
               </span>
               <span className="min-w-0">
                 <span className={cn("block text-sm font-bold", on ? "text-brand" : "text-ink")}>
-                  {l === "all" ? tt("All courses", "คอร์สทั้งหมด") : l === "none" ? tt("No level", "ไม่ระบุระดับ") : tt(`Level ${l}`, `ระดับ ${l}`)}
+                  {l === "all" ? tt("All courses", "คอร์สทั้งหมด") : tt(`Level ${l}`, `ระดับ ${l}`)}
                 </span>
                 <span className="block text-xs tabular-nums text-muted">{tt(`${n} ${n === 1 ? "course" : "courses"}`, `${n} คอร์ส`)}</span>
               </span>
@@ -183,7 +191,6 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
       <Homeless media={media} onResult={setResult} />
-      {typeof level === "number" ? <CoursePaths level={level} courses={inLevel} competencies={competencies} onResult={setResult} /> : null}
 
       <Tabs
         className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
@@ -265,12 +272,24 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
               </tr>
             </thead>
             <tbody>
-              {visible.filter((c) => !held.has(c.id)).map((c) => {
+              {visible.filter((c) => !held.has(c.id)).map((c, i, shown) => {
                 const files = filesOf.get(c.id) ?? { shorts: 0 };
                 const name = pick(c.titleEn, c.titleTh);
                 const live = c.status === "PUBLISHED";
+                // in a level, a header over each competency's learning path
+                const head = level !== "all" && (i === 0 || shown[i - 1]!.competencyId !== c.competencyId);
                 return (
-                  <tr key={c.id} className="group border-b border-line/60 transition-colors last:border-0 hover:bg-surface/50">
+                  <Fragment key={c.id}>
+                  {head ? (
+                    <tr className="border-b border-line/60 bg-surface/70">
+                      <td colSpan={5} className="px-4 py-2 text-xs font-bold text-ink">
+                        {c.competencyName
+                          ? tt(`${pick(c.competencyName, c.competencyNameTh)} · learning path`, `${pick(c.competencyName, c.competencyNameTh)} · เส้นทางการเรียน`)
+                          : tt("No competency yet", "ยังไม่ระบุสมรรถนะ")}
+                      </td>
+                    </tr>
+                  ) : null}
+                  <tr className="group border-b border-line/60 transition-colors last:border-0 hover:bg-surface/50">
                     <Td className="xl:max-w-[440px]">
                       <Link
                         href={editHref(c.id)}
@@ -290,11 +309,16 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                         </span>
                         <span className="min-w-0">
                           <span className="line-clamp-2 text-sm font-bold leading-snug text-ink transition-colors group-hover:text-brand">
+                            {numbers.get(c.id) ? (
+                              <span className="mr-1.5 inline-block rounded-md bg-ink px-1.5 py-px align-[1px] text-xs font-extrabold tabular-nums text-white">
+                                {numbers.get(c.id)}
+                              </span>
+                            ) : null}
                             {name}
                           </span>
                           <span className="mt-1 line-clamp-1 text-xs text-muted">
                             {[
-                              level === "all" ? (c.level ? tt(`Level ${c.level}`, `ระดับ ${c.level}`) : tt("No level", "ไม่ระบุระดับ")) : null,
+                              level === "all" && !c.level ? tt("No level yet", "ยังไม่ระบุระดับ") : null,
                               c.competencyName ? pick(c.competencyName, c.competencyNameTh) : null,
                             ]
                               .filter(Boolean)
@@ -353,6 +377,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                       </div>
                     </Td>
                   </tr>
+                  </Fragment>
                 );
               })}
               {visible.length === 0 ? (
@@ -360,7 +385,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                   <Td colSpan={5} className="py-12 text-center text-muted">
                     {inLevel.length
                       ? t("admin.noMatch")
-                      : level === "none" || level === "all"
+                      : level === "all"
                         ? tt("No courses here.", "ไม่มีคอร์สในส่วนนี้")
                         : tt(`No level ${level} courses yet. Create the first one above.`, `ยังไม่มีคอร์สระดับ ${level} กดสร้างคอร์สด้านบนเพื่อเริ่ม`)}
                   </Td>

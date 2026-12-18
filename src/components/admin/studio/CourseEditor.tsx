@@ -67,7 +67,6 @@ export function CourseEditor({
 
   const [section, setSection] = useState<CourseSection>(asked);
   const [draft, setDraft] = useState<CourseDraft>(() => draftOf(course));
-  const ready = data.prerequisitesReady;
   /** the draft as it was last saved: what "unsaved" is measured against */
   const [saved, setSaved] = useState<CourseDraft>(draft);
   const [busy, setBusy] = useState<"save" | "publish" | "status" | null>(null);
@@ -75,8 +74,8 @@ export function CourseEditor({
   const title = lang === "th" ? draft.titleTh || draft.titleEn : draft.titleEn || draft.titleTh;
   const bank = useQuestionBank({ id: course.id, title: title || course.titleEn });
 
-  const savedKey = useMemo(() => JSON.stringify(payloadOf(course.id, saved, ready)), [course.id, saved, ready]);
-  const courseDirty = JSON.stringify(payloadOf(course.id, draft, ready)) !== savedKey;
+  const savedKey = useMemo(() => JSON.stringify(payloadOf(course.id, saved)), [course.id, saved]);
+  const courseDirty = JSON.stringify(payloadOf(course.id, draft)) !== savedKey;
   const uploading = draft.chapters.reduce((n, c) => n + (c.upload ? 1 : 0) + filesOnTheWay(c), 0);
   const dirty = courseDirty || bank.dirty;
 
@@ -184,7 +183,7 @@ export function CourseEditor({
           tt(`Chapter ${untitled + 1} needs an English title.`, `บทที่ ${untitled + 1} ต้องมีชื่อภาษาอังกฤษ`),
         );
       }
-      const res = await saveCourse(payloadOf(course.id, sent, ready)).catch(() => null);
+      const res = await saveCourse(payloadOf(course.id, sent)).catch(() => null);
       if (!res?.ok) {
         setError(
           res

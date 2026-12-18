@@ -82,7 +82,7 @@ import {
 import { chapterKind, MAX_CHAPTER_FILES } from "@/components/learning/model";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
-import { checkPrerequisites, getAllPrerequisiteIds, writePrerequisites } from "@/server/course-prerequisites";
+import { pathOf } from "@/lib/course-path";
 import {
   assessedSetOf,
   expectedCell,
@@ -2771,7 +2771,7 @@ export async function deleteJobRole(
 export async function getLmsAdminData(): Promise<LmsAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_LMS);
 
-  const [courses, competencies, prerequisites] = await Promise.all([
+  const [courses, competencies] = await Promise.all([
     db.course.findMany({
       orderBy: [{ status: "asc" }, { titleEn: "asc" }],
       select: {
@@ -2819,7 +2819,6 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
       select: { id: true, key: true, group: true, nameEn: true, nameTh: true },
     }),
     // null until migration 0018 creates the table
-    getAllPrerequisiteIds(),
   ]);
 
   // "how many finished it" in one grouped query rather than one per course
@@ -2853,13 +2852,11 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     certificateCount: c._count.certificates,
     pathStepCount: c._count.pathSteps,
     questionCount: c._count.questions,
-    prerequisiteIds: prerequisites?.get(c.id) ?? [],
   }));
 
   return {
     courses: rows,
     competencies,
-    prerequisitesReady: prerequisites !== null,
     counts: {
       total: rows.length,
       published: rows.filter((c) => c.status === "PUBLISHED").length,
@@ -2917,7 +2914,7 @@ const courseFields = z.object({
   descriptionTh: longText,
   category: z.enum(["CORE", "FUNCTIONAL", "MANAGERIAL"]),
   competencyId: z.string().max(64).optional().default(""),
-  hours: z.coerce.number().int().min(0).max(1000),
+  // hours are not asked: `saveCourse` works them out from the chapters' minutes (owner, 2026-12-18)
   /** the competency level (1-4) the course brings a learner up to; "" for none */
   level: z
     .union([z.literal(""), z.coerce.number().int().min(1).max(4)])
@@ -2947,8 +2944,9 @@ const courseFields = z.object({
       ),
     ].slice(0, 80)),
   chapters: z.array(chapterSchema).max(60),
-  /** the courses a learner completes before this one; absent = leave as is */
-  prerequisites: z.array(z.string().max(64)).max(20).optional(),
+  /** the learning path of its competency and level, in order, this course included
+   *  (empty string for one being created); absent = leave the order as it is */
+  path: z.array(z.string().max(64)).max(80).optional(),
 });
 
 const saveCourseSchema = courseFields.extend({
@@ -2970,6 +2968,36 @@ const BAD_COURSE = fail(
 );
 
 /**
+ * Puts a saved course in its place on the learning path of its competency and
+ * level (owner, 2026-12-18). With `path` the administrator's order is written:
+ * the courses listed take 1, 2, 3, ... ("" stands for this course when it was
+ * just created) and the rest of that path follow in their order. Without it, a
+ * course that moved to another competency or level goes to the end of its new
+ * path, and one that stayed keeps its place.
+ */
+async function placeOnPath(
+  id: string,
+  before: { competencyId: string | null; level: number | null } | null,
+  path: string[] | undefined,
+) {
+  const self = await db.course.findUnique({ where: { id }, select: { competencyId: true, level: true } });
+  if (!self?.competencyId || !self.level) return;
+  const moved = !before || before.competencyId !== self.competencyId || before.level !== self.level;
+  const members = await db.course.findMany({
+    where: { competencyId: self.competencyId, level: self.level, status: { not: "ARCHIVED" } },
+    select: { id: true, competencyId: true, level: true, pathOrder: true, titleEn: true },
+  });
+  let order: string[];
+  if (path?.length) {
+    const wanted = path.map((x) => x || id).filter((x, i, all) => all.indexOf(x) === i && members.some((m) => m.id === x));
+    order = [...wanted, ...pathOf(members, self.competencyId, self.level).map((m) => m.id).filter((x) => !wanted.includes(x))];
+  } else if (moved) {
+    order = [...pathOf(members.filter((m) => m.id !== id), self.competencyId, self.level).map((m) => m.id), id];
+  } else return;
+  await db.$transaction(order.map((x, i) => db.course.update({ where: { id: x }, data: { pathOrder: i + 1 } })));
+}
+
+/**
  * Create or update a course and its chapters in one transaction.
  *
  * Chapters are reconciled rather than wiped and rewritten: a chapter that keeps
@@ -2985,7 +3013,9 @@ export async function saveCourse(
   return guarded<Extract<SavedCourse, { ok: true }>>(PERMISSIONS.MANAGE_LMS, async (viewer) => {
     const parsed = saveCourseSchema.safeParse(input);
     if (!parsed.success) return BAD_COURSE;
-    const { courseId, chapters, prerequisites, ...d } = parsed.data;
+    const { courseId, chapters, path, ...d } = parsed.data;
+    // the time it takes, from its chapters: whole hours, at least one
+    const hours = Math.max(1, Math.round(chapters.reduce((a, c) => a + (c.minutes || 0), 0) / 60));
 
     if (d.competencyId) {
       const competency = await db.competency.findUnique({
@@ -3000,29 +3030,11 @@ export async function saveCourse(
     const existing = courseId
       ? await db.course.findUnique({
           where: { id: courseId },
-          select: { id: true, titleEn: true, status: true, glossary: true, cover: true },
+          select: { id: true, titleEn: true, status: true, glossary: true, cover: true, competencyId: true, level: true },
         })
       : null;
     if (courseId && !existing) {
       return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
-    }
-
-    // checked before anything is written, so a refusal leaves the course as it was
-    const prereqError = prerequisites ? await checkPrerequisites(existing?.id ?? null, prerequisites) : null;
-    if (prereqError) {
-      return prereqError === "cycle"
-        ? fail(
-            "Those prerequisites would make a loop — a course it requires already needs this one first.",
-            "คอร์สที่ต้องเรียนก่อนชุดนี้ทำให้เกิดวงวน — คอร์สที่เลือกไว้ต้องเรียนคอร์สนี้ก่อนอยู่แล้ว",
-          )
-        : prereqError === "self"
-          ? fail("A course cannot require itself.", "คอร์สไม่สามารถกำหนดให้ต้องเรียนตัวเองก่อนได้")
-          : prereqError === "not_ready"
-            ? fail(
-                "Prerequisites can be saved once database migration 0018 is applied.",
-                "จะบันทึกคอร์สที่ต้องเรียนก่อนได้เมื่อรัน migration 0018 แล้ว",
-              )
-            : fail("One of the required courses no longer exists.", "ไม่พบคอร์สที่ต้องเรียนก่อนบางรายการแล้ว");
     }
 
     const data = {
@@ -3032,7 +3044,7 @@ export async function saveCourse(
       descriptionTh: d.descriptionTh || null,
       category: d.category,
       competencyId: d.competencyId || null,
-      hours: d.hours,
+      hours,
       cover: d.cover || null,
       glossary: d.glossary,
       level: d.level,
@@ -3106,7 +3118,7 @@ export async function saveCourse(
 
       return { id: target, chapterIds };
     });
-    if (prerequisites) await writePrerequisites(id, prerequisites);
+    await placeOnPath(id, existing, path);
 
     const kept = new Set(
       chapters.flatMap((c) => [
@@ -3145,7 +3157,7 @@ export async function saveCourse(
       targetType: "course",
       targetId: id,
       targetLabel: d.titleEn,
-      detail: `${chapters.length} chapter(s), ${d.hours}h`,
+      detail: `${chapters.length} chapter(s), ${hours}h`,
     });
     revalidateContent("/lms");
     return {
@@ -3166,53 +3178,6 @@ const courseStatusSchema = z.object({
   courseId: idSchema,
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
 });
-
-const coursePathSchema = z.object({
-  competencyId: z.string().min(1).max(64),
-  level: z.number().int().min(1).max(4),
-  /** the courses of the path in the order they are taken; empty = no fixed order */
-  courseIds: z.array(z.string().min(1).max(64)).max(40),
-});
-
-/**
- * Sets the path of one competency at one level (owner, 2026-12-18): its courses
- * are taken 1, 2, 3 in this order, each locked until the ones before are
- * complete. An empty list frees them to be taken in any order. Anyone who has
- * already started a course keeps it open (`getCourseLocks`).
- */
-export async function setCoursePath(input: z.input<typeof coursePathSchema>): Promise<ActionResult> {
-  return guarded(PERMISSIONS.MANAGE_LMS, async (viewer) => {
-    const parsed = coursePathSchema.safeParse(input);
-    if (!parsed.success) return fail("That path could not be read.", "อ่านลำดับคอร์สนี้ไม่ได้");
-    const { competencyId, level, courseIds } = parsed.data;
-    if (new Set(courseIds).size !== courseIds.length) return fail("A course is listed twice.", "มีคอร์สซ้ำในลำดับ");
-    const onIt = await db.course.findMany({ where: { competencyId, level }, select: { id: true, titleEn: true } });
-    if (courseIds.some((id) => !onIt.some((c) => c.id === id))) {
-      return fail(
-        "Every course on a path must be of that competency and level.",
-        "คอร์สในลำดับต้องอยู่ในสมรรถนะและระดับเดียวกัน",
-      );
-    }
-    await db.$transaction([
-      db.course.updateMany({ where: { competencyId, level }, data: { pathOrder: null } }),
-      ...courseIds.map((id, i) => db.course.update({ where: { id }, data: { pathOrder: i + 1 } })),
-    ]);
-    await recordActivity({
-      viewer,
-      action: "Changed a course path",
-      targetType: "course",
-      targetLabel: `level ${level}`,
-      detail: courseIds.length ? courseIds.map((id) => onIt.find((c) => c.id === id)!.titleEn).join(" → ") : "any order",
-    });
-    // the order changes who may open what, and in which order courses are assigned
-    await syncCourseAssignments().catch((err) => console.error("course assignment failed", err));
-    revalidateContent("/lms");
-    return done(
-      courseIds.length ? "Saved. Learners take these courses in this order." : "Saved. These courses can be taken in any order.",
-      courseIds.length ? "บันทึกแล้ว ผู้เรียนจะเรียนคอร์สเหล่านี้ตามลำดับนี้" : "บันทึกแล้ว คอร์สเหล่านี้เรียนลำดับไหนก็ได้",
-    );
-  });
-}
 
 export async function setCourseStatus(
   input: z.input<typeof courseStatusSchema>,

@@ -395,8 +395,6 @@ export type AdminCourseRow = {
   pathStepCount: number;
   /** questions in its pre/post-test bank; with none the test is generated */
   questionCount: number;
-  /** the courses a learner completes before this one */
-  prerequisiteIds: string[];
 };
 
 export type CompetencyOption = {
@@ -410,8 +408,6 @@ export type CompetencyOption = {
 export type LmsAdminData = {
   courses: AdminCourseRow[];
   competencies: CompetencyOption[];
-  /** false until migration 0018 creates the prerequisite table */
-  prerequisitesReady: boolean;
   counts: {
     total: number;
     published: number;
