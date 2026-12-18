@@ -1,19 +1,16 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { UploadCloud } from "lucide-react";
 import { Button, Field, Input, Modal } from "@/components/ui";
-import { COVERS, hasThai, leaveFiles } from "@/components/admin/studio/course-draft";
+import { COVERS, hasThai } from "@/components/admin/studio/course-draft";
 import { editHref } from "@/components/admin/studio/sections";
 import { saveCourse } from "@/server/admin-content";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 /**
- * A name, and the files if they are at hand. The course is created as a draft
- * straight away and its editor opens, where the files start uploading as
- * chapters, the way YouTube Studio turns a dropped file into a draft video.
+ * Only a name (owner, 2026-12-18): the course is created as a draft straight
+ * away and its editor opens, where chapters and their files are added.
  */
 export function CreateCourse({
   open,
@@ -30,17 +27,8 @@ export function CreateCourse({
   const { t, tt } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
-
-  const take = (list: FileList | null) => {
-    // read now: clearing the input empties its list
-    const picked = Array.from(list ?? []);
-    setFiles((f) => [...f, ...picked]);
-  };
 
   function create() {
     if (busy) return;
@@ -69,8 +57,7 @@ export function CreateCourse({
         );
         return;
       }
-      leaveFiles(res.courseId, files);
-      router.push(editHref(res.courseId, files.length ? "chapters" : "details"));
+      router.push(editHref(res.courseId, "details"));
     });
   }
 
@@ -122,47 +109,6 @@ export function CreateCourse({
             </p>
           ) : null}
         </div>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept="video/*,application/pdf"
-          className="hidden"
-          onChange={(e) => {
-            take(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            take(e.dataTransfer.files);
-          }}
-          className={cn(
-            "flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors",
-            over ? "border-brand bg-brand-tint/60" : "border-line bg-surface/50 hover:border-line-2",
-          )}
-        >
-          <UploadCloud size={26} className="text-brand" />
-          <span className="text-sm font-medium text-ink">
-            {files.length
-              ? tt(`Chapters to upload: ${files.length}`, `${files.length} ไฟล์จะกลายเป็นบทเรียน`)
-              : tt("Drop videos or PDFs here to start its chapters", "วางวิดีโอหรือ PDF ที่นี่เพื่อเริ่มเป็นบทเรียน")}
-          </span>
-          <span className="line-clamp-2 break-all text-xs text-muted">
-            {files.length
-              ? files.map((f) => f.name).join(", ")
-              : tt("You can also add them later", "หรือเพิ่มทีหลังก็ได้")}
-          </span>
-        </button>
       </form>
     </Modal>
   );
