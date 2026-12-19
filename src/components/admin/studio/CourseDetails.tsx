@@ -196,14 +196,14 @@ export function CourseDetails({
       </Group>
 
       <Group
-        title={tt("Words for the subtitles", "คำศัพท์สำหรับซับไตเติล")}
+        title={tt("Words for the AI", "คำศัพท์ให้ AI")}
         hint={tt(
-          "Type names and English terms said in the videos, so the subtitles spell them right. Put a comma between them.",
-          "พิมพ์ชื่อเฉพาะและคำอังกฤษที่พูดในวิดีโอ ซับไตเติลจะได้สะกดถูก คั่นแต่ละคำด้วยจุลภาค ( , )",
+          "Helps the AI work better in this course. Type the names and special terms used in it, so the AI writes the subtitles correctly and Moby understands learners' questions. Separate them with commas.",
+          "ช่วยให้ AI ทำงานในคอร์สนี้ได้ดีขึ้น พิมพ์ชื่อเฉพาะและศัพท์เฉพาะที่ใช้ในคอร์ส AI จะได้เขียนซับไตเติลถูก และโมบี้เข้าใจคำถามของผู้เรียนมากขึ้น คั่นแต่ละคำด้วยจุลภาค ( , )",
         )}
       >
         <Input
-          aria-label={tt("Words for the subtitles", "คำศัพท์สำหรับซับไตเติล")}
+          aria-label={tt("Words for the AI", "คำศัพท์ให้ AI")}
           value={draft.glossary}
           aria-describedby="glossary-example"
           onChange={(e) => onChange({ glossary: e.target.value })}
