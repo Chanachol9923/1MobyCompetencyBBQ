@@ -4,13 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Emblem, type Biome } from "@/components/idp/biomes";
 import { canGoBack } from "@/components/ui/BackLink";
-import { Moby } from "@/components/learning/Moby";
 import { reducedMotion } from "@/lib/motion";
 
 const CLOSE_MS = 340;
 const OPEN_MS = 460;
-/** the gate stays shut at least this long, so Moby's flight to the land is seen whole */
-const MIN_SHUT_MS = 1000;
 /** no page for this long: open again on the old one */
 const GIVE_UP_MS = 7000;
 const EVENT = "1moby-travel";
@@ -32,8 +29,7 @@ export function travel(href: string, land: Land) {
 
 /**
  * The way between the pages of one world: the view closes to a point in the
- * bright colours of the land while Moby flies over to the land's sign, and
- * opens on the next page. The
+ * bright colours of the land with its sign, and opens on the next page. The
  * map, a stronghold and a lesson then feel like one place and no half-loaded
  * page is ever seen (owner, 2026-12-17). It stands in the layout, so it lives
  * through the change. A link with `data-travel="forest|forge|peaks|sky"` uses
@@ -46,7 +42,6 @@ export function TravelVeil() {
   const [phase, setPhase] = useState<"close" | "open">("close");
   const leaving = useRef<string | null>(null);
   const timer = useRef(0);
-  const shutAt = useRef(0);
 
   useEffect(() => {
     const go = (href: string, to: Land, back = false) => {
@@ -59,7 +54,6 @@ export function TravelVeil() {
       }
       if (!back) router.prefetch(href);
       leaving.current = window.location.pathname;
-      shutAt.current = Date.now();
       setPhase("close");
       setLand(to);
       timer.current = window.setTimeout(() => {
@@ -97,8 +91,7 @@ export function TravelVeil() {
       if (document.querySelector("[data-page-loading]") && Date.now() - since < GIVE_UP_MS) return;
       window.clearInterval(id);
       window.clearTimeout(timer.current);
-      const wait = Math.max(120, MIN_SHUT_MS - (Date.now() - shutAt.current));
-      timer.current = window.setTimeout(() => setPhase("open"), wait);
+      timer.current = window.setTimeout(() => setPhase("open"), 120);
     }, 60);
     return () => window.clearInterval(id);
   }, [pathname]);
@@ -118,18 +111,8 @@ export function TravelVeil() {
   return (
     <div aria-hidden className="fixed inset-0 z-[100] overflow-hidden">
       <i className={closing ? "veil-close" : "veil-open"} style={{ "--veil": b.veil, "--rim": b.rim } as CSSProperties} />
-      {/* Moby flies in from the right and stops beside the land's sign, never over it */}
       <div className={`absolute inset-0 grid place-items-center ${closing ? "veil-sign-in" : "veil-sign-out"}`}>
-        <div className="flex items-center gap-5 text-white">
-          {b.id ? (
-            <span className="veil-place grid size-[132px] place-items-center rounded-full bg-white/20 ring-2 ring-white/50">
-              <Emblem id={b.id} size={72} />
-            </span>
-          ) : null}
-          <div className="veil-moby w-[92px]">
-            <Moby land={b.id} />
-          </div>
-        </div>
+        {b.id ? <Emblem id={b.id} size={150} className="text-white opacity-90" /> : null}
       </div>
     </div>
   );
