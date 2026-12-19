@@ -1124,6 +1124,16 @@ video::cue {
 @keyframes veil-sign-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.15); } }
 .veil-sign-in { animation: veil-sign-in .24s .18s ease-out both; }
 .veil-sign-out { animation: veil-sign-out .2s ease-in both; }
+/* Moby's trip to the land: a slow glide in from the right with a soft rise and settle */
+@keyframes veil-moby {
+  0% { opacity: 0; transform: translate(46vw, 26px) rotate(-6deg); }
+  20% { opacity: 1; }
+  70% { transform: translate(-6px, -6px) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+.veil-moby { animation: veil-moby .95s .1s cubic-bezier(.22, .8, .3, 1) both; }
+@keyframes veil-place { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+.veil-place { animation: veil-place .4s .15s cubic-bezier(.2, .8, .2, 1) both; }
 /* the next chapter follows when the button is full */
 @keyframes go-on { from { transform: scaleX(0); } to { transform: none; } }
 .go-on-fill { animation: go-on 7s linear both; }
