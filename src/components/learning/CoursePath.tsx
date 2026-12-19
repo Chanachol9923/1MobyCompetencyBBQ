@@ -254,7 +254,7 @@ export function CoursePath({
   })();
   // every place Moby can stand: the stops and the dots between them
   const nodes = rows.flatMap((r, i) => [i, ...(r.dots ?? []).map((_, k) => dotParam(i, k))]);
-  const walking = useWalk({ scroller, list, walker, to: dotAt >= 0 ? dotAt : rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length, nodes });
+  const walking = useWalk({ scroller, list, walker, to: dotAt >= 0 ? dotAt : rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length, nodes, memory: slug });
 
   return (
     <nav
@@ -637,6 +637,9 @@ const curve = (a: number, b: number, c: number, d: number, k: number) => {
  * following it (owner, 2026-12-17: it used to jump). While nothing on the path
  * is open it stays where it was. Says whether it is on its way.
  */
+/** where Moby last stood on each course's path, for as long as the tab is open */
+const MOBY_AT = new Map<string, number>();
+
 function useWalk({
   scroller,
   list,
@@ -644,6 +647,7 @@ function useWalk({
   to,
   count,
   nodes,
+  memory,
 }: {
   scroller: React.RefObject<HTMLDivElement | null>;
   list: React.RefObject<HTMLOListElement | null>;
@@ -652,6 +656,9 @@ function useWalk({
   count: number;
   /** the stops and the dots, in order along the path */
   nodes: number[];
+  /** the course: where Moby stood is kept under it, so a path drawn again
+   *  (overview and lesson are separate pages of one course) carries on from there */
+  memory: string;
 }) {
   const at = useRef<number | null>(null);
   const places = useRef(nodes);
@@ -687,11 +694,21 @@ function useWalk({
     placeAt.current = put;
     const middle = (y: number) => Math.max(0, Math.min(el.scrollHeight - el.clientHeight, y - el.clientHeight / 2));
 
-    const goal = to < 0 ? (at.current ?? 0) : to;
-    if (at.current === null || reducedMotion()) {
+    const goal = to < 0 ? (at.current ?? MOBY_AT.get(memory) ?? 0) : to;
+    if (at.current === null) {
+      // drawn again (from the overview to a lesson, or back): start where it
+      // stood, so it moves on from there instead of appearing at the goal
+      const was = MOBY_AT.get(memory);
+      at.current = was !== undefined && was < count && !reducedMotion() ? was : goal;
+      el.scrollTop = middle(put(at.current));
+    }
+    if (reducedMotion()) {
       at.current = goal;
+      MOBY_AT.set(memory, goal);
       el.scrollTop = middle(put(goal));
-    } else if (goal !== at.current) {
+    } else if (Math.abs(goal - at.current) < 1e-4) {
+      MOBY_AT.set(memory, goal);
+    } else {
       const from = at.current;
       // Inside one chapter (its stop and its dots) Moby hops, one calm jump onto
       // each dot on the way; to another chapter it flies there in one smooth
@@ -734,6 +751,7 @@ function useWalk({
           hop = Math.sin(Math.PI * k) * 56;
         }
         at.current = t;
+        MOBY_AT.set(memory, t);
         const y = put(t, hop);
         // it looks where it is going; drawn facing left
         const now = me.getBoundingClientRect().left;
@@ -756,7 +774,7 @@ function useWalk({
     }
     // rows grow and shrink as stops are cleared: it stays on its own
     return undefined;
-  }, [to, count, scroller, list, walker]);
+  }, [to, count, scroller, list, walker, memory]);
 
   useEffect(() => {
     const ol = list.current;
