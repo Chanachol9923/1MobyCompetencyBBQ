@@ -186,7 +186,8 @@ export function CoursePath({
     if (own)
       own.dots = c.items.map((it, k) => ({
         id: it.id,
-        label: c.items.length > 1 ? `${i + 1}.${k + 1}` : `${i + 1}`,
+        // its place in the chapter, 1, 2, 3 (owner, 2026-12-19); the chapter is on the big stop
+        label: `${k + 1}`,
         name: pick(lang, it.titleEn, it.titleTh),
         done: isItemDone(it.id),
         on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : it.id === resume),
@@ -420,7 +421,8 @@ function ContentDot({
         )}
         style={dot.done ? { background: MAP.done } : dot.on ? { background: color } : dot.locked ? undefined : { color, boxShadow: `inset 0 0 0 2px ${color}, 0 2px 5px rgb(16 24 40 / .22)` }}
       >
-        {dot.done ? <Check size={13} strokeWidth={3.6} /> : dot.locked ? <Lock size={11} strokeWidth={3} /> : dot.label}
+        {/* always its number in the chapter (owner, 2026-12-19); green once done, grey while locked */}
+        {dot.label}
       </span>
       {/* its name, beside it, when pointed at, or open in a chapter of several (one alone shares the chapter's name) */}
       <span
