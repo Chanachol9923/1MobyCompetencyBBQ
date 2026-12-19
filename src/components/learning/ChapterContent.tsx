@@ -2,17 +2,15 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import {
-  Captions,
-  CaptionsOff,
-  Check,
   ChevronRight,
   Clock,
   FileText,
+  Lock,
   Pause,
   Play,
   PlayCircle,
 } from "lucide-react";
-import { Expand, IconSwap } from "@/components/ui";
+import { Expand } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -25,7 +23,7 @@ import type { PlayerChapter, PlayerItem } from "@/server/learning";
 import { PdfReader } from "./PdfReader";
 import { TextDocument } from "./TextDocument";
 import { clock, type PlaceRequest, type Whereabouts } from "./lesson-place";
-import { useCaptionsPref, useTrackMode } from "./captions-pref";
+import { VideoPlayer, type VideoPlayerHandle } from "./VideoPlayer";
 
 /* ------------------------------------------------------------ kind badges */
 
@@ -78,9 +76,11 @@ type PanelProps = {
   place: PlaceRequest | null;
   /** kept at where the learner is, for the assistant */
   here: RefObject<Whereabouts>;
+  /** how much of a video was watched, 0 to 100 */
+  onReach?: (percent: number) => void;
   onComplete: () => void;
-  /** it is over: the video played out, the text said to be read. A video counts as
-   *  watched a little earlier, and a PDF is never over by itself. */
+  /** it is over: the video played out, the text said to be read. A PDF
+   *  is never over by itself. */
   onEnd: () => void;
   onAsk?: (text: string) => void;
 };
@@ -129,99 +129,56 @@ function WrittenPanel({ chapter, item, complete, place, onComplete, onEnd, onAsk
 
 /* ------------------------------------------------------ uploaded media */
 
-/** How much of a video counts as watched: the closing credits are optional. */
-const WATCHED = 0.9;
-
-function UploadedVideoPanel({ course, item, number, complete, place, here, onComplete, onEnd }: PanelProps) {
+function UploadedVideoPanel({ course, item, number, complete, place, here, onReach, onComplete, onEnd }: PanelProps) {
   const { tt, lang } = useT();
-  const video = useRef<HTMLVideoElement>(null);
-  const finished = useRef(complete);
-  const [now, setNow] = useState(0);
+  const player = useRef<VideoPlayerHandle>(null);
+  const [at, setAt] = useState({ now: 0, reached: item.watch?.reachedSec ?? 0 });
   const transcript = item.transcript;
-  const cues = transcript?.cues ?? [];
-  const hasCaptions = transcript?.status === "READY";
-  const [captions, setCaptions] = useCaptionsPref();
-  useTrackMode(video, captions, hasCaptions);
-  const finish = () => {
-    if (finished.current) return;
-    finished.current = true;
-    onComplete();
-  };
+  const jump = (sec: number) => player.current?.go(sec);
 
-  const jump = (sec: number) => {
-    const v = video.current;
-    if (!v) return;
-    v.currentTime = sec;
-    void v.play().catch(() => {});
-  };
-
-  // a citation, a quiz or a mark to review asked for a moment of this video
+  // a citation, a quiz or a mark to review asked for a moment of this video,
+  // or the lesson before it ended and this one carries on
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    // the browser may have read the file before the page was listening
-    if ((video.current?.readyState ?? 0) >= 1) setLoaded(true);
-  }, []);
   const asked = place?.sec ?? null;
   useEffect(() => {
-    if (loaded && asked !== null) jump(asked);
+    if (!loaded) return;
+    if (asked !== null) player.current?.go(asked);
+    else if (place?.play) player.current?.play();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, place?.n]);
 
   return (
     <div>
       <div className="relative w-full overflow-hidden rounded-xl bg-ink">
-        <video
-          ref={video}
-          src={item.mediaUrl ?? undefined}
-          controls
-          playsInline
-          preload="metadata"
-          className="aspect-video w-full bg-black"
-          onLoadedMetadata={() => setLoaded(true)}
-          onTimeUpdate={(e) => {
-            const v = e.currentTarget;
-            setNow(v.currentTime);
-            here.current = { sec: v.currentTime };
-            if (v.duration && v.currentTime / v.duration >= WATCHED) finish();
+        <VideoPlayer
+          ref={player}
+          itemId={item.id}
+          src={item.mediaUrl ?? ""}
+          watch={item.watch}
+          complete={complete}
+          captionsSrc={transcript?.status === "READY" ? `/api/captions/${transcript.id}` : null}
+          onReady={() => setLoaded(true)}
+          onTime={(now, reached) => {
+            setAt({ now, reached });
+            here.current = { sec: now };
           }}
-          onEnded={() => {
-            finish();
-            onEnd();
-          }}
-        >
-          {hasCaptions && transcript ? (
-            <track kind="subtitles" src={`/api/captions/${transcript.id}`} srcLang="th" label="ไทย" default={captions} />
-          ) : null}
-          {tt("Your browser cannot play this video.", "เบราว์เซอร์ของคุณเล่นวิดีโอนี้ไม่ได้")}
-        </video>
+          onReach={onReach}
+          onFinish={onComplete}
+          onEnd={onEnd}
+        />
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-white">
           <p className="min-w-0 truncate text-xs text-white/75">
             {pick(lang, course.titleEn, course.titleTh)} · {number}
           </p>
-          <span className="inline-flex shrink-0 items-center gap-3">
-            {hasCaptions ? (
-              <button
-                type="button"
-                onClick={() => setCaptions(!captions)}
-                aria-pressed={captions}
-                title={captions ? tt("Hide subtitles", "ปิดคำบรรยาย") : tt("Show subtitles", "เปิดคำบรรยาย")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition max-lg:-my-1.5 max-lg:min-h-10 max-lg:px-3",
-                  captions ? "bg-white/15 text-white hover:bg-white/25" : "text-white/60 hover:bg-white/10 hover:text-white",
-                )}
-              >
-                <IconSwap on={captions} whenOn={<Captions size={14} />} whenOff={<CaptionsOff size={14} />} />
-                {tt("Subtitles", "คำบรรยาย")}
-              </button>
-            ) : null}
-            <span className="inline-flex items-center gap-1 text-[11px] text-white/70">
-              <Clock size={12} /> {item.minutes} {tt("min", "นาที")}
-            </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-white/70">
+            <Clock size={12} /> {item.minutes} {tt("min", "นาที")}
           </span>
         </div>
       </div>
 
-      {transcript && cues.length ? <LessonTime itemId={item.id} now={now} jump={jump} /> : null}
+      {transcript?.cues.length ? (
+        <LessonTime itemId={item.id} now={at.now} reached={complete ? Infinity : at.reached} jump={jump} />
+      ) : null}
       {transcript && transcript.status !== "READY" && transcript.status !== "FAILED" ? (
         <p className="mt-2 flex items-center gap-2 text-xs text-muted">
           <span className="size-3 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
@@ -231,8 +188,7 @@ function UploadedVideoPanel({ course, item, number, complete, place, here, onCom
           )}
         </p>
       ) : null}
-
-      </div>
+    </div>
   );
 }
 
@@ -241,16 +197,16 @@ function UploadedVideoPanel({ course, item, number, complete, place, here, onCom
  * the two meet through this event: where the video is, and how to move it.
  */
 const TIME_EVENT = "lesson:time";
-type TimeDetail = { itemId: string; now: number; jump: (sec: number) => void };
+type TimeDetail = { itemId: string; now: number; /** how far it may be gone to */ reached: number; jump: (sec: number) => void };
 
-function LessonTime({ itemId, now, jump }: TimeDetail) {
+function LessonTime({ itemId, now, reached, jump }: TimeDetail) {
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent<TimeDetail>(TIME_EVENT, { detail: { itemId, now, jump } }));
+    window.dispatchEvent(new CustomEvent<TimeDetail>(TIME_EVENT, { detail: { itemId, now, reached, jump } }));
   });
   return null;
 }
 
-/** What is said in the video, line by line; the line playing now is lit, and any line plays from there. */
+/** What is said in the video, line by line; the line playing now is lit, and any line already reached plays from there. */
 export function TranscriptList({ item, quote }: { item: PlayerItem; /** the line the assistant cited */ quote: PlaceRequest | null }) {
   const { tt } = useT();
   const [open, setOpen] = useState(true);
@@ -280,6 +236,8 @@ export function TranscriptList({ item, quote }: { item: PlayerItem; /** the line
     }
   }, [current, open]);
 
+  const ahead = (startMs: number) => time !== null && startMs / 1000 > time.reached + 0.5;
+
   if (!cues.length) return null;
   return (
     <div className="rounded-xl border border-line bg-white">
@@ -308,9 +266,11 @@ export function TranscriptList({ item, quote }: { item: PlayerItem; /** the line
                 className={cn(
                   "flex w-full gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-colors",
                   i === current ? "bg-brand-tint text-ink" : "text-muted hover:bg-surface hover:text-ink",
+                  // still ahead: it can be read, and the player says why it does not go there
+                  ahead(c.startMs) && "cursor-not-allowed",
                 )}
               >
-                <span className="w-10 shrink-0 font-mono text-xs leading-6 text-brand">{clock(c.startMs / 1000)}</span>
+                <span className="w-10 shrink-0 font-mono text-xs leading-6 text-brand">{ahead(c.startMs) ? <Lock size={12} className="mt-1.5 text-muted-2" /> : clock(c.startMs / 1000)}</span>
                 <span className="leading-6">{i === cited ? <mark key={quote?.n} className="marker-text">{c.text}</mark> : c.text}</span>
               </button>
             </li>

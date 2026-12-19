@@ -426,6 +426,7 @@ const WHAT: Record<string, { en: string; th: string }> = {
   Redemption: { en: "rewards", th: "ของรางวัล" },
   ShortView: { en: "Shorts", th: "Shorts" },
   DocumentRead: { en: "documents", th: "เอกสาร" },
+  VideoWatch: { en: "videos opened", th: "วิดีโอที่เปิดดู" },
   Assessment: { en: "assessments", th: "การประเมิน" },
   AssessmentScore: { en: "scores", th: "คะแนนประเมิน" },
   GoalEvidence: { en: "evidence", th: "หลักฐาน" },

@@ -18,7 +18,11 @@ export type LessonPlace = {
 };
 
 /** A place that was asked for; `n` grows, so asking for the same one again works. */
-export type PlaceRequest = LessonPlace & { n: number };
+export type PlaceRequest = LessonPlace & {
+  n: number;
+  /** start its video, from wherever it was left */
+  play?: boolean;
+};
 
 /** Where the learner is now, kept up to date by whatever is open. */
 export type Whereabouts = { sec?: number; page?: number };

@@ -17,6 +17,7 @@ import {
   type TestKind,
 } from "@/server/course-test";
 import { getPointRules } from "@/server/point-rules";
+import { watchedToEnd } from "@/server/video-watch";
 import {
   PASS_MARK,
   POINT_REASON,
@@ -52,7 +53,9 @@ export type LmsError =
   /** a course this one requires is not completed yet */
   | "prerequisites"
   /** the chapters before it are not finished yet */
-  | "chapter_locked";
+  | "chapter_locked"
+  /** the video has not been played to its end */
+  | "not_watched";
 
 export type LmsResult<T> = { ok: true; data: T } | { ok: false; error: LmsError };
 
@@ -160,7 +163,8 @@ export type ChapterResult = {
  * A piece of content seen to its end is kept on its own (`ItemProgress`); the
  * chapter is done once it has no other left, and only that pays. Within a
  * chapter the order is free, but a chapter opens only after the ones before it
- * (owner, 2026-12-19). Asked again about something done already, it settles a
+ * (owner, 2026-12-19). An uploaded video counts only once it was played to its
+ * end (`src/server/video-watch.ts`). Asked again about something done already, it settles a
  * chapter whose last unseen content was taken out of the course meanwhile.
  *
  * Each chapter earns its points the first time it is finished. Marking the last
@@ -190,7 +194,7 @@ export async function completeItemAction(
       titleEn: true,
       titleTh: true,
       status: true,
-      chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, items: { select: { id: true } } } },
+      chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, items: { select: { id: true, kind: true, mediaUrl: true } } } },
     },
   });
   if (!course || course.status !== "PUBLISHED") return fail("not_found");
@@ -216,6 +220,12 @@ export async function completeItemAction(
   const before = new Set(finishedRows.map((r) => r.chapterId));
   // chapters come one after another; one finished before the order changed stays open
   if (!before.has(chapterId) && course.chapters.slice(0, at).some((c) => !before.has(c.id))) return fail("chapter_locked");
+  // a video is finished by watching it, all of it (owner, 2026-12-20)
+  const piece = chapter.items.find((i) => i.id === itemId)!;
+  if (!before.has(chapterId) && piece.kind === "VIDEO" && piece.mediaUrl) {
+    const again = await db.itemProgress.findFirst({ where: { itemId, enrollment: { employeeId } }, select: { itemId: true } });
+    if (!again && !(await watchedToEnd(employeeId, itemId, piece.mediaUrl))) return fail("not_watched");
+  }
 
   const enrollment = await db.enrollment.upsert({
     where: { employeeId_courseId: { employeeId, courseId: course.id } },

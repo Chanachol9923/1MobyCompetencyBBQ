@@ -106,7 +106,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0039_chapter_items`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0040_video_watch`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -262,6 +262,9 @@ Signing in from a script on the localhost page:
   - While a chapter holds one thing, the two share a name and the screens say "Chapter 2", never "2.1".
   - Learner: `?chapter=&item=`; the pieces are small dots on the path in `CoursePath`; there is no list of them under the lesson (owner, 2026-12-19: Next and the path are enough). Moby, the quiz and the subtitles point at the item.
   - Every chapter of a published course holds something; saving or publishing one that does not is refused.
+- **A lesson's video cannot be skipped** (owner, 2026-12-20; `VideoPlayer.tsx`, `src/server/video-watch.ts`, table `VideoWatch`). The player is our own, never the browser's controls. The person moves freely (the bar, 5 seconds back or forward, a line of the transcript, a citation) up to the furthest moment they have played and never past it; one finished is open from end to end.
+  - A video is finished only at its end, and the server checks it (`completeItemAction` → `not_watched`). There is no "Mark as done" for one: how much was watched stands in its place. It carries on where it was left, on another device too.
+  - The rule is in `onSeeking`, so a phone's own full screen or a media key is held back as well. Before the end it plays at 1.5x at most. Shorts and the admin's previews are not part of this.
 - **A chapter can carry files to take away** (`ChapterFile`, up to 20 of any usual kind; `ChapterFiles` in the course editor, `LessonFiles` under the lesson). The chapter's own PDF is offered there by itself.
   - Each has a Share button. It opens the system's own list, so the file goes to a person or to any note app; no app is named (owner, 2026-12-17). Where the system has no such list or refuses the kind of file, the link is copied. A web page cannot open GoodNotes by itself.
 - **Everyone has a whiteboard of their own** (`src/components/learning/board/`, `src/server/whiteboard.ts`; owner, 2026-12-17). It is there so people can write while they watch. It opens with one button, **Open Slide**, on the first row of the lesson's Files card: the slides of the chapter, beside Download and Share. **Open Slide (a filled blue button) opens it large as half the page beside the lesson** (owner, 2026-12-18; `onSlides` → `openLarge`, `start` on `Whiteboard`, not stored as the way it was left). Floating stands out (owner, 2026-12-18): on the small note a blue "Float" button and an outlined "Large" one (Make it large) stand side by side, labelled, the first opening it large and floating, and in the large one's place switch it is the labelled, brand-coloured one. Everything else (a cited page, Open Doc, Write on it) opens it small, in the tab Note.

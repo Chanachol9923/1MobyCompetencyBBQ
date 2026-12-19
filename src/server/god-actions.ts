@@ -190,7 +190,7 @@ async function takeTest(courseId: string, slug: string, kind: "PRE" | "POST") {
 async function forward(employeeId: string, slug: string, how: "step" | "chapters" | "pass"): Promise<string> {
   const course = await db.course.findUnique({
     where: { slug },
-    select: { id: true, chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true, items: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true } } } } },
+    select: { id: true, chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true, items: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true, kind: true, mediaUrl: true } } } } },
   });
   if (!course) throw new Error("not_found");
   const [tests, progress, items] = await Promise.all([
@@ -208,6 +208,15 @@ async function forward(employeeId: string, slug: string, how: "step" | "chapters
     // one step is one piece of its content; the last of them closes the chapter
     const left = c.items.filter((i) => !seen.has(i.id));
     for (const i of left.length ? left : c.items.slice(0, 1)) {
+      // a video only counts once it was played to its end
+      if (i.kind === "VIDEO" && i.mediaUrl) {
+        const all = { mediaUrl: i.mediaUrl, durationSec: 1, reachedSec: 1, lastSec: 0 };
+        await db.videoWatch.upsert({
+          where: { employeeId_itemId: { employeeId, itemId: i.id } },
+          create: { employeeId, itemId: i.id, ...all },
+          update: all,
+        });
+      }
       await must(await completeItemAction({ slug, itemId: i.id }));
       if (how === "step") return c.items.length > 1 ? i.titleEn : c.titleEn;
     }
@@ -228,6 +237,7 @@ async function forget(employeeId: string, slug: string) {
   const lands = [course.competencyId, ...course.idpGoals.map((g) => g.competencyId)].filter((x): x is string => x !== null);
   await db.$transaction([
     db.enrollment.deleteMany({ where: { employeeId, courseId: course.id } }),
+    db.videoWatch.deleteMany({ where: { employeeId, item: { chapter: { courseId: course.id } } } }),
     db.testResult.deleteMany({ where: { employeeId, courseId: course.id } }),
     db.certificate.deleteMany({ where: { employeeId, courseId: course.id } }),
     db.idpGoal.updateMany({ where: { id: { in: course.idpGoals.map((g) => g.id) } }, data: { completedAt: null, manualProgress: 0 } }),

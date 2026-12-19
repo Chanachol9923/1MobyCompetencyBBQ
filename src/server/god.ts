@@ -42,6 +42,7 @@ const ROOTS: [table: string, column: string][] = [
   ["Redemption", "employeeId"],
   ["ShortView", "employeeId"],
   ["DocumentRead", "employeeId"],
+  ["VideoWatch", "employeeId"],
   ["Assessment", "subjectId"],
   ["Notification", "employeeId"],
   ["AnnouncementRead", "employeeId"],
@@ -53,8 +54,8 @@ const KIDS: [table: string, column: string, parent: string][] = [
   ["GoalEvidence", "goalId", "IdpGoal"],
   ["AssessmentScore", "assessmentId", "Assessment"],
 ];
-/** Reading a notification is not a step worth going back to. */
-const QUIET = new Set(["Notification", "AnnouncementRead"]);
+/** Reading a notification, or a few more seconds of a video, is not a step worth going back to. */
+const QUIET = new Set(["Notification", "AnnouncementRead", "VideoWatch"]);
 
 type Rows = Record<string, unknown[]>;
 export type Change = { table: string; delta: number };

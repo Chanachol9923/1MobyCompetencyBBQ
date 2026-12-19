@@ -268,7 +268,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     }
     setFrom(null);
     if (next.kind !== "test") setAtChest(false);
-    setPlace(play && next.kind === "chapter" ? { chapterId: next.id, itemId: next.item, sec: 0, n: Date.now() } : null);
+    setPlace(play && next.kind === "chapter" ? { chapterId: next.id, itemId: next.item, play: true, n: Date.now() } : null);
     openItem(next);
     showStage();
   };
@@ -302,6 +302,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     ? chapters.findIndex((c) => c.id === chapter.id)
     : -1;
   const partIndex = part ? parts.indexOf(part) : -1;
+  /** how much of the open video was watched, in percent */
+  const [watched, setWatched] = useState({ id: "", percent: 0 });
   const partDone = part ? isItemDone(part.id) : false;
   // finishing something is acknowledged once, as it happens — not every time
   // it is opened again
@@ -360,6 +362,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       chapter_locked: tt(
         "Finish the chapters before this one first.",
         "กรุณาเรียนบทก่อนหน้าให้จบก่อน",
+      ),
+      not_watched: tt(
+        "The end of this video was not recorded yet. Play its last part again.",
+        "ระบบยังไม่ได้บันทึกว่าดูวิดีโอนี้จบ ลองเล่นช่วงท้ายอีกครั้ง",
       ),
     })[code];
 
@@ -1039,6 +1045,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 complete={partDone}
                 place={placeHere}
                 here={here}
+                onReach={(percent) => setWatched({ id: part.id, percent })}
                 onComplete={() => completeItem(part.id)}
                 onEnd={() => setFrom(part.id)}
                 onAsk={view.aiEnabled ? askAbout : undefined}
@@ -1098,10 +1105,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                       </>
                     ) : (
                       <>
-                        <Button disabled={pending} onClick={() => completeItem(part.id)}>
-                          <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />
-                          {tt("Mark as done", several ? `เรียน ${partNo} จบแล้ว` : "เรียนจบบทนี้แล้ว")}
-                        </Button>
+                        {part.kind === "VIDEO" && part.mediaUrl ? (
+                          // a video is finished by watching it (owner, 2026-12-20): there is nothing to press
+                          <WatchedSoFar percent={watched.id === part.id ? watched.percent : part.watch?.durationSec ? Math.floor((part.watch.reachedSec / part.watch.durationSec) * 100) : 0} saving={pending} />
+                        ) : (
+                          <Button disabled={pending} onClick={() => completeItem(part.id)}>
+                            <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />
+                            {tt("Mark as done", several ? `เรียน ${partNo} จบแล้ว` : "เรียนจบบทนี้แล้ว")}
+                          </Button>
+                        )}
                         {/* the rest of the chapter can be taken in any order; the next chapter waits for this one */}
                         {several ? (
                           <Button
@@ -1365,5 +1377,35 @@ function GoOn({ biome, auto, onGo, onStay, children }: { biome: Biome; auto: boo
         <ArrowRight size={16} className="relative" />
       </button>
     </>
+  );
+}
+
+/** Stands where the button to go on will be, until the video has been watched. */
+function WatchedSoFar({ percent, saving }: { percent: number; saving: boolean }) {
+  const { tt } = useT();
+  return (
+    <span className="inline-flex min-h-10 items-center gap-2.5 rounded-lg bg-surface px-3 text-sm text-muted">
+      {saving ? (
+        <Loader2 size={18} className="animate-spin text-brand" />
+      ) : (
+        <svg viewBox="0 0 20 20" aria-hidden className="size-[18px] shrink-0 -rotate-90">
+          <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" className="stroke-line-2" />
+          <circle
+            cx="10"
+            cy="10"
+            r="8"
+            fill="none"
+            strokeWidth="3"
+            pathLength={100}
+            strokeDasharray={`${percent} 100`}
+            className={percent ? "stroke-brand" : "stroke-transparent"}
+          />
+        </svg>
+      )}
+      <span>
+        <b className="font-bold tabular-nums text-ink">{tt(`${percent}% watched`, `ดูแล้ว ${percent}%`)}</b>
+        <span className="ml-1.5">{tt("Watch to the end to go on", "ดูให้จบเพื่อไปต่อ")}</span>
+      </span>
+    </span>
   );
 }

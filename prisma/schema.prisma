@@ -263,6 +263,7 @@ model Employee {
   coachingNotesByMe   CoachingNote[]   @relation("NoteAuthor")
   shortViews          ShortView[]
   documentReads       DocumentRead[]
+  videoWatches VideoWatch[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -703,6 +704,7 @@ model ChapterItem {
 
   chapter  Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   progress ItemProgress[]
+  watches  VideoWatch[]
 
   @@index([chapterId, sortOrder])
   @@index([mediaUrl])
@@ -764,6 +766,28 @@ model ItemProgress {
   item       ChapterItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@id([enrollmentId, itemId])
+  @@index([itemId])
+}
+
+/// How far somebody has watched an uploaded video. They may move freely up to
+/// `reachedSec` and never past it, and the video is only finished at its end.
+model VideoWatch {
+  employeeId  String
+  itemId      String
+  /// the file it was watched on; a video replaced by another starts again
+  mediaUrl    String
+  durationSec Float    @default(0)
+  /// the furthest moment played
+  reachedSec  Float    @default(0)
+  /// where they left off
+  lastSec     Float    @default(0)
+  startedAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  employee Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  item     ChapterItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, itemId])
   @@index([itemId])
 }
 

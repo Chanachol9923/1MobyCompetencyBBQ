@@ -1,3 +1,4 @@
+import type { Watched } from "@/server/video-watch";
 import { getAssignments, type AssignedCourse } from "@/server/course-assignment";
 import { getCourseLocks, type CourseLock } from "@/server/course-prerequisites";
 import "server-only";
@@ -261,6 +262,8 @@ export type PlayerItem = {
   mediaBytes: number | null;
   /** the video's subtitles and summary, once they exist */
   transcript: ChapterTranscript | null;
+  /** how far an uploaded video was watched; null before it was first opened */
+  watch: Watched | null;
   done: boolean;
 };
 
@@ -406,7 +409,7 @@ export async function getPlayerView(
   });
   if (!course || course.status !== "PUBLISHED") return null;
 
-  const [enrollment, tests, certificate, goals, locks, boards] = await Promise.all([
+  const [enrollment, tests, certificate, goals, locks, boards, watches] = await Promise.all([
     db.enrollment.findUnique({
       where: { employeeId_courseId: { employeeId, courseId: course.id } },
       select: {
@@ -437,10 +440,20 @@ export async function getPlayerView(
     }),
     getCourseLocks(employeeId, [course.id]),
     db.whiteboard.findMany({ where: { employeeId, courseId: course.id }, select: { key: true, updatedAt: true } }),
+    db.videoWatch.findMany({
+      where: { employeeId, item: { chapter: { courseId: course.id } } },
+      select: { itemId: true, mediaUrl: true, reachedSec: true, lastSec: true, durationSec: true },
+    }),
   ]);
 
   const done = new Set(enrollment?.chapters.map((c) => c.chapterId) ?? []);
   const seen = new Set(enrollment?.items.map((i) => i.itemId) ?? []);
+
+  const watchOf = (i: { id: string; mediaUrl: string | null }): Watched | null => {
+    // another file was put in its place since: it starts again
+    const w = watches.find((x) => x.itemId === i.id && x.mediaUrl === i.mediaUrl);
+    return w ? { reachedSec: w.reachedSec, lastSec: w.lastSec, durationSec: w.durationSec } : null;
+  };
 
   // subtitles and summaries for the chapter videos, one query for the course
   const videoUrls = course.chapters.flatMap((c) => c.items).filter((i) => i.kind === "VIDEO" && i.mediaUrl).map((i) => i.mediaUrl!);
@@ -503,6 +516,7 @@ export async function getPlayerView(
         ...i,
         kind: chapterKind(i.kind),
         transcript: i.mediaUrl ? (transcriptByUrl.get(i.mediaUrl) ?? null) : null,
+        watch: watchOf(i),
         // what was added to a chapter already finished does not open it again
         done: done.has(ch.id) || seen.has(i.id),
       })),
