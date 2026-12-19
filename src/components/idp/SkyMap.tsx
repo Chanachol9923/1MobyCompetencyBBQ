@@ -255,15 +255,29 @@ export function SkyMap({
         <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
           {CLOUDS.map(([x, y, w, d], i) => (
             <svg key={i} viewBox="0 0 220 90" overflow="visible" className="sky-cloud absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, "--d": `${d}s`, "--dur": `${60 + i * 9}s` } as CSSProperties}>
-              {/* soft edges and a sea-blue tint, so it melts into the water (owner, 2026-12-20) */}
+              {/* a puffy white body with a pale blue underside, in a soft halo that melts
+                  into the sea, so it reads as a cloud and has no hard edge (owner, 2026-12-20) */}
               <defs>
-                <filter id={`cloud-soft-${i}`} x="-20%" y="-40%" width="140%" height="180%">
-                  <feGaussianBlur stdDeviation="5" />
+                <filter id={`cloud-halo-${i}`} x="-30%" y="-60%" width="160%" height="220%">
+                  <feGaussianBlur stdDeviation="9" />
+                </filter>
+                <filter id={`cloud-soft-${i}`} x="-10%" y="-20%" width="120%" height="140%">
+                  <feGaussianBlur stdDeviation="1.6" />
                 </filter>
               </defs>
+              <g filter={`url(#cloud-halo-${i})`} opacity=".55">
+                <ellipse cx="110" cy="58" rx="104" ry="34" fill="#e4efff" />
+              </g>
               <g filter={`url(#cloud-soft-${i})`}>
-                <path d="M30 78 a26 26 0 0 1 8 -50 a36 36 0 0 1 64 -14 a30 30 0 0 1 54 10 a26 26 0 0 1 36 54 Z" fill="#dce9ff" opacity=".32" />
-                <path d="M44 78 a20 20 0 0 1 10 -36 a28 28 0 0 1 50 -8 a22 22 0 0 1 40 10 a18 18 0 0 1 26 34 Z" fill="#f2f7ff" opacity=".3" />
+                <g fill="#ffffff" opacity=".93">
+                  <circle cx="62" cy="52" r="24" />
+                  <circle cx="98" cy="38" r="32" />
+                  <circle cx="140" cy="46" r="26" />
+                  <circle cx="170" cy="58" r="18" />
+                  <circle cx="40" cy="64" r="16" />
+                  <rect x="40" y="54" width="140" height="26" rx="13" />
+                </g>
+                <path d="M30 70 C60 82 160 84 186 68 C182 78 170 82 150 82 H58 C42 82 32 78 30 70 Z" fill="#cfe0f8" opacity=".9" />
               </g>
             </svg>
           ))}
