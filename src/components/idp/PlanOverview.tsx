@@ -179,12 +179,12 @@ function OverviewSheet({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] grid place-items-center p-3 sm:p-6" role="presentation">
+    // beside the menu on a computer, never over it: the menu can still be pressed (owner, 2026-12-19)
+    <div className="fixed inset-0 z-[90] grid place-items-center p-3 sm:p-6 lg:left-[250px]" role="presentation">
       <div ref={dim} aria-hidden className="absolute inset-0 bg-[#04142a]/55 backdrop-blur-[2px]" onClick={close} />
       <div
         ref={panel}
         role="dialog"
-        aria-modal="true"
         aria-labelledby="overview-title"
         tabIndex={-1}
         className="relative flex max-h-[88dvh] w-[min(1080px,100%)] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_30px_80px_rgb(2_12_30/.45)] outline-none"
