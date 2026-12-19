@@ -1,5 +1,7 @@
 "use client";
 
+import { readDesign } from "@/lib/badge-design";
+import { BadgeArt } from "./BadgeArt";
 import {
   Award,
   BookOpen,
@@ -38,6 +40,7 @@ export type PinnedBadge = {
   nameTh: string | null;
   tone: string | null;
   icon?: string | null;
+  design?: unknown;
 };
 
 /** The pictures an administrator can give a badge (`Badge.icon`), in the order the picker shows them. */
@@ -107,6 +110,13 @@ export function BadgeMedal({
   const { lang } = useT();
   const Icon = badgeIcon(badge);
   const name = lang === "th" ? (badge.nameTh ?? badge.nameEn) : badge.nameEn;
+  const design = readDesign(badge.design);
+  if (design)
+    return (
+      <span role="img" aria-label={name} title={name} className={cn("inline-grid shrink-0 place-items-center", className, "ring-0 shadow-none")} style={{ width: size, height: size }}>
+        <BadgeArt design={design} size={Math.round(size * 1.08)} title={name} />
+      </span>
+    );
   return (
     <span
       role="img"

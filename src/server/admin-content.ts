@@ -23,6 +23,8 @@
  *    can show the consequence rather than a silent "saved".
  */
 
+import { Prisma } from "@prisma/client";
+import { readDesign } from "@/lib/badge-design";
 import { isUploadedPicture } from "@/lib/reward-picture";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -772,6 +774,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
         points: true,
         tone: true,
         icon: true,
+        design: true,
         source: true,
         target: true,
         active: true,
@@ -846,6 +849,8 @@ const badgeFields = z.object({
   tone: z.string().trim().max(120).optional().default(""),
   /** a name in BADGE_ICONS; empty keeps the badge's own picture */
   icon: z.string().trim().max(40).regex(/^[a-z-]*$/).optional().default(""),
+  // a put-together badge; anything that is not one is dropped (plain medal)
+  design: z.unknown().optional().transform((v) => readDesign(v)),
   source: z.enum(BADGE_SOURCES),
   /** ignored for a manual badge — there is no counter to compare it against */
   target: z.coerce.number().int().min(1).max(3000).optional(),
@@ -888,6 +893,7 @@ export async function createBadge(
         points: d.points,
         tone: d.tone || null,
         icon: d.icon || null,
+        design: d.design ?? Prisma.DbNull,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,
@@ -941,6 +947,7 @@ export async function updateBadge(
         points: d.points,
         tone: d.tone || null,
         icon: d.icon || null,
+        design: d.design ?? Prisma.DbNull,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,

@@ -1,5 +1,7 @@
 "use client";
 
+import { readDesign } from "@/lib/badge-design";
+import { BadgeArt } from "@/components/profile/BadgeArt";
 import { CourseQuest } from "@/components/learning/CourseQuest";
 import { cn } from "@/lib/utils";
 import type { ResumeCourse } from "@/server/learning";
@@ -288,9 +290,13 @@ function BadgeRow({ badge }: { badge: EarnedBadge }) {
   const Icon = badgeIcon(badge);
   return (
     <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-      <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", badgeTone(badge))}>
-        <Icon size={20} aria-hidden />
-      </span>
+      {readDesign(badge.design) ? (
+        <BadgeArt design={readDesign(badge.design)!} size={48} className="shrink-0" />
+      ) : (
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", badgeTone(badge))}>
+          <Icon size={20} aria-hidden />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold text-ink">{pick(lang, badge.nameEn, badge.nameTh)}</span>
         <span className="block text-xs text-muted">{formatDateLocale(badge.earnedAt, lang === "th" ? "th-TH" : "en-GB")}</span>

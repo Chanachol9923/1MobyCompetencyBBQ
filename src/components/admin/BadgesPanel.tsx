@@ -1,5 +1,8 @@
 "use client";
 
+import { readDesign, randomDesign, type BadgeDesign } from "@/lib/badge-design";
+import { BadgeArt } from "@/components/profile/BadgeArt";
+import { BadgeDesigner } from "@/components/admin/BadgeDesigner";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   Flame,
@@ -82,6 +85,8 @@ type Draft = {
   tone: string;
   /** a name in BADGE_ICONS; "" is the badge's own picture */
   icon: string;
+  /** put together from a base, a ribbon and an icon; null keeps the plain medal */
+  design: BadgeDesign | null;
   perCycle: boolean;
 };
 
@@ -95,6 +100,7 @@ const emptyDraft = (): Draft => ({
   target: "1",
   tone: TONES[0].value,
   icon: "",
+  design: null,
   perCycle: false,
 });
 
@@ -212,6 +218,7 @@ export function BadgesPanel({
       target: String(b.target ?? 1),
       tone: b.tone ?? TONES[0].value,
       icon: b.icon ?? "",
+      design: readDesign(b.design),
       perCycle: b.perCycle,
     });
     setEditing(b);
@@ -227,6 +234,7 @@ export function BadgesPanel({
       points: draft.points,
       tone: draft.tone,
       icon: draft.icon,
+      design: draft.design,
       source: draft.source,
       target: draft.source === "manual" ? undefined : draft.target,
       perCycle: draft.perCycle,
@@ -246,6 +254,7 @@ export function BadgesPanel({
                 points: target.points,
                 tone: target.tone ?? "",
                 icon: target.icon ?? "",
+                design: target.design,
                 source: target.source as SourceKey,
                 target: target.target ?? undefined,
                 perCycle: target.perCycle,
@@ -302,14 +311,18 @@ export function BadgesPanel({
                 )}
               >
                 <div className="flex items-start gap-3">
-                  <span
-                    className={cn(
-                      "grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white",
-                      b.tone ?? "from-[#e6e6e6] to-[#f2f2f2]",
-                    )}
-                  >
-                    <Icon size={20} />
-                  </span>
+                  {readDesign(b.design) ? (
+                    <BadgeArt design={readDesign(b.design)!} size={44} className="shrink-0" />
+                  ) : (
+                    <span
+                      className={cn(
+                        "grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white",
+                        b.tone ?? "from-[#e6e6e6] to-[#f2f2f2]",
+                      )}
+                    >
+                      <Icon size={20} />
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink">{name(b)}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">
@@ -585,32 +598,49 @@ export function BadgesPanel({
               ))}
             </Select>
           </Field>
-          {/* the picture on the medal, shown in the colour picked above (owner, 2026-12-19) */}
+          {/* the badge's look: put together from parts (owner, 2026-12-19), or the plain medal */}
           <div className="sm:col-span-2">
-            <p id="badge-icon-label" className="mb-2 text-sm font-medium text-ink">{tt("Picture", "รูปบนเหรียญ")}</p>
-            <div role="radiogroup" aria-labelledby="badge-icon-label" className="flex flex-wrap gap-2">
-              {[["", badgeIcon({ key: editing?.key ?? "" })] as const, ...Object.entries(BADGE_ICONS)].map(([name, Pic]) => {
-                const on = draft.icon === name;
-                return (
-                  <button
-                    key={name || "own"}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    aria-label={name ? name.replace(/-/g, " ") : tt("Its own picture", "รูปเดิมของเหรียญ")}
-                    title={name ? name.replace(/-/g, " ") : tt("Its own picture", "รูปเดิมของเหรียญ")}
-                    onClick={() => set("icon", name)}
-                    className={cn(
-                      "grid size-11 place-items-center rounded-full bg-gradient-to-br text-white transition-[transform,box-shadow] duration-150 active:scale-95",
-                      draft.tone || "from-brand to-brand-dark",
-                      on ? "ring-[3px] ring-ink ring-offset-2" : "opacity-70 hover:opacity-100",
-                    )}
-                  >
-                    <Pic size={20} aria-hidden />
-                  </button>
-                );
-              })}
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
+              {draft.design ? (
+                <button type="button" onClick={() => set("design", null)} className="text-xs font-bold text-muted hover:text-ink">
+                  {tt("Use the plain medal", "ใช้เหรียญแบบเรียบ")}
+                </button>
+              ) : null}
             </div>
+            {draft.design ? (
+              <BadgeDesigner
+                design={draft.design}
+                title={lang === "th" ? draft.nameTh || draft.nameEn : draft.nameEn}
+                taken={badges.filter((x) => x.id !== editing?.id).map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x)}
+                onChange={(d) => set("design", d)}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  set(
+                    "design",
+                    randomDesign(
+                      Object.keys(BADGE_ICONS),
+                      badges.map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x),
+                    ),
+                  )
+                }
+                className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-line p-3 text-left hover:bg-surface"
+              >
+                <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", draft.tone || "from-brand to-brand-dark")}>
+                  {(() => {
+                    const Pic = badgeIcon({ key: editing?.key ?? "", icon: draft.icon });
+                    return <Pic size={20} aria-hidden />;
+                  })()}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">{tt("Design this badge", "ออกแบบเหรียญนี้")}</span>
+                  <span className="block text-xs text-muted">{tt("Put a base, a ribbon and an icon together. It starts from a look no other badge has.", "ประกอบฐาน ริบบิ้น และไอคอน เริ่มจากแบบที่ไม่ซ้ำเหรียญอื่น")}</span>
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </Modal>

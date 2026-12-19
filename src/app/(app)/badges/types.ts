@@ -56,6 +56,8 @@ export type BadgeCard = {
   requirementTh: string | null;
   tone: string | null;
   icon?: string | null;
+  /** a put-together badge (`readDesign`), else the plain medal */
+  design?: unknown;
   points: number;
   source: BadgeSourceValue;
   /** null for a manual badge — there is no counter to measure it against */

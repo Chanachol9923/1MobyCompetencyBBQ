@@ -78,6 +78,7 @@ export default async function DashboardPage() {
         points: b.badge.points,
         tone: b.badge.tone,
         icon: b.badge.icon,
+        design: b.badge.design,
         earnedAt: b.earnedAt,
       }))}
       courses={[...courseByCompetency.entries()].map(([competencyId, c]) => ({

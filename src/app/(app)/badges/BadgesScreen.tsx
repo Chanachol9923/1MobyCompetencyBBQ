@@ -1,5 +1,7 @@
 "use client";
 
+import { readDesign } from "@/lib/badge-design";
+import { BadgeArt } from "@/components/profile/BadgeArt";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -359,6 +361,9 @@ function BadgeTile({
   const pct = showProgress ? Math.round((b.current! / b.target!) * 100) : 0;
   // earned more than once: the tile sits on a small stack, one card per time up to three
   const under = Math.min(b.times, 3) - 1;
+  // a put-together badge is drawn whole, its count in the ribbon
+  const design = readDesign(b.design);
+  const look = design ? "bg-surface" : cn("bg-gradient-to-br", badgeTone(b));
 
   return (
     <div id={`badge-${b.key}`} className="flex flex-col">
@@ -368,16 +373,25 @@ function BadgeTile({
           <span
             key={i}
             aria-hidden
-            className={cn("absolute inset-x-0 h-24 rounded-xl bg-gradient-to-br", badgeTone(b))}
+            className={cn("absolute inset-x-0 h-24 rounded-xl", look)}
             style={{ top: -(under - i) * 5, transform: `scale(${1 - (under - i) * 0.06})`, opacity: 0.35 + i * 0.25 }}
           />
         ))}
       <div
         className={cn(
-          "relative grid h-24 place-items-center rounded-xl bg-gradient-to-br",
-          have ? badgeTone(b) : "from-[#e6e6e6] to-[#f2f2f2]",
+          "relative grid h-24 place-items-center rounded-xl",
+          design ? "bg-surface" : cn("bg-gradient-to-br", have ? badgeTone(b) : "from-[#e6e6e6] to-[#f2f2f2]"),
         )}
       >
+        {design ? (
+          <BadgeArt
+            design={design}
+            size={88}
+            title={lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
+            count={b.perCycle && have ? b.times : undefined}
+            muted={!have}
+          />
+        ) : (
         <span
           className={cn(
             "grid size-12 place-items-center rounded-full",
@@ -386,12 +400,13 @@ function BadgeTile({
         >
           <Icon size={24} />
         </span>
+        )}
         {!have ? (
           <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-white/80 text-muted">
             <Lock size={11} />
           </span>
         ) : null}
-        {b.perCycle && have ? (
+        {b.perCycle && have && !design ? (
           <span
             className="absolute -right-1.5 -top-2 grid min-w-8 place-items-center rounded-full bg-ink px-2 py-0.5 text-sm font-extrabold tabular-nums text-white ring-2 ring-[var(--color-card)]"
             aria-label={tt(`Earned ${b.times} ${b.times === 1 ? "time" : "times"}`, `ได้รับ ${b.times} ครั้ง`)}

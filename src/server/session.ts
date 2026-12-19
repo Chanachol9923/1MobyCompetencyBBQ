@@ -43,7 +43,7 @@ export type Viewer = {
 export const PIN_SELECT = {
   select: {
     slot: true,
-    badge: { select: { key: true, nameEn: true, nameTh: true, tone: true, icon: true, active: true } },
+    badge: { select: { key: true, nameEn: true, nameTh: true, tone: true, icon: true, design: true, active: true } },
   },
 } as const;
 

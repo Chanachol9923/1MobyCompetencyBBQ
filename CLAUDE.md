@@ -105,7 +105,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
   - Validate input with zod on the server.
   - Never trust the client for scores. Tests are graded on the server in `src/server/course-test.ts`.
 - **Migrations are hand-written SQL:**
-  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0035_badge_icon`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
+  - Location: `prisma/migrations/00NN_name/migration.sql`. The latest is `0036_badge_design`. `0024_drop_score_weights` waits on the branch `drop-score-weights`: it drops columns the old live code reads, so merge and run it only after the code without weights is live.
   - Keep `schema.prisma` in sync.
   - New tables need `ENABLE ROW LEVEL SECURITY`.
   - Add CHECK constraints the way existing files do.
@@ -178,6 +178,7 @@ Signing in from a script on the localhost page:
 - **Badges are permanent or come back every assessment cycle** (`Badge.perCycle`), and an administrator chooses which.
   - `EmployeeBadge.cycleKey` is empty for a permanent badge and the cycle's key for one that recurs, so one can be earned again in each cycle.
   - **An administrator picks a badge's picture** (owner, 2026-12-19; `Badge.icon`, the Picture row in the badge dialog): a name in `BADGE_ICONS` (`components/profile/BadgeMedal.tsx`), drawn in the badge's colour. Empty keeps the picture it has by its key. Always draw a badge with `badgeIcon(badge)`, and select `icon` wherever `tone` is.
+  - **An administrator can put a badge together** (owner, 2026-12-19; `Badge.design`, `BadgeDesigner` in the badge dialog, drawn by `BadgeArt`, data in `src/lib/badge-design.ts`): a base, a ribbon and an icon, each in one of twelve colours drawn in its own tone (a base darker than a ribbon of the same colour), the badge's title as text; all but the base move up or down. Shuffle never repeats another badge's look. The count of an every-cycle badge sits in the middle of the ribbon. A badge without a design keeps the plain medal.
   - **A badge of every cycle is never taken away** (owner, 2026-12-19): once earned it stays in colour on Achievements, earning it again stacks (a `×N` count and up to two cards peeking behind), and the collection counts it as earned. The collection filters by type: All, Yours for good, Every cycle.
   - Every award goes through `src/server/badges.ts`: the badge, its points and the notification are written in one transaction. `settleBadges` gives whatever is due.
 - **One colour per category across the site** (owner, 2026-12-19): result charts (radar, skill bars, level ladders) use `groupColor(g)` from `components/profile/gap.ts`, which is the island's `BIOMES[g].main` (Core green, Functional blue, Managerial orange).

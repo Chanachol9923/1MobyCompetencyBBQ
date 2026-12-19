@@ -191,7 +191,7 @@ async function badgesIn(rows: { id: string; kind: string; titleEn: string; href:
         { nameEn: { in: asked.map((a) => a.name) } },
       ],
     },
-    select: { key: true, nameEn: true, nameTh: true, tone: true, icon: true },
+    select: { key: true, nameEn: true, nameTh: true, tone: true, icon: true, design: true },
   });
   for (const a of asked) {
     const badge = badges.find((b) => b.key === a.key) ?? badges.find((b) => b.nameEn === a.name);

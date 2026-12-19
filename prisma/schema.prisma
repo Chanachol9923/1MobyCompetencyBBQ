@@ -810,6 +810,8 @@ model Badge {
   tone          String?
   /// a picture an administrator picked (a name in BADGE_ICONS); empty: the badge's own by its key
   icon          String?
+  /// a base, a ribbon and an icon put together by an administrator (see src/lib/badge-design.ts)
+  design      Json?
   /// courses | certificates | assessments | paths | streak | manual
   source        String  @default("manual")
   target        Int?

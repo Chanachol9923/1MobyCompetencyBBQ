@@ -1422,3 +1422,10 @@ html[data-lite] :is(
   .people-look { animation: people-look-in 160ms cubic-bezier(.2,.8,.2,1); }
 }
 @keyframes people-look-in { from { opacity: 0; transform: scale(.97); } }
+
+/* the count on a badge's ribbon rolls in when it changes (BadgeArt) */
+.badge-count-roll { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-count-roll { animation: badge-count-in 360ms cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes badge-count-in { from { opacity: 0; transform: translateY(5px); } }

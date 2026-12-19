@@ -216,7 +216,7 @@ export type Milestone = {
   day: number;
   /** what it pays; 0 for a badge already held, which pays only once */
   points: number;
-  badge: { key: string; nameEn: string; nameTh: string | null; tone: string | null; icon?: string | null } | null;
+  badge: { key: string; nameEn: string; nameTh: string | null; tone: string | null; icon?: string | null; design?: unknown } | null;
   /** passed in this run, or a badge already in the collection */
   done: boolean;
 };

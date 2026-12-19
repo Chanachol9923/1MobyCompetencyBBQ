@@ -92,6 +92,7 @@ export type AdminBadgeRow = {
   points: number;
   tone: string | null;
   icon: string | null;
+  design: unknown;
   /** courses | certificates | assessments | paths | streak | manual */
   source: string;
   target: number | null;
