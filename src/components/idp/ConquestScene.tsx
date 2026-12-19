@@ -8,14 +8,13 @@ import { openPlanChestAction } from "@/app/(app)/idp/actions";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { travel } from "@/components/layout/TravelVeil";
 import { categoryDictKey, pick } from "@/components/learning/model";
-import { Moby } from "@/components/learning/Moby";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
 import { cn } from "@/lib/utils";
 import type { Quest } from "@/server/plan-world";
 import { BiomeAir, BiomeScene } from "./BiomeScene";
 import { BIOMES, Emblem } from "./biomes";
-import { GuardianArt, KeepArt } from "./KeepArt";
+import { KeepArt } from "./KeepArt";
 
 const KEY = "1moby-conquest:";
 
@@ -179,8 +178,6 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
               <KeepArt biome={biome} shape={q.shape} open={false} flag="cleared" className="keep-cut w-full" />
             </span>
           )}
-          <GuardianArt id={biome.id} asleep className="conquest-late absolute -bottom-3 -left-[92px] w-[112px] sm:-left-[130px] sm:w-[140px]" />
-          <Moby mood="happy" land={biome.id} className="conquest-late absolute -right-[84px] bottom-2 w-[92px] sm:-right-[118px] sm:w-[112px]" />
         </div>
 
         <p className="conquest-line mt-6 text-sm font-medium text-white/90" style={{ animationDelay: ".75s" }}>

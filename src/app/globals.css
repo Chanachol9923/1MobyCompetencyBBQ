@@ -1150,15 +1150,8 @@ video::cue {
 .conquest-bit { animation: conquest-bit 3.4s cubic-bezier(.15, .7, .5, 1) both; }
 @keyframes conquest-line { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .conquest-line { animation: conquest-line .5s cubic-bezier(.2, .8, .3, 1) both; }
-.conquest-late { animation: conquest-line .5s .7s cubic-bezier(.2, .9, .3, 1.2) both; }
-@keyframes conquest-plant {
-  0% { opacity: 0; transform: translateY(26px) scale(.5); }
-  70% { opacity: 1; transform: translateY(-6px) scale(1.07); }
-  100% { opacity: 1; transform: none; }
-}
-.conquest-plant { animation: conquest-plant .5s cubic-bezier(.3, .9, .4, 1) both; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) {
-  [class*="moby-"], .conquest-land, .conquest-prize, .conquest-line, .conquest-late, .conquest-plant { animation: none; }
+  [class*="moby-"], .conquest-land, .conquest-prize, .conquest-line { animation: none; }
   .conquest-bit, .conquest-wave { display: none; }
 }
 .biome-behind { filter: blur(1.6px) saturate(.82) brightness(.9); scale: 1.012; }
