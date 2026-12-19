@@ -91,6 +91,7 @@ npx prisma migrate deploy && npx prisma db seed && npm run dev
 - `npx next build` — full build. Run before pushing anything big.
 - `npx prisma generate` — after editing `prisma/schema.prisma`.
 - `npm run db:check` — read-only health check.
+- `node --conditions react-server --import tsx scripts/demo-data.ts` — sample staff, courses, cycles and activity that look like real use (every id starts with `demo-`). Without a flag it only checks; `--write` adds them, `--undo` removes them all. On the live database both need the human's OK.
 - `npx tsx scripts/course-slides.ts` — makes the slide PDFs of every chapter from `scripts/slides/*.txt` (needs Chrome and the internet for the fonts). `--attach-local` puts them in the local database; `--publish` uploads to the real file store and writes to the database in `.env`, so it needs the human's OK.
 - **Do not run prettier.** There is no config, so it reformats whole files. There is no eslint config either.
 
