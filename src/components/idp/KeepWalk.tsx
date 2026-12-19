@@ -24,6 +24,10 @@ const LENS = 760;
 const EYE = 150;
 const FLOOR = 770;
 const WALL = 440;
+/** A stop or a course's board reaches this far from the middle at most. What
+ *  stands beside the trail keeps outside it: nearer things only move outwards
+ *  on the screen, so nothing there can ever cover what is on the trail. */
+const CLEAR = 350;
 const TALL = 820;
 /** from one stop to the next, and how far in front of the viewer one stands when reached */
 const GAP = 320;
@@ -31,13 +35,6 @@ const STAND = 300;
 /** scroll needed per unit walked */
 const PACE = 0.7;
 const SIGHT = 2700;
-/** how far behind its course's first stop a sign hangs: read while standing at
- *  that stop, it melts away between the other two once the person walks on */
-const SIGN = 190;
-const SIGN_FULL = STAND + SIGN - 20;
-const SIGN_GONE = STAND + SIGN - GAP + 60;
-/** the tag is pinned on the trail itself, like a pin on a map, where no tree can hide it */
-const SIGN_X = 0;
 const WALKED = "1moby-walk:";
 /** Where the stops stand from the middle: to the left and to the right in turn,
  *  like the pillars, so a near one does not hide the next. */
@@ -88,7 +85,7 @@ export function KeepWalk({
 }: {
   inside: KeepInside;
   biome: Biome;
-  /** 0 a castle's hall, 1 a tower with stairs, 2 a dungeon's vaults */
+  /** which of the island's trails this is: it only changes what grows beside it */
   shape: number;
   /** stops finished since the person last looked: they light up one by one */
   fresh: string[];
@@ -102,9 +99,6 @@ export function KeepWalk({
 }) {
   const { tt, lang } = useT();
   const { steps, hoard, keep } = inside;
-  const room = shape % 3;
-  /** a tower's floor climbs, by this much from stop to stop */
-  const rise = room === 1 ? 52 : 0;
 
   const spots = useMemo(() => layOut(steps), [steps]);
   const last = spots.length - 1;
@@ -161,7 +155,6 @@ export function KeepWalk({
       from: Number(el.dataset.d),
       to: Number(el.dataset.e ?? el.dataset.d),
       spot: el.dataset.spot !== undefined,
-      sign: el.dataset.sign !== undefined ? (el.firstElementChild as HTMLElement) : null,
       was: "",
     }));
     const bend = (depth: number) => {
@@ -189,7 +182,7 @@ export function KeepWalk({
       const aim = sideOf(at);
       if (Number.isNaN(side) || calm) side = aim;
       else if (dt) side += (aim - side) * (1 - Math.exp(-dt * 2.4));
-      world.current!.style.transform = `translate3d(${side.toFixed(2)}px, ${((at / GAP) * rise).toFixed(2)}px, ${at.toFixed(2)}px)`;
+      world.current!.style.transform = `translate3d(${side.toFixed(2)}px, 0, ${at.toFixed(2)}px)`;
       for (const thing of things) {
         const far = thing.from - at;
         const close = thing.to - at;
@@ -201,11 +194,8 @@ export function KeepWalk({
           const k = Math.max(0, Math.min(1, (far - 150) / 110));
           show = k * k * (3 - 2 * k);
         }
-        if (thing.sign && far < SIGN_FULL) {
-          const k = Math.max(0, (far - SIGN_GONE) / (SIGN_FULL - SIGN_GONE));
-          show = k * k * (3 - 2 * k);
-          if (!calm) thing.sign.style.transform = `translate(-50%, ${((1 - show) * -46).toFixed(1)}px) scale(${(1 + (1 - show) * 0.07).toFixed(3)})`;
-        }
+        // and what stands beside the trail before it reaches the viewer's shoulder
+        else if (!thing.spot && close < 60) show = Math.max(0, Math.min(show, (close + 240) / 300));
         const now = show.toFixed(2);
         if (now === thing.was) continue;
         thing.was = now;
@@ -309,7 +299,7 @@ export function KeepWalk({
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchmove", onHand);
     };
-  }, [last, length, pageAt, rise, spots, way]);
+  }, [last, length, pageAt, spots, way]);
 
   // a chest was opened or a stop was finished: on to the next thing
   const stood = useRef(here);
@@ -349,14 +339,16 @@ export function KeepWalk({
   const began = steps.some((s) => s.state !== "available" && s.state !== "locked");
 
   return (
-    <div ref={track} className="relative [--stage:calc(100dvh-60px-56px)] lg:[--stage:calc(100dvh-56px)]" style={{ height: `calc(var(--stage) + ${length * PACE}px)` }}>
+    <div ref={track} className="relative [--stage:calc(100dvh-60px-56px)] lg:[--stage:calc(100dvh-56px)]" style={{ height: `calc(var(--stage) + ${length * PACE}px)`, background: LOOK[biome.id].haze }}>
       <div ref={stage} className="sticky top-[60px] h-(--stage) select-none overflow-clip lg:top-14" style={{ background: "#e8f6fc" }}>
         {/* the far end of the passage stands left of the side card */}
         <div className="absolute inset-y-0 left-0 right-0 lg:right-[380px]">
+          {/* the sky, and from the eye line down the ground: one flat colour, paler far
+              away. Only the trail itself lies in the room, so there is nothing to tear. */}
           <div
             aria-hidden
             className="absolute inset-0 lg:-right-[380px]"
-            style={{ background: biome.id === "forge" ? `linear-gradient(#a9dcf3, #e8f6fd ${(EYE / VIEW) * 100}%, #eaf5fc ${(EYE / VIEW) * 100 + 0.5}%, #d6ebf7)` : biome.id === "peaks" ? `linear-gradient(#9fd6f2, #fdf0d2 ${(EYE / VIEW) * 100}%, #f6dc9a ${(EYE / VIEW) * 100 + 0.5}%, #ecc77e)` : `linear-gradient(#a9dcf3, #e3f4fb ${(EYE / VIEW) * 100}%, #cfe9c9 ${(EYE / VIEW) * 100 + 0.5}%, #9fd8a6)` }}
+            style={{ background: `linear-gradient(${LOOK[biome.id].sky}, ${LOOK[biome.id].haze} ${HORIZON}%, ${LOOK[biome.id].far} ${HORIZON}%, ${LOOK[biome.id].ground} ${HORIZON + 34}%)` }}
           />
           <div
             ref={view}
@@ -364,12 +356,13 @@ export function KeepWalk({
             style={{ height: VIEW, perspective: LENS, perspectiveOrigin: `0 ${EYE}px` }}
           >
             <div ref={world} className="hall-3d absolute left-0 top-0 will-change-transform">
-              <Passage biome={biome} room={room} rise={rise} spots={spots} lit={lit} />
+              <Passage biome={biome} kind={shape % 3} spots={spots} lit={lit} />
               {spots.map((s, i) => (
-                <SpotAt key={s.key} spot={s} y={FLOOR - Math.min(i, last) * rise}>
+                <SpotAt key={s.key} spot={s} y={FLOOR}>
                   {s.kind === "stop" ? (
                     <Medal
                       stop={s.stop}
+                      board={s.stop === s.step.stops[0] ? { at: s.at, step: s.step, title: pick(lang, s.step.titleEn, s.step.titleTh) } : null}
                       name={stopName(s.stop, tt, lang)}
                       biome={biome}
                       near={i === near}
@@ -385,12 +378,6 @@ export function KeepWalk({
                   )}
                 </SpotAt>
               ))}
-              {/* each course begins under its own sign */}
-              {spots.map((s, i) =>
-                s.kind === "stop" && s.stop === s.step.stops[0] ? (
-                  <Sign key={`sign:${s.step.courseId}`} d={s.d + SIGN} y={FLOOR - i * rise - 64} at={s.at} step={s.step} biome={biome} title={pick(lang, s.step.titleEn, s.step.titleTh)} />
-                ) : null,
-              )}
             </div>
           </div>
         </div>
@@ -461,12 +448,14 @@ export function KeepWalk({
           aria-hidden={near === here}
           onClick={() => walkTo(here)}
           className={cn(
-            "absolute bottom-[164px] right-3 flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold shadow-[0_8px_20px_rgb(0_0_0/.35)] transition duration-200 lg:bottom-[178px] lg:right-[400px]",
+            "absolute bottom-[164px] right-3 flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold max-sm:size-12 max-sm:justify-center max-sm:px-0 shadow-[0_8px_20px_rgb(0_0_0/.35)] transition duration-200 lg:bottom-[178px] lg:right-[400px]",
             near === here && "pointer-events-none translate-y-2 opacity-0",
           )}
           style={{ color: biome.main }}
         >
-          <LocateFixed size={17} /> {tt("Where I am", "จุดที่อยู่ตอนนี้")}
+          <LocateFixed size={17} />
+          {/* on a phone the mark alone: words there would lie over the trail */}
+          <span className="max-sm:sr-only">{tt("Where I am", "จุดที่อยู่ตอนนี้")}</span>
         </button>
       </div>
     </div>
@@ -623,9 +612,13 @@ function Bubble({ gold, color, children }: { gold?: boolean; color?: string; chi
   );
 }
 
-/** A stop: a big round marker on the path, its sign inside it. */
+/** A stop: a big round marker over the path, its sign inside it. It floats a
+ *  little above the ground, so its glow is never cut off by it; its shade is
+ *  drawn on the ground itself. The first stop of a course stands on a board
+ *  with the course's name. */
 function Medal({
   stop,
+  board,
   name,
   biome,
   near,
@@ -635,6 +628,7 @@ function Medal({
   onReach,
 }: {
   stop: JourneyStop;
+  board: { at: number; step: PathStepView; title: string } | null;
   name: string;
   biome: Biome;
   near: boolean;
@@ -649,7 +643,7 @@ function Medal({
   const fill = stop.state === "done" ? "#14a05c" : stop.state === "current" ? "#ffb020" : stop.state === "open" ? "#fff" : "#e3e8ee";
   const ink = stop.state === "open" ? biome.main : stop.state === "locked" ? "#8592a0" : "#fff";
   return (
-    <div className="relative w-[160px]">
+    <div className={cn("relative w-[160px]", !board && "pb-7")}>
       {bubble ? <Bubble color={biome.main}>{bubble}</Bubble> : null}
       <button
         type="button"
@@ -661,17 +655,32 @@ function Medal({
       >
         {stop.state === "current" ? <span aria-hidden className="absolute -inset-5 animate-pulse rounded-full bg-[#ffb020]/30 motion-reduce:animate-none" /> : null}
         <span
-          className={cn("relative grid size-full place-items-center rounded-full border-[10px] border-white transition-[background-color] duration-700", near && "shadow-[0_0_0_8px_rgb(255_255_255/.5)]")}
+          className="relative grid size-full place-items-center rounded-full border-[10px] border-white transition-[background-color,box-shadow] duration-700"
           style={{
             background: fill,
             color: ink,
-            boxShadow: `${stop.state === "open" ? `inset 0 0 0 5px ${biome.main},` : ""} 0 14px 22px rgb(16 24 40 / .22)`,
+            boxShadow: `${stop.state === "open" ? `inset 0 0 0 5px ${biome.main},` : ""} 0 0 0 ${near ? 8 : 0}px rgb(255 255 255 / .5), 0 4px 14px rgb(16 24 40 / .2)`,
             transitionDelay: litAfter === undefined ? undefined : `${0.6 + litAfter * 0.22}s`,
           }}
         >
           <Icon size={64} strokeWidth={stop.state === "done" ? 3.4 : 2.4} fill={Icon === STOP_ICON.VIDEO && stop.state !== "done" ? "currentColor" : "none"} />
         </span>
       </button>
+      {board ? <Board {...board} biome={biome} /> : null}
+    </div>
+  );
+}
+
+/** The name of a course, on the board its first stop stands on. */
+function Board({ at, step, title, biome }: { at: number; step: PathStepView; title: string; biome: Biome }) {
+  const { tt } = useT();
+  const tone = step.state === "complete" ? "#0f7f48" : step.state === "locked" ? "#5f6b78" : biome.main;
+  return (
+    <div aria-hidden className="pointer-events-none relative -ml-[90px] -mt-5 w-[340px] rounded-[22px] border-[5px] bg-white px-4 py-2 text-center" style={{ borderColor: tone }}>
+      <p className="text-base font-bold leading-tight" style={{ color: tone }}>
+        {tt(`Course ${at + 1}`, `คอร์สที่ ${at + 1}`)}
+      </p>
+      <p className="line-clamp-3 text-balance text-xl font-bold leading-snug text-ink">{title}</p>
     </div>
   );
 }
@@ -682,8 +691,7 @@ function ChestHere({ step, near, onPress, onReach }: { step: PathStepView; near:
   const ready = chest.state === "ready";
   return (
     <div className="relative w-[168px]">
-      <span aria-hidden className="absolute -bottom-2 left-4 right-4 h-8 rounded-[50%] bg-[#1f4d2e]/20" />
-      {ready ? <span aria-hidden className="journey-rays absolute left-1/2 top-1/2 size-[340px]" /> : null}
+      {ready ? <Glow size={340} /> : null}
       {ready ? <Bubble gold>{tt("Open", "เปิดเลย")}</Bubble> : null}
       <button
         type="button"
@@ -698,6 +706,16 @@ function ChestHere({ step, near, onPress, onReach }: { step: PathStepView; near:
   );
 }
 
+/** Rays behind something worth having. They melt away towards the ground, which would cut them off. */
+function Glow({ size }: { size: number }) {
+  const mask = "linear-gradient(#000 45%, transparent 96%)";
+  return (
+    <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 overflow-hidden" style={{ width: size, height: size * 0.75, maskImage: mask, WebkitMaskImage: mask }}>
+      <span className="journey-rays absolute left-1/2" style={{ width: size, height: size, top: size / 2 }} />
+    </span>
+  );
+}
+
 /** The summit at the end of the trail, how far up the person is, and the big chest. */
 function Guardian({ inside, biome, onPress, onReach }: { inside: KeepInside; biome: Biome; onPress: () => void; onReach: () => void }) {
   const { tt } = useT();
@@ -706,7 +724,7 @@ function Guardian({ inside, biome, onPress, onReach }: { inside: KeepInside; bio
   const ready = hoard.state === "ready" && hoard.points > 0;
   return (
     <button type="button" onClick={onPress} onFocus={reached(onReach)} className="relative block w-[520px] text-ink outline-offset-8 focus-visible:outline-4 focus-visible:outline-white">
-      {won ? <span aria-hidden className="journey-rays absolute left-1/2 top-1/2 size-[760px]" /> : null}
+      {won ? <Glow size={760} /> : null}
       <span className="relative mx-auto mb-3 block w-[360px]">
         <span className="mx-auto block w-fit rounded-full bg-white px-5 py-1 text-[26px] font-bold leading-tight shadow-[0_8px_20px_rgb(16_24_40/.2)]">
           {won ? tt("Summit reached", "ถึงยอดแล้ว") : tt("The summit", "ยอดเขา")}
@@ -729,103 +747,27 @@ function Guardian({ inside, biome, onPress, onReach }: { inside: KeepInside; bio
   );
 }
 
-function Sign({ d, y, at, step, biome, title }: { d: number; y: number; at: number; step: PathStepView; biome: Biome; title: string }) {
-  const { tt } = useT();
-  const done = step.state === "complete";
-  const locked = step.state === "locked";
-  const tone = locked ? "#8592a0" : biome.main;
-  return (
-    <div data-d={d} data-sign="" aria-hidden className="pointer-events-none" style={{ transform: `translate3d(${SIGN_X}px, ${y + 64}px, ${-d}px)` }}>
-      {/* a map tag pinned into the grass beside the trail: the course's number, then its name */}
-      <div className="absolute bottom-0 left-0 flex w-[460px] flex-col items-center" style={{ transform: "translate(-50%, 0)" }}>
-        <div className="flex w-full items-center gap-3 rounded-[36px] bg-white py-2.5 pl-2.5 pr-6 shadow-[0_10px_24px_rgb(16_24_40/.22)]" style={{ outline: done ? "4px solid #ffd45c" : undefined }}>
-          <span className="grid size-14 shrink-0 place-items-center rounded-full text-2xl font-bold text-white" style={{ background: done ? "#14a05c" : tone }}>
-            {done ? <Check size={28} strokeWidth={3.4} /> : locked ? <Lock size={24} /> : at + 1}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold uppercase tracking-wide" style={{ color: tone }}>
-              {tt(`Course ${at + 1}`, `คอร์สที่ ${at + 1}`)}
-            </span>
-            <span className="line-clamp-2 block text-xl font-bold leading-snug text-ink">{title}</span>
-          </span>
-        </div>
-        <i className="-mt-1 size-5 rotate-45 bg-white" />
-        <i className="mt-6 block h-4 w-10 rounded-[50%]" style={{ background: tone, opacity: 0.35 }} />
-      </div>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------- the trail */
 
-/** The grass reaches this far either side of the middle, past what is ever seen. */
-const SIDE = WALL * 3;
 /** how large the trees, rocks and buildings along the trail are drawn (owner: "fill the eye") */
 const PROP = 3;
-const ground = (d: number, y: number) => `translate3d(${-SIDE}px, ${y}px, ${-d}px) rotateX(-90deg)`;
+/** half the width of the trail's own sheet: its widest bend and a stop's shade fit */
+const SHEET = 330;
+/** where the eye line is on the view, in percent */
+const HORIZON = (EYE / VIEW) * 100;
+/** Each island's sky, its ground near and far, and its path. */
+const LOOK: Record<Biome["id"], { sky: string; haze: string; far: string; ground: string; edge: string; way: string }> = {
+  forest: { sky: "#a9dcf3", haze: "#e3f4fb", far: "#b5e3b8", ground: "#8cd396", edge: "#e4d8b6", way: "#fbf5e3" },
+  forge: { sky: "#a9dcf3", haze: "#e8f6fd", far: "#eef7fc", ground: "#dcedf8", edge: "#c0dcee", way: "#ffffff" },
+  peaks: { sky: "#9fd6f2", haze: "#fdf0d2", far: "#f7e0a6", ground: "#efd08c", edge: "#d9b26a", way: "#fbecc6" },
+};
 
-/** The ground and its path, with the island's own things along both sides, up to the summit. */
-const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome: Biome; room: number; rise: number; spots: Spot[]; lit: number }) {
+/** The trail, with the island's own things along both sides, up to the summit. */
+const Passage = memo(function Passage({ biome, kind, spots, lit }: { biome: Biome; kind: number; spots: Spot[]; lit: number }) {
   const id = biome.id;
   const last = spots.length - 1;
   const ends = last + (last % 2 ? 1 : 2);
-  const level = (s: number) => Math.min(Math.max(s, -8), last) * rise;
   const depth = (s: number) => STAND + s * GAP;
-  const pathX = (s: number) => spots[Math.max(0, Math.min(last, s))]!.x;
-
-  const strips: ReactNode[] = [];
-  for (let s = -4; s < ends; s++) {
-    const a = pathX(s) + SIDE;
-    const b = pathX(s + 1) + SIDE;
-    const climbs = rise > 0 && s < last;
-    // on a climb: half a landing, three steps, and half the next landing
-    const edges = climbs ? [0, 132, 160, 188, GAP] : [0, GAP];
-    const cuts = edges.length - 1;
-    for (let k = 0; k < cuts; k++) {
-      const from = edges[k]!;
-      const long = edges[k + 1]! - from;
-      const d = depth(s) + from;
-      const y = FLOOR - level(s) - (climbs ? (k / (cuts - 1)) * rise : 0);
-      strips.push(
-        <svg
-          key={`f${s}.${k}`}
-          data-d={d}
-          data-e={d + long}
-          viewBox={`0 ${from} ${SIDE * 2} ${long}`}
-          preserveAspectRatio="none"
-          width={SIDE * 2}
-          // a hair longer, so no sky shows between two
-          height={long + 1}
-          className="pointer-events-none max-w-none origin-top"
-          style={{ transform: ground(d, y), transformOrigin: "0 0" }}
-        >
-          <FloorPaint color={biome.main} a={a} b={b} odd={s % 2 !== 0} lit={s < lit} snow={id === "forge"} sand={id === "peaks"} />
-        </svg>,
-      );
-      if (climbs && k) {
-        const up = rise / (cuts - 1);
-        // the step's face: the ground's own colour, a shade darker, and the path's
-        // colour only where the path crosses it, so no line runs across the map
-        const t = from / GAP;
-        const x = a + (b - a) * t * t * (3 - 2 * t);
-        const face = id === "forge" ? "#d2e7f4" : id === "peaks" ? "#e3c47f" : "#82c98c";
-        const tread = id === "forge" ? "#eef6fb" : id === "peaks" ? "#f2deb0" : "#eee5cc";
-        strips.push(
-          <div
-            key={`r${s}.${k}`}
-            data-d={d}
-            className="pointer-events-none"
-            style={{
-              width: SIDE * 2,
-              height: up + 1,
-              background: `linear-gradient(90deg, ${face} ${x - 75}px, ${tread} ${x - 75}px, ${tread} ${x + 75}px, ${face} ${x + 75}px)`,
-              transform: `translate3d(${-SIDE}px, ${y}px, ${-d + 0.5}px)`,
-            }}
-          />,
-        );
-      }
-    }
-  }
 
   // the island's things go by on either side, two stops apart
   const sides: ReactNode[] = [];
@@ -833,18 +775,20 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
     const n = (s + 4) / 2;
     for (const side of [-1, 1]) {
       const d = depth(s) + GAP * (side > 0 ? 0.4 : 1.2);
-      const y = FLOOR - level(s + 1);
+      const k = n * 2 + (side > 0 ? 1 : 0) + kind;
+      // outside the trail by whatever this group reaches towards it
+      const x = side * (CLEAR + reachOf(id, k) * PROP);
       sides.push(
         <svg
           key={`t${s}.${side}`}
           data-d={d}
           width={420 * PROP}
-          height={420 * PROP}
-          viewBox="-210 -400 420 420"
+          height={400 * PROP}
+          viewBox="-210 -400 420 400"
           className="pointer-events-none max-w-none overflow-visible"
-          style={{ transform: `translate3d(${side * (WALL + 320) - 210 * PROP}px, ${y - 400 * PROP}px, ${-d}px)` }}
+          style={{ transform: `translate3d(${x - 210 * PROP}px, ${FLOOR - 400 * PROP}px, ${-d}px)` }}
         >
-          <Roadside id={id} k={n * 2 + (side > 0 ? 1 : 0) + room} flip={side > 0} />
+          <Roadside id={id} k={k} flip={side > 0} />
         </svg>,
       );
     }
@@ -853,69 +797,92 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
   const back = depth(ends);
   return (
     <div aria-hidden>
-      {strips}
-      {sides}
       <svg
         viewBox={`0 0 ${HORIZON_W} ${TALL}`}
         width={HORIZON_W * HORIZON_BIG}
         height={TALL * HORIZON_BIG}
-        className="pointer-events-none max-w-none"
-        style={{ transform: `translate3d(${(-HORIZON_W * HORIZON_BIG) / 2}px, ${FLOOR - level(ends) - TALL * HORIZON_BIG}px, ${-(back + HORIZON_BACK)}px)` }}
+        className="pointer-events-none absolute left-0 top-0 max-w-none"
+        style={{ transform: `translate3d(${(-HORIZON_W * HORIZON_BIG) / 2}px, ${FLOOR - TALL * HORIZON_BIG}px, ${-(back + HORIZON_BACK)}px)` }}
       >
         <Horizon id={id} />
       </svg>
       <svg
-        data-d={back}
         viewBox={`0 0 ${WALL * 4} ${TALL}`}
         width={WALL * 4}
         height={TALL}
-        className="pointer-events-none max-w-none"
-        style={{ transform: `translate3d(${-WALL * 2}px, ${FLOOR - level(ends) - TALL}px, ${-back}px)` }}
+        className="pointer-events-none absolute left-0 top-0 max-w-none"
+        style={{ transform: `translate3d(${-WALL * 2}px, ${FLOOR - TALL}px, ${-back}px)` }}
       >
         <FarView id={id} />
       </svg>
-      {/* a round patch under each stop, coloured up to where the person is */}
-      {spots.map((s, i) =>
-        s.kind === "end" ? null : (
-          <div key={`o${s.key}`} data-d={s.d} className="pointer-events-none" style={{ transform: `translate3d(${s.x}px, ${FLOOR - i * rise - 2}px, ${-s.d}px) rotateX(-90deg)` }}>
-            <i
-              className="absolute -left-[110px] -top-[110px] size-[220px] rounded-full transition-[background-color] duration-700"
-              style={{ background: i <= lit ? `${biome.tones[s.at % biome.tones.length]!.face}40` : "rgb(31 77 46 / .12)" }}
-            />
-          </div>
-        ),
-      )}
+      <TrailSheet biome={biome} spots={spots} ends={ends} lit={lit} />
+      {sides}
     </div>
   );
 });
 
-/** One stretch of ground seen from above, near edge on top, with the path winding from a to b. */
-function FloorPaint({ color, a, b, odd, lit, snow, sand }: { color: string; a: number; b: number; odd: boolean; lit: boolean; snow?: boolean; sand?: boolean }) {
-  const w = SIDE * 2;
-  const way = `M${a} -4 C${a} ${GAP / 2} ${b} ${GAP / 2} ${b} ${GAP + 4}`;
+/**
+ * The trail seen from above, laid flat on the ground: one sheet from before the
+ * first stop to the summit, near end on top. One piece on purpose. It used to be
+ * a strip for every stop, and steps on some trails, and the strips showed as
+ * bars across the grass and cut the path to pieces (owner, 2026-12-19).
+ */
+function TrailSheet({ biome, spots, ends, lit }: { biome: Biome; spots: Spot[]; ends: number; lit: number }) {
+  const look = LOOK[biome.id];
+  const first = -4;
+  const tall = (ends - first) * GAP;
+  const x = (s: number) => SHEET + spots[Math.max(0, Math.min(spots.length - 1, s))]!.x;
+  const y = (s: number) => (s - first) * GAP;
+  const bend = (s: number) => `C${x(s)} ${y(s) + GAP / 2} ${x(s + 1)} ${y(s) + GAP / 2} ${x(s + 1)} ${y(s + 1)}`;
+  const parts = Array.from({ length: ends - first }, (_, i) => first + i);
+  const way = `M${x(first)} 0 ${parts.map(bend).join(" ")}`;
   return (
-    <>
-      <rect width={w} height={GAP} fill={snow ? (odd ? "#e6f3fb" : "#e0f0fa") : sand ? (odd ? "#f3d697" : "#efd08c") : odd ? "#93d79d" : "#8cd396"} />
-      {sand ? <path d={`M0 ${GAP * 0.3} C${w * 0.2} ${GAP * 0.1} ${w * 0.35} ${GAP * 0.5} ${w * 0.5} ${GAP * 0.35} S${w * 0.85} ${GAP * 0.2} ${w} ${GAP * 0.4}`} stroke="#e6c27a" strokeWidth="10" fill="none" opacity=".7" /> : null}
-      <path d={way} stroke={snow ? "#c6dfef" : sand ? "#d9b26a" : "#e4d8b6"} strokeWidth="176" fill="none" />
-      <path d={way} stroke={snow ? "#ffffff" : sand ? "#fbecc6" : "#fbf5e3"} strokeWidth="150" fill="none" />
-      <path d={way} stroke={lit ? color : "#cdbf95"} strokeWidth="18" strokeDasharray="40 44" fill="none" className="transition-[stroke] duration-700" />
-    </>
+    <svg
+      viewBox={`0 0 ${SHEET * 2} ${tall}`}
+      width={SHEET * 2}
+      height={tall}
+      className="pointer-events-none absolute left-0 top-0 max-w-none"
+      style={{ transform: `translate3d(${-SHEET}px, ${FLOOR}px, ${-(STAND + first * GAP)}px) rotateX(-90deg)`, transformOrigin: "0 0" }}
+    >
+      <path d={way} stroke={look.edge} strokeWidth="176" fill="none" />
+      <path d={way} stroke={look.way} strokeWidth="150" fill="none" />
+      {parts.map((s) => (
+        <path key={s} d={`M${x(s)} ${y(s)} ${bend(s)}`} stroke={s < lit ? biome.main : "#cdbf95"} strokeWidth="18" strokeDasharray="40 44" fill="none" className="transition-[stroke] duration-700" />
+      ))}
+      {/* the shade of each stop, in the island's colour up to where the person is */}
+      {spots.map((s, i) =>
+        s.kind === "end" ? null : (
+          <circle
+            key={s.key}
+            cx={x(i)}
+            cy={y(i)}
+            r="104"
+            fill={i <= lit ? biome.tones[s.at % biome.tones.length]!.face : "#1f4d2e"}
+            fillOpacity={i <= lit ? 0.25 : 0.12}
+            className="transition-[fill,fill-opacity] duration-700"
+          />
+        ),
+      )}
+    </svg>
   );
 }
+
+/** How far each of a trail's groups of things reaches towards the path (`Roadside`), before `PROP`. */
+const REACH: Record<Biome["id"], [number, number, number]> = { forest: [190, 152, 174], forge: [156, 156, 182], peaks: [126, 180, 190] };
+const reachOf = (id: Biome["id"], k: number) => REACH[id][k % 3]!;
 
 /** What stands beside the trail on each island: trees, buildings, or rocks and pines. Its foot at 0,0. */
 function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }) {
   const pine = (x: number, s: number, dark?: boolean) => (
     <g key={`p${x}`} transform={`translate(${x} 0) scale(${s})`}>
-      <rect x="-6" y="-24" width="12" height="28" rx="3" fill="#7b5a3c" />
+      <rect x="-6" y="-24" width="12" height="24" rx="3" fill="#7b5a3c" />
       <path d="M0 -150 L54 -20 H-54 Z" fill={dark ? "#2c8a52" : "#3caa68"} />
       <path d="M0 -150 L54 -20 H0 Z" fill="#000" opacity=".09" />
     </g>
   );
   const round = (x: number, s: number) => (
     <g key={`r${x}`} transform={`translate(${x} 0) scale(${s})`}>
-      <rect x="-6" y="-30" width="12" height="34" rx="3" fill="#7b5a3c" />
+      <rect x="-6" y="-30" width="12" height="30" rx="3" fill="#7b5a3c" />
       <circle cy="-80" r="58" fill="#4bb873" />
       <circle cx="18" cy="-94" r="24" fill="#78cf93" />
     </g>
@@ -926,7 +893,7 @@ function Roadside({ id, k, flip }: { id: Biome["id"]; k: number; flip: boolean }
   } else if (id === "forge") {
     const snowPine = (x: number, s: number) => (
       <g key={`s${x}`} transform={`translate(${x} 0) scale(${s})`}>
-        <rect x="-6" y="-24" width="12" height="28" rx="3" fill="#7b5a3c" />
+        <rect x="-6" y="-24" width="12" height="24" rx="3" fill="#7b5a3c" />
         <path d="M0 -150 L54 -20 H-54 Z" fill="#3e9a6a" />
         <path d="M0 -150 L27 -86 Q0 -76 -27 -86 Z M-40 -52 Q0 -38 40 -52 L50 -28 Q0 -14 -50 -28 Z" fill="#fff" />
       </g>
@@ -981,7 +948,8 @@ const HORIZON_W = 9000;
 function Horizon({ id }: { id: Biome["id"] }) {
   const w = HORIZON_W;
   const foot = TALL;
-  const sea = foot - 70;
+  // up to the eye line exactly, where a flat sea ends at any distance
+  const sea = foot - (FLOOR - EYE) / HORIZON_BIG;
   const boat = (x: number, s: number, sail: string) => (
     <g key={`b${x}`} transform={`translate(${x} ${sea + 22}) scale(${s})`}>
       <path d="M-60 0 H60 L44 22 H-44 Z" fill="#6b4a35" />
@@ -1017,12 +985,16 @@ function Horizon({ id }: { id: Biome["id"] }) {
     </g>
   );
   const bird = (x: number, y: number) => <path key={`v${x}`} d={`M${x - 16} ${y} q8 -10 16 0 q8 -10 16 0`} stroke="#5b6b78" strokeWidth="4" fill="none" strokeLinecap="round" />;
+  // each hill by itself, so there is open sky between them
   const range = (tone: string, snow: boolean, base: number, peaks: [number, number][]) => (
     <g>
-      <path d={`M${peaks[0]![0] - 400} ${base} ${peaks.map(([x, h]) => `L${x} ${base - h}`).join(" ")} L${peaks.at(-1)![0] + 400} ${base} Z`} fill={tone} />
-      {snow
-        ? peaks.map(([x, h]) => <path key={x} d={`M${x - 52} ${base - h + 64} L${x} ${base - h} L${x + 56} ${base - h + 60} L${x + 20} ${base - h + 48} L${x} ${base - h + 70} L${x - 22} ${base - h + 46} Z`} fill="#fff" />)
-        : null}
+      {peaks.map(([x, h]) => (
+        <g key={x}>
+          <path d={`M${x - h * 1.5} ${base} L${x} ${base - h} L${x + h * 1.5} ${base} Z`} fill={tone} />
+          <path d={`M${x} ${base - h} L${x + h * 1.5} ${base} H${x + h * 0.3} Z`} fill="#000" opacity=".05" />
+          {snow ? <path d={`M${x - h * 0.3} ${base - h * 0.8} L${x} ${base - h} L${x + h * 0.3} ${base - h * 0.8} L${x + h * 0.12} ${base - h * 0.84} L${x} ${base - h * 0.74} L${x - h * 0.12} ${base - h * 0.85} Z`} fill="#fff" /> : null}
+        </g>
+      ))}
     </g>
   );
 
@@ -1030,12 +1002,11 @@ function Horizon({ id }: { id: Biome["id"] }) {
   if (id === "forest") {
     land = (
       <>
-        {range("#a7d3b0", false, sea, [[2988, 260], [3324, 380], [3660, 240], [5340, 300], [5676, 420], [6012, 260]])}
+        {range("#a7d3b0", false, sea, [[2988, 150], [3324, 220], [3660, 140], [5340, 170], [5676, 240], [6012, 150]])}
         {[3114, 3240, 3408, 3534, 5466, 5592, 5802, 5928].map((x, i) => (
           <path key={x} d={`M${x} ${sea - 60 - (i % 3) * 30} l40 90 h-80 Z`} fill={i % 2 ? "#3caa68" : "#2c8a52"} />
         ))}
         {[isle(3996, 1.4, true), isle(4962, 1.1, true), boat(4248, 1.3, "#ff6b4a"), boat(4794, 1, "#ffb020"), rock(4458, 1.2), rock(5130, 0.9)]}
-        <Kraken x={4700} y={sea + 30} />
       </>
     );
   } else if (id === "forge") {
@@ -1055,7 +1026,7 @@ function Horizon({ id }: { id: Biome["id"] }) {
     );
     land = (
       <>
-        {range("#cfe6f5", true, sea, [[3000, 360], [3600, 480], [5300, 420], [6000, 520]])}
+        {range("#cfe6f5", true, sea, [[3000, 200], [3560, 260], [5340, 220], [5900, 280]])}
         {[berg(3500, 1.3), berg(5500, 1), berg(4300, 0.7)]}
         <g transform={`translate(4600 ${sea - 8})`}>
           <ellipse rx="260" ry="26" fill="#e6f6ff" />
@@ -1079,9 +1050,9 @@ function Horizon({ id }: { id: Biome["id"] }) {
     );
     land = (
       <>
-        {range("#f0cf86", false, sea, [[2900, 220], [3300, 300], [3700, 180], [5300, 240], [5700, 320], [6100, 200]])}
+        {range("#f0cf86", false, sea, [[2900, 110], [3300, 150], [3760, 90], [5300, 120], [5700, 160], [6100, 100]])}
         {[pyramid(3350, 1.2), pyramid(3700, 0.8), pyramid(5600, 1)]}
-        {[isle(4000, 1.3, true), isle(5000, 1, true), boat(4500, 1.1, "#ff6b4a")]}
+        {[isle(4000, 1.3, true), isle(5000, 1, true), boat(4290, 1, "#ff6b4a")]}
         {[camel(5200), camel(5290), camel(5380)]}
       </>
     );
@@ -1089,8 +1060,8 @@ function Horizon({ id }: { id: Biome["id"] }) {
 
   return (
     <>
-      {[cloud(2820, 160, 1.4), cloud(3408, 90, 1), cloud(3912, 200, 1.6), cloud(5130, 120, 1.3), cloud(5718, 210, 1), cloud(6222, 110, 1.2)]}
-      {[bird(3618, 260), bird(3643, 230), bird(5382, 250), bird(5403, 280)]}
+      {[cloud(2900, 470, 0.9), cloud(3480, 420, 0.7), cloud(3960, 500, 0.8), cloud(5060, 450, 0.9), cloud(5560, 510, 0.7), cloud(6120, 430, 0.8)]}
+      {[bird(4180, 560), bird(4222, 536), bird(4850, 545), bird(4890, 566)]}
       {/* the sea runs right across at the foot of the sky */}
       <rect x={0} y={sea} width={w} height={foot - sea} fill="#8fd3ee" />
       <g stroke="#fff" strokeWidth="5" strokeLinecap="round" fill="none" opacity=".8">
@@ -1099,55 +1070,23 @@ function Horizon({ id }: { id: Biome["id"] }) {
         ))}
       </g>
       {land}
-      <rect y={foot - 8} width={w} height="8" fill={id === "peaks" ? "#f0cf86" : "#9fd8a6"} />
+      <rect y={foot - 8} width={w} height="8" fill={LOOK[id].far} />
     </>
   );
 }
 
-/** A friendly kraken in the sea, waving: two arms and the top of its head out of the water. */
-function Kraken({ x, y }: { x: number; y: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <path d="M-90 0 C-110 -70 -60 -120 -40 -170 C-30 -196 -6 -190 -14 -166 C-30 -120 -60 -70 -50 0 Z" fill="#9b6bd1" />
-      <path d="M90 0 C120 -60 80 -110 96 -150 C104 -172 128 -166 120 -144 C108 -110 130 -60 120 0 Z" fill="#9b6bd1" />
-      {[-80, -70, -58, 104, 112].map((cx, i) => (
-        <circle key={i} cx={cx} cy={-40 - i * 22 + (i > 2 ? 60 : 0)} r="6" fill="#e3c9ff" />
-      ))}
-      <path d="M-40 0 C-40 -90 40 -90 40 0 Z" fill="#8a5ac4" />
-      <circle cx="-14" cy="-36" r="9" fill="#fff" />
-      <circle cx="16" cy="-36" r="9" fill="#fff" />
-      <circle cx="-12" cy="-34" r="4" fill="#2a2140" />
-      <circle cx="18" cy="-34" r="4" fill="#2a2140" />
-      <path d="M-110 4 q20 -10 40 0 q20 10 40 0 q20 -10 40 0 q20 10 40 0 q20 -10 40 0" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
-    </g>
-  );
-}
-
-/** Far away at the end of the trail: the island's skyline, and the summit with its flag. */
+/** Behind the summit: the island's own hills, low and plain, so the one flag is the summit's. */
 function FarView({ id }: { id: Biome["id"] }) {
   const w = WALL * 4;
-  const foot = TALL;
-  if (id === "peaks")
-    return (
-      <>
-        <path d={`M${w / 2 - 640} ${foot} L${w / 2} ${foot - 520} L${w / 2 + 640} ${foot} Z`} fill="#f2c46b" />
-        <path d={`M${w / 2} ${foot - 520} L${w / 2 + 640} ${foot} H${w / 2 + 120} Z`} fill="#d49a42" />
-        <g stroke="#c58a38" strokeWidth="6" opacity=".5">
-          <path d={`M${w / 2 - 480} ${foot - 130} H${w / 2 + 60} M${w / 2 - 320} ${foot - 260} H${w / 2 + 40} M${w / 2 - 160} ${foot - 390} H${w / 2 + 20}`} />
-        </g>
-        <path d={`M${w / 2} ${foot - 520} V${foot - 620}`} stroke="#5b6b78" strokeWidth="8" strokeLinecap="round" />
-        <path d={`M${w / 2 + 4} ${foot - 620} L${w / 2 + 84} ${foot - 596} L${w / 2 + 4} ${foot - 572} Z`} fill="#ff6b4a" />
-        <rect y={foot - 6} width={w} height="6" fill="#f0cf86" />
-      </>
-    );
+  const tone = id === "forest" ? "#86bf94" : id === "forge" ? "#b9dcf0" : "#e9bd68";
   return (
     <>
-      <path d={`M${w / 2 - 620} ${foot} L${w / 2 - 300} ${foot - 300} L${w / 2 - 100} ${foot - 160} L${w / 2} ${foot - 520} L${w / 2 + 280} ${foot - 220} L${w / 2 + 420} ${foot - 330} L${w / 2 + 680} ${foot} Z`} fill={id === "forest" ? "#7fb98d" : id === "forge" ? "#b9dcf0" : "#6d7fa0"} />
-      <path d={`M${w / 2} ${foot - 520} L${w / 2 + 280} ${foot - 220} L${w / 2 + 120} ${foot - 200} Z`} fill="#000" opacity=".08" />
-      <path d={`M${w / 2 - 70} ${foot - 444} L${w / 2} ${foot - 520} L${w / 2 + 76} ${foot - 438} L${w / 2 + 34} ${foot - 452} L${w / 2} ${foot - 426} L${w / 2 - 30} ${foot - 456} Z`} fill="#fff" />
-      <path d={`M${w / 2} ${foot - 520} V${foot - 620}`} stroke="#5b6b78" strokeWidth="8" strokeLinecap="round" />
-      <path d={`M${w / 2 + 4} ${foot - 620} L${w / 2 + 84} ${foot - 596} L${w / 2 + 4} ${foot - 572} Z`} fill="#ff6b4a" />
-      <rect y={foot - 6} width={w} height="6" fill="#9fd8a6" />
+      {([[w / 2 - 400, 300], [w / 2 + 70, 210], [w / 2 + 430, 340]] as const).map(([x, h]) => (
+        <g key={x}>
+          <path d={`M${x - h * 1.3} ${TALL} L${x} ${TALL - h} L${x + h * 1.3} ${TALL} Z`} fill={tone} />
+          <path d={`M${x} ${TALL - h} L${x + h * 1.3} ${TALL} H${x + h * 0.3} Z`} fill="#000" opacity=".07" />
+        </g>
+      ))}
     </>
   );
 }

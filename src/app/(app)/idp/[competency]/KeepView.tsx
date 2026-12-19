@@ -106,7 +106,7 @@ export function KeepView({
     [keep.key, notify, router, tt],
   );
 
-  const back = <BackLink land={biome.id} href={`/idp?land=${keep.group.toLowerCase()}`} className="!text-white hover:!text-white/80" />;
+  const back = <BackLink land={biome.id} href={`/idp?land=${keep.group.toLowerCase()}`} className="rounded-full bg-white/90 px-3.5 py-1.5 !text-ink shadow hover:bg-white" />;
   const big = "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-bold text-white transition-transform active:translate-y-0.5";
 
   return (
