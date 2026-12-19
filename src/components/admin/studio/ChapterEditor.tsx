@@ -18,12 +18,13 @@ import {
   type ChapterUploader,
   type ItemDraft,
 } from "@/components/admin/studio/chapter-draft";
+import { useStay } from "@/components/admin/studio/useStay";
 import { useSortable } from "@/components/admin/studio/useSortable";
 import { useUi } from "@/lib/ui-state";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const ROW_GAP = 8;
+const ROW_GAP = 20;
 
 /** Files told apart: those that can be a chapter's content, in the order of their names, and why the rest cannot. */
 function sortOut(list: File[], tt: (en: string, th: string) => string) {
@@ -66,7 +67,6 @@ export function ChapterEditor({
   const bulkInput = useRef<HTMLInputElement>(null);
   /** the chapter being edited; a course of only one has it open */
   const [open, setOpen] = useState<string | null>(() => (chapters.length === 1 ? chapters[0]!.uid : null));
-  const rows = useRef(new Map<string, HTMLElement>());
   const [over, setOver] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
   /** files waiting for an answer to "where do they go?" */
@@ -77,32 +77,11 @@ export function ChapterEditor({
   const patch = (uid: string, p: ChapterPatch) =>
     update((chs) => chs.map((c) => (c.uid === uid ? { ...c, ...(typeof p === "function" ? p(c) : p) } : c)));
 
-  // The chapter above closes while this one opens, which would pull the pressed
-  // row away from under the pointer: the page is held so that it stays put.
-  const held = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(held.current), []);
-  function toggle(uid: string) {
-    const opening = open !== uid;
-    setOpen(opening ? uid : null);
-    const row = rows.current.get(uid);
-    if (!row) return;
-    cancelAnimationFrame(held.current);
-    const top = row.getBoundingClientRect().top;
-    const from = performance.now();
-    // clear of the bars that stay at the top, which are taller on a phone
-    const clear = window.innerWidth < 640 ? 196 : 150;
-    const stop = () => cancelAnimationFrame(held.current);
-    window.addEventListener("wheel", stop, { once: true, passive: true });
-    window.addEventListener("touchmove", stop, { once: true, passive: true });
-    const hold = () => {
-      const box = row.getBoundingClientRect();
-      if (Math.abs(box.top - top) >= 1) window.scrollBy({ top: box.top - top, behavior: "instant" });
-      if (performance.now() - from < 360) held.current = requestAnimationFrame(hold);
-      // opened low on the page: what dropped down is brought into view
-      else if (opening && box.bottom > window.innerHeight)
-        window.scrollBy({ top: Math.min(box.bottom - window.innerHeight + 24, Math.max(0, top - clear)), behavior: "smooth" });
-    };
-    held.current = requestAnimationFrame(hold);
+  const { root, stay } = useStay<HTMLDivElement>();
+  /** `row` is what was pressed: it stays where it is on the screen. */
+  function toggle(uid: string, row: Element | null) {
+    stay(row);
+    setOpen(open === uid ? null : uid);
   }
   const send = (items: ItemDraft[], files: File[]) => items.forEach((it, i) => uploader.start(it.uid, files[i]!));
 
@@ -210,7 +189,8 @@ export function ChapterEditor({
   return (
     // files may be let go anywhere in the list; a chapter and its box for downloads keep their own
     <div
-      className="space-y-4"
+      ref={root}
+      className="chapter-list space-y-6 [overflow-anchor:none]"
       onDragOver={(e) => {
         if (!carriesFiles(e) || e.defaultPrevented) return setOver(false);
         e.preventDefault();
@@ -256,18 +236,15 @@ export function ChapterEditor({
             ch={ch}
             index={i}
             chapters={chapters}
-            rowRef={(el) => {
-              itemRef(i)(el);
-              if (el) rows.current.set(ch.uid, el);
-              else rows.current.delete(ch.uid);
-            }}
+            rowRef={itemRef(i)}
             style={style(i)}
             lifted={dragging === i}
             grip={handle(i)}
             open={open === ch.uid}
             fresh={fresh === ch.uid}
             uploader={uploader}
-            onToggle={() => toggle(ch.uid)}
+            onToggle={(row) => toggle(ch.uid, row)}
+            stay={stay}
             onPatch={(p) => patch(ch.uid, p)}
             onRemove={() => remove(ch)}
             onFiles={(list) => {

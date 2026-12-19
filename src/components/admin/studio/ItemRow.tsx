@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { useRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, ExternalLink, FileText, GripVertical, RefreshCw, UploadCloud, Video, X } from "lucide-react";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { IconAction } from "@/components/admin/shared";
@@ -17,11 +17,21 @@ import { cn } from "@/lib/utils";
 export const GRIP =
   "grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink active:cursor-grabbing disabled:invisible max-lg:w-10";
 
+/** The press was on the box itself, not on a button or a field in it. */
+export const onEmptySpot = (e: MouseEvent<HTMLElement>) => {
+  const hit = (e.target as Element).closest("button, a, input, textarea, select, label, [data-item]");
+  return !hit || hit === e.currentTarget;
+};
+
+/** The tools of a row fade in when its chapter opens; hidden, they keep their place. */
+const TOOL = "transition-[opacity,visibility] duration-200";
+const AWAY = "invisible opacity-0";
+
 /**
  * One video or document of a chapter, on the chapter's line as in the learner's
  * course overview. While its chapter is closed it is one plain line to read;
- * once the chapter is open it is a card with its tools, opening for its name,
- * length and file.
+ * once the chapter is open the same line has an edge and its tools, and opens
+ * for its name, length and file.
  */
 export function ItemRow({
   item,
@@ -59,7 +69,8 @@ export function ItemRow({
   chapters: ChapterDraft[];
   uploader: ChapterUploader;
   subtitles: ReactNode;
-  onToggle: () => void;
+  /** with the row, which is to stay where it is */
+  onToggle: (row: Element) => void;
   onPatch: (p: Partial<ItemDraft>) => void;
   onRemove: () => void;
   onMove: (to: string) => void;
@@ -68,26 +79,54 @@ export function ItemRow({
   const input = useRef<HTMLInputElement>(null);
   const pdf = item.kind === "PDF";
   const Icon = pdf ? FileText : Video;
+  const row = useRef<HTMLDivElement>(null);
+  const press = () => row.current && onToggle(row.current);
+  const movable = editing && of > 1;
   const title = (lang === "th" ? item.titleTh || item.titleEn : item.titleEn || item.titleTh) || "";
 
   return (
     <li ref={rowRef} style={style} className="relative flex items-stretch gap-2.5 max-sm:gap-1.5">
       {/* the line it is on, from the chapter's number down */}
-      <span aria-hidden className={cn("relative w-8 shrink-0 transition-opacity max-sm:w-4", lifted && "opacity-0")}>
-        <span className={cn("absolute -top-2 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-ink/25", position === of && !editing ? "bottom-auto h-6" : "-bottom-2")} />
+      <span className="relative w-8 shrink-0">
         <span
+          aria-hidden
           className={cn(
-            "absolute left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 transition-[top,background-color,border-color] duration-250 ease-out",
-            editing ? "top-[26px]" : "top-[13px] max-sm:top-[17px]",
-            isEmptyItem(item) && !item.upload ? "border-line-2" : "border-brand",
-            open ? "bg-brand" : "bg-card",
+            "absolute -top-2 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-ink/25 transition-opacity",
+            position === of ? "bottom-auto h-8" : "-bottom-2",
+            lifted && "opacity-0",
           )}
         />
+        <span
+          aria-hidden
+          className={cn(
+            "absolute left-1/2 top-[22px] size-2.5 -translate-x-1/2 rounded-full border-2 bg-card",
+            isEmptyItem(item) && !item.upload ? "border-line-2" : "border-brand",
+            TOOL,
+            movable && AWAY,
+          )}
+        />
+        {/* while the chapter is open its dot is the handle, in the same place */}
+        {of > 1 ? (
+          <button
+            type="button"
+            data-handle
+            {...grip}
+            aria-label={tt(
+              `Move ${title || number}, ${position} of ${of}. Use the up and down arrows.`,
+              `ย้าย ${title || number} ลำดับที่ ${position} จาก ${of} ใช้ลูกศรขึ้นลง`,
+            )}
+            title={tt("Drag to reorder", "ลากเพื่อสลับลำดับ")}
+            className={cn(GRIP, "absolute left-0 top-[9px] h-9 bg-card transition-[opacity,visibility,color,background-color] max-lg:w-8", !movable && AWAY)}
+          >
+            <GripVertical size={16} />
+          </button>
+        ) : null}
       </span>
       <div
+        ref={row}
         className={cn(
-          "min-w-0 flex-1 overflow-hidden rounded-xl border bg-white transition-[border-color,background-color] duration-200",
-          !editing ? "border-transparent hover:bg-surface/70" : open ? "border-brand/40" : "border-line hover:border-line-2",
+          "min-w-0 flex-1 rounded-xl border bg-white transition-[border-color,background-color] duration-200",
+          !editing ? "border-transparent hover:bg-brand-tint/60" : open ? "border-brand/40" : "border-line hover:border-brand/50",
           lifted && "shadow-[0_10px_26px_rgb(16_24_40/.18)]",
         )}
       >
@@ -105,95 +144,81 @@ export function ItemRow({
           else uploader.start(item.uid, f);
         }}
       />
-      <div className={cn("flex items-center gap-2.5 transition-[min-height] duration-250 ease-out", editing ? "min-h-15 pr-2" : "min-h-9 pr-3", editing && of > 1 ? "pl-1" : "pl-3")}>
-        {editing && of > 1 ? (
-          <button
-            type="button"
-            data-handle
-            {...grip}
-            aria-label={tt(
-              `Move ${title || number}, ${position} of ${of}. Use the up and down arrows.`,
-              `ย้าย ${title || number} ลำดับที่ ${position} จาก ${of} ใช้ลูกศรขึ้นลง`,
-            )}
-            title={tt("Drag to reorder", "ลากเพื่อสลับลำดับ")}
-            className={cn(GRIP, "animate-tools")}
-          >
-            <GripVertical size={16} />
-          </button>
-        ) : null}
+      <div
+        data-item
+        onClick={(e) => onEmptySpot(e) && press()}
+        className="flex min-h-13 cursor-pointer items-center gap-3 pl-4 pr-2.5 max-sm:gap-2 max-sm:pl-3 max-sm:pr-1.5">
         <span className="min-w-7 shrink-0 text-sm font-bold tabular-nums text-brand">{number}</span>
-        <Icon size={16} className={cn("shrink-0", editing && "max-sm:hidden", pdf ? "text-brand" : "text-accent")} />
-        <button type="button" onClick={onToggle} aria-expanded={open} className={cn("min-w-0 flex-1 text-left", editing ? "min-h-11" : "flex min-h-9 items-center justify-between gap-4 max-sm:min-h-11")}>
-          <span className={cn("break-words text-sm leading-snug", editing ? "line-clamp-2 font-semibold" : "line-clamp-1", title ? "text-ink" : "text-muted")}>
+        <Icon size={16} className={cn("shrink-0", pdf ? "text-brand" : "text-accent")} />
+        <button
+          type="button"
+          onClick={press}
+          aria-expanded={open}
+          className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left max-sm:min-h-11 max-sm:gap-2"
+        >
+          <span className={cn("line-clamp-1 min-w-0 break-all text-sm font-medium leading-snug", title ? "text-ink" : "text-muted")}>
             {title || (pdf ? tt("Document", "เอกสาร") : tt("Video", "วิดีโอ"))}
           </span>
-          <span className={cn("flex items-center gap-x-3 text-xs text-muted", editing ? "mt-0.5 flex-wrap" : "shrink-0")}>
-            <span className={cn(!editing && (isEmptyItem(item) || item.upload || item.uploadError) && "hidden")}>
-              {!editing
-                ? // the icon says what it is
-                  pdf && Number(item.pages)
-                  ? tt(`${item.pages} pages`, `${item.pages} หน้า`)
-                  : Number(item.minutes)
-                    ? tt(`${item.minutes} min`, `${item.minutes} นาที`)
-                    : null
-                : pdf
-                  ? item.media || item.upload
-                    ? tt(`PDF · ${item.pages || "?"} pages`, `PDF · ${item.pages || "?"} หน้า`)
-                    : tt(`Document · ${item.minutes || 0} min read`, `เอกสาร · อ่าน ${item.minutes || 0} นาที`)
-                  : tt(`Video · ${item.minutes || 0} min`, `วิดีโอ · ${item.minutes || 0} นาที`)}
-            </span>
+          {/* the icon says what it is, so this only says how long */}
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted">
             {item.upload ? (
               <span className="tabular-nums text-brand">
                 {tt("Uploading", "กำลังอัปโหลด")} {item.upload.progress}%
               </span>
             ) : item.uploadError ? (
-              <span className="text-accent">{editing ? tt(item.uploadError.en, item.uploadError.th) : tt("Not uploaded", "อัปโหลดไม่สำเร็จ")}</span>
+              <span className="text-accent">{tt("Not uploaded", "อัปโหลดไม่สำเร็จ")}</span>
             ) : isEmptyItem(item) ? (
               <span className="text-amber">{tt("No file yet", "ยังไม่มีไฟล์")}</span>
+            ) : pdf && Number(item.pages) ? (
+              tt(`${item.pages} pages`, `${item.pages} หน้า`)
+            ) : Number(item.minutes) ? (
+              tt(`${item.minutes} min`, `${item.minutes} นาที`)
             ) : null}
           </span>
         </button>
-        {editing ? (
-          <span className="animate-tools flex shrink-0 items-center gap-1.5">
-            {item.upload ? null : item.uploadError && uploader.canRetry(item.uid) ? (
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => uploader.retry(item.uid)}>
-                <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
-              </Button>
-            ) : isEmptyItem(item) ? (
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => input.current?.click()}>
-                <UploadCloud size={14} />
-                <span className="max-sm:sr-only">{pdf ? tt("Upload PDF", "อัปโหลด PDF") : tt("Upload video", "อัปโหลดวิดีโอ")}</span>
-              </Button>
-            ) : null}
-            <IconAction tone="brand" aria-label={open ? tt(`Close ${number}`, `ปิด ${number}`) : tt(`Edit ${number}`, `แก้ไข ${number}`)} onClick={onToggle}>
-              <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
-            </IconAction>
-            <IconAction
-              tone="danger"
-              aria-label={tt(`Remove ${number}`, `นำ ${number} ออก`)}
-              onClick={onRemove}
-            >
-              <X size={15} />
-            </IconAction>
-          </span>
-        ) : null}
+        {/* they keep their place while the chapter is closed, so nothing moves when it opens */}
+        <span className={cn("flex shrink-0 items-center gap-2", TOOL, !editing && `${AWAY} max-sm:hidden`)}>
+          {item.upload ? null : item.uploadError && uploader.canRetry(item.uid) ? (
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => uploader.retry(item.uid)}>
+              <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
+            </Button>
+          ) : isEmptyItem(item) ? (
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => input.current?.click()}>
+              <UploadCloud size={14} />
+              <span className="max-sm:sr-only">{pdf ? tt("Upload PDF", "อัปโหลด PDF") : tt("Upload video", "อัปโหลดวิดีโอ")}</span>
+            </Button>
+          ) : null}
+          <IconAction tone="brand" aria-label={open ? tt(`Close ${number}`, `ปิด ${number}`) : tt(`Edit ${number}`, `แก้ไข ${number}`)} onClick={press} className="size-9">
+            <ChevronDown size={16} className={cn("transition-transform", open && "rotate-180")} />
+          </IconAction>
+          <IconAction
+            tone="danger"
+            aria-label={tt(`Remove ${number}`, `นำ ${number} ออก`)}
+            className="size-9"
+            onClick={onRemove}
+          >
+            <X size={16} />
+          </IconAction>
+        </span>
       </div>
 
       {item.upload ? (
-        <div className="h-1 w-full overflow-hidden bg-line/60">
+        <div className="h-1 w-full overflow-hidden rounded-b-xl bg-line/60">
           <div className="h-full origin-left bg-brand transition-transform duration-300" style={{ transform: `scaleX(${item.upload.progress / 100})` }} />
         </div>
       ) : null}
 
+      {item.uploadError && editing ? <p className="px-3 pb-2.5 text-xs text-accent">{tt(item.uploadError.en, item.uploadError.th)}</p> : null}
+
       <Drop open={open}>
-        <div className="grid grid-cols-1 gap-3 border-t border-line/60 bg-surface/40 p-4 max-sm:p-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-6 rounded-b-xl border-t border-line/60 bg-surface/40 p-6 max-sm:gap-y-5 max-sm:p-4 sm:grid-cols-2">
           <Field twin={twin(item.titleTh, item.titleEn, "en", "lesson title", (v) => onPatch({ titleEn: v }))} label={tt("Name (English)", "ชื่อเนื้อหา (อังกฤษ)")}>
             <Input value={item.titleEn} maxLength={160} onChange={(e) => onPatch({ titleEn: e.target.value })} />
           </Field>
           <Field twin={twin(item.titleEn, item.titleTh, "th", "lesson title", (v) => onPatch({ titleTh: v }))} label={tt("Name (Thai)", "ชื่อเนื้อหา (ไทย)")}>
             <Input value={item.titleTh} maxLength={160} placeholder={tt("Optional", "ไม่บังคับ")} onChange={(e) => onPatch({ titleTh: e.target.value })} />
           </Field>
-          <div className={cn("grid gap-3", pdf && (item.media || item.upload) && "grid-cols-2")}>
+          <div className={cn("grid items-end gap-3", pdf && (item.media || item.upload) && "grid-cols-2")}>
             <Field label={pdf ? tt("Reading minutes", "นาทีในการอ่าน") : tt("Minutes", "นาที")}>
               <Input type="number" min={0} value={item.minutes} onChange={(e) => onPatch({ minutes: e.target.value })} />
             </Field>

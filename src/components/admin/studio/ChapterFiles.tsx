@@ -83,7 +83,7 @@ export function ChapterFiles({
         <button
           type="button"
           onClick={() => setShown(true)}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-brand hover:bg-brand-tint max-lg:min-h-11"
+          className="inline-flex items-center gap-1.5 rounded-md py-1 pr-2 text-sm font-medium text-brand hover:bg-brand-tint max-lg:min-h-11"
         >
           <Plus size={15} /> {tt("Add files to download (handouts, slides)", "เพิ่มไฟล์ให้ดาวน์โหลด (เอกสาร สไลด์)")}
         </button>
@@ -95,7 +95,7 @@ export function ChapterFiles({
       <p className="text-sm font-medium text-ink">
         {tt("Files to download", "ไฟล์ให้ดาวน์โหลด")} <span className="font-normal text-muted">{tt("· optional", "· ไม่บังคับ")}</span>
       </p>
-      <p className="mb-1.5 mt-0.5 text-xs text-muted">
+      <p className="mb-3 mt-1 text-xs leading-relaxed text-muted">
         {ownPdf ? tt("The chapter's PDF is downloadable already. ", "PDF ของบทดาวน์โหลดได้อยู่แล้ว ") : ""}
         {tt("PDF slides also open in the learner's whiteboard.", "สไลด์ PDF จะเปิดในกระดานของผู้เรียนด้วย")}
       </p>
@@ -131,7 +131,7 @@ export function ChapterFiles({
             {files.map((f, i) => {
               const [base, ext] = split(f.name);
               return (
-                <li key={f.key} className="px-3 py-2">
+                <li key={f.key} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <FileTile name={f.name} small />
                     <div className="min-w-0 flex-1">
@@ -196,7 +196,7 @@ export function ChapterFiles({
             })}
           </ul>
         ) : null}
-        <div className={cn("flex flex-wrap items-center gap-3 px-3 py-2.5", files.length > 0 && "border-t border-dashed border-line")}>
+        <div className={cn("flex flex-wrap items-center gap-3 px-4 py-3", files.length > 0 && "border-t border-dashed border-line")}>
           <span className="min-w-0 flex-1 basis-56 text-xs text-muted">
             {room > 0
               ? tt(
