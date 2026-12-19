@@ -12,6 +12,9 @@ import { ChestArt } from "./ChestArt";
 
 const GOLD = ["#ffd45c", "#ffb81f", "#fff0a8", "#e8a400"];
 const COINS = 14;
+/** `Coin` drawn as markup, for the coins made outside React */
+const COIN_SVG =
+  '<svg viewBox="0 0 24 24" width="100%" height="100%"><circle cx="12" cy="12.8" r="10" fill="#d08a00"/><circle cx="12" cy="11.6" r="10" fill="#ffc933"/><circle cx="12" cy="11.6" r="7" fill="none" stroke="#e8a400" stroke-width="1.6"/><path d="M9.2 8.6h3.6a2.4 2.4 0 0 1 0 4.8H10.4M10.4 8.6v6.6" fill="none" stroke="#b87400" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 8.4a6.4 6.4 0 0 1 3-2.6" fill="none" stroke="#fff6c7" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /** long enough for the drop and one strain, however fast the server answers */
 const LEAST = 1250;
 
@@ -20,13 +23,14 @@ function fountain(x: number, y: number, home: DOMRect | null, onLand: () => void
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
   for (let i = 0; i < COINS; i++) {
     const el = document.createElement("span");
-    const size = rnd(16, 28);
+    const size = rnd(20, 32);
     el.className = "pointer-events-none fixed left-0 top-0 z-[130] rounded-full";
+    // the same coin as the points beside it (reward/Coin.tsx), so they read as money
+    el.innerHTML = COIN_SVG;
     Object.assign(el.style, {
       width: `${size}px`,
       height: `${size}px`,
-      background: "radial-gradient(circle at 35% 30%, #fff6c7, #ffc933 55%, #e19a00)",
-      boxShadow: "inset 0 0 0 2px #e8a400, 0 0 12px rgb(255 201 51 / .7)",
+      boxShadow: "0 0 12px rgb(255 201 51 / .7)",
     });
     document.body.appendChild(el);
     const side = rnd(-1, 1);
