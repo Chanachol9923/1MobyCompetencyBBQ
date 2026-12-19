@@ -48,7 +48,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { twin } from "@/components/ui/TranslateOffer";
 import { RuleBuilder } from "@/components/admin/RuleBuilder";
-import { legacyOf, newCondition, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
+import { METRIC_GROUPS, categoryOf, legacyOf, newCondition, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
 import { BADGE_ICONS, badgeIcon } from "@/components/profile/BadgeMedal";
 
 const TONES = [
@@ -132,15 +132,32 @@ export function BadgesPanel({
   const requirement = (b: AdminBadgeRow) =>
     (lang === "th" ? (b.requirementTh ?? b.requirementEn) : b.requirementEn) ?? "";
 
+  // categories come from what each badge's trigger counts (owner, 2026-12-19)
+  const [kind, setKind] = useState<string>("all");
+  const kindOf = (b: AdminBadgeRow) => categoryOf(ruleOf(b)) ?? "none";
+  const kinds = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const b of badges) n.set(kindOf(b), (n.get(kindOf(b)) ?? 0) + 1);
+    return [
+      ...METRIC_GROUPS.map((g) => ({ key: g.en, en: g.en === "Badges" ? "Tiers" : g.en, th: g.en === "Badges" ? "ขั้นต่อเนื่อง" : g.th })),
+      { key: "none", en: "No trigger", th: "ยังไม่มี trigger" },
+    ]
+      .map((k) => ({ ...k, count: n.get(k.key) ?? 0 }))
+      .filter((k) => k.count);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badges]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return badges;
-    return badges.filter((b) =>
+    const inKind = kind === "all" ? badges : badges.filter((b) => kindOf(b) === kind);
+    if (!q) return inKind;
+    return inKind.filter((b) =>
       `${b.nameEn} ${b.nameTh ?? ""} ${b.requirementEn ?? ""} ${b.key}`
         .toLowerCase()
         .includes(q),
     );
-  }, [badges, query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badges, query, kind]);
 
   // the live badge row behind the holders modal, so it refreshes after a grant
   const holdersRow = holders
@@ -284,7 +301,25 @@ export function BadgesPanel({
           </div>
         </div>
 
-        <div className="grid gap-4 border-t border-line/70 p-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div role="tablist" aria-label={tt("Category", "หมวดหมู่")} className="flex flex-wrap gap-2 border-t border-line/70 px-5 pt-4">
+          {[{ key: "all", en: "All", th: "ทั้งหมด", count: badges.length }, ...kinds].map((k) => (
+            <button
+              key={k.key}
+              type="button"
+              role="tab"
+              aria-selected={kind === k.key}
+              onClick={() => setKind(k.key)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                kind === k.key ? "border-ink bg-ink text-white" : "border-line text-muted hover:border-ink/40 hover:text-ink",
+              )}
+            >
+              {tt(k.en, k.th)}
+              <span className="tabular-nums opacity-70">{k.count}</span>
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
           {visible.filter((b) => !held.has(b.id)).map((b) => {
             // the same picture the person sees (owner, 2026-12-19: an administrator picks it)
             const Icon = badgeIcon(b);

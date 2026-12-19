@@ -161,3 +161,10 @@ export function legacyOf(rule: BadgeRule | null): { source: "manual" | "courses"
     return { source: only.m as "courses", target: only.n };
   return { source: "manual" };
 }
+
+/** A badge's category, from what its trigger counts first; null when it has none. */
+export function categoryOf(rule: BadgeRule | null): string | null {
+  const first = rule?.any[0]?.[0];
+  if (!first) return null;
+  return METRIC_GROUPS.find((g) => g.metrics.includes(first.m))?.en ?? null;
+}
