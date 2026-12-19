@@ -864,15 +864,17 @@ function Head({
                 key={to}
                 type="button"
                 aria-pressed={turned === to}
+                title={label}
                 onClick={() => turned !== to && onOpen(pair[to]!)}
                 className={cn(
                   "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 @max-[430px]:px-2 text-[13px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink pointer-coarse:h-9",
                   turned === to && "bg-white text-ink shadow-sm",
                 )}
               >
-                {/* with the window buttons beside it on a phone, only the side that is open has room for its name */}
-                <Icon size={15} className={frame && sides.length > 2 ? cn(turned === to && "@max-[520px]:hidden") : "@max-[520px]:hidden"} />
-                <span className={cn(frame && sides.length > 2 && turned !== to && "@max-[520px]:sr-only")}>{label}</span>
+                {/* with the window buttons beside it on a phone, only the side that is open has room for its name;
+                    in a narrow column (the small note) only icons, so nothing runs into the buttons (owner, 2026-12-20) */}
+                <Icon size={15} className={cn(frame && sides.length > 2 ? turned === to && "@max-[520px]:hidden" : "@max-[520px]:hidden", "@max-[440px]:block")} />
+                <span className={cn(frame && sides.length > 2 && turned !== to && "@max-[520px]:sr-only", "@max-[440px]:sr-only")}>{label}</span>
               </button>
             ))}
           </div>
