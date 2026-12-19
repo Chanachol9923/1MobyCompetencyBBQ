@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Loader2, Languages, Sparkles } from "lucide-react";
+import { Check, Loader2, Languages, Sparkles, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,9 @@ export const twin = (from: string, value: string, to: "en" | "th", what: string,
 /**
  * Fields come in pairs, Thai and English. When one has been typed and the
  * person steps into the other, empty one, a small button offers to have the AI
- * write it. It never shows over something already written and never replaces it.
+ * write it. It never shows over something already written and never replaces it:
+ * if the person starts typing while it translates, the result waits in a small
+ * suggestion box with Use, and only Use puts it in (owner, 2026-12-19).
  */
 export function TranslateOffer({
   twin: { from, value, to, what, onFill },
@@ -46,6 +48,8 @@ export function TranslateOffer({
   const { tt } = useT();
   const [inside, setInside] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
+  /** translations of fields the person typed in meanwhile: offered, never put in */
+  const [suggest, setSuggest] = useState<{ i: number; text: string }[]>([]);
   const now = useRef({ value, onFill });
   now.current = { value, onFill };
   const leaving = useRef(0);
@@ -65,7 +69,9 @@ export function TranslateOffer({
 
   const empty = from.flatMap((t, i) => (t.trim() && !(value[i] ?? "").trim() ? [i] : []));
   const offered = inside && empty.length > 0;
-  const shown = state === "busy" || state === "done" || offered;
+  // typing while it works turns the big notice into nothing; the result comes as a suggestion
+  const typing = state === "busy" && empty.length === 0;
+  const shown = suggest.length === 0 && !typing && (state === "busy" || state === "done" || offered);
 
   const write = async () => {
     if (state === "busy") return;
@@ -81,12 +87,19 @@ export function TranslateOffer({
       if (!alive.current) return;
       const { value: cur, onFill: fill } = now.current;
       const next = from.map((_, i) => cur[i] ?? "");
-      // whatever was typed by hand in the meantime stays
+      // whatever was typed by hand in the meantime stays; its translation is only offered
+      const waiting: { i: number; text: string }[] = [];
+      let filled = false;
       empty.forEach((i, k) => {
-        if (!next[i]!.trim()) next[i] = data.texts![k]!;
+        const text = data.texts![k]!;
+        if (!next[i]!.trim()) {
+          next[i] = text;
+          filled = true;
+        } else if (text.trim() && text.trim() !== next[i]!.trim()) waiting.push({ i, text });
       });
-      fill(next);
-      setState("done");
+      if (filled) fill(next);
+      setSuggest(waiting);
+      setState(filled ? "done" : "idle");
     } catch {
       if (alive.current) setState("failed");
     }
@@ -103,10 +116,49 @@ export function TranslateOffer({
         leaving.current = window.setTimeout(() => {
           setInside(false);
           setState((s) => (s === "failed" ? "idle" : s));
+          setSuggest([]);
         }, 120);
       }}
     >
       {children}
+      {suggest.length ? (
+        <span
+          role="status"
+          className={cn(
+            "animate-chat-in absolute z-30 flex max-w-[min(22rem,100%)] items-center gap-2 rounded-lg border border-line bg-[var(--color-card)] py-1 pl-2.5 pr-1 text-xs text-ink shadow-lg",
+            place === "below" ? "left-0 top-[calc(100%+6px)]" : "-top-3 right-3",
+          )}
+        >
+          <Sparkles size={13} className="shrink-0 text-amber" />
+          <span className="min-w-0 truncate" title={suggest.map((x) => x.text).join(" / ")}>
+            <span className="text-muted">{tt("Suggestion: ", "คำแนะนำ: ")}</span>
+            {suggest.map((x) => x.text).join(" / ")}
+          </span>
+          <button
+            type="button"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const { value: cur, onFill: fill } = now.current;
+              const next = from.map((_, i) => cur[i] ?? "");
+              suggest.forEach((x) => (next[x.i] = x.text));
+              fill(next);
+              setSuggest([]);
+            }}
+            className="shrink-0 rounded-md px-2 py-1 font-bold text-brand hover:bg-surface"
+          >
+            {tt("Use", "ใช้")}
+          </button>
+          <button
+            type="button"
+            aria-label={tt("Dismiss", "ปิด")}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => setSuggest([])}
+            className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink"
+          >
+            <X size={12} />
+          </button>
+        </span>
+      ) : null}
       {shown ? (
         <button
           type="button"
