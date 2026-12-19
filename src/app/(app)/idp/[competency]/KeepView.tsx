@@ -183,7 +183,7 @@ export function KeepView({
                   </button>
                 ) : stop && step ? (
                   <Link
-                    href={stop.kind === "PRE" || stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`}
+                    href={stop.kind === "PRE" ? `/lms/${step.slug}?test=pre` : stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`}
                     data-travel={biome.id}
                     className={big}
                     style={{ background: biome.main }}

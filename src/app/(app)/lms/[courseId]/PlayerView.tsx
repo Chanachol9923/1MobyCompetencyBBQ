@@ -191,10 +191,14 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   // the first chapter still to do, decided once: finishing it must not move the page on by itself
   const [firstOpen] = useState(() => (chapters.find((c) => !c.done) ?? chapters[0])?.id ?? "");
   const wantedDoc = documents.find((d) => d.id === search?.get("doc"));
+  // the post-test opens only once every chapter is done; an address to it before then
+  // (an old link, a bookmark) opens the chapter to study next instead of a page that
+  // only says to go back (owner, 2026-12-20)
+  const wantedTest = search?.get("test");
   const item: LessonItem = wantedDoc
     ? { kind: "document", id: wantedDoc.id }
-    : search?.get("test")
-      ? { kind: "test", pre: search.get("test") === "pre" }
+    : wantedTest && (wantedTest === "pre" || allDone)
+      ? { kind: "test", pre: wantedTest === "pre" }
       : { kind: "chapter", id: search?.get("chapter") ?? firstOpen, item: search?.get("item") ?? undefined };
   // the chapter stays the one last studied while a document or the test is open
   const lastChapter = useRef(firstOpen);

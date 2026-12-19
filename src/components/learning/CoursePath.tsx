@@ -228,7 +228,7 @@ export function CoursePath({
     done: passed,
     active: begun && allDone && open.kind === "test" && !lookingBack,
     locked: !allDone || !begun,
-    onPress: () => begun && onOpen({ kind: "test" }),
+    onPress: () => begun && allDone && onOpen({ kind: "test" }),
   });
 
   const name = quest ? pick(lang, quest.nameEn, quest.nameTh) : null;

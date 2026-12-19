@@ -45,7 +45,7 @@ export type TrailFinal = Pick<PathView, "project" | "finalPoints" | "finalState"
 
 /** The address of a stop: the very chapter, or the test. */
 export const stopHref = (step: PathStepView, stop: JourneyStop) =>
-  stop.kind === "PRE" || stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`;
+  stop.kind === "PRE" ? `/lms/${step.slug}?test=pre` : stop.kind === "POST" ? `/lms/${step.slug}?test=1` : `/lms/${step.slug}?chapter=${stop.id}`;
 
 /**
  * The winding way of a journey, climbed from the bottom of the page to the top
