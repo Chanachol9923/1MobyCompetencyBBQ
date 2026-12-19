@@ -292,7 +292,9 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
         </div>
 
         {shownCertificates.length ? (
-          <div className="scroll-thin flex gap-5 overflow-x-auto pb-3">
+          <div className="scroll-thin -mx-3 -mt-3 flex gap-5 overflow-x-auto px-3 pb-4 pt-3">
+            {/* room round the row (taken back by the negative margin) so the glow of a
+                certificate opened from a notification is not cut by the scroll box */}
             {shownCertificates.map((c) => (
               <div key={c.id} id={`certificate-${c.id}`}>
                 <Certificate
