@@ -39,7 +39,6 @@ import type {
 import {
   createBadge,
   deleteBadge,
-  grantBadge,
   revokeBadge,
   setBadgeActive,
   updateBadge,
@@ -48,18 +47,9 @@ import { undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { twin } from "@/components/ui/TranslateOffer";
+import { RuleBuilder } from "@/components/admin/RuleBuilder";
+import { legacyOf, newCondition, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
 import { BADGE_ICONS, badgeIcon } from "@/components/profile/BadgeMedal";
-
-const SOURCES = [
-  { value: "manual", en: "Granted by hand", th: "มอบด้วยตนเอง" },
-  { value: "courses", en: "Courses completed", th: "จำนวนหลักสูตรที่เรียนจบ" },
-  { value: "certificates", en: "Certificates earned", th: "จำนวนใบรับรองที่ได้รับ" },
-  { value: "assessments", en: "Self assessments submitted", th: "จำนวนการประเมินตนเองที่ส่ง" },
-  { value: "paths", en: "Learning paths finished", th: "จำนวนเส้นทางการเรียนรู้ที่จบ" },
-  { value: "streak", en: "Days in a row on the learning streak", th: "จำนวนวันที่เติมไฟต่อเนื่อง" },
-] as const;
-
-type SourceKey = (typeof SOURCES)[number]["value"];
 
 const TONES = [
   { value: "from-[#2f6bff] to-[#0052cc]", en: "Blue", th: "น้ำเงิน" },
@@ -80,8 +70,8 @@ type Draft = {
   requirementEn: string;
   requirementTh: string;
   points: string;
-  source: SourceKey;
-  target: string;
+  /** what earns it */
+  rule: BadgeRule;
   tone: string;
   /** a name in BADGE_ICONS; "" is the badge's own picture */
   icon: string;
@@ -96,16 +86,13 @@ const emptyDraft = (): Draft => ({
   requirementEn: "",
   requirementTh: "",
   points: "50",
-  source: "manual",
-  target: "1",
+  rule: { any: [[newCondition()]] },
   tone: TONES[0].value,
   icon: "",
   design: null,
   perCycle: false,
 });
 
-/** people whose record names no department are listed under this */
-const NO_DEPARTMENT = "-";
 
 /**
  * Badges, as a part of managing rewards.
@@ -132,12 +119,12 @@ export function BadgesPanel({
   const [editing, setEditing] = useState<AdminBadgeRow | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [holders, setHolders] = useState<AdminBadgeRow | null>(null);
-  const [grantTo, setGrantTo] = useState("");
-  const [grantFrom, setGrantFrom] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<AdminBadgeRow | null>(null);
   const [busy, startTransition] = useTransition();
 
-  const { badges, employees, cycleKey } = data;
+  const { badges } = data;
+  const badgeName = (key: string) => badges.find((x) => x.key === key)?.nameEn ?? key;
+  const courseName = (id: string) => data.courses.find((x) => x.id === id)?.titleEn ?? id;
 
   // a badge is always in English (owner, 2026-12-19)
   const name = (b: { nameEn: string; nameTh: string | null }) => b.nameEn;
@@ -159,17 +146,6 @@ export function BadgesPanel({
   const holdersRow = holders
     ? (badges.find((b) => b.id === holders.id) ?? holders)
     : null;
-
-  const grantable = useMemo(() => {
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-    if (!holdersRow) return [...employees].sort(byName);
-    const taken = new Set(
-      holdersRow.holders
-        .filter((h) => !holdersRow.perCycle || h.cycleKey === cycleKey)
-        .map((h) => h.employeeId),
-    );
-    return employees.filter((e) => !taken.has(e.id)).sort(byName);
-  }, [employees, holdersRow, cycleKey]);
 
   const { hold, held } = useUndo();
 
@@ -220,9 +196,7 @@ export function BadgesPanel({
       requirementEn: b.requirementEn ?? "",
       requirementTh: b.requirementTh ?? "",
       points: String(b.points),
-      source: (SOURCES.find((s) => s.value === b.source)?.value ??
-        "manual") as SourceKey,
-      target: String(b.target ?? 1),
+      rule: ruleOf(b) ?? { any: [] },
       tone: b.tone ?? TONES[0].value,
       icon: b.icon ?? "",
       design: readDesign(b.design) ?? freshDesign(b.id),
@@ -233,6 +207,15 @@ export function BadgesPanel({
   }
 
   function save() {
+    const rule = readRule(draft.rule);
+    if (!rule || draft.rule.any.some((w) => w.some((c) => (c.m === "badge" && !c.badge) || (c.m === "course" && !c.course)))) {
+      setFormError(
+        !rule
+          ? tt("Add at least one trigger: every badge is earned by itself.", "เพิ่ม trigger อย่างน้อยหนึ่งข้อ เหรียญทุกอันได้รับอัตโนมัติ")
+          : tt("Pick the badge or course each condition asks for.", "เลือกเหรียญหรือคอร์สให้ครบทุกเงื่อนไข"),
+      );
+      return;
+    }
     const payload = {
       nameEn: draft.nameEn,
       nameTh: draft.nameTh,
@@ -242,8 +225,8 @@ export function BadgesPanel({
       tone: draft.tone,
       icon: draft.icon,
       design: draft.design,
-      source: draft.source,
-      target: draft.source === "manual" ? undefined : draft.target,
+      rule,
+      ...legacyOf(rule),
       perCycle: draft.perCycle,
     };
     const target = editing;
@@ -262,7 +245,8 @@ export function BadgesPanel({
                 tone: target.tone ?? "",
                 icon: target.icon ?? "",
                 design: target.design,
-                source: target.source as SourceKey,
+                rule: target.rule,
+                source: target.source as ReturnType<typeof legacyOf>["source"],
                 target: target.target ?? undefined,
                 perCycle: target.perCycle,
               }),
@@ -270,11 +254,6 @@ export function BadgesPanel({
         : undoable(() => createBadge(payload), (badgeId) => deleteBadge({ badgeId })),
     );
   }
-
-  const sourceLabel = (value: string) => {
-    const s = SOURCES.find((x) => x.value === value);
-    return s ? tt(s.en, s.th) : value;
-  };
 
   return (
     <div>
@@ -286,8 +265,8 @@ export function BadgesPanel({
             </h3>
             <p className="mt-0.5 text-xs text-muted">
               {tt(
-                "A measured badge unlocks itself from the employee's real figures. A manual badge is granted here.",
-                "เหรียญแบบวัดผลจะปลดล็อกอัตโนมัติจากตัวเลขจริงของพนักงาน ส่วนเหรียญแบบมอบเองจะมอบจากหน้านี้",
+                "Every badge is earned by itself, the moment someone meets its trigger.",
+                "เหรียญทุกอันได้รับอัตโนมัติ ทันทีที่พนักงานทำได้ตาม trigger",
               )}
             </p>
           </div>
@@ -331,7 +310,7 @@ export function BadgesPanel({
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-ink">{name(b)}</p>
+                    <p className="text-sm font-bold text-ink">{name(b)}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">
                       {requirement(b)}
                     </p>
@@ -351,16 +330,13 @@ export function BadgesPanel({
                     ? tt("Earned again every cycle", "รับใหม่ได้ทุกรอบ")
                     : tt("Earned once, kept for good", "ได้ครั้งเดียว เก็บถาวร")}
                 </p>
-                <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-[11px] leading-relaxed text-muted">
-                  {b.source === "manual"
-                    ? tt(
-                        "Granted by an administrator.",
-                        "มอบโดยผู้ดูแลระบบ",
-                      )
-                    : tt(
-                        `Unlocks at ${b.target} · ${sourceLabel(b.source)}`,
-                        `ปลดล็อกเมื่อครบ ${b.target} · ${sourceLabel(b.source)}`,
-                      )}
+                <p
+                  className={cn(
+                    "mt-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed",
+                    ruleOf(b) ? "bg-surface text-muted" : "bg-accent/10 font-semibold text-ink",
+                  )}
+                >
+                  {sayRule(ruleOf(b), lang === "th", badgeName, courseName)}
                 </p>
 
                 <div className="mt-3 flex items-center gap-4">
@@ -383,7 +359,6 @@ export function BadgesPanel({
                     type="button"
                     onClick={() => {
                       setHolders(b);
-                      setGrantTo("");
                     }}
                     className="text-left transition-colors hover:text-brand"
                   >
@@ -536,40 +511,15 @@ export function BadgesPanel({
               onChange={(e) => set("requirementTh", e.target.value)}
             />
           </Field>
-          <div className="grid gap-4 sm:col-span-2">
-            <Step
-              n={1}
-              done
-              label={tt("Measured from", "วัดผลจาก")}
-              hint={tt(
-                "A measured badge unlocks itself; it cannot be granted by hand.",
-                "เหรียญแบบวัดผลจะปลดล็อกเอง ไม่สามารถมอบด้วยตนเองได้",
-              )}
-            >
-            <Select
-              value={draft.source}
-              onChange={(e) => set("source", e.target.value as SourceKey)}
-            >
-              {SOURCES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {tt(s.en, s.th)}
-                </option>
-              ))}
-            </Select>
-            </Step>
-            <Step n={2} done={draft.source === "manual" || Number(draft.target) > 0} label={tt("Target", "เป้าหมาย")}>
-              {draft.source === "manual" ? (
-                <Locked text={tt("Granted by hand, so there is no target", "มอบด้วยตนเอง จึงไม่มีเป้าหมาย")} />
-              ) : (
-                <Input
-                  type="number"
-                  min={1}
-                  aria-label={tt("Target", "เป้าหมาย")}
-                  value={draft.target}
-                  onChange={(e) => set("target", e.target.value)}
-                />
-              )}
-            </Step>
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-sm font-medium text-ink">{tt("Earn it when", "ได้รับเมื่อ")}</p>
+            <RuleBuilder
+              rule={draft.rule}
+              perCycle={draft.perCycle}
+              badges={badges.filter((x) => x.id !== editing?.id).map((x) => ({ key: x.key, nameEn: x.nameEn }))}
+              courses={data.courses}
+              onChange={(rule) => set("rule", rule)}
+            />
           </div>
           <Field
             label={t("label.points")}
@@ -608,8 +558,8 @@ export function BadgesPanel({
         subtitle={
           holdersRow
             ? tt(
-                `${holdersRow.holderCount} holder(s) · ${sourceLabel(holdersRow.source)}`,
-                `ผู้ถือครอง ${holdersRow.holderCount} คน · ${sourceLabel(holdersRow.source)}`,
+                `${holdersRow.holderCount} holder(s)`,
+                `ผู้ถือครอง ${holdersRow.holderCount} คน`,
               )
             : undefined
         }
@@ -622,72 +572,10 @@ export function BadgesPanel({
       >
         {holdersRow ? (
           <div className="space-y-4">
-            {holdersRow.source === "manual" ? (
-              <div className="grid gap-4 rounded-xl bg-surface p-4">
-                <Step n={1} done={Boolean(grantFrom)} label={t("label.department")}>
-                  <Select
-                    aria-label={t("label.department")}
-                    value={grantFrom}
-                    onChange={(e) => {
-                      setGrantFrom(e.target.value);
-                      setGrantTo("");
-                    }}
-                  >
-                    <option value="">{tt("Select a department", "เลือกฝ่าย")}</option>
-                    {[...new Set(grantable.map((e) => e.departmentName ?? NO_DEPARTMENT))].sort().map((d) => (
-                      <option key={d} value={d}>
-                        {d === NO_DEPARTMENT ? tt("No department", "ไม่ระบุฝ่าย") : d}
-                      </option>
-                    ))}
-                  </Select>
-                </Step>
-                <Step n={2} done={Boolean(grantTo)} label={tt("Grant to", "มอบให้")}>
-                  {grantFrom ? (
-                    <Select
-                      aria-label={tt("Grant to", "มอบให้")}
-                      value={grantTo}
-                      onChange={(e) => setGrantTo(e.target.value)}
-                    >
-                      <option value="">{tt("Select an employee", "เลือกพนักงาน")}</option>
-                      {grantable
-                        .filter((e) => (e.departmentName ?? NO_DEPARTMENT) === grantFrom)
-                        .map((e) => (
-                          <option key={e.id} value={e.id}>
-                            {e.name} · {e.employeeCode}
-                          </option>
-                        ))}
-                    </Select>
-                  ) : (
-                    <Locked text={tt("Pick a department first", "เลือกฝ่ายก่อน")} />
-                  )}
-                </Step>
-                <Button
-                  size="sm"
-                  className="justify-self-end"
-                  disabled={!grantTo || busy}
-                  onClick={() => {
-                    const employeeId = grantTo;
-                    setGrantTo("");
-                    run(
-                      undoable(
-                        () => grantBadge({ badgeId: holdersRow.id, employeeId }),
-                        () => revokeBadge({ badgeId: holdersRow.id, employeeId }),
-                      ),
-                    );
-                  }}
-                >
-                  <UserPlus size={15} />
-                  {tt("Grant badge", "มอบเหรียญ")}
-                </Button>
-              </div>
-            ) : (
-              <p className="rounded-xl bg-surface px-3 py-2 text-xs leading-relaxed text-muted">
-                {tt(
-                  `This badge is measured, not granted: it appears the moment someone reaches ${holdersRow.target} · ${sourceLabel(holdersRow.source).toLowerCase()}. Switch it to "granted by hand" if it should be awarded manually.`,
-                  `เหรียญนี้เป็นแบบวัดผล ไม่ได้มอบด้วยตนเอง จะปรากฏทันทีที่พนักงานทำได้ครบ ${holdersRow.target} (${sourceLabel(holdersRow.source)}) หากต้องการมอบเอง ให้เปลี่ยนเป็นแบบ "มอบด้วยตนเอง"`,
-                )}
-              </p>
-            )}
+            <p className="rounded-xl bg-surface px-3 py-2 text-xs leading-relaxed text-muted">
+              {tt("Earned by itself when: ", "ได้รับอัตโนมัติเมื่อ: ")}
+              {sayRule(ruleOf(holdersRow), lang === "th", badgeName, courseName)}
+            </p>
 
             {holdersRow.holders.length ? (
               <ul className="divide-y divide-line/60">

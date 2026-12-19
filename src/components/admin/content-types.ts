@@ -93,6 +93,7 @@ export type AdminBadgeRow = {
   tone: string | null;
   icon: string | null;
   design: unknown;
+  rule: unknown;
   /** courses | certificates | assessments | paths | streak | manual */
   source: string;
   target: number | null;
@@ -118,6 +119,8 @@ export type BadgeAdminData = {
   /** the cycle a recurring badge is given for today */
   cycleKey: string | null;
   counts: { total: number; active: number; awarded: number };
+  /** published courses, for "completed this course" */
+  courses: { id: string; titleEn: string; category: string }[];
 };
 
 /** One issued certificate, for the list under rewards. */

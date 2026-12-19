@@ -812,6 +812,8 @@ model Badge {
   icon          String?
   /// a base, a ribbon and an icon put together by an administrator (see src/lib/badge-design.ts)
   design      Json?
+  /// what earns it: ways of conditions (see src/lib/badge-rule.ts)
+  rule        Json?
   /// courses | certificates | assessments | paths | streak | manual
   source        String  @default("manual")
   target        Int?

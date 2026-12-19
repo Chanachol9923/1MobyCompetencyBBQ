@@ -5,6 +5,8 @@ import type { BadgeCard, BadgeSourceValue, LiveCounters } from "@/app/(app)/badg
 import { dateToDay, dayNumber, pointMilestones, streakFromDays, type Milestone, type StreakState } from "@/lib/streak";
 import { getActiveCycle } from "@/server/competency";
 import { getFedDays } from "@/server/streaks";
+import { measure } from "@/server/badge-facts";
+import { progressOf, readRule, ruleOf } from "@/lib/badge-rule";
 import { getBadgePay, getPointRules } from "@/server/point-rules";
 import type { PointRules } from "@/lib/point-rules";
 
@@ -175,6 +177,7 @@ export async function settleBadges(employeeId: string): Promise<{
         points: true,
         source: true,
         target: true,
+        rule: true,
         perCycle: true,
       },
     }),
@@ -189,16 +192,32 @@ export async function settleBadges(employeeId: string): Promise<{
 
   const awarded: AwardedBadge[] = [];
   const cards: BadgeCard[] = [];
-  for (const b of badges) {
+  // a badge that asks for another badge is weighed after the others, so a
+  // tier earned just now counts for the next one up
+  const asksBadge = (b: (typeof badges)[number]) => ruleOf(b)?.any.some((w) => w.some((c) => c.m === "badge")) ?? false;
+  const ordered = [...badges].sort((a, b) => Number(asksBadge(a)) - Number(asksBadge(b)));
+  for (const b of ordered) {
     const source = asSource(b.source);
     const rows = held.filter((h) => h.badgeId === b.id);
-    const current =
-      source === "manual" ? null : b.perCycle ? counts.now[source] : counts.ever[source];
+    const rule = ruleOf(b);
+    const win = b.perCycle ? (cycle ? { id: cycle.id, startsAt: cycle.startsAt } : null) : null;
+    // an every-cycle badge with no cycle running cannot be earned
+    const live = rule && (cycle || !b.perCycle) ? rule : null;
+    const values = live
+      ? await Promise.all(
+          live.any.map((way) =>
+            Promise.all(way.map((c) => measure(employeeId, c, win, b.perCycle ? counts.now.streak : counts.ever.streak))),
+          ),
+        )
+      : [];
+    const progress = live ? progressOf(live, values) : null;
+    const current = progress ? progress.current : null;
+    const target = progress ? progress.target : null;
     let mine = holdsNow(b, rows, cycle);
     let times = rows.length;
     // the cycles an every-cycle badge was earned in, newest first
     const cycles = rows.map((r) => r.cycleKey).filter(Boolean);
-    if (!mine && current !== null && b.target !== null && current >= b.target && (cycle || !b.perCycle)) {
+    if (!mine && progress?.met) {
       const given = await awardBadge(employeeId, { ...b, points: pay(b) }, b.perCycle ? cycle!.key : "");
       if (given) awarded.push(given);
       mine = { cycleKey: b.perCycle ? cycle!.key : "", earnedAt: new Date() };
@@ -218,13 +237,13 @@ export async function settleBadges(employeeId: string): Promise<{
       // what it pays today, which is what this person would get
       points: pay(b),
       source,
-      target: b.target,
+      target,
       perCycle: b.perCycle,
       earned: mine !== null,
       earnedAt: mine?.earnedAt.toISOString() ?? null,
       times,
       cycles: [...new Set(cycles)],
-      current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
+      current,
     });
   }
 
@@ -253,15 +272,40 @@ export async function settleBadges(employeeId: string): Promise<{
   };
 }
 
-/** Whether the person meets a measured badge's condition right now. */
+/** Whether the person meets a badge's rule right now. */
 export async function hasReached(
   employeeId: string,
-  badge: { source: string; target: number | null; perCycle: boolean },
+  badge: { source: string; target: number | null; rule?: unknown; perCycle: boolean },
 ) {
-  const source = asSource(badge.source);
-  if (source === "manual" || badge.target === null) return false;
-  const counts = await countersFor(employeeId, await getActiveCycle());
-  return (badge.perCycle ? counts.now : counts.ever)[source] >= badge.target;
+  const rule = ruleOf(badge);
+  const cycle = await getActiveCycle();
+  if (!rule || (badge.perCycle && !cycle)) return false;
+  const win = badge.perCycle && cycle ? { id: cycle.id, startsAt: cycle.startsAt } : null;
+  const counts = await countersFor(employeeId, cycle);
+  const streak = badge.perCycle ? counts.now.streak : counts.ever.streak;
+  const values = await Promise.all(rule.any.map((way) => Promise.all(way.map((c) => measure(employeeId, c, win, streak)))));
+  return progressOf(rule, values).met;
+}
+
+/** How many people in active employment would meet a rule today (read only, for the badge editor). */
+export async function ruleReachCount(raw: unknown, perCycle: boolean) {
+  const rule = readRule(raw);
+  const cycle = await getActiveCycle();
+  if (!rule || (perCycle && !cycle)) return 0;
+  const win = perCycle && cycle ? { id: cycle.id, startsAt: cycle.startsAt } : null;
+  const wantsStreak = rule.any.some((w) => w.some((c) => c.m === "streak"));
+  const people = await db.employee.findMany({ where: { active: true }, select: { id: true } });
+  let n = 0;
+  for (const p of people) {
+    let streak = 0;
+    if (wantsStreak) {
+      const counts = await countersFor(p.id, cycle);
+      streak = perCycle ? counts.now.streak : counts.ever.streak;
+    }
+    const values = await Promise.all(rule.any.map((way) => Promise.all(way.map((c) => measure(p.id, c, win, streak)))));
+    if (progressOf(rule, values).met) n++;
+  }
+  return n;
 }
 
 /** `settleBadges` for the end of another action, which it must never fail. */

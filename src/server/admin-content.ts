@@ -25,6 +25,7 @@
 
 import { Prisma } from "@prisma/client";
 import { readDesign } from "@/lib/badge-design";
+import { readRule } from "@/lib/badge-rule";
 import { isUploadedPicture } from "@/lib/reward-picture";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -32,7 +33,7 @@ import { db } from "@/lib/db";
 import { BLOB_URL, removeBlobs } from "@/server/blob";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getActiveCycle } from "@/server/competency";
-import { awardBadge, hasReached, holdsNow } from "@/server/badges";
+import { hasReached, holdsNow, ruleReachCount } from "@/server/badges";
 import {
   NotAuthorised,
   assertPermission,
@@ -775,6 +776,7 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
         tone: true,
         icon: true,
         design: true,
+        rule: true,
         source: true,
         target: true,
         active: true,
@@ -821,7 +823,13 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
     return { ...b, holders, holderCount: new Set(holders.map((h) => h.employeeId)).size };
   });
 
+  const courses = await db.course.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: [{ category: "asc" }, { titleEn: "asc" }],
+    select: { id: true, titleEn: true, category: true },
+  });
   return {
+    courses,
     cycleKey: cycle?.key ?? null,
     badges: rows,
     employees: employees.map((e) => ({
@@ -851,7 +859,9 @@ const badgeFields = z.object({
   icon: z.string().trim().max(40).regex(/^[a-z-]*$/).optional().default(""),
   // a put-together badge; anything that is not one is dropped (plain medal)
   design: z.unknown().optional().transform((v) => readDesign(v)),
-  source: z.enum(BADGE_SOURCES),
+  // what earns it; anything unusable is dropped and the badge waits for a trigger
+  rule: z.unknown().optional().transform((v) => readRule(v)),
+  source: z.enum(BADGE_SOURCES).optional().default("manual"),
   /** ignored for a manual badge — there is no counter to compare it against */
   target: z.coerce.number().int().min(1).max(3000).optional(),
   /** true: earned again every assessment cycle; false: once, for good */
@@ -894,6 +904,7 @@ export async function createBadge(
         tone: d.tone || null,
         icon: d.icon || null,
         design: d.design ?? Prisma.DbNull,
+        rule: d.rule ?? Prisma.DbNull,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,
@@ -948,6 +959,7 @@ export async function updateBadge(
         tone: d.tone || null,
         icon: d.icon || null,
         design: d.design ?? Prisma.DbNull,
+        rule: d.rule ?? Prisma.DbNull,
         source: d.source,
         target: targetFor(d.source, d.target),
         perCycle: d.perCycle,
@@ -1048,82 +1060,13 @@ export async function deleteBadge(
   });
 }
 
-const grantSchema = z.object({ badgeId: idSchema, employeeId: idSchema });
-
-/**
- * Award a badge by hand, with its points and a notification (`awardBadge`). One
- * that recurs is given for the current cycle and can be given again in the next.
- */
-export async function grantBadge(
-  input: z.input<typeof grantSchema>,
-): Promise<ActionResult> {
-  return guarded(PERMISSIONS.MANAGE_REWARDS, async (viewer) => {
-    const parsed = grantSchema.safeParse(input);
-    if (!parsed.success) {
-      return fail("Pick a badge and a person.", "กรุณาเลือกเหรียญตราและพนักงาน");
-    }
-    const { badgeId, employeeId } = parsed.data;
-
-    const [found, employee, rows, cycle, pay] = await Promise.all([
-      db.badge.findUnique({
-        where: { id: badgeId },
-        select: { id: true, key: true, nameEn: true, nameTh: true, tone: true, points: true, source: true, perCycle: true },
-      }),
-      db.employee.findUnique({
-        where: { id: employeeId },
-        select: { id: true, name: true },
-      }),
-      db.employeeBadge.findMany({
-        where: { employeeId, badgeId },
-        select: { cycleKey: true, earnedAt: true },
-      }),
-      getActiveCycle(),
-      getBadgePay(),
-    ]);
-    // what it pays today: nothing while badge points are switched off
-    const badge = found && { ...found, points: pay(found) };
-    if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
-    if (!employee) return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
-    if (badge.perCycle && !cycle) {
-      return fail(
-        "This badge is given per assessment cycle, and no cycle has started yet.",
-        "เหรียญนี้มอบเป็นรายรอบการประเมิน แต่ยังไม่มีรอบใดเริ่ม",
-      );
-    }
-
-    const given = holdsNow(badge, rows, cycle)
-      ? null
-      : await awardBadge(employee.id, badge, badge.perCycle ? cycle!.key : "");
-    if (!given) {
-      return fail(
-        badge.perCycle
-          ? `${employee.name} already has "${badge.nameEn}" this cycle.`
-          : `${employee.name} already holds "${badge.nameEn}".`,
-        badge.perCycle
-          ? `${employee.name} ได้รับ "${badge.nameTh ?? badge.nameEn}" ของรอบนี้แล้ว`
-          : `${employee.name} ถือครอง "${badge.nameTh ?? badge.nameEn}" อยู่แล้ว`,
-      );
-    }
-
-    await recordActivity({
-      viewer,
-      action: "Granted badge",
-      targetType: "badge",
-      targetId: badge.id,
-      targetLabel: badge.nameEn,
-      detail: `${employee.name}${badge.points > 0 ? ` (+${badge.points} points)` : ""}`,
-    });
-    revalidateContent();
-    return done(
-      badge.points > 0
-        ? `${employee.name} earned "${badge.nameEn}" and ${badge.points} points.`
-        : `${employee.name} earned "${badge.nameEn}".`,
-      badge.points > 0
-        ? `${employee.name} ได้รับ "${badge.nameTh ?? badge.nameEn}" และ ${badge.points} คะแนนแล้ว`
-        : `${employee.name} ได้รับ "${badge.nameTh ?? badge.nameEn}" แล้ว`,
-    );
-  });
+/** How many people a rule would give the badge to today; nothing is written. */
+export async function previewBadgeRule(input: { rule: unknown; perCycle: boolean }): Promise<number> {
+  await assertPermission(PERMISSIONS.MANAGE_REWARDS);
+  return ruleReachCount(input.rule, Boolean(input.perCycle));
 }
+
+const grantSchema = z.object({ badgeId: idSchema, employeeId: idSchema });
 
 export async function revokeBadge(
   input: z.input<typeof grantSchema>,
@@ -1138,7 +1081,7 @@ export async function revokeBadge(
     const [badge, employee, rows, cycle, paid] = await Promise.all([
       db.badge.findUnique({
         where: { id: badgeId },
-        select: { id: true, nameEn: true, nameTh: true, source: true, target: true, perCycle: true },
+        select: { id: true, nameEn: true, nameTh: true, source: true, target: true, rule: true, perCycle: true },
       }),
       db.employee.findUnique({
         where: { id: employeeId },
