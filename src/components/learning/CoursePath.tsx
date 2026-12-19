@@ -225,7 +225,19 @@ export function CoursePath({
   const gate = rows.length % 2 ? LEFT : RIGHT;
   const list = useRef<HTMLOListElement>(null);
   const walker = useRef<HTMLLIElement>(null);
-  const walking = useWalk({ scroller, list, walker, to: rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length });
+  // Moby stands where the person is: at the dot of the video or file open now,
+  // else at the stop (a test, the chest); between dots it walks the path
+  const dotAt = (() => {
+    if (mobyAt || open.kind !== "chapter") return -1;
+    const i = rows.findIndex((r) => r.dots?.some((d) => d.on));
+    if (i < 0) return -1;
+    const r = rows[i]!;
+    const k = r.dots!.findIndex((d) => d.on);
+    const base = r.small ? ROW_CLEARED : ROW;
+    const height = base + r.dots!.length * DOT;
+    return i + wayParam((height - base - DOT * (k + 0.5) + 6 + FOOT) / height);
+  })();
+  const walking = useWalk({ scroller, list, walker, to: dotAt >= 0 ? dotAt : rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length });
 
   return (
     <nav
@@ -359,20 +371,26 @@ export function CoursePath({
 
 /** Across, out of 100, where the path drawn by `Way` is at a height (0 its top, 1 its foot). */
 function onWay(from: number, to: number, height: number) {
+  return bez(wayParam(height), from, from, to, to);
+}
+
+const bez = (t: number, a: number, b: number, c: number, d: number) => {
+  const u = 1 - t;
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+};
+
+/** How far along the path drawn by `Way` (0 at its stop, 1 at the next) a height is (0 its top, 1 its foot). */
+function wayParam(height: number) {
   const target = height * 100;
   // the path's own curve: (from, 101) (from, 40) (to, 62) (to, -1); its height falls as t grows
-  const at = (t: number, a: number, b: number, c: number, d: number) => {
-    const u = 1 - t;
-    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
-  };
   let lo = 0;
   let hi = 1;
   for (let n = 0; n < 24; n++) {
     const mid = (lo + hi) / 2;
-    if (at(mid, 101, 40, 62, -1) > target) lo = mid;
+    if (bez(mid, 101, 40, 62, -1) > target) lo = mid;
     else hi = mid;
   }
-  return at((lo + hi) / 2, from, from, to, to);
+  return (lo + hi) / 2;
 }
 
 /** One video or file of a chapter, as a small dot on the path; its name shows when pointed at. */
@@ -620,6 +638,7 @@ function useWalk({
   count: number;
 }) {
   const at = useRef<number | null>(null);
+  const placeAt = useRef<((t: number) => number) | null>(null);
   const moving = useRef(false);
   const [walking, setWalking] = useState(false);
 
@@ -631,18 +650,23 @@ function useWalk({
 
     /** puts Moby at a point of the path, 2.5 being halfway from the third stop to the fourth; returns its height */
     const put = (t: number) => {
+      if (!ol.children.length) return 0;
       const i = Math.max(0, Math.min(count - 1, Math.floor(t)));
       const k = t - i;
       const row = ol.children[i] as HTMLElement;
       const [a, b] = i % 2 ? [RIGHT, LEFT] : [LEFT, RIGHT];
       const x = curve(a, a, b, b, k);
       const foot = row.offsetTop + row.offsetHeight - FOOT - row.offsetHeight * (1 - curve(101, 40, 62, -1, k) / 100);
-      // beside the thing on the stop, on the side of the words
-      const aside = ((50 - x) / (50 - LEFT)) * 36;
-      me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(foot - 66).toFixed(1)}px)`;
+      // beside the thing on a stop, on the side of the words; on the way between
+      // stops (at a small dot of content) lower, just beside the dot
+      const onStop = Math.max(0, 1 - k / 0.2);
+      const aside = onStop * ((50 - x) / (50 - LEFT)) * 36 + (1 - onStop) * 24;
+      const lift = 30 + onStop * 36;
+      me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(foot - lift).toFixed(1)}px)`;
       me.style.opacity = "1";
       return foot - 36;
     };
+    placeAt.current = put;
     const middle = (y: number) => Math.max(0, Math.min(el.scrollHeight - el.clientHeight, y - el.clientHeight / 2));
 
     const goal = to < 0 ? (at.current ?? 0) : to;
@@ -700,11 +724,8 @@ function useWalk({
       const me = walker.current;
       const i = at.current;
       if (moving.current || i === null || !me) return;
-      const row = ol.children[Math.round(i)] as HTMLElement | undefined;
-      if (!row) return;
-      const x = Math.round(i) % 2 ? RIGHT : LEFT;
-      const aside = ((50 - x) / (50 - LEFT)) * 36;
-      me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(row.offsetTop + row.offsetHeight - FOOT - 66).toFixed(1)}px)`;
+      // where it stands, a stop or a dot between two, laid out again
+      placeAt.current?.(i);
     });
     watch.observe(ol);
     return () => watch.disconnect();
