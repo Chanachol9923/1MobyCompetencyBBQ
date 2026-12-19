@@ -136,13 +136,8 @@ export function SkyMap({
       >
         <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
           {/* open sea from edge to edge, no sky and no horizon (owner, 2026-12-19); it starts in the colour of the page above it, so no seam shows */}
-          <defs>
-            <linearGradient id="skymap-sea" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000">
-              <stop offset="0" stopColor={DEEP.sea} />
-              <stop offset="1" stopColor="#1f4fbf" />
-            </linearGradient>
-          </defs>
-          <rect x="-2000" y="-1600" width="5600" height="4200" fill="url(#skymap-sea)" />
+          {/* one even blue, the page's own, so the sea has no edge against the page round it (owner, 2026-12-20) */}
+          <rect x="-2000" y="-1600" width="5600" height="4200" fill={DEEP.sea} />
           <g stroke={DEEP.wave} strokeWidth="4" strokeLinecap="round" fill="none" opacity=".75">
             {[[90, 60], [420, 110], [700, 30], [1010, 90], [1380, 50], [1240, -60], [240, -50], [120, 330], [380, 240], [1460, 300], [760, 440], [60, 700], [1420, 840], [700, 980], [1150, 250], [300, 450], [990, 860], [1540, 560], [40, 960], [860, 260], [1560, 260]].map(([x, y], i) => (
               <path key={`${x}-${y}`} className="sea-swell" style={{ "--d": `${-(i % 5) * 0.9}s` } as CSSProperties} d={`M${x} ${y} q10 -9 20 0 q10 9 20 0 q10 -9 20 0`} />
@@ -255,30 +250,9 @@ export function SkyMap({
         <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
           {CLOUDS.map(([x, y, w, d], i) => (
             <svg key={i} viewBox="0 0 220 90" overflow="visible" className="sky-cloud absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, "--d": `${d}s`, "--dur": `${60 + i * 9}s` } as CSSProperties}>
-              {/* a puffy white body with a pale blue underside, in a soft halo that melts
-                  into the sea, so it reads as a cloud and has no hard edge (owner, 2026-12-20) */}
-              <defs>
-                <filter id={`cloud-halo-${i}`} x="-30%" y="-60%" width="160%" height="220%">
-                  <feGaussianBlur stdDeviation="9" />
-                </filter>
-                <filter id={`cloud-soft-${i}`} x="-10%" y="-20%" width="120%" height="140%">
-                  <feGaussianBlur stdDeviation="1.6" />
-                </filter>
-              </defs>
-              <g filter={`url(#cloud-halo-${i})`} opacity=".55">
-                <ellipse cx="110" cy="58" rx="104" ry="34" fill="#e4efff" />
-              </g>
-              <g filter={`url(#cloud-soft-${i})`}>
-                <g fill="#ffffff" opacity=".93">
-                  <circle cx="62" cy="52" r="24" />
-                  <circle cx="98" cy="38" r="32" />
-                  <circle cx="140" cy="46" r="26" />
-                  <circle cx="170" cy="58" r="18" />
-                  <circle cx="40" cy="64" r="16" />
-                  <rect x="40" y="54" width="140" height="26" rx="13" />
-                </g>
-                <path d="M30 70 C60 82 160 84 186 68 C182 78 170 82 150 82 H58 C42 82 32 78 30 70 Z" fill="#cfe0f8" opacity=".9" />
-              </g>
+              {/* the first look, which the owner liked best (2026-12-20) */}
+              <path d="M30 78 a26 26 0 0 1 8 -50 a36 36 0 0 1 64 -14 a30 30 0 0 1 54 10 a26 26 0 0 1 36 54 Z" fill="#fff" opacity=".55" />
+              <path d="M44 78 a20 20 0 0 1 10 -36 a28 28 0 0 1 50 -8 a22 22 0 0 1 40 10 a18 18 0 0 1 26 34 Z" fill="#fff" opacity=".5" />
             </svg>
           ))}
         </div>
