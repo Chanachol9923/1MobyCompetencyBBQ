@@ -43,6 +43,7 @@ export async function measure(
           employeeId,
           kind: "POST",
           score: { gte: c.score ?? 80 },
+          ...(c.course ? { courseId: c.course } : {}),
           ...(since ? { takenAt: { gte: since } } : {}),
           ...(cat ? { course: cat } : {}),
         },
@@ -84,7 +85,7 @@ export async function measure(
     case "firstTry": {
       // the first post-test of each course, passed
       const rows = await db.testResult.findMany({
-        where: { employeeId, kind: "POST", ...(cat ? { course: cat } : {}) },
+        where: { employeeId, kind: "POST", ...(c.course ? { courseId: c.course } : {}), ...(cat ? { course: cat } : {}) },
         orderBy: { takenAt: "asc" },
         select: { courseId: true, score: true, takenAt: true },
       });

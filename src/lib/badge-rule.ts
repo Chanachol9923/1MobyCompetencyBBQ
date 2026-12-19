@@ -106,6 +106,8 @@ function readCondition(raw: unknown): Condition | null {
     if (typeof r.course !== "string" || !/^[A-Za-z0-9_-]{1,60}$/.test(r.course)) return null;
     c.course = r.course;
   }
+  // a test condition can be about one course (set from the course editor)
+  if ((m === "postTest" || m === "firstTry") && typeof r.course === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(r.course)) c.course = r.course;
   if (info.cat && (r.cat === "CORE" || r.cat === "FUNCTIONAL" || r.cat === "MANAGERIAL")) c.cat = r.cat;
   if (info.score) c.score = int(r.score, 1, 100, 80);
   if (info.badge) {
@@ -140,6 +142,12 @@ export function sayCondition(c: Condition, th: boolean, badgeName?: (key: string
   if (c.m === "course") return th ? `จบคอร์ส ${courseName?.(c.course!) ?? "ที่กำหนด"}` : `completed ${courseName?.(c.course!) ?? "a set course"}`;
   if (c.m === "badge") return th ? `มีเหรียญ ${badgeName?.(c.badge!) ?? c.badge}` : `holds ${badgeName?.(c.badge!) ?? c.badge}`;
   const cat = c.cat ? `${CATEGORY_NAME[c.cat]} ` : "";
+  if ((c.m === "postTest" || c.m === "firstTry") && c.course) {
+    const name = courseName?.(c.course) ?? "";
+    return c.m === "postTest"
+      ? th ? `post-test ${name} ได้ ${c.score}%+` : `${c.score}%+ on the ${name} post-test`
+      : th ? `ผ่าน post-test ${name} ครั้งแรก` : `passed the ${name} post-test first time`;
+  }
   if (c.m === "postTest")
     return th ? `ผ่าน post-test ${c.score}%+ ${c.n} ${cat}${info.unitTh}` : `${c.n} ${cat}post-tests at ${c.score}%+`;
   return th ? `${info.th} ${cat}${c.n} ${info.unitTh}` : `${c.n} ${cat}${info.unitEn}`;

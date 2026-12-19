@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Award, Plus } from "lucide-react";
+import { Award, Lock, Plus } from "lucide-react";
 import { Button, Field, Input, Modal } from "@/components/ui";
 import { BadgeArt } from "@/components/profile/BadgeArt";
 import { BadgeDesigner } from "@/components/admin/BadgeDesigner";
-import { RuleBuilder } from "@/components/admin/RuleBuilder";
 import { BADGE_ICONS } from "@/components/profile/BadgeMedal";
 import { randomDesign, readDesign, type BadgeDesign } from "@/lib/badge-design";
 import { legacyOf, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
@@ -47,13 +46,26 @@ export function CourseBadges({
   const [name, setName] = useState("");
   const [points, setPoints] = useState("50");
   const [design, setDesign] = useState<BadgeDesign | null>(null);
-  const [rule, setRule] = useState<BadgeRule>({ any: [] });
+  // the condition is this course, locked; only things about it can be added
+  const [minScore, setMinScore] = useState<number | null>(null);
+  const [firstTry, setFirstTry] = useState(false);
+  const rule: BadgeRule = {
+    any: [
+      [
+        { m: "course", n: 1, course: courseId },
+        ...(minScore !== null ? [{ m: "postTest" as const, n: 1, score: minScore, course: courseId }] : []),
+        ...(firstTry ? [{ m: "firstTry" as const, n: 1, course: courseId }] : []),
+      ],
+    ],
+  };
 
   function openNew() {
-    setName(courseTitle ? `${courseTitle} Graduate`.slice(0, 80) : "");
+    // the course's name is the title; "Graduate" goes on the badge's second line
+    setName(courseTitle.slice(0, 80));
     setPoints("50");
-    setDesign(randomDesign(Object.keys(BADGE_ICONS), taken));
-    setRule({ any: [[{ m: "course", n: 1, course: courseId }]] });
+    setDesign({ ...randomDesign(Object.keys(BADGE_ICONS), taken), t2: "Graduate" });
+    setMinScore(null);
+    setFirstTry(false);
     setError(null);
     setOpen(true);
   }
@@ -146,7 +158,34 @@ export function CourseBadges({
           </Field>
         </div>
         <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Earn it when", "ได้รับเมื่อ")}</p>
-        <RuleBuilder rule={rule} perCycle={false} badges={links.badges} courses={links.courses} onChange={setRule} />
+        <div className="rounded-xl border border-line/80 bg-surface/60 p-3 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-ink">
+            <Lock size={14} className="shrink-0 text-muted" />
+            {tt("Completes", "เรียนจบ")} {courseTitle || tt("this course", "คอร์สนี้")}
+          </p>
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-ink">
+            <input type="checkbox" checked={minScore !== null} onChange={(e) => setMinScore(e.target.checked ? 80 : null)} className="size-4 accent-[var(--color-brand)]" />
+            {tt("and scores at least", "และได้คะแนน post-test อย่างน้อย")}
+            <input
+              type="number"
+              min={1}
+              max={100}
+              disabled={minScore === null}
+              aria-label={tt("Lowest post-test score", "คะแนน post-test ขั้นต่ำ")}
+              value={minScore ?? 80}
+              onChange={(e) => setMinScore(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+              className="h-8 w-16 rounded-lg border border-line bg-[var(--color-card)] px-2 tabular-nums disabled:opacity-50"
+            />
+            {tt("% on its post-test", "%")}
+          </label>
+          <label className="mt-2 flex items-center gap-2 text-ink">
+            <input type="checkbox" checked={firstTry} onChange={(e) => setFirstTry(e.target.checked)} className="size-4 accent-[var(--color-brand)]" />
+            {tt("and passes its post-test on the first try", "และผ่าน post-test ในครั้งแรก")}
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          {tt("Other conditions are set under Rewards → Badges.", "เงื่อนไขแบบอื่นตั้งได้ที่ Rewards → Badges")}
+        </p>
         {design ? (
           <>
             <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
