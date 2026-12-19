@@ -35,6 +35,7 @@ import { Easel, LessonFiles } from "@/components/learning/LessonFiles";
 import { reducedMotion } from "@/lib/motion";
 import { useReviewNotes, type ReviewNote } from "@/components/learning/ReviewList";
 import { CoursePath, type LessonItem } from "@/components/learning/CoursePath";
+import { CourseOverview } from "@/components/learning/CourseOverview";
 import { ChestScene } from "@/components/learning/journey/ChestScene";
 import { Moby } from "@/components/learning/Moby";
 import { QuestBar } from "@/components/learning/QuestBar";
@@ -779,37 +780,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       <Ground biome={biome}>
         {bar}
         <div className="mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
-          <Card className="p-6 lg:p-8">
-            <div className="flex items-end gap-3">
-              <Moby land={biome.id} mood="talk" className="w-[92px] shrink-0" />
-              <p className="relative mb-4 max-w-[38ch] rounded-2xl px-4 py-2.5 text-sm font-medium text-white" style={{ background: biome.main }}>
-                <i aria-hidden className="absolute -left-1.5 bottom-4 size-3.5 rotate-45" style={{ background: biome.main }} />
-                {tt("Before we go in, show me what you know already.", "ก่อนเข้าไปด้วยกัน ขอดูหน่อยว่ารู้อะไรอยู่แล้วบ้าง")}
-              </p>
-            </div>
-            <h1 className="mt-5 text-balance text-2xl font-bold leading-snug tracking-tight text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</h1>
-            <p className="mt-1 text-sm text-muted">{courseTitle}</p>
-            <ul className="mt-5 space-y-2 text-[15px] leading-relaxed text-ink">
-              {[
-                tt("It opens the way to chapter 1", "ทำเสร็จแล้วทางไปบทที่ 1 จะเปิด"),
-                tt("Taken once, with no pass mark. Answer as you really know", "ทำได้ครั้งเดียว ไม่มีเกณฑ์ผ่าน ตอบตามที่รู้จริงได้เลย"),
-                tt(`At the end, ${PASS_MARK}% in the post-test earns the certificate`, `ตอนท้าย ได้ ${PASS_MARK}% ในแบบทดสอบหลังเรียนจะได้ใบรับรอง`),
-              ].map((line) => (
-                <li key={line} className="flex items-start gap-2.5">
-                  <Check size={17} strokeWidth={3} className="mt-1 shrink-0" style={{ color: biome.main }} />
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => setTestOpen("pre")}
-              className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
-              style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
-            >
-              <ClipboardCheck size={18} /> {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")}
-            </button>
-          </Card>
+          <CourseOverview
+            title={courseTitle}
+            description={pick(lang, view.descriptionEn ?? "", view.descriptionTh) || null}
+            chapters={chapters}
+            biome={biome}
+            passMark={PASS_MARK}
+            goal={view.goals[0] ? `${pick(lang, view.goals[0].competencyNameEn, view.goals[0].competencyNameTh)}, ${tt(`level ${view.goals[0].fromLevel} to ${view.goals[0].toLevel}`, `ระดับ ${view.goals[0].fromLevel} ถึง ${view.goals[0].toLevel}`)}` : null}
+            onStart={() => setTestOpen("pre")}
+          />
           <aside className="max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-170px)]">{path}</aside>
         </div>
 
