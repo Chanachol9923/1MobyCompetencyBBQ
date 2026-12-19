@@ -693,15 +693,16 @@ function useWalk({
       el.scrollTop = middle(put(goal));
     } else if (goal !== at.current) {
       const from = at.current;
-      // Moby hops along the path, one short jump onto each stop and dot on the
-      // way (owner, 2026-12-19), quicker per jump when there are many
+      // Inside one chapter (its stop and its dots) Moby hops, one calm jump onto
+      // each dot on the way; to another chapter it flies there in one smooth
+      // arc (owner, 2026-12-19)
+      const inside = Math.floor(from + 1e-6) === Math.floor(goal + 1e-6);
       const lo = Math.min(from, goal);
       const hi = Math.max(from, goal);
       const between = places.current.filter((n) => n > lo + 1e-4 && n < hi - 1e-4);
       const hops = [...(goal > from ? between : between.reverse()), goal];
-      // calm, about 0.7 s a jump (owner, 2026-12-19: it ran too fast)
-      const HOP_MS = Math.max(480, Math.min(720, 5200 / hops.length));
-      const ms = hops.length * HOP_MS;
+      const HOP_MS = 650;
+      const ms = inside ? hops.length * HOP_MS : Math.min(3000, 1100 + Math.abs(goal - from) * 450);
       const body = me.firstElementChild as HTMLElement;
       const top = el.scrollTop;
       let began = 0;
@@ -716,13 +717,22 @@ function useWalk({
       const step = (time: number) => {
         began ||= time;
         const k = Math.min(1, (time - began) / ms);
-        // which jump, and how far through it
-        const n = Math.min(hops.length - 1, Math.floor(k * hops.length));
-        const j = k >= 1 ? 1 : k * hops.length - n;
-        const a = n ? hops[n - 1]! : from;
-        const b = hops[n]!;
-        const t = a + (b - a) * (1 - (1 - j) ** 2);
-        const hop = Math.sin(Math.PI * j) * 30;
+        let t: number;
+        let hop: number;
+        if (inside) {
+          // which jump, and how far through it
+          const n = Math.min(hops.length - 1, Math.floor(k * hops.length));
+          const j = k >= 1 ? 1 : k * hops.length - n;
+          const a = n ? hops[n - 1]! : from;
+          const b = hops[n]!;
+          t = a + (b - a) * (1 - (1 - j) ** 2);
+          hop = Math.sin(Math.PI * j) * 30;
+        } else {
+          // a glide: eased along the path, lifted off it on the way
+          const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+          t = from + (goal - from) * e;
+          hop = Math.sin(Math.PI * k) * 56;
+        }
         at.current = t;
         const y = put(t, hop);
         // it looks where it is going; drawn facing left
