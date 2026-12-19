@@ -66,7 +66,7 @@ export function HeatMapTable({
 
   return (
     <div
-      className={cn("scroll-thin overflow-x-auto", className)}
+      className={cn("scroll-thin overflow-x-auto px-1 pb-1", className)}
       style={maxHeight ? { maxHeight, overflowY: "auto" } : undefined}
     >
       <div
@@ -158,7 +158,8 @@ export function HeatMapTable({
             const rowClass = cn(
               "grid w-full gap-1 rounded-md",
               onSelect && "cursor-pointer transition-colors hover:bg-surface/70",
-              active && "outline outline-2 -outline-offset-1 outline-brand",
+              // drawn outside the cells, in the gap between rows, so no cell covers it
+              active && "outline outline-2 outline-offset-1 outline-brand",
             );
 
             return onSelect ? (
