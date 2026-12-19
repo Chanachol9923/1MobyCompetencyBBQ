@@ -2,9 +2,9 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, Check, LocateFixed, Lock, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, LocateFixed, Lock, Play, type LucideIcon } from "lucide-react";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
-import { STOP_ICON, stopHref, whyLocked } from "@/components/learning/journey/JourneyTrail";
+import { stopHref, whyLocked } from "@/components/learning/journey/JourneyTrail";
 import { pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -41,22 +41,36 @@ const WALKED = "1moby-walk:";
 const BEND = [0, -172, 160, -150, 178, -168, 150, -160];
 
 type Spot = { key: string; x: number; d: number } & (
-  | { kind: "stop"; step: PathStepView; at: number; stop: JourneyStop }
+  | { kind: "course"; step: PathStepView; at: number }
   | { kind: "chest"; step: PathStepView; at: number }
   | { kind: "end" }
 );
 
-/** Everything on the way, from the door to the guardian. */
+/** How a course stands on the trail, from its own stops. */
+type CourseState = "done" | "current" | "open" | "locked";
+function courseState(step: PathStepView): CourseState {
+  if (step.state === "complete" || (step.stops.length > 0 && step.stops.every((n) => n.state === "done"))) return "done";
+  if (step.stops.some((n) => n.state === "current")) return "current";
+  if (step.state === "locked" || step.stops.every((n) => n.state === "locked")) return "locked";
+  return "open";
+}
+/** Where a course is entered: the stop the person is at, else the first open one. */
+function nextStop(step: PathStepView): JourneyStop | undefined {
+  return step.stops.find((n) => n.state === "current") ?? step.stops.find((n) => n.state === "open") ?? step.stops[0];
+}
+
+/**
+ * Everything on the way, from the door to the summit: one stop for each course
+ * (owner, 2026-12-19: one node is one course; its chapters are inside it), and
+ * a course's chest right after it.
+ */
 function layOut(steps: PathStepView[]): Spot[] {
   const spots: Spot[] = [];
   const put = (s: object, key: string) =>
     spots.push({ ...s, key, x: BEND[spots.length % BEND.length]!, d: STAND + spots.length * GAP } as Spot);
   steps.forEach((step, at) => {
-    for (const stop of step.stops) {
-      if (stop.kind === "POST" && step.chest?.beforeTest) put({ kind: "chest", step, at }, `chest:${step.courseId}`);
-      put({ kind: "stop", step, at, stop }, stop.id);
-    }
-    if (step.chest && !step.chest.beforeTest) put({ kind: "chest", step, at }, `chest:${step.courseId}`);
+    put({ kind: "course", step, at }, `course:${step.courseId}`);
+    if (step.chest) put({ kind: "chest", step, at }, `chest:${step.courseId}`);
   });
   spots.push({ kind: "end", key: "end", x: 0, d: spots.length * GAP + 470 });
   return spots;
@@ -106,9 +120,11 @@ export function KeepWalk({
   const here = useMemo(() => {
     const ready = spots.findIndex((s) => s.kind === "chest" && s.step.chest!.state === "ready");
     if (ready >= 0) return ready;
-    const next = spots.findIndex((s) => s.kind === "stop" && s.stop.state === "current");
+    const next = spots.findIndex((s) => s.kind === "course" && courseState(s.step) === "current");
     if (next >= 0) return next;
-    return keep.state === "cleared" || spots.every((s) => s.kind !== "stop" || s.stop.state === "done") ? last : 0;
+    const open = spots.findIndex((s) => s.kind === "course" && courseState(s.step) === "open");
+    if (open >= 0) return open;
+    return keep.state === "cleared" || spots.every((s) => s.kind !== "course" || courseState(s.step) === "done") ? last : 0;
   }, [spots, last, keep.state]);
   const [near, setNear] = useState(here);
   const [walked, setWalked] = useState(false);
@@ -315,7 +331,7 @@ export function KeepWalk({
   }, [here, held, spots, way]);
 
   const act = (s: Spot) => {
-    if (s.kind === "stop" && s.stop.state !== "locked") travel(stopHref(s.step, s.stop), biome.id);
+    if (s.kind === "course" && courseState(s.step) !== "locked") travel(courseHref(s.step), biome.id);
     else if (s.kind === "chest" && s.step.chest!.state === "ready") onChest(s.step);
     else if (s.kind === "end" && hoard.state === "ready" && hoard.points) onHoard();
   };
@@ -334,9 +350,7 @@ export function KeepWalk({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [near, here, held, spots]);
 
-  const [first] = useState(() => spots[here]!);
   const spot = spots[near]!;
-  const began = steps.some((s) => s.state !== "available" && s.state !== "locked");
 
   return (
     <div ref={track} className="relative [--stage:calc(100dvh-60px-56px)] lg:[--stage:calc(100dvh-56px)]" style={{ height: `calc(var(--stage) + ${length * PACE}px)`, background: LOOK[biome.id].haze }}>
@@ -359,15 +373,15 @@ export function KeepWalk({
               <Passage biome={biome} kind={shape % 3} spots={spots} lit={lit} />
               {spots.map((s, i) => (
                 <SpotAt key={s.key} spot={s} y={FLOOR}>
-                  {s.kind === "stop" ? (
+                  {s.kind === "course" ? (
                     <Medal
-                      stop={s.stop}
-                      board={s.stop === s.step.stops[0] ? { at: s.at, step: s.step, title: pick(lang, s.step.titleEn, s.step.titleTh) } : null}
-                      name={stopName(s.stop, tt, lang)}
+                      step={s.step}
+                      at={s.at}
+                      title={pick(lang, s.step.titleEn, s.step.titleTh)}
                       biome={biome}
                       near={i === near}
-                      litAfter={fresh.includes(s.stop.id) ? fresh.indexOf(s.stop.id) : undefined}
-                      bubble={s.stop.state !== "current" ? null : began || s.stop.kind !== "PRE" ? tt("Continue", "เรียนต่อ") : tt("Start", "เริ่ม")}
+                      litAfter={s.step.stops.some((n) => fresh.includes(n.id)) ? 0 : undefined}
+                      bubble={courseState(s.step) !== "current" ? (i === here && courseState(s.step) === "open" ? tt("Start", "เริ่ม") : null) : tt("Continue", "เรียนต่อ")}
                       onPress={() => (i === near ? act(s) : walkTo(i))}
                       onReach={() => walkTo(i)}
                     />
@@ -382,15 +396,6 @@ export function KeepWalk({
           </div>
         </div>
 
-        {/* someone who comes in halfway through a course never passes its sign: it is shown once */}
-        {first.kind === "stop" && first.stop !== first.step.stops[0] ? (
-          <div aria-hidden className="pointer-events-none absolute inset-x-4 top-20 flex justify-center lg:right-[380px] lg:top-24">
-            <div className="hall-title max-w-[min(420px,80vw)] rounded-2xl border-[3px] border-white px-6 py-3 text-center text-white shadow-[0_10px_26px_rgb(16_24_40/.25)]" style={{ background: biome.main }}>
-              <p className="text-sm text-white/90">{tt(`Course ${first.at + 1}`, `คอร์สที่ ${first.at + 1}`)}</p>
-              <p className="text-xl font-bold leading-snug">{pick(lang, first.step.titleEn, first.step.titleTh)}</p>
-            </div>
-          </div>
-        ) : null}
         <div className="absolute left-4 right-4 top-3 lg:left-8 lg:right-auto lg:top-5">
           <div className="hidden lg:block">{back}</div>
           <div className="lg:hidden">{strip}</div>
@@ -422,8 +427,8 @@ export function KeepWalk({
                   >
                     <BookOpen size={13} className="shrink-0" />
                     <span className="truncate">
-                      {tt(`Course ${spot.at + 1} of ${steps.length}`, `คอร์สที่ ${spot.at + 1} จาก ${steps.length}`)} ·{" "}
-                      {pick(lang, spot.step.titleEn, spot.step.titleTh)}
+                      {tt(`Course ${spot.at + 1} of ${steps.length}`, `คอร์สที่ ${spot.at + 1} จาก ${steps.length}`)}
+                      {spot.kind === "chest" ? ` · ${pick(lang, spot.step.titleEn, spot.step.titleTh)}` : ""}
                     </span>
                   </Link>
                 )}
@@ -462,6 +467,12 @@ export function KeepWalk({
   );
 }
 
+/** Into a course: where the person is in it, or its page once it is done. */
+function courseHref(step: PathStepView) {
+  const stop = nextStop(step);
+  return courseState(step) === "done" || !stop ? `/lms/${step.slug}` : stopHref(step, stop);
+}
+
 const stopName = (stop: JourneyStop, tt: (en: string, th: string) => string, lang: "en" | "th") =>
   stop.kind === "PRE"
     ? tt("Pre-test", "แบบทดสอบก่อนเรียน")
@@ -473,7 +484,10 @@ const stopName = (stop: JourneyStop, tt: (en: string, th: string) => string, lan
 
 /** How Moby takes what stands ahead. */
 function moodAt(s: Spot, { keep, hoard }: KeepInside): MobyMood {
-  if (s.kind === "stop") return s.stop.state === "done" ? "happy" : s.stop.state === "locked" ? "look" : "talk";
+  if (s.kind === "course") {
+    const state = courseState(s.step);
+    return state === "done" ? "happy" : state === "locked" ? "look" : "talk";
+  }
   if (s.kind === "chest") return s.step.chest!.state === "locked" ? "look" : "happy";
   return keep.state === "cleared" || hoard.state === "ready" ? "happy" : "look";
 }
@@ -485,11 +499,15 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
   void biome;
   let title: string;
   let note: ReactNode;
-  if (s.kind === "stop") {
-    title = stopName(s.stop, tt, lang);
+  if (s.kind === "course") {
+    title = pick(lang, s.step.titleEn, s.step.titleTh);
+    const state = courseState(s.step);
+    const stop = nextStop(s.step);
+    const chapters = s.step.stops.filter((n) => n.kind !== "PRE" && n.kind !== "POST");
+    const chaptersDone = chapters.filter((n) => n.state === "done").length;
     const first = s.step.state === "locked" ? s.step.missing[0] : undefined;
     note =
-      s.stop.state === "locked" ? (
+      state === "locked" ? (
         first ? (
           <>
             {tt("First finish", "ต้องเรียนให้จบก่อน:")}{" "}
@@ -497,17 +515,17 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
               {pick(lang, first.titleEn, first.titleTh)}
             </Link>
           </>
-        ) : (
-          whyLocked(s.step, s.stop, s.at > 0, tt)
-        )
-      ) : s.stop.state === "done" ? (
-        tt("We cleared this one. You can go over it again.", "เราเคลียร์ด่านนี้แล้ว กลับไปทบทวนได้นะ")
-      ) : s.stop.kind === "PRE" ? (
-        tt("No pass mark here. Just show what you know already.", "ด่านนี้ไม่มีตก แค่ดูว่ารู้อะไรอยู่แล้วบ้าง")
-      ) : s.stop.kind === "POST" ? (
-        tt("The last push. Pass it and the certificate is yours.", "ด่านสุดท้ายแล้ว ผ่านเมื่อไรได้ใบรับรองเลย")
+        ) : stop ? (
+          whyLocked(s.step, stop, s.at > 0, tt)
+        ) : null
+      ) : state === "done" ? (
+        tt("Course complete. You can go over it again.", "เรียนจบคอร์สนี้แล้ว กลับไปทบทวนได้")
       ) : (
-        [s.stop.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร"), s.stop.minutes ? tt(`${s.stop.minutes} min`, `${s.stop.minutes} นาที`) : null]
+        [
+          tt(`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`, `${chapters.length} บท`),
+          chaptersDone ? tt(`${chaptersDone} done`, `เรียนแล้ว ${chaptersDone}`) : null,
+          stop ? `${tt("Next", "ถัดไป")}: ${stopName(stop, tt, lang)}` : null,
+        ]
           .filter(Boolean)
           .join(" · ")
       );
@@ -529,7 +547,10 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
       ? hoard.state === "ready" && hoard.points
         ? tt("You made it to the top. The big chest is yours.", "ถึงยอดแล้ว หีบใหญ่เป็นของคุณ")
         : tt("Every stop on this trail is done. Well walked.", "ผ่านครบทุกจุดบนเส้นทางนี้แล้ว เยี่ยมมาก")
-      : `${tt(`${keep.total - keep.done} more stops to the top.`, `อีก ${keep.total - keep.done} จุดถึงยอด`)}${hoard.points ? ` +${hoard.points} ${tt("points", "คะแนน")}` : ""}`;
+      : `${(() => {
+          const left = inside.steps.filter((x) => courseState(x) !== "done").length;
+          return tt(`${left} more ${left === 1 ? "course" : "courses"} to the top.`, `อีก ${left} คอร์สถึงยอด`);
+        })()}${hoard.points ? ` +${hoard.points} ${tt("points", "คะแนน")}` : ""}`;
   }
   return (
     <>
@@ -550,18 +571,20 @@ function Action({ spot: s, inside, biome, onPress }: { spot: Spot; inside: KeepI
       </button>
     ) : null;
   }
-  if (s.kind !== "stop" || s.stop.state === "locked") return null;
-  const test = s.stop.kind === "PRE" || s.stop.kind === "POST";
-  const done = s.stop.state === "done";
+  if (s.kind !== "course") return null;
+  const state = courseState(s.step);
+  if (state === "locked") return null;
+  const done = state === "done";
+  const points = s.step.stops.reduce((a, n) => a + n.points, 0);
   return (
     <Link
-      href={stopHref(s.step, s.stop)}
+      href={courseHref(s.step)}
       data-travel={biome.id}
       className={cn(base, "flex-col leading-tight", done ? "border border-line bg-white text-ink" : "text-white")}
       style={done ? undefined : { background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
     >
-      {done ? tt("Go over it", "ทบทวน") : test ? tt("Take the test", "ทำแบบทดสอบ") : tt("Start", "เริ่มเรียน")}
-      {!done && s.stop.points ? <span className="text-xs tabular-nums">+{s.stop.points}</span> : null}
+      {done ? tt("Go over it", "ทบทวน") : state === "current" ? tt("Continue", "เรียนต่อ") : tt("Start", "เริ่มเรียน")}
+      {!done && points ? <span className="text-xs tabular-nums">+{points}</span> : null}
     </Link>
   );
 }
@@ -612,14 +635,14 @@ function Bubble({ gold, color, children }: { gold?: boolean; color?: string; chi
   );
 }
 
-/** A stop: a big round marker over the path, its sign inside it. It floats a
- *  little above the ground, so its glow is never cut off by it; its shade is
- *  drawn on the ground itself. The first stop of a course stands on a board
- *  with the course's name. */
+/** A course: a big round marker over the path, standing on a board with the
+ *  course's name. It floats a little above the ground, so its glow is never cut
+ *  off by it; its shade is drawn on the ground itself. A course under way shows
+ *  how much of it is done as a ring. */
 function Medal({
-  stop,
-  board,
-  name,
+  step,
+  at,
+  title,
   biome,
   near,
   litAfter,
@@ -627,9 +650,9 @@ function Medal({
   onPress,
   onReach,
 }: {
-  stop: JourneyStop;
-  board: { at: number; step: PathStepView; title: string } | null;
-  name: string;
+  step: PathStepView;
+  at: number;
+  title: string;
   biome: Biome;
   near: boolean;
   litAfter?: number;
@@ -638,40 +661,48 @@ function Medal({
   onReach: () => void;
 }) {
   const { tt } = useT();
-  const says = { done: tt("done", "เรียนแล้ว"), current: tt("next up", "ต่อไป"), open: tt("open", "เปิดแล้ว"), locked: tt("locked", "ยังล็อก") };
-  const Icon: LucideIcon = stop.state === "done" ? Check : stop.state === "locked" ? Lock : STOP_ICON[stop.kind];
-  const fill = stop.state === "done" ? "#14a05c" : stop.state === "current" ? "#ffb020" : stop.state === "open" ? "#fff" : "#e3e8ee";
-  const ink = stop.state === "open" ? biome.main : stop.state === "locked" ? "#8592a0" : "#fff";
+  const state = courseState(step);
+  const says = { done: tt("complete", "เรียนจบแล้ว"), current: tt("in progress", "กำลังเรียน"), open: tt("open", "เปิดแล้ว"), locked: tt("locked", "ยังล็อก") };
+  const Icon: LucideIcon = state === "done" ? Check : state === "locked" ? Lock : state === "current" ? Play : BookOpen;
+  const fill = state === "done" ? "#14a05c" : state === "current" ? "#ffb020" : state === "open" ? "#fff" : "#e3e8ee";
+  const ink = state === "open" ? biome.main : state === "locked" ? "#8592a0" : "#fff";
+  const part = step.stops.length ? step.stops.filter((n) => n.state === "done").length / step.stops.length : 0;
   return (
-    <div className={cn("relative w-[160px]", !board && "pb-7")}>
+    <div className="relative w-[160px]">
       {bubble ? <Bubble color={biome.main}>{bubble}</Bubble> : null}
       <button
         type="button"
-        aria-label={`${name}, ${says[stop.state]}`}
-        title={name}
+        aria-label={`${title}, ${says[state]}`}
+        title={title}
         onClick={onPress}
         onFocus={reached(onReach)}
         className="relative mx-auto block size-[150px] rounded-full outline-offset-8 transition-transform duration-200 hover:scale-105 focus-visible:outline-4 focus-visible:outline-white active:scale-95"
       >
-        {stop.state === "current" ? <span aria-hidden className="absolute -inset-5 animate-pulse rounded-full bg-[#ffb020]/30 motion-reduce:animate-none" /> : null}
+        {state === "current" ? <span aria-hidden className="absolute -inset-5 animate-pulse rounded-full bg-[#ffb020]/30 motion-reduce:animate-none" /> : null}
         <span
           className="relative grid size-full place-items-center rounded-full border-[10px] border-white transition-[background-color,box-shadow] duration-700"
           style={{
             background: fill,
             color: ink,
-            boxShadow: `${stop.state === "open" ? `inset 0 0 0 5px ${biome.main},` : ""} 0 0 0 ${near ? 8 : 0}px rgb(255 255 255 / .5), 0 4px 14px rgb(16 24 40 / .2)`,
-            transitionDelay: litAfter === undefined ? undefined : `${0.6 + litAfter * 0.22}s`,
+            boxShadow: `${state === "open" ? `inset 0 0 0 5px ${biome.main},` : ""} 0 0 0 ${near ? 8 : 0}px rgb(255 255 255 / .5), 0 4px 14px rgb(16 24 40 / .2)`,
+            transitionDelay: litAfter === undefined ? undefined : "0.6s",
           }}
         >
-          <Icon size={64} strokeWidth={stop.state === "done" ? 3.4 : 2.4} fill={Icon === STOP_ICON.VIDEO && stop.state !== "done" ? "currentColor" : "none"} />
+          <Icon size={64} strokeWidth={state === "done" ? 3.4 : 2.4} fill={Icon === Play ? "currentColor" : "none"} className={Icon === Play ? "translate-x-1" : undefined} />
         </span>
+        {/* how much of a course under way is done, round its rim */}
+        {state === "current" && part > 0 ? (
+          <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 -rotate-90">
+            <circle cx="50" cy="50" r="46.5" fill="none" stroke="#14a05c" strokeWidth="7" strokeLinecap="round" pathLength={100} strokeDasharray={`${part * 100} 100`} />
+          </svg>
+        ) : null}
       </button>
-      {board ? <Board {...board} biome={biome} /> : null}
+      <Board at={at} step={step} title={title} biome={biome} />
     </div>
   );
 }
 
-/** The name of a course, on the board its first stop stands on. */
+/** The name of a course, on the board its stop stands on. */
 function Board({ at, step, title, biome }: { at: number; step: PathStepView; title: string; biome: Biome }) {
   const { tt } = useT();
   const tone = step.state === "complete" ? "#0f7f48" : step.state === "locked" ? "#5f6b78" : biome.main;

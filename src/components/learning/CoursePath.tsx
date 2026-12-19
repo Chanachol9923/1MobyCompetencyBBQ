@@ -28,8 +28,8 @@ type Standing = "clear" | "here" | "todo" | "locked";
 const ROW = 92;
 /** one that is cleared is drawn smaller */
 const ROW_CLEARED = 76;
-/** one piece of the open chapter's content, listed over its stop */
-const ITEM = 44;
+/** the room one piece of a chapter's content takes on the path below the chapter */
+const DOT = 44;
 /** from the foot of a row to where the path runs through it */
 const FOOT = 20;
 /** where the middle of a stop is, out of 100 across; left and right in turn */
@@ -102,11 +102,19 @@ export function CoursePath({
   const cleared = doneCount + Number(begun) + Number(passed);
   const at = !begun ? "pre" : open.kind === "test" ? "test" : open.id;
 
-  type Row = { key: string; lit: boolean; small: boolean; /** what stands over the stop, and how tall it is */ over?: { node: ReactNode; height: number }; node: (side: "left" | "right") => ReactNode };
-  const rows: Row[] = [];
-  const stop = ({ key, over, ...o }: {
+  /** one video or file of a chapter: a small dot on the path up to the chapter's stop */
+  type Dot = { id: string; label: string; name: string; done: boolean; on: boolean; locked: boolean; single: boolean; onPress: () => void };
+  type Row = {
     key: string;
-    over?: Row["over"];
+    lit: boolean;
+    small: boolean;
+    /** the content of the next chapter, on the way from this stop up to it */
+    dots?: Dot[];
+    node: (side: "left" | "right") => ReactNode;
+  };
+  const rows: Row[] = [];
+  const stop = ({ key, ...o }: {
+    key: string;
     kind: keyof typeof STOP_ICON;
     title: string;
     note: string;
@@ -118,7 +126,6 @@ export function CoursePath({
   }) =>
     rows.push({
       key,
-      over,
       lit: o.done,
       small: o.done && !o.active,
       node: (side) => (
@@ -151,6 +158,20 @@ export function CoursePath({
         : videos
           ? tt("Video", "วิดีโอ")
           : tt("Document", "เอกสาร");
+    // its videos and files lie on the path up to it, 1.1 first (owner, 2026-12-19:
+    // a big stop is a chapter, a small dot one piece of its content)
+    const below = rows[rows.length - 1];
+    if (below)
+      below.dots = c.items.map((it, k) => ({
+        id: it.id,
+        label: c.items.length > 1 ? `${i + 1}.${k + 1}` : `${i + 1}`,
+        name: pick(lang, it.titleEn, it.titleTh),
+        done: isItemDone(it.id),
+        on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : false),
+        locked: shut,
+        single: c.items.length === 1,
+        onPress: () => begun && !shut && onOpen({ kind: "chapter", id: c.id, item: it.id }),
+      }));
     stop({
       key: c.id,
       kind: videos ? "VIDEO" : "PDF",
@@ -163,22 +184,6 @@ export function CoursePath({
       active: here,
       locked: shut,
       review: toReview.has(c.id),
-      over:
-        here && c.items.length > 1
-          ? {
-              height: c.items.length * ITEM + 10,
-              node: (
-                <ItemList
-                  chapter={c}
-                  number={i + 1}
-                  color={biome.main}
-                  open={open.kind === "chapter" ? open.item : undefined}
-                  isDone={isItemDone}
-                  onOpen={(item) => onOpen({ kind: "chapter", id: c.id, item })}
-                />
-              ),
-            }
-          : undefined,
       onPress: () => begun && onOpen({ kind: "chapter", id: c.id }),
     });
   });
@@ -247,15 +252,25 @@ export function CoursePath({
         <PanelMap land={biome.id} />
         <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(0_0_0/.2)_transparent]">
           <ol ref={list} className="relative flex flex-col-reverse px-3 pb-2">
-            {rows.map((r, i) => (
-              <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: (r.small ? ROW_CLEARED : ROW) + (r.over?.height ?? 0) }}>
-                <Way land={biome.id} color={biome.main} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
-                {r.over?.node}
+            {rows.map((r, i) => {
+              const base = r.small ? ROW_CLEARED : ROW;
+              const height = base + (r.dots?.length ?? 0) * DOT;
+              const from = i % 2 ? RIGHT : LEFT;
+              const to = i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT;
+              return (
+              <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height }}>
+                <Way land={biome.id} color={biome.main} from={from} to={to} lit={r.lit} />
+                {r.dots?.map((d, k) => {
+                  // up the path from the stop: the first piece lowest
+                  const y = height - base - DOT * (k + 0.5) + 6;
+                  return <ContentDot key={d.id} dot={d} x={onWay(from, to, (y + FOOT) / height)} y={y} color={biome.main} />;
+                })}
                 <div className="absolute inset-x-0 bottom-0" style={{ height: r.small ? ROW_CLEARED : ROW }}>
                   {r.node(i % 2 ? "right" : "left")}
                 </div>
               </li>
-            ))}
+              );
+            })}
             <li className="relative pb-4 pt-5">
               <Gate quest={quest} biome={biome} right={gate === RIGHT} passed={passed} name={name} onConquest={onConquest} />
             </li>
@@ -342,58 +357,71 @@ export function CoursePath({
 
 /* -------------------------------------------------------------------- parts */
 
-/** What the open chapter holds: 1.1, 1.2, ... in order, over its stop. */
-function ItemList({
-  chapter,
-  number,
+/** Across, out of 100, where the path drawn by `Way` is at a height (0 its top, 1 its foot). */
+function onWay(from: number, to: number, height: number) {
+  const target = height * 100;
+  // the path's own curve: (from, 101) (from, 40) (to, 62) (to, -1); its height falls as t grows
+  const at = (t: number, a: number, b: number, c: number, d: number) => {
+    const u = 1 - t;
+    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  };
+  let lo = 0;
+  let hi = 1;
+  for (let n = 0; n < 24; n++) {
+    const mid = (lo + hi) / 2;
+    if (at(mid, 101, 40, 62, -1) > target) lo = mid;
+    else hi = mid;
+  }
+  return at((lo + hi) / 2, from, from, to, to);
+}
+
+/** One video or file of a chapter, as a small dot on the path; its name shows when pointed at. */
+function ContentDot({
+  dot,
+  x,
+  y,
   color,
-  open,
-  isDone,
-  onOpen,
 }: {
-  chapter: PlayerChapter;
-  number: number;
+  dot: { id: string; label: string; name: string; done: boolean; on: boolean; locked: boolean; single: boolean; onPress: () => void };
+  x: number;
+  y: number;
   color: string;
-  open: string | undefined;
-  isDone: (itemId: string) => boolean;
-  onOpen: (itemId: string) => void;
 }) {
-  const { tt, lang } = useT();
+  const { tt } = useT();
+  const state = dot.done ? tt("done", "เรียนแล้ว") : dot.locked ? tt("locked", "ยังล็อก") : dot.on ? tt("open now", "กำลังเปิดอยู่") : tt("to do", "ยังไม่ได้เรียน");
+  const right = x > 50;
   return (
-    <ol
-      aria-label={tt(`Content of chapter ${number}`, `เนื้อหาในบทที่ ${number}`)}
-      className="animate-board-in absolute inset-x-0 top-0 z-10 overflow-hidden rounded-xl bg-white shadow-[0_6px_18px_rgb(16_24_40/.14)]"
+    <button
+      type="button"
+      aria-current={dot.on ? "step" : undefined}
+      aria-disabled={dot.locked || undefined}
+      aria-label={`${dot.label} ${dot.name}, ${state}`}
+      onClick={dot.onPress}
+      className={cn("group absolute z-[5] -translate-x-1/2 -translate-y-1/2 rounded-full outline-none", dot.locked && "cursor-default")}
+      style={{ left: `${x}%`, top: y }}
     >
-      {chapter.items.map((it, i) => {
-        const on = it.id === open;
-        const done = isDone(it.id);
-        const Icon = it.kind === "VIDEO" ? Play : FileText;
-        return (
-          <li key={it.id} style={{ height: ITEM }} className={cn(i > 0 && "border-t border-line/60")}>
-            <button
-              type="button"
-              aria-current={on ? "step" : undefined}
-              onClick={() => onOpen(it.id)}
-              className={cn(
-                "flex h-full w-full items-center gap-2.5 px-3 text-left text-[13px] outline-none transition-colors hover:bg-ink/5 focus-visible:bg-ink/5",
-                on && "bg-ink/[.06]",
-              )}
-            >
-              <span
-                className={cn("grid h-6 min-w-8 shrink-0 place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums", done || on ? "text-white" : "bg-[#e9eef3] text-ink")}
-                style={done ? { background: MAP.done } : on ? { background: color } : undefined}
-              >
-                {done ? <Check size={13} strokeWidth={3.6} aria-label={tt("Done", "จบแล้ว")} /> : `${number}.${i + 1}`}
-              </span>
-              <span className={cn("min-w-0 flex-1 truncate", on ? "font-bold" : "font-medium")}>{pick(lang, it.titleEn, it.titleTh)}</span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted">
-                <Icon size={12} /> {tt(`${it.minutes} min`, `${it.minutes} นาที`)}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+      <span
+        className={cn(
+          "grid size-7 place-items-center rounded-full border-[3px] border-white text-[10px] font-bold tabular-nums shadow-[0_2px_5px_rgb(16_24_40/.22)] transition-transform duration-200",
+          !dot.locked && "group-hover:scale-110 group-focus-visible:scale-110",
+          dot.on && "size-8 ring-3 ring-white/70",
+          dot.done || dot.on ? "text-white" : dot.locked ? "bg-[#e3e8ee] text-[#8592a0]" : "bg-white",
+        )}
+        style={dot.done ? { background: MAP.done } : dot.on ? { background: color } : dot.locked ? undefined : { color, boxShadow: `inset 0 0 0 2px ${color}, 0 2px 5px rgb(16 24 40 / .22)` }}
+      >
+        {dot.done ? <Check size={13} strokeWidth={3.6} /> : dot.locked ? <Lock size={11} strokeWidth={3} /> : dot.label}
+      </span>
+      {/* its name, beside it, when pointed at, or open in a chapter of several (one alone shares the chapter's name) */}
+      <span
+        className={cn(
+          "pointer-events-none absolute top-1/2 max-w-[150px] -translate-y-1/2 truncate rounded-lg bg-white px-2 py-1 text-[11px] font-medium text-ink shadow-[0_2px_8px_rgb(16_24_40/.16)] transition-opacity duration-150",
+          right ? "right-[calc(100%+6px)]" : "left-[calc(100%+6px)]",
+          dot.on && !dot.single ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+        )}
+      >
+        {dot.name}
+      </span>
+    </button>
   );
 }
 

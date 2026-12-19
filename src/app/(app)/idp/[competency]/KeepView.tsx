@@ -45,6 +45,8 @@ export function KeepView({
   const router = useRouter();
   const { notify } = useUi();
   const { keep, goals, steps, hoard, collected, ahead } = inside;
+  /** each stop on the trail is one course (owner, 2026-12-19), so the way up counts courses */
+  const coursesDone = steps.filter((s) => s.state === "complete").length;
   const biome = BIOMES[keep.group];
   const fresh = useFresh(`keep-${keep.competencyId}`, steps);
   const counter = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export function KeepView({
               </div>
 
               <div className="space-y-4 p-4">
-                <GuardianLife biome={biome} total={keep.total} left={keep.total - keep.done} percent={keep.percent} struck={fresh.length} won={won} />
+                <GuardianLife biome={biome} total={steps.length} left={steps.length - coursesDone} percent={keep.percent} struck={0} won={won} />
 
                 <dl className="grid grid-cols-2 gap-2">
                   <div ref={counter} className="rounded-xl bg-[#fff6dc] px-3 py-2">
@@ -229,7 +231,7 @@ export function KeepView({
                   <b className="min-w-0 flex-1 truncate text-sm">{name}</b>
                   <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
                     <Flag size={13} style={{ color: biome.main }} />
-                    {keep.done}/{keep.total}
+                    {coursesDone}/{steps.length}
                   </span>
                   <span ref={stripCounter} className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
                     <Gem size={13} className="text-[#d08a00]" /> {collected}
@@ -247,7 +249,7 @@ export function KeepView({
   );
 }
 
-/** How far up the trail the person is: one part for every stop. */
+/** How far up the trail the person is, in courses; the bar also moves within a course. */
 function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Biome; total: number; left: number; percent: number; struck: number; won: boolean }) {
   const { tt } = useT();
   const before = Math.max(0, percent - (struck / Math.max(1, total)) * 100);
@@ -267,7 +269,7 @@ function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Bio
       </p>
       <div
         role="meter"
-        aria-label={tt("Stops done on the way to the summit", "จุดที่ผ่านแล้วบนทางขึ้นยอด")}
+        aria-label={tt("Courses done on the way to the summit", "คอร์สที่เรียนจบแล้วบนทางขึ้นยอด")}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={total - left}
@@ -278,7 +280,7 @@ function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Bio
       <p className="mt-1.5 text-xs text-muted">
         {won
           ? tt("Completed. This competency has no gap left.", "เรียนครบแล้ว สมรรถนะนี้ไม่มีช่องว่างแล้ว")
-          : tt(`${left} ${left === 1 ? "stop" : "stops"} to the top.`, `อีก ${left} จุดถึงยอด`)}
+          : tt(`${left} ${left === 1 ? "course" : "courses"} to the top.`, `อีก ${left} คอร์สถึงยอด`)}
       </p>
     </div>
   );

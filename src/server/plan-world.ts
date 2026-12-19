@@ -263,6 +263,8 @@ export type Quest = Named & {
   /** where this course stands among the ones inside */
   at: number;
   courses: number;
+  /** courses of the trail already complete: each is one stop on it */
+  coursesDone: number;
   chest: JourneyChest | null;
   hoard: JourneyChest;
   /** the next course to clear in here */
@@ -295,6 +297,7 @@ function questOf(insides: KeepInside[], inside: KeepInside, courseId: string | n
     total: keep.total,
     at: Math.max(0, at),
     courses: steps.length,
+    coursesDone: steps.filter((s) => s.state === "complete").length,
     chest: steps[at]?.chest ?? null,
     hoard,
     next: next ? { slug: next.slug, titleEn: next.titleEn, titleTh: next.titleTh } : null,

@@ -32,7 +32,9 @@ export function QuestBar({
   quiet?: boolean;
 }) {
   const { tt, lang } = useT();
-  const left = q ? Math.max(0, q.total - q.done - hits) : 0;
+  // the way up counts courses: each is one stop on the trail (owner, 2026-12-19)
+  void hits;
+  const left = q ? Math.max(0, q.courses - q.coursesDone) : 0;
   if (quiet) {
     return (
       <div className="animate-board-in flex min-h-10 min-w-0 items-center gap-3">
@@ -42,7 +44,7 @@ export function QuestBar({
       </div>
     );
   }
-  const done = q ? Math.min(q.total, q.total - left) : 0;
+  const done = q ? q.courses - left : 0;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white px-4 py-2.5 shadow-[0_2px_10px_rgb(16_24_40/.06)]">
       <BackLink land={biome.id} href={q ? `/idp/${q.key}` : "/lms"} className="shrink-0" />
@@ -74,20 +76,20 @@ export function QuestBar({
           </span>
           <div className="w-[200px] max-sm:flex-1">
             <p className="flex items-center justify-between gap-2 text-xs text-muted">
-              <span className="truncate">{left ? tt(`${left} ${left === 1 ? "stop" : "stops"} to the summit`, `อีก ${left} จุดถึงยอด`) : tt("Summit reached", "ถึงยอดแล้ว")}</span>
+              <span className="truncate">{left ? tt(`${left} ${left === 1 ? "course" : "courses"} to the summit`, `อีก ${left} คอร์สถึงยอด`) : tt("Summit reached", "ถึงยอดแล้ว")}</span>
               <b className="shrink-0 tabular-nums text-ink">
-                {done}/{q.total}
+                {done}/{q.courses}
               </b>
             </p>
             <div
               role="meter"
-              aria-label={tt("Stops reached on the way to the summit", "จุดที่ผ่านแล้วบนทางขึ้นยอด")}
+              aria-label={tt("Courses done on the way to the summit", "คอร์สที่เรียนจบแล้วบนทางขึ้นยอด")}
               aria-valuemin={0}
-              aria-valuemax={q.total}
+              aria-valuemax={q.courses}
               aria-valuenow={done}
               className="mt-1 h-2 overflow-hidden rounded-full bg-[#e6ebf1]"
             >
-              <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(done / Math.max(1, q.total)) * 100}%`, background: biome.main }} />
+              <i className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(done / Math.max(1, q.courses)) * 100}%`, background: biome.main }} />
             </div>
           </div>
         </div>
