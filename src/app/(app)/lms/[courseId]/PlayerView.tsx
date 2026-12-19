@@ -785,7 +785,6 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             description={pick(lang, view.descriptionEn ?? "", view.descriptionTh) || null}
             chapters={chapters}
             biome={biome}
-            passMark={PASS_MARK}
             goal={view.goals[0] ? `${pick(lang, view.goals[0].competencyNameEn, view.goals[0].competencyNameTh)}, ${tt(`level ${view.goals[0].fromLevel} to ${view.goals[0].toLevel}`, `ระดับ ${view.goals[0].fromLevel} ถึง ${view.goals[0].toLevel}`)}` : null}
             onStart={() => setTestOpen("pre")}
           />
