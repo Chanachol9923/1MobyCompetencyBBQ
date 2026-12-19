@@ -290,7 +290,7 @@ export async function savePointRules(input: z.input<typeof pointRulesSchema>): P
     if (!parsed.success) {
       return fail(
         `Every amount must be a whole number from 0 to ${MAX_RULE_POINTS}.`,
-        `คะแนนทุกช่องต้องเป็นจำนวนเต็ม 0 ถึง ${MAX_RULE_POINTS}`,
+        `คะแนนทุกช่องต้องเป็นเลขเต็ม 0 ถึง ${MAX_RULE_POINTS}`,
       );
     }
     const { rules, on } = parsed.data;
@@ -327,7 +327,7 @@ export async function savePointRules(input: z.input<typeof pointRulesSchema>): P
     revalidatePath("/", "layout");
     return done(
       "Saved. Employees see it right away, and it counts from the next award.",
-      "บันทึกแล้ว พนักงานเห็นตามนี้ทันที และมีผลกับการได้คะแนนครั้งต่อไป",
+      "บันทึกแล้ว พนักงานเห็นได้ทันที และเริ่มใช้กับคะแนนที่ได้ครั้งต่อไป",
     );
   });
 }
@@ -353,7 +353,7 @@ const updateRewardSchema = rewardFields.extend({ rewardId: idSchema });
 
 const BAD_REWARD = fail(
   "Give the reward a name, a point price and a stock figure.",
-  "กรุณากรอกชื่อของรางวัล คะแนนที่ใช้แลก และจำนวนคงเหลือ",
+  "ใส่ชื่อของรางวัล คะแนนที่ใช้แลก และจำนวนของให้ครบ",
 );
 
 export async function createReward(
@@ -392,8 +392,8 @@ export async function createReward(
     });
     revalidateContent();
     return done(
-      `"${d.nameEn}" added to the rewards — ${d.points} points, ${d.stock} in stock.`,
-      `เพิ่ม "${d.nameTh || d.nameEn}" เข้ารายการแล้ว — ${d.points} คะแนน คงเหลือ ${d.stock} ชิ้น`,
+      `“${d.nameEn}” added to the rewards:  ${d.points} points, ${d.stock} in stock.`,
+      `เพิ่ม “${d.nameTh || d.nameEn}” เข้ารายการแล้ว ${d.points} คะแนน คงเหลือ ${d.stock} ชิ้น`,
       reward.id,
     );
   });
@@ -437,8 +437,8 @@ export async function updateReward(
     });
     revalidateContent();
     return done(
-      `"${d.nameEn}" updated — ${d.points} points, ${d.stock} in stock.`,
-      `อัปเดต "${d.nameTh || d.nameEn}" แล้ว — ${d.points} คะแนน คงเหลือ ${d.stock} ชิ้น`,
+      `“${d.nameEn}” updated: ${d.points} points, ${d.stock} in stock.`,
+      `อัปเดต “${d.nameTh || d.nameEn}” แล้ว ${d.points} คะแนน คงเหลือ ${d.stock} ชิ้น`,
     );
   });
 }
@@ -480,8 +480,8 @@ export async function adjustRewardStock(
     });
     if (changed.count !== 1) {
       return fail(
-        `"${reward.nameEn}" has nothing left to take out of stock.`,
-        `"${reward.nameTh ?? reward.nameEn}" ไม่มีของเหลือให้ลดแล้ว`,
+        `“${reward.nameEn}” has nothing left to take out of stock.`,
+        `“${reward.nameTh ?? reward.nameEn}” ไม่มีของเหลือให้ลดแล้ว`,
       );
     }
 
@@ -500,8 +500,8 @@ export async function adjustRewardStock(
     });
     revalidateContent();
     return done(
-      `"${reward.nameEn}" stock is now ${after?.stock ?? 0}.`,
-      `คงเหลือของ "${reward.nameTh ?? reward.nameEn}" เป็น ${after?.stock ?? 0} ชิ้น`,
+      `“${reward.nameEn}” stock is now ${after?.stock ?? 0}.`,
+      `คงเหลือของ “${reward.nameTh ?? reward.nameEn}” เป็น ${after?.stock ?? 0} ชิ้น`,
     );
   });
 }
@@ -535,12 +535,12 @@ export async function setRewardActive(
     revalidateContent();
     return active
       ? done(
-          `"${reward.nameEn}" is back in the catalogue.`,
-          `นำ "${reward.nameTh ?? reward.nameEn}" กลับเข้ารายการแล้ว`,
+          `“${reward.nameEn}” is back on the Rewards page.`,
+          `นำ “${reward.nameTh ?? reward.nameEn}” กลับมาแสดงแล้ว`,
         )
       : done(
-          `"${reward.nameEn}" is hidden from the catalogue. Past redemptions are untouched.`,
-          `ซ่อน "${reward.nameTh ?? reward.nameEn}" จากรายการแล้ว ประวัติการแลกที่ผ่านมายังคงอยู่`,
+          `“${reward.nameEn}” is hidden from the Rewards page. Past redemptions are kept.`,
+          `ซ่อน “${reward.nameTh ?? reward.nameEn}” แล้ว ประวัติการแลกยังอยู่ครบ`,
         );
   });
 }
@@ -572,8 +572,8 @@ export async function deleteReward(
     }
     if (reward._count.redemptions > 0) {
       return fail(
-        `${reward._count.redemptions} redemption(s) refer to "${reward.nameEn}". Delist it instead — deleting it would erase people's history.`,
-        `มีประวัติการแลก ${reward._count.redemptions} รายการที่อ้างถึง "${reward.nameTh ?? reward.nameEn}" กรุณาใช้การซ่อนจากรายการแทน เพราะการลบจะทำให้ประวัติของพนักงานหายไป`,
+        `${reward._count.redemptions} redemption(s) refer to “${reward.nameEn}”. Delist it instead. Deleting it would erase people's history.`,
+        `มีคนแลก ${reward._count.redemptions} ครั้งแล้วสำหรับ “${reward.nameTh ?? reward.nameEn}” ให้ซ่อนแทนการลบ ประวัติของพนักงานจะได้ไม่หาย`,
       );
     }
 
@@ -587,8 +587,8 @@ export async function deleteReward(
     });
     revalidateContent();
     return done(
-      `"${reward.nameEn}" deleted.`,
-      `ลบ "${reward.nameTh ?? reward.nameEn}" แล้ว`,
+      `“${reward.nameEn}” deleted.`,
+      `ลบ “${reward.nameTh ?? reward.nameEn}” แล้ว`,
     );
   });
 }
@@ -633,7 +633,7 @@ export async function setRedemptionStatus(
     // when it was ticked, so nothing else has to be put right.
     if (status === "PREPARING") {
       if (redemption.status !== "DELIVERED") {
-        return fail("Only a delivered request can go back to the queue.", "ย้อนกลับเข้าคิวได้เฉพาะรายการที่ส่งมอบแล้ว");
+        return fail("Only a delivered request can go back to the queue.", "ย้อนกลับไปรอส่งได้เฉพาะรายการที่ส่งแล้ว");
       }
       await db.redemption.update({ where: { id: redemption.id }, data: { status: "PREPARING" } });
       await recordActivity({
@@ -646,14 +646,14 @@ export async function setRedemptionStatus(
       });
       revalidateContent();
       return done(
-        `"${redemption.reward.nameEn}" for ${redemption.employee.name} is waiting again.`,
-        `"${redemption.reward.nameTh ?? redemption.reward.nameEn}" ของ ${redemption.employee.name} กลับไปรอส่งมอบ`,
+        `“${redemption.reward.nameEn}” for ${redemption.employee.name} is waiting again.`,
+        `“${redemption.reward.nameTh ?? redemption.reward.nameEn}” ของ ${redemption.employee.name} กลับไปรอส่งอีกครั้ง`,
       );
     }
     if (redemption.status !== "PREPARING") {
       return fail(
         `That request is already ${redemption.status.toLowerCase()}.`,
-        "คำขอนี้ถูกดำเนินการไปแล้ว",
+        "คำขอนี้จัดการไปแล้ว",
       );
     }
 
@@ -663,7 +663,7 @@ export async function setRedemptionStatus(
         where: { id: redemption.id, status: "PREPARING" },
         data: { status: "DELIVERED" },
       });
-      if (moved.count !== 1) return fail("That request was changed a moment ago.", "คำขอนี้เพิ่งถูกเปลี่ยนสถานะไป");
+      if (moved.count !== 1) return fail("That request was changed a moment ago.", "เพิ่งมีคนเปลี่ยนคำขอนี้ไป");
       await recordActivity({
         viewer,
         action: "Marked redemption delivered",
@@ -674,8 +674,8 @@ export async function setRedemptionStatus(
       });
       revalidateContent();
       return done(
-        `"${redemption.reward.nameEn}" marked delivered to ${redemption.employee.name}.`,
-        `บันทึกว่าส่งมอบ "${redemption.reward.nameTh ?? redemption.reward.nameEn}" ให้ ${redemption.employee.name} แล้ว`,
+        `“${redemption.reward.nameEn}” marked delivered to ${redemption.employee.name}.`,
+        `บันทึกว่าส่ง “${redemption.reward.nameTh ?? redemption.reward.nameEn}” ให้ ${redemption.employee.name} แล้ว`,
       );
     }
 
@@ -703,7 +703,7 @@ export async function setRedemptionStatus(
       });
       return true;
     });
-    if (!refunded) return fail("That request was changed a moment ago.", "คำขอนี้เพิ่งถูกเปลี่ยนสถานะไป");
+    if (!refunded) return fail("That request was changed a moment ago.", "เพิ่งมีคนเปลี่ยนคำขอนี้ไป");
 
     await recordActivity({
       viewer,
@@ -715,8 +715,8 @@ export async function setRedemptionStatus(
     });
     revalidateContent();
     return done(
-      `Cancelled — ${redemption.employee.name} got ${redemption.points} points back and the item returned to stock.`,
-      `ยกเลิกแล้ว — คืน ${redemption.points} คะแนนให้ ${redemption.employee.name} และนำของกลับเข้าสต๊อก`,
+      `Cancelled. ${redemption.employee.name} got ${redemption.points} points back and the item returned to stock.`,
+      `ยกเลิกแล้ว คืน ${redemption.points} คะแนนให้ ${redemption.employee.name} และนำของกลับเข้าสต๊อก`,
     );
   });
 }
@@ -870,7 +870,7 @@ const updateBadgeSchema = badgeFields.extend({ badgeId: idSchema });
 
 const BAD_BADGE = fail(
   "Give the badge a name and say what earns it.",
-  "กรุณากรอกชื่อเหรียญตราและเงื่อนไขการได้รับ",
+  "ใส่ชื่อเหรียญตราและเงื่อนไขก่อน",
 );
 
 /** A counter-driven badge needs a target; a manual one must not carry one. */
@@ -921,11 +921,11 @@ export async function createBadge(
     revalidateContent();
     return done(
       d.source === "manual"
-        ? `"${d.nameEn}" created. Grant it to people from the holders list.`
-        : `"${d.nameEn}" created — it unlocks itself at ${targetFor(d.source, d.target)} ${d.source}.`,
+        ? `“${d.nameEn}” created. Grant it to people from the holders list.`
+        : `“${d.nameEn}” created. It unlocks itself at ${targetFor(d.source, d.target)} ${d.source}.`,
       d.source === "manual"
-        ? `สร้างเหรียญตรา "${d.nameTh || d.nameEn}" แล้ว มอบให้พนักงานได้จากรายชื่อผู้ถือครอง`
-        : `สร้างเหรียญตรา "${d.nameTh || d.nameEn}" แล้ว จะปลดล็อกอัตโนมัติเมื่อถึง ${targetFor(d.source, d.target)} รายการ`,
+        ? `สร้างเหรียญตรา “${d.nameTh || d.nameEn}” แล้ว มอบให้พนักงานได้จากรายชื่อผู้ถือครอง`
+        : `สร้างเหรียญตรา “${d.nameTh || d.nameEn}” แล้ว จะปลดล็อกอัตโนมัติเมื่อถึง ${targetFor(d.source, d.target)} รายการ`,
       badge.id,
     );
   });
@@ -973,8 +973,8 @@ export async function updateBadge(
     });
     revalidateContent();
     return done(
-      `"${d.nameEn}" updated.`,
-      `อัปเดตเหรียญตรา "${d.nameTh || d.nameEn}" แล้ว`,
+      `“${d.nameEn}” updated.`,
+      `อัปเดตเหรียญตรา “${d.nameTh || d.nameEn}” แล้ว`,
     );
   });
 }
@@ -1006,11 +1006,11 @@ export async function setBadgeActive(
     revalidateContent();
     return done(
       active
-        ? `"${badge.nameEn}" is showing in the collection again.`
-        : `"${badge.nameEn}" is hidden. People who already hold it keep it.`,
+        ? `“${badge.nameEn}” is showing in the collection again.`
+        : `“${badge.nameEn}” is hidden. People who already hold it keep it.`,
       active
-        ? `แสดง "${badge.nameTh ?? badge.nameEn}" ในคลังเหรียญตราอีกครั้ง`
-        : `ซ่อน "${badge.nameTh ?? badge.nameEn}" แล้ว ผู้ที่ได้รับไปแล้วยังคงถือครองอยู่`,
+        ? `แสดง “${badge.nameTh ?? badge.nameEn}” ในคลังเหรียญตราอีกครั้ง`
+        : `ซ่อน “${badge.nameTh ?? badge.nameEn}” แล้ว ผู้ที่ได้รับไปแล้วยังถือครองอยู่`,
     );
   });
 }
@@ -1036,8 +1036,8 @@ export async function deleteBadge(
     if (!badge) return fail("That badge no longer exists.", "ไม่พบเหรียญตรานี้แล้ว");
     if (badge._count.holders > 0) {
       return fail(
-        `${badge._count.holders} people hold "${badge.nameEn}". Deactivate it instead so they keep what they earned.`,
-        `มีพนักงาน ${badge._count.holders} คนถือครอง "${badge.nameTh ?? badge.nameEn}" กรุณาปิดใช้งานแทนการลบ เพื่อให้พวกเขายังคงเหรียญที่ได้รับไว้`,
+        `${badge._count.holders} people hold “${badge.nameEn}”. Deactivate it instead so they keep what they earned.`,
+        `มีพนักงาน ${badge._count.holders} คนได้ “${badge.nameTh ?? badge.nameEn}” ไปแล้ว ให้ปิดใช้งานแทนการลบ คนที่ได้ไปแล้วจะยังเก็บไว้ได้`,
       );
     }
 
@@ -1051,8 +1051,8 @@ export async function deleteBadge(
     });
     revalidateContent();
     return done(
-      `"${badge.nameEn}" deleted.`,
-      `ลบเหรียญตรา "${badge.nameTh ?? badge.nameEn}" แล้ว`,
+      `“${badge.nameEn}” deleted.`,
+      `ลบเหรียญตรา “${badge.nameTh ?? badge.nameEn}” แล้ว`,
     );
   });
 }
@@ -1089,7 +1089,7 @@ export async function revokeBadge(
   return guarded(PERMISSIONS.MANAGE_REWARDS, async (viewer) => {
     const parsed = grantSchema.safeParse(input);
     if (!parsed.success) {
-      return fail("Pick a badge and a person.", "กรุณาเลือกเหรียญตราและพนักงาน");
+      return fail("Pick a badge and a person.", "เลือกเหรียญตราและพนักงาน");
     }
     const { badgeId, employeeId } = parsed.data;
 
@@ -1120,14 +1120,14 @@ export async function revokeBadge(
     const held = holdsNow(badge, rows, cycle) ?? rows[0];
     if (!held) {
       return fail(
-        `${employee.name} does not hold "${badge.nameEn}".`,
-        `${employee.name} ไม่ได้ถือครอง "${badge.nameTh ?? badge.nameEn}"`,
+        `${employee.name} does not hold “${badge.nameEn}”.`,
+        `${employee.name} ไม่มี “${badge.nameTh ?? badge.nameEn}”`,
       );
     }
     if (await hasReached(employee.id, badge)) {
       return fail(
-        `${employee.name} has met what "${badge.nameEn}" asks for, so it would come straight back. Change its condition or turn it off instead.`,
-        `${employee.name} ทำครบเงื่อนไขของ "${badge.nameTh ?? badge.nameEn}" แล้ว เหรียญจะกลับมาเองทันที กรุณาแก้เงื่อนไขหรือปิดใช้งานเหรียญแทน`,
+        `${employee.name} has met what “${badge.nameEn}” asks for, so it would come straight back. Change its condition or turn it off instead.`,
+        `${employee.name} ทำครบเงื่อนไขของ “${badge.nameTh ?? badge.nameEn}” แล้ว ถอนแล้วจะได้กลับมาทันที ให้แก้เงื่อนไขหรือปิดใช้งานเหรียญตราแทน`,
       );
     }
 
@@ -1174,11 +1174,11 @@ export async function revokeBadge(
     revalidateContent();
     return done(
       points > 0
-        ? `"${badge.nameEn}" withdrawn from ${employee.name}, and ${points} points with it.`
-        : `"${badge.nameEn}" withdrawn from ${employee.name}.`,
+        ? `“${badge.nameEn}” withdrawn from ${employee.name}, and ${points} points with it.`
+        : `“${badge.nameEn}” withdrawn from ${employee.name}.`,
       points > 0
-        ? `ถอน "${badge.nameTh ?? badge.nameEn}" จาก ${employee.name} พร้อมหัก ${points} คะแนนแล้ว`
-        : `ถอน "${badge.nameTh ?? badge.nameEn}" จาก ${employee.name} แล้ว`,
+        ? `ถอน “${badge.nameTh ?? badge.nameEn}” จาก ${employee.name} พร้อมหัก ${points} คะแนนแล้ว`
+        : `ถอน “${badge.nameTh ?? badge.nameEn}” จาก ${employee.name} แล้ว`,
     );
   });
 }
@@ -1528,7 +1528,7 @@ export async function remindEmployee(
     if (!employee.active) {
       return fail(
         `${employee.name} is deactivated and will not see a reminder.`,
-        `${employee.name} ถูกปิดใช้งานอยู่ จะไม่ได้รับการแจ้งเตือน`,
+        `${employee.name} ปิดใช้งานอยู่ จะไม่เห็นการแจ้งเตือน`,
       );
     }
 
@@ -1543,10 +1543,10 @@ export async function remindEmployee(
         titleTh: "แจ้งเตือนการประเมิน",
         bodyEn: cycle
           ? `Your self assessment for ${cycle.nameEn} closes on ${due}.`
-          : "Your self assessment is still open — please finish it.",
+          : "Your self assessment is still open. Please finish it.",
         bodyTh: cycle
           ? `การประเมินตนเองรอบ ${cycle.nameTh} จะปิดวันที่ ${due}`
-          : "การประเมินตนเองของคุณยังไม่เสร็จ กรุณาดำเนินการให้เรียบร้อย",
+          : "การประเมินตนเองของคุณยังไม่เสร็จ ดำเนินการให้เรียบร้อย",
         href: "/assessment#self",
       },
     });
@@ -1592,14 +1592,14 @@ export async function remindSupervisor(
     const manager = employee.manager;
     if (!manager) {
       return fail(
-        `${employee.name} has no supervisor to remind.`,
+        `${employee.name} has no manager to remind.`,
         `${employee.name} ไม่มีหัวหน้าที่จะแจ้งเตือน`,
       );
     }
     if (!manager.active) {
       return fail(
         `${manager.name} is deactivated and will not see a reminder.`,
-        `${manager.name} ถูกปิดใช้งานอยู่ จะไม่ได้รับการแจ้งเตือน`,
+        `${manager.name} ปิดใช้งานอยู่ จะไม่เห็นการแจ้งเตือน`,
       );
     }
 
@@ -1610,14 +1610,14 @@ export async function remindSupervisor(
         employeeId: manager.id,
         kind: "ASSESSMENT",
         channel: "IN_APP",
-        titleEn: "Supervisor review reminder",
-        titleTh: "แจ้งเตือนการประเมินลูกน้อง",
+        titleEn: "Manager review reminder",
+        titleTh: "แจ้งเตือนให้ประเมินลูกทีม",
         bodyEn: cycle
           ? `Please review ${employee.name} for ${cycle.nameEn} before ${due}.`
           : `Please finish your review of ${employee.name}.`,
         bodyTh: cycle
-          ? `กรุณาประเมิน ${employee.name} รอบ ${cycle.nameTh} ให้เสร็จก่อนวันที่ ${due}`
-          : `กรุณาประเมิน ${employee.name} ให้เรียบร้อย`,
+          ? `ประเมิน ${employee.name} รอบ ${cycle.nameTh} ให้เสร็จก่อนวันที่ ${due}`
+          : `ประเมิน ${employee.name} ให้เรียบร้อย`,
         href: `/assessment/supervisor/${employee.id}`,
       },
     });
@@ -1658,7 +1658,7 @@ export async function remindEveryonePending(
     if (!cycle) {
       return fail(
         "There is no assessment cycle to remind anyone about.",
-        "ยังไม่มีรอบการประเมินที่จะแจ้งเตือน",
+        "ยังไม่มีรอบการประเมินให้แจ้งเตือน",
       );
     }
 
@@ -1671,8 +1671,8 @@ export async function remindEveryonePending(
     );
     if (pending.length === 0) {
       return done(
-        "Everybody has submitted — nobody to remind.",
-        "ทุกคนส่งเรียบร้อยแล้ว ไม่มีใครต้องแจ้งเตือน",
+        "Everybody has submitted. Nobody to remind.",
+        "ทุกคนส่งครบแล้ว ไม่ต้องเตือนใคร",
       );
     }
 
@@ -1689,8 +1689,8 @@ export async function remindEveryonePending(
       }
       if (byManager.size === 0) {
         return fail(
-          "Nobody pending has an active supervisor to remind.",
-          "ผู้ที่ยังไม่ได้รับการประเมินไม่มีหัวหน้าที่ใช้งานอยู่ให้แจ้งเตือน",
+          "The people still waiting have no manager to remind.",
+          "คนที่ยังรอประเมินไม่มีหัวหน้าให้เตือน",
         );
       }
 
@@ -1699,10 +1699,10 @@ export async function remindEveryonePending(
           employeeId: managerId,
           kind: "ASSESSMENT" as const,
           channel: "IN_APP" as const,
-          titleEn: "Supervisor review reminder",
-          titleTh: "แจ้งเตือนการประเมินลูกน้อง",
+          titleEn: "Manager review reminder",
+          titleTh: "แจ้งเตือนให้ประเมินลูกทีม",
           bodyEn: `${names.length} ${names.length === 1 ? "person is" : "people are"} still waiting for your ${cycle.nameEn} review (${names.join(", ")}). It closes on ${due}.`,
-          bodyTh: `ยังมีลูกน้อง ${names.length} คนที่รอการประเมินรอบ ${cycle.nameTh} จากคุณ (${names.join(", ")}) จะปิดวันที่ ${due}`,
+          bodyTh: `ยังมีลูกทีม ${names.length} คนที่รอคุณประเมินรอบ ${cycle.nameTh} (${names.join(", ")}) จะปิดวันที่ ${due}`,
           href: "/assessment#reviews",
         })),
       });
@@ -1718,7 +1718,7 @@ export async function remindEveryonePending(
       });
       revalidateContent("/admin/announcement");
       return done(
-        `Reminder sent to ${byManager.size} ${byManager.size === 1 ? "supervisor" : "supervisors"} (${reviews} pending ${reviews === 1 ? "review" : "reviews"}).`,
+        `Reminder sent to ${byManager.size} ${byManager.size === 1 ? "manager" : "managers"} (${reviews} pending ${reviews === 1 ? "review" : "reviews"}).`,
         `ส่งการแจ้งเตือนถึงหัวหน้า ${byManager.size} คนแล้ว (รอประเมิน ${reviews} คน)`,
       );
     }
@@ -1937,7 +1937,7 @@ const updateEmployeeSchema = employeeFields.extend({ employeeId: idSchema });
 
 const BAD_EMPLOYEE = fail(
   "An employee needs a name, an employee ID, a valid email and a career role.",
-  "ต้องระบุชื่อ รหัสพนักงาน อีเมลที่ถูกต้อง และบทบาทสายอาชีพ",
+  "ใส่ชื่อ รหัสพนักงาน อีเมลที่ถูกต้อง และบทบาทสายอาชีพให้ครบ",
 );
 const BAD_CODE = fail(
   "The employee ID must be 3 to 4 digits.",
@@ -1989,42 +1989,42 @@ async function validateEmployeeShape(
       : Promise.resolve([]),
   ]);
   // the form walks department → divisions → position → supervisor; each step depends on the one above
-  if (!d.departmentId) return fail("Pick a department.", "กรุณาเลือกฝ่าย");
+  if (!d.departmentId) return fail("Pick a department.", "เลือกฝ่าย");
   if (!departmentDivisions) {
     return fail(
       "This department has no divisions yet. Add one in the Divisions tab first.",
-      "ฝ่ายนี้ยังไม่มีแผนก กรุณาเพิ่มแผนกที่แท็บแผนกก่อน",
+      "ฝ่ายนี้ยังไม่มีแผนก เพิ่มแผนกที่แท็บแผนกก่อน",
     );
   }
-  if (!divisionIds.length) return fail("Pick at least one division.", "กรุณาเลือกแผนกอย่างน้อย 1 แผนก");
+  if (!divisionIds.length) return fail("Pick at least one division.", "เลือกแผนกอย่างน้อย 1 แผนก");
   if (divisions.length !== divisionIds.length) {
     return fail("One of the divisions no longer exists.", "มีแผนกที่เลือกไว้ถูกลบไปแล้ว");
   }
-  if (!d.positionId || !position) return fail("Pick a position.", "กรุณาเลือกตำแหน่ง");
+  if (!d.positionId || !position) return fail("Pick a position.", "เลือกตำแหน่ง");
   if (!jobRole) {
-    return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
+    return fail("Pick another career role. That one no longer exists.", "เลือกบทบาทสายอาชีพใหม่ อันที่เลือกไว้ไม่มีแล้ว");
   }
   const stray = divisions.find((v) => v.departmentId !== d.departmentId);
   if (stray) {
     return fail(
-      `"${stray.name}" is not a division of the department you picked.`,
-      `"${stray.name}" ไม่ได้อยู่ภายใต้ฝ่ายที่คุณเลือก`,
+      `“${stray.name}” is not a division of the department you picked.`,
+      `“${stray.name}” ไม่ได้อยู่ในฝ่ายที่คุณเลือก`,
     );
   }
   if (position && d.departmentId && position.departmentId && position.departmentId !== d.departmentId) {
     return fail(
-      `"${position.name}" is a position of another department.`,
-      `ตำแหน่ง "${position.name}" เป็นของฝ่ายอื่น`,
+      `“${position.name}” is a position of another department.`,
+      `ตำแหน่ง “${position.name}” เป็นของฝ่ายอื่น`,
     );
   }
   if (position?.jobRoleId && position.jobRoleId !== jobRole.id) {
     return fail(
-      `"${position.name}" is a ${position.jobRole?.name ?? "different"} position, not a ${jobRole.name} one.`,
-      `ตำแหน่ง "${position.name}" เป็นบทบาท ${position.jobRole?.name ?? "อื่น"} ไม่ใช่ ${jobRole.name}`,
+      `“${position.name}” is a ${position.jobRole?.name ?? "different"} position, not a ${jobRole.name} one.`,
+      `ตำแหน่ง “${position.name}” เป็นบทบาท ${position.jobRole?.name ?? "อื่น"} ไม่ใช่ ${jobRole.name}`,
     );
   }
   if (d.managerId && !manager) {
-    return fail("Pick a supervisor who exists.", "กรุณาเลือกหัวหน้าที่มีอยู่จริง");
+    return fail("Pick another manager. That person is no longer in the system.", "เลือกหัวหน้าใหม่ คนที่เลือกไว้ไม่มีในระบบแล้ว");
   }
   if (manager?.jobRole) {
     const problem = supervisorProblem({ ...manager.jobRole, name: manager.name }, jobRole);
@@ -2033,8 +2033,8 @@ async function validateEmployeeShape(
   for (const r of reports) {
     if (r.jobRole && !canSupervise(jobRole, r.jobRole)) {
       return fail(
-        `${r.name} reports to this person and would then be on the same or a higher level. Move ${r.name} to another supervisor first.`,
-        `${r.name} รายงานต่อคนนี้อยู่ และจะกลายเป็นระดับเท่ากันหรือสูงกว่า กรุณาย้าย ${r.name} ไปหัวหน้าคนอื่นก่อน`,
+        `${r.name} reports to this person and would then be on the same or a higher level. Move ${r.name} to another manager first.`,
+        `${r.name} เป็นลูกทีมของคนนี้ และจะมีระดับเท่ากันหรือสูงกว่า ต้องย้าย ${r.name} ไปหัวหน้าคนอื่นก่อน`,
       );
     }
   }
@@ -2042,8 +2042,8 @@ async function validateEmployeeShape(
   if (d.managerId) {
     if (employeeId && d.managerId === employeeId) {
       return fail(
-        "Somebody cannot report to themselves.",
-        "พนักงานไม่สามารถเป็นผู้บังคับบัญชาของตนเองได้",
+        "People cannot report to themselves.",
+        "ตั้งตัวเองเป็นหัวหน้าของตัวเองไม่ได้",
       );
     }
     if (employeeId) {
@@ -2052,8 +2052,8 @@ async function validateEmployeeShape(
       for (let hops = 0; cursor && hops < 50; hops++) {
         if (cursor === employeeId) {
           return fail(
-            "That reporting line loops back on itself.",
-            "สายการบังคับบัญชานี้วนกลับมาที่ตัวพนักงานเอง",
+            "That manager already works under this person, so it would go round in a circle.",
+            "ตั้งหัวหน้าแบบนี้ไม่ได้ เพราะหัวหน้าคนนี้อยู่ใต้พนักงานคนนี้เอง",
           );
         }
         const next: { managerId: string | null } | null = await db.employee.findUnique({
@@ -2118,12 +2118,12 @@ export async function createEmployee(
     if (clash) {
       return clash.employeeCode === d.employeeCode
         ? fail(
-            `Employee ID "${d.employeeCode}" is already taken.`,
-            `รหัสพนักงาน "${d.employeeCode}" ถูกใช้ไปแล้ว`,
+            `Employee ID “${d.employeeCode}” is already taken.`,
+            `รหัสพนักงาน “${d.employeeCode}” ถูกใช้ไปแล้ว`,
           )
         : fail(
-            `"${d.email}" already belongs to another employee.`,
-            `อีเมล "${d.email}" ถูกใช้กับพนักงานคนอื่นแล้ว`,
+            `“${d.email}” already belongs to another employee.`,
+            `อีเมล “${d.email}” ถูกใช้กับพนักงานคนอื่นแล้ว`,
           );
     }
 
@@ -2143,8 +2143,8 @@ export async function createEmployee(
     });
     revalidateContent();
     return done(
-      `${d.name} added and will be assessed as "${employee.jobRole.name}".`,
-      `เพิ่ม ${d.name} แล้ว จะถูกประเมินตามบทบาท "${employee.jobRole.name}"`,
+      `${d.name} added and will be assessed as “${employee.jobRole.name}”.`,
+      `เพิ่ม ${d.name} แล้ว จะประเมินตามบทบาท “${employee.jobRole.name}”`,
     );
   });
 }
@@ -2176,7 +2176,7 @@ export async function updateEmployee(
     if (existing.userId && d.email.toLowerCase() !== existing.email) {
       return fail(
         `${existing.name} signs in with ${existing.email}. Change it from Accounts → Change login ID, so the account and the record stay the same.`,
-        `${existing.name} ใช้ ${existing.email} เข้าสู่ระบบ กรุณาเปลี่ยนที่หน้าบัญชีผู้ใช้ → เปลี่ยนไอดีเข้าสู่ระบบ เพื่อให้บัญชีและข้อมูลพนักงานตรงกัน`,
+        `${existing.name} ใช้ ${existing.email} เข้าสู่ระบบ ให้เปลี่ยนที่หน้าบัญชีผู้ใช้ → เปลี่ยนไอดีเข้าสู่ระบบ บัญชีกับข้อมูลพนักงานจะได้ตรงกัน`,
       );
     }
 
@@ -2193,12 +2193,12 @@ export async function updateEmployee(
     if (clash) {
       return clash.employeeCode === d.employeeCode
         ? fail(
-            `Employee ID "${d.employeeCode}" belongs to somebody else.`,
-            `รหัสพนักงาน "${d.employeeCode}" เป็นของพนักงานคนอื่น`,
+            `Employee ID “${d.employeeCode}” belongs to somebody else.`,
+            `รหัสพนักงาน “${d.employeeCode}” เป็นของพนักงานคนอื่น`,
           )
         : fail(
-            `"${d.email}" belongs to somebody else.`,
-            `อีเมล "${d.email}" เป็นของพนักงานคนอื่น`,
+            `“${d.email}” belongs to somebody else.`,
+            `อีเมล “${d.email}” เป็นของพนักงานคนอื่น`,
           );
     }
 
@@ -2233,8 +2233,8 @@ export async function updateEmployee(
     revalidateContent();
     return roleChanged
       ? done(
-          `${d.name} updated. Moving them to "${nextRole?.name}" changes which competencies they are assessed on.`,
-          `อัปเดต ${d.name} แล้ว การย้ายไปบทบาท "${nextRole?.name}" จะเปลี่ยนสมรรถนะที่ใช้ประเมิน`,
+          `${d.name} updated. Moving them to “${nextRole?.name}” changes which competencies they are assessed on.`,
+          `อัปเดต ${d.name} แล้ว เมื่อย้ายไปบทบาท “${nextRole?.name}” สมรรถนะที่ต้องประเมินจะเปลี่ยนตาม`,
         )
       : done(`${d.name} updated.`, `อัปเดตข้อมูล ${d.name} แล้ว`);
   });
@@ -2272,13 +2272,13 @@ export async function setEmployeeActive(
     if (!active && employee.user?.id === viewer.userId) {
       return fail(
         "You cannot deactivate your own staff record.",
-        "คุณไม่สามารถปิดใช้งานข้อมูลพนักงานของตนเองได้",
+        "ปิดใช้งานข้อมูลของตัวเองไม่ได้",
       );
     }
     if (!active && employee._count.reports > 0) {
       return fail(
         `${employee._count.reports} ${employee._count.reports === 1 ? "person reports" : "people report"} to ${employee.name}. Move them to another manager first.`,
-        `มีพนักงาน ${employee._count.reports} คนอยู่ใต้บังคับบัญชาของ ${employee.name} กรุณาย้ายไปหัวหน้าคนอื่นก่อน`,
+        `มีพนักงาน ${employee._count.reports} คนเป็นลูกทีมของ ${employee.name} ต้องย้ายไปหัวหน้าคนอื่นก่อน`,
       );
     }
 
@@ -2307,11 +2307,11 @@ export async function setEmployeeActive(
     return active
       ? done(
           `${employee.name} is back in the active roster.${employee.user?.status === "SUSPENDED" ? " Their login is still suspended — reactivate it on Accounts." : ""}`,
-          `นำ ${employee.name} กลับเข้ารายชื่อพนักงานที่ทำงานอยู่แล้ว${employee.user?.status === "SUSPENDED" ? " บัญชีเข้าสู่ระบบยังถูกระงับ เปิดได้ที่หน้าบัญชีผู้ใช้" : ""}`,
+          `นำ ${employee.name} กลับเข้ารายชื่อพนักงานแล้ว${employee.user?.status === "SUSPENDED" ? " บัญชีเข้าสู่ระบบยังถูกระงับ เปิดได้ที่หน้าบัญชีผู้ใช้" : ""}`,
         )
       : done(
           `${employee.name} is deactivated${suspendLogin ? " and their login suspended" : ""}. Their history, scores and certificates are all kept.`,
-          `ปิดใช้งาน ${employee.name} แล้ว${suspendLogin ? " และระงับบัญชีเข้าสู่ระบบ" : ""} ประวัติ คะแนน และใบรับรองยังคงอยู่ครบ`,
+          `ปิดใช้งาน ${employee.name} แล้ว${suspendLogin ? " และระงับบัญชีเข้าสู่ระบบ" : ""} ประวัติ คะแนน และใบรับรองยังอยู่ครบ`,
         );
   });
 }
@@ -2345,7 +2345,7 @@ export async function saveOrgUnit(
   return guarded(PERMISSIONS.MANAGE_USERS, async (viewer) => {
     const parsed = orgSchema.safeParse(input);
     if (!parsed.success) {
-      return fail("Give it a name.", "กรุณากรอกชื่อ");
+      return fail("Give it a name.", "กรอกชื่อ");
     }
     const { entity, id, name, parentId, jobRoleId } = parsed.data;
     const noun = ORG_NOUN[entity];
@@ -2353,7 +2353,7 @@ export async function saveOrgUnit(
     if (entity === "division" && !parentId) {
       return fail(
         "A division has to belong to a department.",
-        "แผนกต้องสังกัดฝ่ายใดฝ่ายหนึ่ง",
+        "แผนกต้องอยู่ในฝ่ายใดฝ่ายหนึ่ง",
       );
     }
     if (parentId) {
@@ -2374,8 +2374,8 @@ export async function saveOrgUnit(
       });
       if (clash) {
         return fail(
-          `A department called "${name}" already exists.`,
-          `มีฝ่ายชื่อ "${name}" อยู่แล้ว`,
+          `A department called “${name}” already exists.`,
+          `มีฝ่ายชื่อ “${name}” อยู่แล้ว`,
         );
       }
       const row = id
@@ -2399,8 +2399,8 @@ export async function saveOrgUnit(
       });
       if (clash) {
         return fail(
-          `That department already has a division called "${name}".`,
-          `ฝ่ายนี้มีแผนกชื่อ "${name}" อยู่แล้ว`,
+          `That department already has a division called “${name}”.`,
+          `ฝ่ายนี้มีแผนกชื่อ “${name}” อยู่แล้ว`,
         );
       }
       const row = id
@@ -2427,15 +2427,15 @@ export async function saveOrgUnit(
       });
       if (clash) {
         return fail(
-          `A position called "${name}" already exists there.`,
-          `มีตำแหน่งชื่อ "${name}" อยู่แล้วในฝ่ายนี้`,
+          `A position called “${name}” already exists there.`,
+          `มีตำแหน่งชื่อ “${name}” อยู่แล้วในฝ่ายนี้`,
         );
       }
       const role = jobRoleId
         ? await db.jobRole.findUnique({ where: { id: jobRoleId }, select: { id: true, name: true } })
         : null;
       if (jobRoleId && !role) {
-        return fail("Pick a career role that exists.", "กรุณาเลือกบทบาทสายอาชีพที่มีอยู่จริง");
+        return fail("Pick another career role. That one no longer exists.", "เลือกบทบาทสายอาชีพใหม่ อันที่เลือกไว้ไม่มีแล้ว");
       }
       if (id && role) {
         // the people already in it have to be on that role too
@@ -2448,7 +2448,7 @@ export async function saveOrgUnit(
           const names = off.map((e) => e.name).join(", ");
           return fail(
             `${names} hold this position on another career role. Change their career role first, or leave the position's role empty.`,
-            `${names} อยู่ในตำแหน่งนี้แต่มีบทบาทสายอาชีพอื่น กรุณาแก้บทบาทของพนักงานก่อน หรือเว้นบทบาทของตำแหน่งไว้`,
+            `${names} อยู่ในตำแหน่งนี้แต่มีบทบาทสายอาชีพอื่น แก้บทบาทของพนักงานก่อน หรือไม่ต้องตั้งบทบาทให้ตำแหน่งนี้`,
           );
         }
       }
@@ -2471,8 +2471,8 @@ export async function saveOrgUnit(
 
     revalidateContent();
     return id
-      ? done(`${noun.en} "${name}" updated.`, `อัปเดต${noun.th} "${name}" แล้ว`)
-      : done(`${noun.en} "${name}" created.`, `สร้าง${noun.th} "${name}" แล้ว`, savedId);
+      ? done(`${noun.en} “${name}” updated.`, `อัปเดต${noun.th} “${name}” แล้ว`)
+      : done(`${noun.en} “${name}” created.`, `สร้าง${noun.th} “${name}” แล้ว`, savedId);
   });
 }
 
@@ -2494,14 +2494,14 @@ export async function deleteOrgUnit(
     const inUse = async (employeeCount: number, extra?: { count: number; en: string; th: string }) => {
       if (extra && extra.count > 0) {
         return fail(
-          `"${extra.en}" — move or remove those first.`,
-          `"${extra.th}" กรุณาย้ายหรือลบออกก่อน`,
+          `“${extra.en}”. Move or remove those first.`,
+          `“${extra.th}” ต้องย้ายหรือลบออกก่อน`,
         );
       }
       if (employeeCount > 0) {
         return fail(
           `${employeeCount} employee(s) are assigned to this ${noun.en.toLowerCase()}. Move them first.`,
-          `มีพนักงาน ${employeeCount} คนอยู่ภายใต้${noun.th}นี้ กรุณาย้ายออกก่อน`,
+          `มีพนักงาน ${employeeCount} คนอยู่ใน${noun.th}นี้ ต้องย้ายออกก่อน`,
         );
       }
       return null;
@@ -2532,7 +2532,7 @@ export async function deleteOrgUnit(
         targetLabel: row.name,
       });
       revalidateContent();
-      return done(`Department "${row.name}" deleted.`, `ลบฝ่าย "${row.name}" แล้ว`);
+      return done(`Department “${row.name}” deleted.`, `ลบฝ่าย “${row.name}” แล้ว`);
     }
 
     if (entity === "division") {
@@ -2552,7 +2552,7 @@ export async function deleteOrgUnit(
         targetLabel: row.name,
       });
       revalidateContent();
-      return done(`Division "${row.name}" deleted.`, `ลบแผนก "${row.name}" แล้ว`);
+      return done(`Division “${row.name}” deleted.`, `ลบแผนก “${row.name}” แล้ว`);
     }
 
     const row = await db.position.findUnique({
@@ -2571,7 +2571,7 @@ export async function deleteOrgUnit(
       targetLabel: row.name,
     });
     revalidateContent();
-    return done(`Position "${row.name}" deleted.`, `ลบตำแหน่ง "${row.name}" แล้ว`);
+    return done(`Position “${row.name}” deleted.`, `ลบตำแหน่ง “${row.name}” แล้ว`);
   });
 }
 
@@ -2607,8 +2607,8 @@ export async function createJobRole(
     });
     if (clash) {
       return fail(
-        `A career role called "${d.name}" already exists.`,
-        `มีบทบาทสายอาชีพชื่อ "${d.name}" อยู่แล้ว`,
+        `A career role called “${d.name}” already exists.`,
+        `มีบทบาทสายอาชีพชื่อ “${d.name}” อยู่แล้ว`,
       );
     }
 
@@ -2643,8 +2643,8 @@ export async function createJobRole(
     });
     revalidateContent();
     return done(
-      `"${d.name}" created. It is assessed on nothing until you set its expected levels in a cycle that has not started (Assessment).`,
-      `สร้างบทบาท "${d.name}" แล้ว จะยังไม่ถูกประเมินสมรรถนะใดจนกว่าจะกำหนดระดับที่คาดหวังในรอบที่ยังไม่เริ่ม (หน้าจัดการการประเมิน)`,
+      `“${d.name}” created. It is assessed on nothing until you set its expected levels in a cycle that has not started (Assessment).`,
+      `สร้างบทบาท “${d.name}” แล้ว ต้องไปตั้งระดับที่คาดหวังในรอบที่ยังไม่เริ่มก่อน (หน้าจัดการประเมิน) จึงจะมีการประเมิน`,
       role.id,
     );
   });
@@ -2671,8 +2671,8 @@ export async function updateJobRole(
     });
     if (clash) {
       return fail(
-        `A career role called "${d.name}" already exists.`,
-        `มีบทบาทสายอาชีพชื่อ "${d.name}" อยู่แล้ว`,
+        `A career role called “${d.name}” already exists.`,
+        `มีบทบาทสายอาชีพชื่อ “${d.name}” อยู่แล้ว`,
       );
     }
 
@@ -2695,7 +2695,7 @@ export async function updateJobRole(
       detail: role.name === d.name ? "Updated details" : `Renamed from ${role.name}`,
     });
     revalidateContent();
-    return done(`"${d.name}" updated.`, `อัปเดตบทบาท "${d.name}" แล้ว`);
+    return done(`“${d.name}” updated.`, `อัปเดตบทบาท “${d.name}” แล้ว`);
   });
 }
 
@@ -2717,8 +2717,8 @@ export async function deleteJobRole(
     }
     if (role._count.employees > 0) {
       return fail(
-        `${role._count.employees} employee(s) hold "${role.name}". Move them to another career role first — deleting it would delete its expected levels with it.`,
-        `มีพนักงาน ${role._count.employees} คนอยู่ในบทบาท "${role.name}" กรุณาย้ายไปบทบาทอื่นก่อน เพราะการลบจะลบระดับที่คาดหวังของบทบาทนี้ไปด้วย`,
+        `${role._count.employees} employee(s) hold “${role.name}”. Move them to another career role first. Deleting it would delete its expected levels with it.`,
+        `มีพนักงาน ${role._count.employees} คนอยู่ในบทบาท “${role.name}” ต้องย้ายไปบทบาทอื่นก่อนจึงจะลบได้ และระดับที่คาดหวังของบทบาทนี้จะถูกลบไปด้วย`,
       );
     }
 
@@ -2732,8 +2732,8 @@ export async function deleteJobRole(
     });
     revalidateContent();
     return done(
-      `"${role.name}" deleted, along with its expected levels.`,
-      `ลบบทบาท "${role.name}" พร้อมระดับที่คาดหวังแล้ว`,
+      `“${role.name}” deleted, along with its expected levels.`,
+      `ลบบทบาท “${role.name}” พร้อมระดับที่คาดหวังแล้ว`,
     );
   });
 }
@@ -2948,7 +2948,7 @@ export type SavedCourse =
 
 const NO_PLACE = fail(
   "A published course needs a competency and a level. Set them under Details.",
-  "คอร์สที่เผยแพร่ต้องมีสมรรถนะและระดับ กรุณาเลือกในหน้ารายละเอียด",
+  "คอร์สที่เผยแพร่ต้องมีสมรรถนะและระดับ ไปเลือกได้ในหน้ารายละเอียด",
 );
 const BAD_COURSE = fail(
   "Something is missing: the course, each chapter and each piece of content need a title.",
@@ -3008,7 +3008,7 @@ export async function saveCourse(
       const chapter = other.path[0] === "chapters" && typeof other.path[1] === "number" ? other.path[1] + 1 : null;
       return chapter
         ? fail(`Something in chapter ${chapter} could not be saved. Check its files and numbers.`, `มีบางอย่างในบทที่ ${chapter} บันทึกไม่ได้ ลองตรวจไฟล์และตัวเลขในบทนั้น`)
-        : fail("Something in the course details could not be saved. Please check them.", "มีบางอย่างในรายละเอียดคอร์สบันทึกไม่ได้ กรุณาตรวจอีกครั้ง");
+        : fail("Something in the course details could not be saved. Please check them.", "มีบางอย่างในรายละเอียดคอร์สบันทึกไม่ได้ ตรวจอีกครั้ง");
     }
     const { courseId, path, ...d } = parsed.data;
     // a chapter takes as long as what it holds
@@ -3033,7 +3033,7 @@ export async function saveCourse(
         })
       : null;
     if (courseId && !existing) {
-      return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+      return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
     }
     if (existing?.status === "PUBLISHED" && (!d.competencyId || !d.level)) return NO_PLACE;
     // nobody could finish an empty chapter, nor the course with it
@@ -3042,7 +3042,7 @@ export async function saveCourse(
       return hollow >= 0
         ? fail(
             `Chapter ${hollow + 1} has nothing in it. Add a video or a PDF, or remove the chapter, because learners are taking this course.`,
-            `บทที่ ${hollow + 1} ยังไม่มีเนื้อหา กรุณาเพิ่มวิดีโอหรือ PDF หรือลบบทนี้ออก เพราะคอร์สนี้เปิดให้เรียนอยู่`,
+            `บทที่ ${hollow + 1} ยังไม่มีเนื้อหา เพิ่มวิดีโอหรือ PDF หรือลบบทนี้ออก เพราะคอร์สนี้เปิดให้เรียนอยู่`,
           )
         : fail("A published course needs at least one chapter.", "คอร์สที่เผยแพร่อยู่ต้องมีอย่างน้อย 1 บท");
     }
@@ -3210,10 +3210,10 @@ export async function saveCourse(
       chapterIds,
       itemIds,
       message: existing
-        ? msg(`"${d.titleEn}" is saved.`, `บันทึก "${d.titleTh || d.titleEn}" แล้ว`)
+        ? msg(`“${d.titleEn}” is saved.`, `บันทึก “${d.titleTh || d.titleEn}” แล้ว`)
         : msg(
-            `"${d.titleEn}" created as a draft. Publish it when the syllabus is ready.`,
-            `สร้าง "${d.titleTh || d.titleEn}" เป็นฉบับร่างแล้ว กดเผยแพร่เมื่อเนื้อหาพร้อม`,
+            `“${d.titleEn}” created as a draft. Publish it when it is ready.`,
+            `สร้าง “${d.titleTh || d.titleEn}” เป็นฉบับร่างแล้ว พร้อมเมื่อไรค่อยกดเผยแพร่`,
           ),
     };
   });
@@ -3229,7 +3229,7 @@ export async function setCourseStatus(
 ): Promise<ActionResult> {
   return guarded(PERMISSIONS.MANAGE_LMS, async (viewer) => {
     const parsed = courseStatusSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown course.", "ไม่พบหลักสูตรที่ระบุ");
+    if (!parsed.success) return fail("Unknown course.", "ไม่พบคอร์สนี้");
     const { courseId, status } = parsed.data;
 
     const course = await db.course.findUnique({
@@ -3245,7 +3245,7 @@ export async function setCourseStatus(
         _count: { select: { chapters: true, enrollments: true } },
       },
     });
-    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+    if (!course) return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
 
     // without both it has no place on a learning path and is never assigned
     if (status === "PUBLISHED" && (!course.competencyId || !course.level)) return NO_PLACE;
@@ -3254,14 +3254,14 @@ export async function setCourseStatus(
     const hollow = course.chapters.findIndex((c) => c._count.items === 0);
     if (status === "PUBLISHED" && hollow >= 0) {
       return fail(
-        `Chapter ${hollow + 1} of "${course.titleEn}" has nothing in it. Add a video or a PDF to it first.`,
-        `บทที่ ${hollow + 1} ของ "${course.titleTh ?? course.titleEn}" ยังไม่มีเนื้อหา กรุณาเพิ่มวิดีโอหรือ PDF ก่อน`,
+        `Chapter ${hollow + 1} of “${course.titleEn}” has nothing in it. Add a video or a PDF to it first.`,
+        `บทที่ ${hollow + 1} ของ “${course.titleTh ?? course.titleEn}” ยังไม่มีเนื้อหา เพิ่มวิดีโอหรือ PDF ก่อน`,
       );
     }
     if (status === "PUBLISHED" && course._count.chapters === 0) {
       return fail(
-        `"${course.titleEn}" has no chapters yet. Add at least one before publishing.`,
-        `"${course.titleTh ?? course.titleEn}" ยังไม่มีบทเรียน กรุณาเพิ่มอย่างน้อยหนึ่งบทก่อนเผยแพร่`,
+        `“${course.titleEn}” has no chapters yet. Add at least one before publishing.`,
+        `“${course.titleTh ?? course.titleEn}” ยังไม่มีบทเรียน เพิ่มอย่างน้อยหนึ่งบทก่อนเผยแพร่`,
       );
     }
 
@@ -3285,19 +3285,19 @@ export async function setCourseStatus(
 
     if (status === "PUBLISHED") {
       return done(
-        `"${course.titleEn}" is published.`,
-        `"${course.titleTh ?? course.titleEn}" เผยแพร่ในคลังหลักสูตรแล้ว`,
+        `“${course.titleEn}” is published.`,
+        `“${course.titleTh ?? course.titleEn}” เผยแพร่แล้ว`,
       );
     }
     if (status === "ARCHIVED") {
       return done(
-        `"${course.titleEn}" is archived. The ${course._count.enrollments} people already enrolled keep their progress.`,
-        `เก็บ "${course.titleTh ?? course.titleEn}" เข้าคลังแล้ว ผู้ที่ลงทะเบียนไว้ ${course._count.enrollments} คนยังคงความคืบหน้าเดิม`,
+        `“${course.titleEn}” is archived. The ${course._count.enrollments} people already studying it keep their progress.`,
+        `เก็บ “${course.titleTh ?? course.titleEn}” เข้าคลังแล้ว คนที่เรียนอยู่ ${course._count.enrollments} คนยังเรียนต่อได้เหมือนเดิม`,
       );
     }
     return done(
-      `"${course.titleEn}" is back to draft and hidden from the library.`,
-      `เปลี่ยน "${course.titleTh ?? course.titleEn}" กลับเป็นฉบับร่างและซ่อนจากคลังหลักสูตรแล้ว`,
+      `“${course.titleEn}” is a draft again. Employees cannot see it.`,
+      `เปลี่ยน “${course.titleTh ?? course.titleEn}” กลับเป็นฉบับร่างแล้ว พนักงานจะไม่เห็น`,
     );
   });
 }
@@ -3314,7 +3314,7 @@ export async function deleteCourse(
 ): Promise<ActionResult> {
   return guarded(PERMISSIONS.MANAGE_LMS, async (viewer) => {
     const parsed = deleteCourseSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown course.", "ไม่พบหลักสูตรที่ระบุ");
+    if (!parsed.success) return fail("Unknown course.", "ไม่พบคอร์สนี้");
 
     const course = await db.course.findUnique({
       where: { id: parsed.data.courseId },
@@ -3336,7 +3336,7 @@ export async function deleteCourse(
         },
       },
     });
-    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+    if (!course) return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
 
     const c = course._count;
     if (c.enrollments || c.certificates || c.pathSteps || c.idpGoals || c.shorts || c.documents) {
@@ -3350,8 +3350,8 @@ export async function deleteCourse(
         c.documents ? `${c.documents} document(s)` : null,
       ].filter(Boolean);
       return fail(
-        `"${course.titleEn}" still has ${parts.join(", ")}. Archive it instead — deleting it would take that with it.`,
-        `"${course.titleTh ?? course.titleEn}" ยังมีข้อมูลเชื่อมโยงอยู่ (${parts.join(", ")}) กรุณาเก็บเข้าคลังแทน เพราะการลบจะทำให้ข้อมูลเหล่านั้นหายไปด้วย`,
+        `“${course.titleEn}” still has ${parts.join(", ")}. Archive it instead. Deleting it would take that with it.`,
+        `“${course.titleTh ?? course.titleEn}” ยังมีข้อมูลอยู่ข้างใน (${parts.join(", ")}) ให้เก็บเข้าคลังแทน ถ้าลบ ข้อมูลพวกนี้จะหายไปด้วย`,
       );
     }
 
@@ -3371,8 +3371,8 @@ export async function deleteCourse(
     });
     revalidateContent("/lms");
     return done(
-      `"${course.titleEn}" and its ${c.chapters} chapter(s) deleted.`,
-      `ลบ "${course.titleTh ?? course.titleEn}" พร้อมบทเรียน ${c.chapters} บทแล้ว`,
+      `“${course.titleEn}” and its ${c.chapters} chapter(s) deleted.`,
+      `ลบ “${course.titleTh ?? course.titleEn}” พร้อมบทเรียน ${c.chapters} บทแล้ว`,
     );
   });
 }
@@ -3500,7 +3500,6 @@ export async function getAssessmentAdminData(selectedId?: string): Promise<Asses
     })) as MatrixCompetency[],
     matrix,
     nextMatrix,
-    functionalSetsReady: rules.ready,
     employees,
     counts: {
       headcount: employees.length,
@@ -3568,7 +3567,7 @@ async function planLevels(
 
 const CYCLE_STARTED = fail(
   "This cycle has already started, so it can only be viewed. Create a new cycle instead.",
-  "รอบนี้เริ่มไปแล้ว จึงดูได้อย่างเดียว หากต้องการเปลี่ยน ให้สร้างรอบใหม่",
+  "รอบนี้เริ่มไปแล้ว จึงดูได้อย่างเดียว ถ้าต้องการเปลี่ยน ให้สร้างรอบใหม่",
 );
 
 /**
@@ -3602,7 +3601,7 @@ export async function saveCycle(
     if (d.startsAt < todayIso()) {
       return fail(
         "A cycle cannot start in the past. Pick today or a later date.",
-        "วันเริ่มย้อนหลังไม่ได้ กรุณาเลือกวันนี้หรือวันถัดไป",
+        "ตั้งวันเริ่มย้อนหลังไม่ได้ เลือกวันนี้หรือหลังจากนี้",
       );
     }
 
@@ -3628,8 +3627,8 @@ export async function saveCycle(
     });
     if (overlap) {
       return fail(
-        `These dates overlap "${overlap.nameEn}". Cycles cannot run at the same time.`,
-        `ช่วงวันที่ทับกับรอบ "${overlap.nameTh}" รอบการประเมินต้องไม่ซ้อนกัน`,
+        `These dates overlap “${overlap.nameEn}”. Cycles cannot run at the same time.`,
+        `ช่วงวันที่ทับกับรอบ “${overlap.nameTh}” สองรอบซ้อนกันไม่ได้`,
       );
     }
 
@@ -3670,7 +3669,7 @@ export async function saveCycle(
         detail,
       });
       revalidateContent("/assessment");
-      return done(`"${d.nameEn}" saved.`, `บันทึกรอบ "${d.nameTh}" แล้ว`);
+      return done(`“${d.nameEn}” saved.`, `บันทึกรอบ “${d.nameTh}” แล้ว`);
     }
 
     const key = await uniqueKey(slugify(d.nameEn, "cycle"), async (k) =>
@@ -3690,8 +3689,8 @@ export async function saveCycle(
     });
     revalidateContent("/assessment");
     return done(
-      `"${d.nameEn}" created — it opens on ${d.startsAt}.`,
-      `สร้างรอบ "${d.nameTh}" แล้ว — เริ่ม ${d.startsAt}`,
+      `“${d.nameEn}” created. It opens on ${d.startsAt}.`,
+      `สร้างรอบ “${d.nameTh}” แล้ว เริ่ม ${d.startsAt}`,
       created.id,
     );
   });
@@ -3718,6 +3717,6 @@ export async function deleteCycle(input: { cycleId: string }): Promise<ActionRes
       targetLabel: cycle.nameEn,
     });
     revalidateContent("/assessment");
-    return done(`"${cycle.nameEn}" deleted.`, `ลบรอบ "${cycle.nameTh}" แล้ว`);
+    return done(`“${cycle.nameEn}” deleted.`, `ลบรอบ “${cycle.nameTh}” แล้ว`);
   });
 }

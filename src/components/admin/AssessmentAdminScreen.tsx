@@ -36,7 +36,6 @@ import {
   formatDate,
 } from "@/components/admin/shared";
 import { ResultBanner } from "@/components/admin/rbac-shared";
-import { FunctionalCompetencyModal } from "@/components/admin/FunctionalCompetencyModal";
 import { GROUP_KEY, LevelMatrix, cellKey, toLevels, type LevelChanges } from "@/components/admin/LevelMatrix";
 import type { ActionResult, AssessmentAdminData, CycleListItem } from "@/components/admin/content-types";
 import {
@@ -103,7 +102,6 @@ export function AssessmentAdminScreen({
   const router = useRouter();
   const { can } = usePermission();
   const { cycle, cycles, jobRoles, competencies, matrix, nextMatrix, employees, counts } = data;
-  const [creating, setCreating] = useState(false);
 
   const canEditFramework = can(PERMISSIONS.MANAGE_FRAMEWORK);
 
@@ -196,7 +194,7 @@ export function AssessmentAdminScreen({
     const { id: cycleId, nameEn, nameTh } = selected;
     hold({
       id: cycleId,
-      saying: { en: `"${nameEn}" deleted.`, th: `ลบรอบ "${nameTh}" แล้ว` },
+      saying: { en: `“${nameEn}” deleted.`, th: `ลบรอบ “${nameTh}” แล้ว` },
       commit: () => deleteCycle({ cycleId }),
     });
     router.replace("/admin/assessment");
@@ -252,24 +250,16 @@ export function AssessmentAdminScreen({
   return (
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
       <PageHeading
-        title={tt("Manage assessments", "จัดการการประเมิน")}
+        title={tt("Manage assessments", "จัดการประเมิน")}
         subtitle={tt(
           "Set up each quarter's dates and expected levels before it starts, follow it while it runs, and look back at old ones.",
-          "ตั้งวันที่และระดับที่คาดหวังของแต่ละไตรมาสก่อนเริ่ม ติดตามระหว่างรอบ และย้อนดูรอบเก่าได้",
+          "ตั้งวันที่และระดับที่คาดหวังของแต่ละไตรมาสก่อนเริ่ม ดูความคืบหน้าระหว่างรอบ และย้อนดูรอบเก่าได้",
         )}
         right={
-          <div className="flex flex-wrap items-center gap-2">
-            {canEditFramework && data.functionalSetsReady ? (
-              <Button variant="outline" disabled={busy} onClick={() => setCreating(true)}>
-                <Plus size={15} className="text-brand" />
-                {tt("New functional competency", "สร้างสมรรถนะด้านสายงาน")}
-              </Button>
-            ) : null}
-            <Button onClick={startNew}>
-              <Plus size={15} />
-              {tt("New cycle", "สร้างรอบใหม่")}
-            </Button>
-          </div>
+          <Button onClick={startNew}>
+            <Plus size={15} />
+            {tt("New cycle", "สร้างรอบใหม่")}
+          </Button>
         }
       />
 
@@ -313,7 +303,7 @@ export function AssessmentAdminScreen({
                         {c.phase !== "upcoming" ? (
                           <span className="mt-0.5 block text-xs text-muted">
                             {tt(
-                              `Self ${c.selfSubmitted} · Supervisor ${c.supervisorSubmitted} submitted`,
+                              `Self ${c.selfSubmitted} · Manager ${c.supervisorSubmitted} submitted`,
                               `ส่งแล้ว: ตนเอง ${c.selfSubmitted} · หัวหน้า ${c.supervisorSubmitted}`,
                             )}
                           </span>
@@ -325,7 +315,7 @@ export function AssessmentAdminScreen({
               </ul>
             ) : (
               <p className="p-5 text-sm text-muted">
-                {tt("No cycles yet. Create the first one.", "ยังไม่มีรอบการประเมิน เริ่มสร้างรอบแรกได้เลย")}
+                {tt("No cycles yet. Create the first one.", "ยังไม่มีรอบการประเมิน สร้างรอบแรกได้เลย")}
               </p>
             )}
           </Card>
@@ -368,7 +358,7 @@ export function AssessmentAdminScreen({
                         total={counts.assessable}
                       />
                       <Progress
-                        label={tt("Supervisor reviews", "หัวหน้าประเมิน")}
+                        label={tt("Manager reviews", "หัวหน้าประเมิน")}
                         done={counts.supervisorSubmitted}
                         total={counts.assessable}
                       />
@@ -378,9 +368,9 @@ export function AssessmentAdminScreen({
                       {phase === "active"
                         ? tt(
                             "This cycle has started, so its name, dates and expected levels are locked. Changes go into the next cycle.",
-                            "รอบนี้เริ่มแล้ว จึงแก้ชื่อ วันที่ และระดับที่คาดหวังไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
+                            "รอบนี้เริ่มแล้ว จึงแก้ชื่อ วันที่ และระดับที่คาดหวังไม่ได้ ถ้าอยากเปลี่ยน ให้ไปตั้งในรอบถัดไป",
                           )
-                        : tt("This cycle has ended. It is kept as a record.", "รอบนี้สิ้นสุดแล้ว เก็บไว้เป็นข้อมูลย้อนหลัง")}
+                        : tt("This cycle has ended. It is kept as a record.", "รอบนี้จบแล้ว เก็บไว้ดูย้อนหลัง")}
                     </p>
                   </>
                 )}
@@ -393,7 +383,7 @@ export function AssessmentAdminScreen({
                       title={tt("Expected levels", "ระดับที่คาดหวัง")}
                       subtitle={tt(
                         "The level each career role should reach in this cycle. A dash means the role is not assessed on it. They can be changed until the cycle starts.",
-                        "ระดับที่แต่ละบทบาทควรทำได้ในรอบนี้ เครื่องหมาย – คือบทบาทนั้นไม่ถูกประเมินข้อนี้ แก้ได้จนถึงวันเริ่มรอบ",
+                        "ระดับที่แต่ละบทบาทควรทำได้ในรอบนี้ เครื่องหมาย – คือบทบาทนั้นไม่ต้องประเมินข้อนี้ แก้ได้จนกว่ารอบจะเริ่ม",
                       )}
                       right={exportButton}
                     />
@@ -426,11 +416,11 @@ export function AssessmentAdminScreen({
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" disabled={busy} onClick={discard}>
                         <RotateCcw size={14} />
-                        {tt("Discard", "ยกเลิกการแก้")}
+                        {tt("Discard", "ไม่เก็บที่แก้")}
                       </Button>
                       <Button size="sm" disabled={busy || !cycleReady(draft)} onClick={() => submitCycle(draft, levels, () => setLevels({}))}>
                         <Save size={14} />
-                        {tt("Save changes", "บันทึกการเปลี่ยนแปลง")}
+                        {tt("Save changes", "บันทึก")}
                       </Button>
                     </div>
                   </div>
@@ -440,7 +430,7 @@ export function AssessmentAdminScreen({
               {phase !== "upcoming" ? (
                 <Fold
                   title={tt("Expected levels", "ระดับที่คาดหวัง")}
-                  lead={tt("What this cycle is measured against. Locked since it started.", "เกณฑ์ที่ใช้วัดในรอบนี้ ล็อกตั้งแต่วันเริ่มรอบ")}
+                  lead={tt("What this cycle is measured against. It cannot be changed now that the cycle has started.", "เกณฑ์ที่ใช้ในรอบนี้ เปลี่ยนไม่ได้แล้วเพราะรอบเริ่มแล้ว")}
                   right={exportButton}
                 >
                   <LevelMatrix {...table} matrix={matrix} />
@@ -456,7 +446,7 @@ export function AssessmentAdminScreen({
                         <p className="mt-0.5 text-xs text-muted">
                           {tt(
                             `${counts.headcount - counts.assessable} not assessed (their career role has no competencies)`,
-                            `${counts.headcount - counts.assessable} คนไม่ถูกประเมิน (บทบาทไม่มีสมรรถนะที่ประเมิน)`,
+                            `${counts.headcount - counts.assessable} คนไม่ต้องประเมิน (บทบาทไม่มีสมรรถนะที่ประเมิน)`,
                           )}
                         </p>
                       ) : null}
@@ -486,7 +476,7 @@ export function AssessmentAdminScreen({
                             onClick={() => run(() => remindEveryonePending({ mode: "SUPERVISOR" }))}
                           >
                             <Mail size={13} className="text-brand" />
-                            {tt("Remind supervisors", "เตือนหัวหน้า")}
+                            {tt("Remind managers", "เตือนหัวหน้า")}
                           </Button>
                         </>
                       ) : null}
@@ -515,7 +505,7 @@ export function AssessmentAdminScreen({
                             <Td className="whitespace-nowrap text-muted">{lv(p.level)}</Td>
                             {p.assessedCount === 0 ? (
                               <Td colSpan={2}>
-                                <Pill tone="neutral">{tt("Not assessed", "ไม่ถูกประเมิน")}</Pill>
+                                <Pill tone="neutral">{tt("Not assessed", "ไม่ต้องประเมิน")}</Pill>
                               </Td>
                             ) : (
                               <>
@@ -549,7 +539,7 @@ export function AssessmentAdminScreen({
           ) : (
             <Card className="grid place-items-center p-10 text-center">
               <p className="text-sm text-muted">
-                {tt("Create a cycle to start the first assessment.", "สร้างรอบการประเมินเพื่อเริ่มการประเมินครั้งแรก")}
+                {tt("Create a cycle to start the first assessment.", "สร้างรอบแรกเพื่อเริ่มประเมิน")}
               </p>
               <Button className="mt-4" onClick={startNew}>
                 <Plus size={15} />
@@ -643,7 +633,7 @@ export function AssessmentAdminScreen({
       <Modal
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={tt("Delete this cycle?", "ลบรอบนี้?")}
+        title={tt("Delete this cycle?", "ลบรอบนี้ไหม?")}
         width="max-w-md"
         footer={
           <>
@@ -658,17 +648,11 @@ export function AssessmentAdminScreen({
       >
         <p className="text-sm text-muted">
           {tt(
-            `"${selected?.nameEn ?? ""}" has not started, so nobody has rated anything in it yet.`,
-            `"${selected?.nameTh ?? ""}" ยังไม่เริ่ม จึงยังไม่มีใครให้คะแนนในรอบนี้`,
+            `“${selected?.nameEn ?? ""}” has not started, so nobody has rated anything in it yet.`,
+            `“${selected?.nameTh ?? ""}” ยังไม่เริ่ม จึงยังไม่มีใครให้คะแนนในรอบนี้`,
           )}
         </p>
       </Modal>
-
-      <FunctionalCompetencyModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onResult={setResult}
-      />
     </div>
   );
 }
@@ -710,7 +694,7 @@ function CycleTimeline({ cycle }: { cycle: { startsAt: string; endsAt: string; p
             ? tt(`Starts in ${time.untilStart} days`, `เริ่มในอีก ${time.untilStart} วัน`)
             : phase === "active"
               ? tt(`Day ${time.elapsed} of ${time.total}`, `วันที่ ${time.elapsed} จาก ${time.total} วัน`)
-              : tt(`Ran for ${time.total} days`, `ดำเนินการครบ ${time.total} วัน`)}
+              : tt(`Ran for ${time.total} days`, `ใช้เวลา ${time.total} วัน`)}
         </p>
         <p className="text-xs text-muted">
           {phase === "active"
@@ -811,8 +795,8 @@ function CannotEditLevels() {
     <div className="px-5 pb-3">
       <Note>
         {tt(
-          "Your role can see the expected levels but not change them — that needs “Manage competency framework”.",
-          "บทบาทของคุณดูระดับที่คาดหวังได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
+          "Your role can see the expected levels but not change them. That needs “Manage competency framework”.",
+          "คุณดูระดับที่คาดหวังได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
         )}
       </Note>
     </div>

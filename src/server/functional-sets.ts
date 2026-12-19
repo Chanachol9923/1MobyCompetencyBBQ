@@ -1,12 +1,13 @@
 "use server";
 
 /**
- * Functional competencies per job position (handoff task 8): creating a
- * functional competency, and choosing which ones a position is assessed on.
+ * Functional competencies per job position (handoff task 8): choosing which
+ * ones a position is assessed on. The competencies themselves are fixed; no new
+ * one can be made here (owner, 2026-12-20).
  *
  * What a person is assessed on is decided in `assessed-competencies.ts`; this
- * module only changes its inputs. Both changes reach people mid-cycle, so the
- * position change is previewed first — how many people, which competencies
+ * module only changes its inputs. A change reaches people mid-cycle, so it
+ * is previewed first — how many people, which competencies
  * they gain or lose, how many existing scores stop counting — the same
  * "confirm with impact" step as the expected-level matrix, and the affected
  * people's assigned courses are recomputed afterwards.
@@ -18,13 +19,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { cyclePhase } from "@/lib/cycle-phase";
 import { PERMISSIONS } from "@/lib/permissions";
 import { NotAuthorised, assertPermission, recordActivity, type Viewer } from "@/server/session";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { findCurrentCycle } from "@/server/current-cycle";
 import {
-  DEFAULT_FUNCTIONAL_EXPECTED,
   assessedSetOf,
   functionalSetOf,
   loadAssessmentRules,
@@ -43,8 +42,8 @@ const msg = (en: string, th: string): Bilingual => ({ en, th });
 const fail = (en: string, th: string): { ok: false; error: Bilingual } => ({ ok: false, error: msg(en, th) });
 
 const NOT_READY = fail(
-  "Functional competencies per position need database migration 0017, which has not been applied yet.",
-  "สมรรถนะด้านสายงานตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูล ซึ่งยังไม่ได้รัน",
+  "Choosing competencies for each position is not ready yet. Ask whoever looks after the website to update the database.",
+  "ยังเลือกสมรรถนะตามตำแหน่งไม่ได้ ให้ผู้ดูแลเว็บไซต์อัปเดตฐานข้อมูลก่อน",
 );
 
 async function guard(permission: (typeof PERMISSIONS)[keyof typeof PERMISSIONS]): Promise<Viewer | { ok: false; error: Bilingual }> {
@@ -123,7 +122,7 @@ async function plan(input: z.input<typeof setSchema>): Promise<Planned> {
   if (next && next.some((id) => !functional.has(id))) {
     return fail(
       "Only functional competencies can be chosen for a position.",
-      "เลือกได้เฉพาะสมรรถนะด้านสายงาน (Functional) เท่านั้น",
+      "เลือกได้เฉพาะสมรรถนะด้านสายงาน",
     );
   }
 
@@ -241,168 +240,15 @@ export async function setPositionFunctionalSet(input: z.input<typeof setSchema>)
 
   const warn = impact.notBriefSize
     ? msg(
-        ` Note: the brief asks for ${BRIEF_SET_SIZE} functional competencies per position; this one has ${impact.setSize}.`,
-        ` หมายเหตุ: brief กำหนดสมรรถนะด้านสายงาน ${BRIEF_SET_SIZE} รายการต่อตำแหน่ง ตำแหน่งนี้มี ${impact.setSize} รายการ`,
+        ` Note: we suggest ${BRIEF_SET_SIZE} functional competencies per position; this one has ${impact.setSize}.`,
+        ` หมายเหตุ: แนะนำให้มีสมรรถนะด้านสายงาน ${BRIEF_SET_SIZE} รายการต่อตำแหน่ง ตำแหน่งนี้มี ${impact.setSize} รายการ`,
       )
     : msg("", "");
   return {
     ok: true,
     message: msg(
-      `"${position.name}" now uses ${next ? "its own functional set" : "the default functional set"}. ${impact.peopleChanged} of ${impact.people} people are assessed on something different${impact.scoresOrphaned ? `, and ${impact.scoresOrphaned} existing score(s) stop being counted` : ""}.${warn.en}`,
-      `ตำแหน่ง "${position.name}" ใช้${next ? "ชุดสมรรถนะด้านสายงานของตำแหน่งเอง" : "ชุดสมรรถนะด้านสายงานเริ่มต้น"}แล้ว พนักงาน ${impact.peopleChanged} จาก ${impact.people} คนจะถูกประเมินต่างจากเดิม${impact.scoresOrphaned ? ` และคะแนนเดิม ${impact.scoresOrphaned} รายการจะไม่ถูกนำมาคิด` : ""}${warn.th}`,
-    ),
-  };
-}
-
-/* ------------------------------------------ a new functional competency */
-
-const levelSchema = z.object({
-  score: z.number().int().min(1).max(4),
-  descEn: z.string().trim().max(1000).optional().default(""),
-  descTh: z.string().trim().max(1000).optional().default(""),
-});
-
-const createSchema = z.object({
-  nameEn: z.string().trim().min(1).max(160),
-  nameTh: z.string().trim().max(160).optional().default(""),
-  definitionEn: z.string().trim().max(4000).optional().default(""),
-  definitionTh: z.string().trim().max(4000).optional().default(""),
-  levels: z.array(levelSchema).length(4),
-});
-
-/** The rating scale's own names, the same on every competency (brief 1.2). */
-const LEVEL_LABELS: Record<number, Bilingual> = {
-  4: { en: "Exceeds Expectations", th: "ทำได้เกินความคาดหมายอย่างมาก เป็นต้นแบบได้" },
-  3: { en: "Meets Expectations", th: "ทำได้ตามมาตรฐานที่กำหนด สม่ำเสมอ" },
-  2: { en: "Needs Improvement", th: "ทำได้ต่ำกว่ามาตรฐานในบางส่วน ต้องได้รับการพัฒนา" },
-  1: { en: "Unacceptable", th: "ผลงานต่ำกว่ามาตรฐานอย่างมาก ต้องปรับปรุงเร่งด่วน" },
-};
-
-function slugify(value: string) {
-  const base = value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-  return base || "competency";
-}
-
-/**
- * A new FUNCTIONAL competency. It is not in the default set, so nobody is
- * assessed on it until a position chooses it. Every career role gets an
- * expected level for it at once: the default level for roles assessed on
- * functional competencies, "not assessed" for the others (C Suite) — editable
- * in a cycle that has not started, like any other cell.
- */
-export async function createFunctionalCompetency(input: z.input<typeof createSchema>): Promise<ActionResult> {
-  const viewer = await guard(PERMISSIONS.MANAGE_FRAMEWORK);
-  if (refused(viewer)) return viewer;
-  const parsed = createSchema.safeParse(input);
-  if (!parsed.success || new Set(parsed.data.levels.map((l) => l.score)).size !== 4) {
-    return fail(
-      "A competency needs an English name and a description for each of the four levels.",
-      "สมรรถนะต้องมีชื่อภาษาอังกฤษ และคำอธิบายครบทั้ง 4 ระดับ",
-    );
-  }
-  const d = parsed.data;
-  const rules = await loadAssessmentRules();
-  if (!rules.ready) return NOT_READY;
-
-  const clash = await db.competency.findFirst({
-    where: { nameEn: { equals: d.nameEn, mode: "insensitive" } },
-    select: { id: true },
-  });
-  if (clash) {
-    return fail(`A competency called "${d.nameEn}" already exists.`, `มีสมรรถนะชื่อ "${d.nameEn}" อยู่แล้ว`);
-  }
-
-  const base = slugify(d.nameEn);
-  let key = base;
-  for (let i = 2; await db.competency.findUnique({ where: { key }, select: { id: true } }); i++) key = `${base}-${i}`;
-
-  const [last, roles] = await Promise.all([
-    db.competency.findFirst({ orderBy: { sortOrder: "desc" }, select: { sortOrder: true } }),
-    db.jobRole.findMany({ select: { id: true } }),
-  ]);
-  const functionalIds = rules.competencies.filter((c) => c.group === "FUNCTIONAL").map((c) => c.id);
-
-  // every cycle has levels of its own: one that has ended was never about this
-  // competency, the others start it at the usual level
-  const cycles = await db.assessmentCycle.findMany({ select: { id: true, startsAt: true, endsAt: true } });
-  const assesses = new Set(
-    (
-      await db.cycleExpectedLevel.findMany({
-        where: { competencyId: { in: functionalIds }, level: { not: null } },
-        select: { cycleId: true, jobRoleId: true },
-      })
-    ).map((l) => `${l.cycleId}:${l.jobRoleId}`),
-  );
-
-  const created = await db.$transaction(async (tx) => {
-    const c = await tx.competency.create({
-      data: {
-        key,
-        group: "FUNCTIONAL",
-        nameEn: d.nameEn,
-        nameTh: d.nameTh || null,
-        definitionEn: d.definitionEn || null,
-        definitionTh: d.definitionTh || null,
-        sortOrder: (last?.sortOrder ?? 0) + 1,
-        defaultFunctional: false,
-        levels: {
-          create: d.levels.map((l) => ({
-            score: l.score,
-            labelEn: LEVEL_LABELS[l.score]!.en,
-            labelTh: LEVEL_LABELS[l.score]!.th,
-            descEn: l.descEn || null,
-            descTh: l.descTh || null,
-          })),
-        },
-      },
-      select: { id: true, nameEn: true },
-    });
-    await tx.expectedLevel.createMany({
-      data: roles.map((r) => {
-        const levels = rules.expected.get(r.id);
-        const assessesFunctional = functionalIds.some((id) => (levels?.get(id) ?? null) !== null);
-        return {
-          jobRoleId: r.id,
-          competencyId: c.id,
-          level: assessesFunctional ? DEFAULT_FUNCTIONAL_EXPECTED : null,
-        };
-      }),
-      skipDuplicates: true,
-    });
-    await tx.cycleExpectedLevel.createMany({
-      data: cycles.flatMap((cycle) =>
-        roles.map((r) => ({
-          cycleId: cycle.id,
-          jobRoleId: r.id,
-          competencyId: c.id,
-          level:
-            cyclePhase(cycle) !== "ended" && assesses.has(`${cycle.id}:${r.id}`) ? DEFAULT_FUNCTIONAL_EXPECTED : null,
-        })),
-      ),
-      skipDuplicates: true,
-    });
-    return c;
-  });
-
-  await recordActivity({
-    viewer,
-    action: "Created functional competency",
-    targetType: "competency",
-    targetId: created.id,
-    targetLabel: created.nameEn,
-    detail: `key ${key}; expected level ${DEFAULT_FUNCTIONAL_EXPECTED} for roles assessed on functional competencies`,
-  });
-  revalidateFramework();
-  return {
-    ok: true,
-    message: msg(
-      `"${created.nameEn}" created. Nobody is assessed on it until a position chooses it (Staff records → Position). Each career role expects level ${DEFAULT_FUNCTIONAL_EXPECTED}; change that in a cycle that has not started.`,
-      `สร้างสมรรถนะ "${d.nameTh || created.nameEn}" แล้ว จะยังไม่มีใครถูกประเมินจนกว่าจะเลือกให้ตำแหน่งใดตำแหน่งหนึ่ง (ข้อมูลพนักงาน → ตำแหน่ง) ทุกบทบาทคาดหวังระดับ ${DEFAULT_FUNCTIONAL_EXPECTED} แก้ไขได้ในรอบการประเมินที่ยังไม่เริ่ม`,
+      `“${position.name}” now uses ${next ? "its own functional set" : "the default functional set"}. ${impact.peopleChanged} of ${impact.people} people are assessed on something different${impact.scoresOrphaned ? `, and ${impact.scoresOrphaned} existing score(s) stop being counted` : ""}.${warn.en}`,
+      `ตำแหน่ง “${position.name}” ใช้${next ? "ชุดสมรรถนะด้านสายงานของตำแหน่งเอง" : "ชุดสมรรถนะด้านสายงานเริ่มต้น"}แล้ว พนักงาน ${impact.peopleChanged} จาก ${impact.people} คนจะถูกประเมินต่างจากเดิม${impact.scoresOrphaned ? ` และคะแนนเดิม ${impact.scoresOrphaned} รายการจะไม่ถูกนำมาคิด` : ""}${warn.th}`,
     ),
   };
 }

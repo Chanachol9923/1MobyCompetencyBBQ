@@ -274,8 +274,6 @@ export type AssessmentAdminData = {
   matrix: Record<string, number | null>;
   /** the same for the cycle to be created next: the levels of the latest one */
   nextMatrix: Record<string, number | null>;
-  /** migration 0017 has run: functional sets per position can be used */
-  functionalSetsReady: boolean;
   employees: CycleStatusRow[];
   counts: {
     headcount: number;
