@@ -292,6 +292,14 @@ export async function completeItemAction(
         nameTh: g.competency.nameTh,
       }));
 
+      // the goal says itself that it is met, and when: badges and reminders count it
+      if (linked.length) {
+        await db.idpGoal.updateMany({
+          where: { id: { in: linked.map((g) => g.id) }, completedAt: null },
+          data: { completedAt: new Date() },
+        });
+      }
+
       // each goal this course closes earns its own points, once per goal —
       // keyed on the goal id, so a goal re-linked to another course or a
       // course finished again never pays twice

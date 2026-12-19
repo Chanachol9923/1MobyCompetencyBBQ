@@ -80,9 +80,15 @@ export async function saveGoalAction(input: GoalInput): Promise<ActionResult> {
   if (!data.courseId) return { ok: false, error: "unknown_course" };
   const course = await db.course.findUnique({
     where: { id: data.courseId },
-    select: { id: true },
+    select: { id: true, competencyId: true, level: true },
   });
   if (!course) return { ok: false, error: "unknown_course" };
+  // it has to teach that competency, from above the level the person has; a goal
+  // written before keeps the course it has
+  const fits = course.competencyId === data.competencyId && (course.level ?? 0) > (row.score ?? 0);
+  if (!fits && !(data.goalId && (await db.idpGoal.count({ where: { id: data.goalId, courseId: course.id } })))) {
+    return { ok: false, error: "unknown_course" };
+  }
   // the same course once in a plan; pressing Add twice must not make two
   const twin = await db.idpGoal.findFirst({
     where: { employeeId: data.employeeId, courseId: data.courseId, ...(data.goalId ? { NOT: { id: data.goalId } } : {}) },

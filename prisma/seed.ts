@@ -936,13 +936,14 @@ async function seedDevelopmentPlans() {
       },
     }),
     db.course.findMany({
-      where: { competencyId: { not: null } },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, competencyId: true },
+      where: { competencyId: { not: null }, level: { not: null } },
+      orderBy: [{ level: "asc" }, { createdAt: "asc" }],
+      select: { id: true, competencyId: true, level: true },
     }),
   ]);
-  const courseFor = new Map<string, string>();
-  for (const c of courses) if (!courseFor.has(c.competencyId!)) courseFor.set(c.competencyId!, c.id);
+  // the first course above the level they have: a level one has is not gone over again
+  const courseFor = (competencyId: string, from: number) =>
+    courses.find((c) => c.competencyId === competencyId && c.level! > from)?.id ?? null;
 
   const DAY = 86_400_000;
   const startDate = cycle.startsAt;
@@ -959,7 +960,7 @@ async function seedDevelopmentPlans() {
       .sort((a, b) => a.from - a.to - (b.from - b.to))
       .slice(0, 2);
     for (const g of gaps) {
-      const courseId = courseFor.get(g.competencyId) ?? null;
+      const courseId = courseFor(g.competencyId, g.from);
       await db.idpGoal.create({
         data: {
           employeeId: p.id,
