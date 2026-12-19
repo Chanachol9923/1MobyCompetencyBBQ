@@ -105,13 +105,19 @@ export function DonutLegend({
 /** One colour per rating level, 1 to 4: the team donut and the heat map share them. */
 export const RATING_COLORS = ["#f05123", "#fb8500", "#ffc914", "#00b916"] as const;
 
-/** A heat map cell's colour; its number is white, but dark on the yellow of 3 (`heatInk`). */
+/**
+ * A heat map cell's colour: the soft (pastel) form of the level's colour above,
+ * from the theme tokens so the cells darken with the dark theme.
+ */
 export function heatColor(score: number) {
-  return RATING_COLORS[Math.min(4, Math.max(1, score)) - 1];
+  if (score >= 4) return "var(--color-heat-good)";
+  if (score === 3) return "var(--color-heat-mid)";
+  if (score === 2) return "var(--color-heat-low)";
+  return "var(--color-heat-bad)";
 }
 
 /** The colour of the number written on a heat map cell. */
-export function heatInk(score: number) {
-  return score === 3 ? "#3d2e00" : "#ffffff";
+export function heatInk(_score: number) {
+  return "var(--color-heat-ink)";
 }
 

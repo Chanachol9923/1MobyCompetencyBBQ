@@ -33,10 +33,11 @@
   /* heat-map / distribution pastels */
   /* the heat map scale (owner, 2026-12-19: clearer): greens meet or beat the
      level, warm colours fall short, each step plainly darker or warmer */
-  --color-heat-good: #8fd9a8;
-  --color-heat-mid: #d7f2df;
-  --color-heat-low: #fcd58f;
-  --color-heat-bad: #f7a3a3;
+  --color-heat-good: #a8e6b4;
+  --color-heat-mid: #fde68a;
+  --color-heat-low: #fdc58f;
+  --color-heat-bad: #f9b0a0;
+  --color-heat-ink: #1f2a44;
 
   /* the company's own fonts only (owner, 2026-12-18): Geometrica for Latin,
      MeroThai for Thai. Their files are kept out of this public repository
@@ -96,10 +97,11 @@ html[data-theme="dark"] {
   --color-surface: #1b2029;
   --color-card: #151a22;
   --color-page: #0f1218;
-  --color-heat-good: #22744a;
-  --color-heat-mid: #24442f;
-  --color-heat-low: #6e4b12;
-  --color-heat-bad: #7c2b2b;
+  --color-heat-good: #2f6b3c;
+  --color-heat-mid: #6e5c16;
+  --color-heat-low: #7a4a1a;
+  --color-heat-bad: #7a3226;
+  --color-heat-ink: #ffffff;
 }
 html[data-theme="dark"] .bg-white {
   background-color: var(--color-card);
