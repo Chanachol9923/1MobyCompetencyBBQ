@@ -586,6 +586,17 @@ export function CourseEditor({
             ? tt("Files are still uploading. Leaving stops them.", "ยังอัปโหลดไฟล์ไม่เสร็จ ถ้าออกตอนนี้การอัปโหลดจะหยุด")
             : tt("What you changed in this course will be lost.", "สิ่งที่แก้ไขไว้ในคอร์สนี้จะหายไป")
         }
+        save={
+          uploading
+            ? undefined
+            : {
+                label:
+                  course.status === "DRAFT"
+                    ? tt("Save as draft", "บันทึกเป็นฉบับร่าง")
+                    : tt("Save and leave", "บันทึกแล้วออก"),
+                run: saveAll,
+              }
+        }
       />
     </div>
   );
