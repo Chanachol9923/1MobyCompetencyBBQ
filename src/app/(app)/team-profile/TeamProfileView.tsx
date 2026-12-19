@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   Pencil,
   Plus,
-  Save,
   Trash2,
 } from "lucide-react";
 import {
@@ -261,8 +260,29 @@ export function TeamProfileView({
   const selectedTally = tallyByGroup(groupRows)[0];
 
   const [note, setNote] = useState<string | null>(null);
-  const noteValue = note ?? selected?.note ?? "";
-  const noteDirty = selected != null && noteValue !== selected.note;
+  // notes save themselves a moment after typing stops (owner, 2026-12-19)
+  const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
+  const [noteState, setNoteState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const noteBase = selected ? (savedNotes[selected.id] ?? selected.note) : "";
+  const noteValue = note ?? noteBase;
+  const noteDirty = selected != null && noteValue !== noteBase;
+  const writeNote = (employeeId: string, body: string) => {
+    setNoteState("saving");
+    saveCoachingNoteAction({ employeeId, body })
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        setSavedNotes((now) => ({ ...now, [employeeId]: body.trim() }));
+        setNoteState("saved");
+      })
+      .catch(() => setNoteState("failed"));
+  };
+  const noteFor = selected?.id ?? "";
+  useEffect(() => {
+    if (!noteFor || note === null || !noteDirty) return;
+    const id = window.setTimeout(() => writeNote(noteFor, note), 900);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note, noteFor]);
 
   /* -------------------------------------------------------------- actions */
 
@@ -318,15 +338,6 @@ export function TeamProfileView({
     );
   };
 
-  const saveNote = () => {
-    if (!selected) return;
-    run(
-      () =>
-        saveCoachingNoteAction({ employeeId: selected.id, body: noteValue }),
-      () => setNote(null),
-      tt("Note saved.", "บันทึกโน้ตแล้ว"),
-    );
-  };
 
   const activityLabel = (a: ActivityKey) => ACTIVITY_LABEL[a][lang];
 
@@ -486,8 +497,11 @@ export function TeamProfileView({
               }
               selectedId={selected.id}
               onSelect={(id) => {
+                // what was typed for the last person is kept before moving on
+                if (selected && note !== null && noteDirty) writeNote(selected.id, note);
                 setSelectedId(id);
                 setNote(null);
+                setNoteState("idle");
                 setError(null);
               }}
             />
@@ -577,22 +591,13 @@ export function TeamProfileView({
                 value={noteValue}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-muted">
-                  {noteDirty
-                    ? tt("Unsaved changes", "ยังไม่ได้บันทึก")
-                    : tt("Saved", "บันทึกแล้ว")}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={saveNote}
-                  disabled={pending || !noteDirty}
-                >
-                  <Save size={13} />
-                  {t("action.save")}
-                </Button>
-              </div>
+              <p className="mt-2 text-[11px] text-muted" aria-live="polite">
+                {noteState === "failed"
+                  ? tt("Could not save. It will try again as you type.", "บันทึกไม่สำเร็จ จะลองใหม่เมื่อพิมพ์ต่อ")
+                  : noteState === "saving" || noteDirty
+                    ? tt("Saving…", "กำลังบันทึก…")
+                    : tt("Saves automatically", "บันทึกอัตโนมัติ")}
+              </p>
             </div>
             )}
           </div>
