@@ -94,7 +94,7 @@ export const BIOMES: Record<CourseCategory, Biome> = {
     nameTh: "สมรรถนะการบริหาร",
     guardianEn: "Desert guide",
     guardianTh: "ไกด์ประจำทะเลทราย",
-    main: "#b5650f",
+    main: "#f08c1c",
     edge: "#7f4508",
     bright: "#ffd99a",
     deep: "#4a2a0a",
