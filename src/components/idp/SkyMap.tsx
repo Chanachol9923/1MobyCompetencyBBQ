@@ -21,23 +21,33 @@ import { BeachIsland, DEEP, Islet, Ship, SmallIsland, Turtle, ZoneIsland } from 
 const gateOf = (c: IsleCourse) => BIOMES[c.category].id;
 
 /** The world is drawn in a 1600 x 1000 box; each zone's island in it: x, y, width (its height follows the 1200 x 760 island box). */
+/** the clouds: left %, top %, width %, delay s; placed where no name tag stands */
+const CLOUDS: [number, number, number, number][] = [
+  [4, 4, 16, 0],
+  [62, 2, 14, -20],
+  [86, 30, 12, -8],
+  [-3, 50, 15, -34],
+  [40, 84, 17, -12],
+  [72, 90, 11, -40],
+];
 const WORLD_W = 1600;
 const WORLD_H = 1000;
 const ISLE = 760 / 1200;
 const THREE: Record<CourseCategory, [number, number, number]> = {
   // like the two-island map: the desert (Managerial) where the desert stood, top centre
-  MANAGERIAL: [480, 130, 560],
-  CORE: [110, 470, 660],
-  FUNCTIONAL: [880, 360, 640],
+  // lifted 60 from where they were (owner, 2026-12-20: the map sat too low)
+  MANAGERIAL: [480, 70, 560],
+  CORE: [110, 410, 660],
+  FUNCTIONAL: [880, 300, 640],
 };
 const TWO: [number, number, number][] = [
-  [110, 450, 680],
-  [840, 330, 680],
+  [110, 390, 680],
+  [840, 270, 680],
 ];
 /** the two small islands: what the manager assigned (top left) and what the person took up (bottom right); x, y, width of a 600 x 380 box */
 const SMALL = 380 / 600;
-const FROM_BOSS: [number, number, number] = [30, 190, 360];
-const OWN: [number, number, number] = [1190, 770, 340];
+const FROM_BOSS: [number, number, number] = [30, 140, 360];
+const OWN: [number, number, number] = [1190, 700, 340];
 /**
  * Where pressing opens their boards: the outline of each picture
  * (public/idp/ship.webp, beach.webp) and a little around it, so the bow, the
@@ -146,10 +156,10 @@ export function SkyMap({
               <ZoneIsland id="peaks" />
             </g>
           )}
-          <Islet x={1540} y={760} s={0.55} kind="ice" />
-          <Islet x={150} y={915} s={0.9} kind="green" />
+          <Islet x={1540} y={700} s={0.55} kind="ice" />
+          <Islet x={150} y={860} s={0.9} kind="green" />
           <g className="sea-swim">
-            <Turtle x={880} y={930} s={0.75} />
+            <Turtle x={860} y={880} s={0.75} />
           </g>
           {/* a small sailing boat going to and fro between the islands */}
           <g className="sea-sail">
@@ -239,6 +249,17 @@ export function SkyMap({
             <Isle at={OWN} tone="garden" courses={isles.ownChoice} hidden={Boolean(down)} title={tt("Your own picks", "คอร์สที่เลือกเรียนเอง")} icon={<Compass size={16} />} empty={tt("Pick any course in Learning", "เลือกคอร์สใดก็ได้ในหน้าเรียนรู้")} emptyHref="/lms" />
           </>
         ) : null}
+
+        {/* big see-through clouds drifting over the sea and the islands (owner, 2026-12-20: bring them back,
+            more life); under the name tags so no name is covered, and never in the way of a press */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+          {CLOUDS.map(([x, y, w, d], i) => (
+            <svg key={i} viewBox="0 0 220 90" className="sky-cloud absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, "--d": `${d}s`, "--dur": `${60 + i * 9}s` } as CSSProperties}>
+              <path d="M30 78 a26 26 0 0 1 8 -50 a36 36 0 0 1 64 -14 a30 30 0 0 1 54 10 a26 26 0 0 1 36 54 Z" fill="#fff" opacity=".55" />
+              <path d="M44 78 a20 20 0 0 1 10 -36 a28 28 0 0 1 50 -8 a22 22 0 0 1 40 10 a18 18 0 0 1 26 34 Z" fill="#fff" opacity=".5" />
+            </svg>
+          ))}
+        </div>
 
         {/* a fine grain over the whole picture, like a printed poster */}
         <div aria-hidden className="map-grain pointer-events-none absolute inset-0 z-[56]" />

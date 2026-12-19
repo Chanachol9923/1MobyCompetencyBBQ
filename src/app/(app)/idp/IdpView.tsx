@@ -166,8 +166,8 @@ export function IdpView({
             the full report is in Team Profile, not here */}
         <div className="flex items-center justify-between gap-x-5 gap-y-2 px-4 pb-1 pt-3 text-white max-lg:flex-wrap sm:px-6 lg:px-8">
           <div className="min-w-0 flex-1 max-lg:basis-full">
-            <h1 className="truncate text-xl font-medium tracking-tight 2xl:text-2xl">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
-            <p className="line-clamp-2 max-w-[60ch] text-xs text-white/75 lg:text-sm">
+            <h1 className="truncate text-[28px] font-bold leading-tight tracking-tight 2xl:text-[34px]">{tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}</h1>
+            <p className="mt-1 line-clamp-2 max-w-[64ch] text-sm text-white/80 lg:text-base">
               {tt(
                 "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
                 "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",

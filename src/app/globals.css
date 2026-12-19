@@ -1265,8 +1265,11 @@ video::cue {
    Slow and small on purpose: thin clouds drift across, the water swells, a boat
    sails to and fro, a turtle swims and gulls cross. Nothing a person needs moves. */
 .sea-svg-anim { transform-box: fill-box; transform-origin: center; }
-@keyframes sea-swell { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
-.sea-swell { animation: sea-swell 4.5s ease-in-out infinite; animation-delay: var(--d, 0s); }
+/* the waves roll a little sideways and come and go (owner, 2026-12-20: livelier) */
+@keyframes sea-swell { 0%, 100% { transform: translate(0, 0); opacity: .45; } 50% { transform: translate(10px, 6px); opacity: 1; } }
+.sea-swell { animation: sea-swell 3.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes sky-cloud { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
+.sky-cloud { animation: sky-cloud var(--dur, 70s) ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
 @keyframes sea-sail { 0% { transform: translateX(0) rotate(-2deg); } 50% { transform: translateX(160px) rotate(2deg); } 100% { transform: translateX(0) rotate(-2deg); } }
 .sea-sail { animation: sea-sail 46s ease-in-out infinite; }
 @keyframes sea-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
@@ -1281,7 +1284,7 @@ video::cue {
 @keyframes flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.4); } }
 .flap { animation: flap .7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap, .kraken-sway { animation: none; }
+  .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap, .kraken-sway, .sky-cloud { animation: none; }
 }
 
 /* the IDP is one map over the whole page on a computer (owner, 2026-12-18):
@@ -1406,7 +1409,7 @@ html[data-lite] :is(
   .biome-mote-forest, .biome-mote-forge, .biome-mote-peaks, .guardian-glow, .keep-window, .hall-light, .hall-float,
   .moby-float, .moby-jump, .moby-tail, .moby-fin, .moby-fin-fast, .moby-blink, .moby-glass,
   .keep-halo-next, .keep-flag, .flag-bob, .animate-guardian, .guardian-zz,
-  .sea-swell, .sea-sail, .sea-rock, .kraken-sway, .sea-swim, .gulls, .flap
+  .sea-swell, .sea-sail, .sea-rock, .kraken-sway, .sea-swim, .gulls, .flap, .sky-cloud
 ) {
   animation-play-state: paused !important;
 }
