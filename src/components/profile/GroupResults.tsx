@@ -4,7 +4,8 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { groupColor, groupDictKey, tallyByGroup, type CompetencyGroup } from "./gap";
 import { CompetencyRadar } from "@/components/charts";
-import { LevelBar, LevelKey, TargetPill } from "./LevelBar";
+import { TargetPill } from "./LevelBar";
+import { Progress } from "@/components/ui";
 
 export type ResultRow = {
   id: string;
@@ -26,7 +27,6 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
   const { t, tt } = useT();
   const tallies = tallyByGroup(rows);
   const anyRadar = tallies.some((g) => g.total >= 3);
-  const anyBars = tallies.some((g) => g.total < 3);
 
   return (
     <div>
@@ -83,7 +83,7 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
                 .filter((r) => r.group === g.group)
                 .map((r) => (
                   <li key={r.id} className={cn(g.total >= 3 && "py-2.5")}>
-                    <div className={cn(g.total < 3 && "mb-3", "flex items-baseline justify-between gap-2")}>
+                    <div className={cn(g.total < 3 && "mb-2", "flex items-baseline justify-between gap-2")}>
                       <span className="min-w-0 text-[13px] font-medium text-ink">{r.name}</span>
                       <span className="flex shrink-0 items-baseline gap-2">
                         <TargetPill score={r.score} expected={r.expected} />
@@ -94,7 +94,7 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
                       </span>
                     </div>
                     {g.total < 3 ? (
-                      <LevelBar score={r.score} expected={r.expected} color={groupColor(g.group)} className="h-2.5" />
+                      <Progress color={groupColor(g.group)} tone="amber" value={((r.score ?? 0) / 4) * 100} />
                     ) : null}
                   </li>
                 ))}
@@ -102,7 +102,6 @@ export function GroupResults({ rows }: { rows: ResultRow[] }) {
           </section>
         ))}
       </div>
-      {anyBars ? <LevelKey className="mt-4" /> : null}
     </div>
   );
 }

@@ -520,14 +520,17 @@ export function TeamProfileView({
 
           {/* radar + skills + note */}
           <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[1fr_280px]">
-            <div className="grid items-stretch gap-4 rounded-xl bg-white p-4 lg:grid-cols-2">
-              <RadarPanel
-                data={toRadarData(groupRows, lang)}
-                height={230}
-                label={groupLabel(activeGroup)}
-                color={groupColor(activeGroup)}
-              />
-              <SkillPointsList rows={groupRows} color={groupColor(activeGroup)} compact className="lg:pt-4" />
+            {/* one or two competencies cannot make a radar: the bars alone (owner, 2026-12-19) */}
+            <div className={cn("grid items-stretch gap-4 rounded-xl bg-white p-4", groupRows.length >= 3 && "lg:grid-cols-2")}>
+              {groupRows.length >= 3 ? (
+                <RadarPanel
+                  data={toRadarData(groupRows, lang)}
+                  height={230}
+                  label={groupLabel(activeGroup)}
+                  color={groupColor(activeGroup)}
+                />
+              ) : null}
+              <SkillPointsList rows={groupRows} color={groupColor(activeGroup)} compact className={cn(groupRows.length >= 3 && "lg:pt-4")} />
             </div>
             <div className="flex flex-col rounded-xl bg-white p-4">
               <p className="mb-2 text-base font-medium text-ink">
