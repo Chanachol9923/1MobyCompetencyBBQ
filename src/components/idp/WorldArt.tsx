@@ -37,12 +37,11 @@ function outline(cx: number, cy: number, rx: number, ry: number, seed: number, n
   return `M${pts.join(" L")} Z`;
 }
 
-/** Earth under the grass: a thick cliff in bands, then the sea's light round the foot. */
+/** Earth under the grass: a thick cliff in bands. No lighter sea round it: the sea is one blue (owner, 2026-12-20). */
 function Cliff({ d, depth = 64, ice, sand }: { d: string; depth?: number; ice?: boolean; sand?: boolean }) {
   const c = ice ? ["#3f86c2", "#5ea9d9", "#8fcbef", "#d9f0fc"] : sand ? ["#8e4a2b", "#b8673a", "#d9934f", "#f0cf86"] : ["#6e3a22", "#9b5530", "#c0713f", "#e2c27c"];
   return (
     <>
-      <path d={d} fill={DEEP.glow} opacity=".35" transform={`translate(0 ${depth + 10}) translate(600 400) scale(1.05) translate(-600 -400)`} />
       <path d={d} fill={c[0]} transform={`translate(0 ${depth})`} />
       <path d={d} fill={c[1]} transform={`translate(0 ${depth * 0.66})`} />
       <path d={d} fill={c[2]} transform={`translate(0 ${depth * 0.33})`} />
@@ -70,7 +69,6 @@ function Art({ name, x, y, w, h }: { name: string; x: number; y: number; w: numb
 export function ZoneIsland({ id }: { id: Biome["id"] }) {
   return (
     <g>
-      <ellipse cx="600" cy="480" rx="600" ry="270" fill={DEEP.glow} opacity=".4" />
       <Art name={ISLAND_ART[id]} x={0} y={0} w={1200} h={760} />
     </g>
   );
@@ -80,7 +78,6 @@ export function ZoneIsland({ id }: { id: Biome["id"] }) {
 export function Islet({ x, y, s = 1, kind = "green" }: { x: number; y: number; s?: number; kind?: "green" | "ice" }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <ellipse cx="0" cy="22" rx="84" ry="26" fill={DEEP.glow} opacity=".6" />
       <Art name={kind === "ice" ? "floe" : "islet"} x={-80} y={-70} w={160} h={110} />
     </g>
   );
@@ -151,7 +148,6 @@ export function Ship() {
 export function BeachIsland() {
   return (
     <g>
-      <ellipse cx="300" cy="250" rx="300" ry="120" fill={DEEP.glow} opacity=".55" />
       <Art name="beach" x={0} y={0} w={600} h={380} />
     </g>
   );

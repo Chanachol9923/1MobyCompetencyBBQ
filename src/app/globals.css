@@ -1270,6 +1270,9 @@ video::cue {
 .sea-swell { animation: sea-swell 3.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
 @keyframes sky-cloud { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
 .sky-cloud { animation: sky-cloud var(--dur, 70s) ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+/* thin mist drifting over the whole map (SeaMist) */
+@keyframes sea-mist { 0% { transform: translateX(-12%); opacity: .6; } 50% { opacity: 1; } 100% { transform: translateX(22%); opacity: .6; } }
+.sea-mist { animation: sea-mist var(--dur, 80s) ease-in-out infinite alternate; }
 @keyframes sea-sail { 0% { transform: translateX(0) rotate(-2deg); } 50% { transform: translateX(160px) rotate(2deg); } 100% { transform: translateX(0) rotate(-2deg); } }
 .sea-sail { animation: sea-sail 46s ease-in-out infinite; }
 @keyframes sea-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
@@ -1284,7 +1287,7 @@ video::cue {
 @keyframes flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.4); } }
 .flap { animation: flap .7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap, .kraken-sway, .sky-cloud { animation: none; }
+  .sea-swell, .sea-sail, .sea-rock, .sea-swim, .gulls, .flap, .kraken-sway, .sky-cloud, .sea-mist { animation: none; }
 }
 
 /* the IDP is one map over the whole page on a computer (owner, 2026-12-18):
@@ -1347,13 +1350,6 @@ video::cue {
 .heat-cell { animation: heat-in .5s cubic-bezier(.2, .8, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .heat-cell { animation: none; } }
 
-/* fine grain over the IDP map, like a printed travel poster (owner, 2026-12-18) */
-.map-grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: .12;
-  mix-blend-mode: soft-light;
-}
-
 /* Moby out of its tab fills its window edge to edge (owner, 2026-12-18) */
 .moby-out > section { border: 0; border-radius: 0; }
 
@@ -1401,7 +1397,6 @@ html[data-lite] .keep-cut-mist {
   filter: none !important;
 }
 html[data-lite] .keep-cut-grey { filter: none !important; opacity: .55; }
-html[data-lite] .map-grain { display: none; }
 html[data-lite] :is(
   .animate-flame, .animate-flame-inner, .animate-streak-glint, .streak-rays, .animate-streak-rise,
   .animate-today-pulse, .animate-cert-rays, .animate-look, .animate-beacon, .animate-hop, .animate-drift,
@@ -1409,7 +1404,7 @@ html[data-lite] :is(
   .biome-mote-forest, .biome-mote-forge, .biome-mote-peaks, .guardian-glow, .keep-window, .hall-light, .hall-float,
   .moby-float, .moby-jump, .moby-tail, .moby-fin, .moby-fin-fast, .moby-blink, .moby-glass,
   .keep-halo-next, .keep-flag, .flag-bob, .animate-guardian, .guardian-zz,
-  .sea-swell, .sea-sail, .sea-rock, .kraken-sway, .sea-swim, .gulls, .flap, .sky-cloud
+  .sea-swell, .sea-sail, .sea-rock, .kraken-sway, .sea-swim, .gulls, .flap, .sky-cloud, .sea-mist
 ) {
   animation-play-state: paused !important;
 }

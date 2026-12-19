@@ -15,6 +15,7 @@ import { KeepArt } from "./KeepArt";
 import { road, spotsOn } from "./places";
 import { flagOf } from "./StatusFlag";
 import type { IsleCourse, SideIsles } from "@/server/side-isles";
+import { SeaMist } from "./SeaMist";
 import { BeachIsland, DEEP, Islet, Ship, SmallIsland, Turtle, ZoneIsland } from "./WorldArt";
 
 /** The gate a course opens through: the land of its group. */
@@ -24,11 +25,17 @@ const gateOf = (c: IsleCourse) => BIOMES[c.category].id;
 /** the clouds: left %, top %, width %, delay s; placed where no name tag, and not the turtle, is;
  *  never clipped, so one drifting past an edge is not cut (owner, 2026-12-20) */
 const CLOUDS: [number, number, number, number][] = [
-  [4, 4, 16, 0],
-  [62, 2, 14, -20],
-  [86, 30, 12, -8],
-  [-3, 50, 15, -34],
-  [22, 80, 13, -12],
+  // only in open sea, clear of every island, the ship, the boat and the turtle (owner, 2026-12-20:
+  // a cloud half under an island made no sense)
+  [12, 1, 11, 0],
+  [67, 0, 10, -20],
+  [89, 4, 9, -8],
+  [27, 88, 11, -12],
+  // more, so the sea is not empty (owner, 2026-12-20)
+  [60, 92, 9, -25],
+  [-3, 88, 8, -5],
+  [36, -1, 7, -30],
+  [96, 40, 7, -15],
 ];
 const WORLD_W = 1600;
 const WORLD_H = 1000;
@@ -132,7 +139,9 @@ export function SkyMap({
           "sky-world relative mx-auto aspect-[1600/1000] w-full transition-transform duration-[900ms] ease-[cubic-bezier(.65,0,.35,1)] will-change-transform motion-reduce:transition-none md:w-[min(100%,calc(var(--sky)*1.6))]",
           down && "sky-zooming",
         )}
-        style={down ? zoom(down) : undefined}
+        // keep the zoom's pivot while it flies back out, or the map jumps as the
+        // pivot snaps to the centre mid-flight (owner, 2026-12-20: it warped)
+        style={down ? zoom(down) : from ? { transformOrigin: zoom(from).transformOrigin } : undefined}
       >
         <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
           {/* open sea from edge to edge, no sky and no horizon (owner, 2026-12-19); it starts in the colour of the page above it, so no seam shows */}
@@ -257,10 +266,10 @@ export function SkyMap({
           ))}
         </div>
 
-        {/* a fine grain over the whole picture, like a printed poster */}
-        <div aria-hidden className="map-grain pointer-events-none absolute inset-0 z-[56]" />
       </div>
 
+
+      <SeaMist />
 
       {/* on a phone the islands are small: the same choices as a list under them */}
       <div className="relative space-y-2 px-3 pb-3 md:hidden">

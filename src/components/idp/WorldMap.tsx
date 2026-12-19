@@ -16,6 +16,7 @@ import { BIOMES, Emblem, type Biome } from "./biomes";
 import { BiomeAir, BiomeScene, ISLAND_FIT } from "./BiomeScene";
 import { DEEP } from "./WorldArt";
 import { CloudBank } from "./CloudBank";
+import { SeaMist } from "./SeaMist";
 import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { flagOf } from "./StatusFlag";
@@ -95,7 +96,8 @@ export function WorldMap({
   const seaClick = (e: MouseEvent<HTMLElement>) => {
     if (groups.length < 2 || trip || dive) return;
     const el = e.target as HTMLElement;
-    if (!el.closest(".world-map")) return;
+    // the open sea beyond the map's box is the section itself (owner, 2026-12-20: it did nothing)
+    if (!el.closest(".world-map") && el !== e.currentTarget) return;
     if (el.closest("button, a, input, [role=dialog], [role=tablist], [data-keep]")) return;
     const lands = e.currentTarget.querySelector<HTMLElement>(".idp-lands");
     if (!lands) return;
@@ -209,6 +211,7 @@ export function WorldMap({
       onClick={seaClick}
       onAnimationEnd={(e) => (e.target === e.currentTarget ? setFromSky(false) : undefined)}
     >
+      <SeaMist />
       {/* ------------------------------------------------ the lands themselves */}
       {/* the same width as the landmarks over it (`.idp-lands`), so they stay on their island on a wide screen */}
       <div aria-hidden className="idp-lands absolute inset-y-0 left-1/2 -z-10 w-full -translate-x-1/2 overflow-hidden">
