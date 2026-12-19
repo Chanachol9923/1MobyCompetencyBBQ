@@ -6,7 +6,11 @@ import { pathOf } from "@/lib/course-path";
  * The lock of the learning path (owner, 2026-12-18): the courses of one
  * competency at one level are taken one after another (`src/lib/course-path.ts`),
  * so a course stays locked for a learner until every published course before it
- * on its path is completed (`Enrollment.completedAt`). This replaced the list of
+ * on its path is completed (`Enrollment.completedAt`). Nor can a level be
+ * skipped (owner, 2026-12-19): the courses of the lower levels of that competency
+ * come first too, except the levels the learner already has by their latest
+ * official score. Someone at level 1 who is expected at 3 takes level 2, then
+ * level 3; someone at 2 goes straight to level 3. This replaced the list of
  * "courses to finish first" an administrator named per course; that table
  * (`CoursePrerequisite`) is no longer read. Three rules:
  *
@@ -26,13 +30,15 @@ export type RequiredCourse = {
   slug: string;
   titleEn: string;
   titleTh: string | null;
+  /** the level it belongs to */
+  level: number;
   progress: number;
   complete: boolean;
 };
 
 /** Where a course stands for one learner. */
 export type CourseLock = {
-  /** every published course before it on its path, met or not, in path order */
+  /** every published course that comes before it, met or not: the lower levels, then its own path */
   required: RequiredCourse[];
   /** the required courses not completed yet; empty when the course is open */
   missing: RequiredCourse[];
@@ -41,12 +47,15 @@ export type CourseLock = {
 
 type Link = {
   courseId: string;
-  requires: { id: string; slug: string; titleEn: string; titleTh: string | null; chapters: number };
+  competencyId: string;
+  /** the level of the course that waits */
+  level: number;
+  requires: { id: string; slug: string; titleEn: string; titleTh: string | null; level: number; chapters: number };
 };
 
 const PATH_FIELDS = { id: true, competencyId: true, level: true, pathOrder: true, titleEn: true } as const;
 
-/** What each of these courses (all of them when no ids) requires: the published courses before it on its path. */
+/** What comes before each of these courses (all of them when no ids): the published courses of the lower levels of its competency, then those before it on its path. */
 async function loadLinks(courseIds?: string[]): Promise<Link[]> {
   if (courseIds && !courseIds.length) return [];
   const targets = await db.course.findMany({
@@ -54,22 +63,34 @@ async function loadLinks(courseIds?: string[]): Promise<Link[]> {
     select: PATH_FIELDS,
   });
   if (!targets.length) return [];
-  const groups = [...new Map(targets.map((c) => [`${c.competencyId}:${c.level}`, { competencyId: c.competencyId, level: c.level }])).values()];
   const onPaths = await db.course.findMany({
-    where: { status: { not: "ARCHIVED" }, OR: groups },
+    where: { status: { not: "ARCHIVED" }, level: { not: null }, competencyId: { in: [...new Set(targets.map((c) => c.competencyId!))] } },
     select: { ...PATH_FIELDS, status: true, slug: true, titleTh: true, _count: { select: { chapters: true } } },
   });
   return targets.flatMap((c) => {
     const path = pathOf(onPaths, c.competencyId, c.level);
     const at = path.findIndex((x) => x.id === c.id);
-    return path
-      .slice(0, Math.max(0, at))
-      .filter((b) => b.status === "PUBLISHED")
+    const lower = [1, 2, 3].filter((l) => l < c.level!).flatMap((l) => pathOf(onPaths, c.competencyId, l));
+    return [...lower, ...path.slice(0, Math.max(0, at))]
+      // one without a chapter cannot be finished either
+      .filter((b) => b.status === "PUBLISHED" && b._count.chapters > 0)
       .map((b) => ({
         courseId: c.id,
-        requires: { id: b.id, slug: b.slug, titleEn: b.titleEn, titleTh: b.titleTh, chapters: b._count.chapters },
+        competencyId: c.competencyId!,
+        level: c.level!,
+        requires: { id: b.id, slug: b.slug, titleEn: b.titleEn, titleTh: b.titleTh, level: b.level!, chapters: b._count.chapters },
       }));
   });
+}
+
+/** The level this person has on each competency, by their latest submitted supervisor review. */
+async function officialLevels(employeeId: string): Promise<Map<string, number>> {
+  const review = await db.assessment.findFirst({
+    where: { subjectId: employeeId, mode: "SUPERVISOR", submittedAt: { not: null } },
+    orderBy: { submittedAt: "desc" },
+    select: { scores: { select: { competencyId: true, score: true } } },
+  });
+  return new Map(review?.scores.map((s) => [s.competencyId, s.score]) ?? []);
 }
 
 /**
@@ -86,7 +107,8 @@ export async function getCourseLocks(
 
   const targets = [...new Set(links.map((l) => l.courseId))];
   const requiredIds = [...new Set(links.map((l) => l.requires.id))];
-  const [enrolments, pre] = await Promise.all([
+  const [levels, enrolments, pre] = await Promise.all([
+    officialLevels(employeeId),
     db.enrollment.findMany({
       where: { employeeId, courseId: { in: [...new Set([...targets, ...requiredIds])] } },
       select: { courseId: true, completedAt: true, _count: { select: { chapters: true } } },
@@ -101,7 +123,8 @@ export async function getCourseLocks(
 
   for (const courseId of targets) {
     const required = links
-      .filter((l) => l.courseId === courseId)
+      // a level they have already is not gone over again
+      .filter((l) => l.courseId === courseId && (l.requires.level === l.level || l.requires.level > (levels.get(l.competencyId) ?? 0)))
       .map(({ requires: r }): RequiredCourse => {
         const e = enrolled.get(r.id);
         const complete = Boolean(e?.completedAt);
@@ -110,7 +133,7 @@ export async function getCourseLocks(
           : e && r.chapters > 0
             ? Math.min(99, Math.round((e._count.chapters / r.chapters) * 100))
             : 0;
-        return { id: r.id, slug: r.slug, titleEn: r.titleEn, titleTh: r.titleTh, progress, complete };
+        return { id: r.id, slug: r.slug, titleEn: r.titleEn, titleTh: r.titleTh, level: r.level, progress, complete };
       });
     const own = enrolled.get(courseId);
     // progress of one's own in this course keeps it open whatever was added since
@@ -128,9 +151,13 @@ export async function unmetPrerequisites(employeeId: string, courseId: string): 
 
 /* -------------------------------------------------------------- assignment */
 
-/** Every course → the ids of the published courses before it on its path. */
+/**
+ * Every course → the ids of the published courses before it on its own path.
+ * The lower levels are left out: which of them someone needs depends on their
+ * score, and the assignment already covers every level from there up.
+ */
 export async function getAllPrerequisiteIds(): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  for (const l of await loadLinks()) out.set(l.courseId, [...(out.get(l.courseId) ?? []), l.requires.id]);
+  for (const l of await loadLinks()) if (l.requires.level === l.level) out.set(l.courseId, [...(out.get(l.courseId) ?? []), l.requires.id]);
   return out;
 }

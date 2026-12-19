@@ -221,14 +221,15 @@ function WayIn({
   // a trail read from the top down to the course the person picked (owner, 2026-12-18):
   // the path says it, so the words stay few
   const next = required.find((r) => !r.complete);
-  const num = (i: number) => (level ? `${level}.${i + 1}` : String(i + 1));
+  // numbered as on the path: 2.1 is the first course of level 2
+  const nth = (l: number | null, upTo: number) => `${l ?? ""}${l ? "." : ""}${required.slice(0, upTo).filter((r) => r.level === l).length + 1}`;
   return (
     <Modal
       open={open}
       onClose={onClose}
       width="max-w-lg"
       title={tt("Learning path", "เส้นทางการเรียน")}
-      subtitle={tt("Follow the path to open it", "เรียนตามเส้นทางเพื่อเปิดคอร์สนี้")}
+      subtitle={tt("Levels cannot be skipped. Follow the path to open it.", "ข้ามระดับไม่ได้ เรียนตามเส้นทางเพื่อเปิดคอร์สนี้")}
     >
       <ol className="relative px-1 py-2">
         {required.map((r, i) => {
@@ -253,7 +254,7 @@ function WayIn({
                       : "border-2 border-line-2 bg-[var(--color-card)] text-muted",
                 )}
               >
-                {r.complete ? <Check size={18} strokeWidth={3} /> : num(i)}
+                {r.complete ? <Check size={18} strokeWidth={3} /> : nth(r.level, i)}
               </span>
               <span className={cn("min-w-0 flex-1 pt-2.5", !r.complete && !isNext && "opacity-70")}>
                 <span className="block text-base font-semibold leading-snug text-ink">{pick(lang, r.titleEn, r.titleTh)}</span>
@@ -279,7 +280,7 @@ function WayIn({
           <span className="min-w-0 flex-1 rounded-xl border-2 border-accent/40 bg-accent/5 px-4 py-3">
             <span className="flex items-center gap-1.5 text-xs font-bold text-accent">
               <Lock size={11} />
-              {tt(`The course you want · ${num(required.length)}`, `คอร์สที่คุณเลือก · ${num(required.length)}`)}
+              {tt(`The course you want · ${nth(level, required.length)}`, `คอร์สที่คุณเลือก · ${nth(level, required.length)}`)}
             </span>
             <span className="mt-1 block text-base font-bold leading-snug text-ink">{title}</span>
           </span>
