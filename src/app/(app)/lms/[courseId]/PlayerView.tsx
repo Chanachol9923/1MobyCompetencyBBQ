@@ -779,8 +779,9 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     return (
       <Ground biome={biome}>
         {bar}
-        {/* before the pre-test: the whole course first (owner, 2026-12-19) */}
-        <div className="mt-4">
+        {/* before the pre-test: the whole course first; once begun, the same
+            overview with the trail beside it to go anywhere (owner, 2026-12-19) */}
+        <div className={cn("mt-4", settled && "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6")}>
           <CourseOverview
             side={pick(lang, biome.nameEn, biome.nameTh)}
             passMark={PASS_MARK}
@@ -804,6 +805,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 : undefined
             }
           />
+          {settled ? <aside className="max-lg:h-[min(72dvh,620px)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-170px)]">{path}</aside> : null}
         </div>
 
         <CourseTestModal

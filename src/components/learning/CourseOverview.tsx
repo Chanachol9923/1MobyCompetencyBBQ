@@ -82,9 +82,11 @@ export function CourseOverview({
         </div>
       </header>
 
-      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      {/* once begun, the trail stands beside this on the page, so it is one
+          column: the pre-test's result on a line, then the content */}
+      <div className={cn("mt-8 grid gap-8", !started && "xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start")}>
         {/* what is in it */}
-        <section aria-labelledby="content" className="max-xl:order-2">
+        <section aria-labelledby="content" className={started ? "order-2" : "max-xl:order-2"}>
           <h2 id="content" className="text-xl font-bold text-ink">
             {tt("Course content", "เนื้อหาในคอร์ส")}
           </h2>
@@ -160,30 +162,42 @@ export function CourseOverview({
         </section>
 
         {/* the next step */}
+        {started ? (
+          <div className="order-1 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-line bg-card px-5 py-4 shadow-[0_1px_3px_rgb(16_24_40/.06)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{ background: biome.main }}>
+              <ClipboardCheck size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-muted">{tt("Your pre-test", "แบบทดสอบก่อนเรียนของคุณ")}</p>
+              <p className="text-2xl font-bold tabular-nums leading-tight text-ink">{started.preScore ?? 0}%</p>
+            </div>
+            <button
+              type="button"
+              onClick={started.onContinue}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-[15px] font-bold text-white transition-transform active:translate-y-0.5"
+              style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
+            >
+              {tt("Continue learning", "เรียนต่อ")} <PlayCircle size={18} />
+            </button>
+          </div>
+        ) : (
         <aside className="max-xl:order-1 xl:sticky xl:top-[88px]">
           <div className="rounded-3xl border border-line bg-card p-5 shadow-[0_8px_28px_rgb(16_24_40/.08)]">
-            <p className="text-[15px] font-bold text-ink">{started ? tt("Your pre-test · Step 1", "แบบทดสอบก่อนเรียนของคุณ · ขั้นที่ 1") : tt("Start here · Step 1", "เริ่มที่นี่ · ขั้นที่ 1")}</p>
+            <p className="text-[15px] font-bold text-ink">{tt("Start here · Step 1", "เริ่มที่นี่ · ขั้นที่ 1")}</p>
             <div className="mt-4 grid aspect-[16/9] place-items-center overflow-hidden rounded-2xl max-xl:hidden" style={{ background: `linear-gradient(135deg, ${biome.bright}, ${biome.main})` }}>
               <span className="grid size-16 place-items-center rounded-full bg-white/90 shadow-lg" style={{ color: biome.main }}>
                 <ClipboardCheck size={30} />
               </span>
             </div>
             <p className="mt-4 text-base font-semibold text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</p>
-            {started ? (
-              <p className="mt-1 flex items-baseline gap-2 text-sm text-muted">
-                {tt("Your score", "คะแนนของคุณ")}
-                <b className="text-2xl tabular-nums text-ink">{started.preScore ?? 0}%</b>
-              </p>
-            ) : (
-              <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
-            )}
+            <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
             <button
               type="button"
-              onClick={started ? started.onContinue : onStart}
+              onClick={onStart}
               className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
               style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
             >
-              {started ? tt("Continue learning", "เรียนต่อ") : tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
+              {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
             </button>
             <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-ink/80">
               <Meta icon={<Award size={16} />} text={tt(`Certificate at ${passMark}% in the post-test`, `ได้ใบรับรองเมื่อทำแบบทดสอบหลังเรียนได้ ${passMark}%`)} />
@@ -193,6 +207,7 @@ export function CourseOverview({
             </ul>
           </div>
         </aside>
+        )}
       </div>
     </div>
   );
