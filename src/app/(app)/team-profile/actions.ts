@@ -10,7 +10,7 @@ import {
   goalFieldsSchema,
   goalShapeError,
 } from "@/server/goal-input";
-import { assertManagerOf, recordActivity } from "@/server/session";
+import { assertAboveOf, assertManagerOf, recordActivity } from "@/server/session";
 
 /**
  * Every write the Team Profile makes.
@@ -245,7 +245,7 @@ export async function saveCoachingNoteAction(
 
   let viewer;
   try {
-    viewer = await assertManagerOf(employeeId);
+    viewer = await assertAboveOf(employeeId);
   } catch {
     return { ok: false, error: "not_authorised" };
   }

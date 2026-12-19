@@ -47,7 +47,7 @@ export function HeatMapTable({
   className,
   tint,
 }: {
-  /** the category's colour: a very faint wash, a little deeper on each level down */
+  /** the colour of the rows further down, a little deeper on each level */
   tint?: string;
   members: HeatMember[];
   competencies: HeatCompetency[];
@@ -109,7 +109,7 @@ export function HeatMapTable({
     });
   /** faint, and a little deeper on each level, never enough to hide a score */
   const wash = (depth: number) =>
-    tint ? `color-mix(in srgb, ${tint} ${Math.min(depth * 14, 42)}%, transparent)` : undefined;
+    tint ? `color-mix(in srgb, ${tint} ${Math.min(depth * 10, 30)}%, transparent)` : undefined;
 
   // where the chosen row is, for the sliding outline
   const rowsRef = useRef<HTMLDivElement>(null);

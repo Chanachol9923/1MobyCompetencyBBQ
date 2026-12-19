@@ -69,9 +69,6 @@ export type MemberCells = Record<
   }
 >;
 
-/** A category's palest wash, on white, for its tab and the box under it. */
-const groupWash = (g: CompetencyGroup) => `color-mix(in srgb, ${groupColor(g)} 7%, var(--color-card))`;
-
 export type TeamProfileMember = {
   id: string;
   name: string;
@@ -419,18 +416,20 @@ export function TeamProfileView({
                 aria-selected={active}
                 onClick={() => setGroup(g)}
                 className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-t-xl border px-5 py-3 text-sm font-bold transition-colors",
-                  active
-                    ? "border-line text-ink"
-                    : "border-transparent bg-surface text-muted hover:bg-line/40 hover:text-ink",
+                  "flex shrink-0 items-center gap-2 rounded-t-xl border border-transparent px-5 py-3 text-sm font-bold transition-[background-color,color,filter]",
+                  active ? "text-white" : "hover:brightness-95",
                 )}
-                // the category's own wash, carried on into the panel below (owner, 2026-12-19)
-                style={active ? { background: groupWash(g), borderBottomColor: groupWash(g) } : undefined}
+                // each category wears its own colour on its tab, full when chosen (owner, 2026-12-19)
+                style={
+                  active
+                    ? { background: groupColor(g) }
+                    : { background: `color-mix(in srgb, ${groupColor(g)} 12%, var(--color-card))`, color: groupColor(g) }
+                }
               >
                 {groupLabel(g)}
                 <span
-                  className={cn("rounded-full px-2 py-px text-[11px] font-semibold", !active && "bg-white text-muted")}
-                  style={active ? { background: `color-mix(in srgb, ${groupColor(g)} 16%, white)`, color: groupColor(g) } : undefined}
+                  className="rounded-full px-2 py-px text-[11px] font-semibold"
+                  style={active ? { background: "rgb(255 255 255 / .22)", color: "#fff" } : { background: "var(--color-card)", color: groupColor(g) }}
                 >
                   {tt(`${count} competencies`, `${count} สมรรถนะ`)}
                 </span>
@@ -442,10 +441,16 @@ export function TeamProfileView({
         <div
           role="tabpanel"
           className="rounded-2xl rounded-tl-none border border-line bg-white p-4 sm:p-5"
-          style={activeGroup ? { background: groupWash(activeGroup) } : undefined}
+          style={activeGroup ? { borderTopColor: groupColor(activeGroup) } : undefined}
         >
           {/* how the team spreads on this group */}
-          <div className="flex flex-col items-center gap-5 rounded-xl bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_35%,#006bff_100%)] p-5 sm:flex-row sm:gap-10">
+          {/* the same fade, in the category's colour (owner, 2026-12-19) */}
+          <div
+            className="flex flex-col items-center gap-5 rounded-xl p-5 transition-[background] duration-500 sm:flex-row sm:gap-10"
+            style={{
+              background: `linear-gradient(100deg, color-mix(in srgb, ${groupColor(activeGroup)} 22%, #0b1b3f) 0%, color-mix(in srgb, ${groupColor(activeGroup)} 55%, #0b1b3f) 35%, ${groupColor(activeGroup)} 100%)`,
+            }}
+          >
             <SweepDonut data={distribution} total={rated} totalLabel={tt("Total", "ทั้งหมด")} size={140} dark />
             <div className="w-full max-w-[300px]">
               <p className="mb-3 text-base font-bold text-white">
@@ -470,7 +475,8 @@ export function TeamProfileView({
               // a new category draws its cells in again, in a wave from the top left
               key={activeGroup}
               members={everyone}
-              tint={groupColor(activeGroup)}
+              // each level down is a little greyer (owner, 2026-12-19)
+              tint="#6b7280"
               competencies={groupCompetencies}
               scoreOf={(id, cid) =>
                 everyone.find((m) => m.id === id)?.cells[cid]?.score ?? null
@@ -516,7 +522,7 @@ export function TeamProfileView({
                 {selected.position ?? selected.jobRole} ({lv(selected.level)})
                 {managerOf ? (
                   <span className="mt-0.5 block text-xs font-normal text-muted">
-                    {tt(`In ${managerOf.name}'s team · view only`, `อยู่ในทีมของ ${managerOf.name} · ดูได้อย่างเดียว`)}
+                    {tt(`In ${managerOf.name}'s team · notes only`, `อยู่ในทีมของ ${managerOf.name} · เขียนบันทึกได้อย่างเดียว`)}
                   </span>
                 ) : null}
               </p>
@@ -556,7 +562,8 @@ export function TeamProfileView({
               ) : null}
               <SkillPointsList rows={groupRows} color={groupColor(activeGroup)} compact className={cn(groupRows.length >= 3 && "lg:pt-4")} />
             </div>
-            {lookOnly ? null : (
+            {/* notes are the viewer's own, so they are kept for anyone under them too */}
+            {(
             <div className="flex flex-col rounded-xl bg-white p-4">
               <p className="mb-2 text-base font-medium text-ink">
                 {t("label.notes")}:

@@ -221,6 +221,23 @@ export async function assertManagerOf(employeeId: string): Promise<Viewer> {
   return viewer;
 }
 
+/**
+ * The viewer stands above this person somewhere in the org chart: their
+ * manager, their manager's manager, and so on (owner, 2026-12-19: a manager
+ * keeps notes on their reports' people too).
+ */
+export async function assertAboveOf(employeeId: string): Promise<Viewer> {
+  const viewer = await assertViewer();
+  if (viewer.reportIds.includes(employeeId)) return viewer;
+  let at: string | null = employeeId;
+  for (let i = 0; at && i < 12; i++) {
+    const row: { managerId: string | null } | null = await db.employee.findUnique({ where: { id: at }, select: { managerId: true } });
+    at = row?.managerId ?? null;
+    if (at && at === viewer.employeeId) return viewer;
+  }
+  throw new NotAuthorised("Only someone above this person can do that.");
+}
+
 /* ------------------------------------------------------------ audit trail */
 
 export async function recordActivity(input: {
