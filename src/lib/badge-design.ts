@@ -24,35 +24,36 @@ export type BadgeDesign = {
   y: Record<Exclude<Part, "base">, number>;
 };
 
-/** The twelve colours, by hue and how strong. */
-const HUES: { h: number; s: number; en: string; th: string }[] = [
-  { h: 2, s: 74, en: "Red", th: "แดง" },
-  { h: 22, s: 88, en: "Orange", th: "ส้ม" },
-  { h: 42, s: 92, en: "Amber", th: "เหลืองอำพัน" },
-  { h: 95, s: 50, en: "Green", th: "เขียวอ่อน" },
-  { h: 150, s: 58, en: "Emerald", th: "เขียวมรกต" },
-  { h: 178, s: 62, en: "Teal", th: "เขียวน้ำทะเล" },
-  { h: 198, s: 82, en: "Sky", th: "ฟ้า" },
-  { h: 216, s: 82, en: "Blue", th: "น้ำเงิน" },
-  { h: 238, s: 58, en: "Indigo", th: "คราม" },
-  { h: 268, s: 52, en: "Violet", th: "ม่วง" },
-  { h: 330, s: 68, en: "Pink", th: "ชมพู" },
-  { h: 214, s: 16, en: "Slate", th: "เทา" },
-];
-export const COLORS = HUES.map((c) => ({ en: c.en, th: c.th, swatch: `hsl(${c.h} ${c.s}% 50%)` }));
-export const COLOR_COUNT = HUES.length;
+/**
+ * The twelve colours, each as a set of tones so every part draws the same
+ * colour its own way: the base strong, the ribbon lighter, the icon and text pale.
+ */
+const PALETTE = [
+  { en: "Red", th: "แดง", deep: "#991b1b", base: "#dc2626", ribbon: "#f87171", shade: "#b91c1c", text: "#fee2e2" },
+  { en: "Orange", th: "ส้ม", deep: "#9a3412", base: "#ea580c", ribbon: "#fb923c", shade: "#c2410c", text: "#ffedd5" },
+  { en: "Amber", th: "เหลืองอำพัน", deep: "#92400e", base: "#d97706", ribbon: "#fbbf24", shade: "#b45309", text: "#fef3c7" },
+  { en: "Green", th: "เขียว", deep: "#166534", base: "#16a34a", ribbon: "#4ade80", shade: "#15803d", text: "#dcfce7" },
+  { en: "Emerald", th: "เขียวมรกต", deep: "#065f46", base: "#059669", ribbon: "#34d399", shade: "#047857", text: "#d1fae5" },
+  { en: "Teal", th: "เขียวน้ำทะเล", deep: "#115e59", base: "#0d9488", ribbon: "#2dd4bf", shade: "#0f766e", text: "#ccfbf1" },
+  { en: "Sky", th: "ฟ้า", deep: "#075985", base: "#0284c7", ribbon: "#38bdf8", shade: "#0369a1", text: "#e0f2fe" },
+  { en: "Blue", th: "น้ำเงิน", deep: "#1e40af", base: "#2563eb", ribbon: "#60a5fa", shade: "#1d4ed8", text: "#dbeafe" },
+  { en: "Indigo", th: "คราม", deep: "#3730a3", base: "#4f46e5", ribbon: "#818cf8", shade: "#4338ca", text: "#e0e7ff" },
+  { en: "Violet", th: "ม่วง", deep: "#5b21b6", base: "#7c3aed", ribbon: "#a78bfa", shade: "#6d28d9", text: "#ede9fe" },
+  { en: "Pink", th: "ชมพู", deep: "#9d174d", base: "#db2777", ribbon: "#f472b6", shade: "#be185d", text: "#fce7f3" },
+  { en: "Slate", th: "เทา", deep: "#1e293b", base: "#475569", ribbon: "#94a3b8", shade: "#334155", text: "#f1f5f9" },
+] as const;
+export const COLORS = PALETTE.map((c) => ({ en: c.en, th: c.th, swatch: c.ribbon }));
+export const COLOR_COUNT = PALETTE.length;
 
-const hsl = (i: number, s: number, l: number) => {
-  const c = HUES[((i % COLOR_COUNT) + COLOR_COUNT) % COLOR_COUNT]!;
-  return `hsl(${c.h} ${Math.round(c.s * s)}% ${l}%)`;
-};
+const at = (i: number) => PALETTE[((i % COLOR_COUNT) + COLOR_COUNT) % COLOR_COUNT]!;
 
 /** Each part draws the same colour in its own tone. */
 export const tone = {
-  base: (i: number) => ({ fill: hsl(i, 0.72, 27), deep: hsl(i, 0.72, 20), rim: hsl(i, 0.5, 80) }),
-  ribbon: (i: number) => ({ fill: hsl(i, 1, 52), shade: hsl(i, 1, 38), ink: "#fff" }),
-  icon: (i: number) => hsl(i, 0.85, 86),
-  text: (i: number) => hsl(i, 0.6, 94),
+  base: (i: number) => ({ fill: at(i).base, deep: at(i).deep, rim: at(i).text }),
+  // the count on a bright ribbon is written in the colour's deep tone, so it reads
+  ribbon: (i: number) => ({ fill: at(i).ribbon, shade: at(i).shade, ink: at(i).deep }),
+  icon: (i: number) => at(i).text,
+  text: (i: number) => at(i).text,
 };
 
 export const MOVE = 14; // how far a part may move either way

@@ -36,7 +36,7 @@ const BASE_PATH: Record<BaseShape, string> = {
 };
 
 /** Where the count sits on each ribbon, from the ribbon's own line. */
-const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, arc: 5, chevron: 13, tails: 0 };
+const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, arc: 4, chevron: 12, tails: 0 };
 
 function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; color: number; behind: boolean }) {
   const t = tone.ribbon(color);
@@ -49,7 +49,7 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
         <path d={`M63 ${y} H75 L81 ${y + 30} L73 ${y + 26} L67 ${y + 32} Z`} fill={t.fill} />
       </g>
     ) : (
-      <circle cx={CX} cy={y} r={10} fill={t.fill} stroke={t.shade} strokeWidth={1.5} />
+      <circle cx={CX} cy={y} r={14} fill={t.fill} stroke={t.shade} strokeWidth={2} />
     );
   }
   if (behind) {
@@ -58,17 +58,17 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
     const dy = shape === "arc" ? -6 : 4;
     return (
       <g fill={t.shade}>
-        <path d={`M2 ${y + dy - 7} H22 V${y + dy + 9} H2 L8 ${y + dy + 1} Z`} />
-        <path d={`M118 ${y + dy - 7} H98 V${y + dy + 9} H118 L112 ${y + dy + 1} Z`} />
+        <path d={`M1 ${y + dy - 9} H22 V${y + dy + 11} H1 L8 ${y + dy + 1} Z`} />
+        <path d={`M119 ${y + dy - 9} H98 V${y + dy + 11} H119 L112 ${y + dy + 1} Z`} />
       </g>
     );
   }
-  if (shape === "band") return <rect x={13} y={y - 8} width={94} height={16} rx={1.5} fill={t.fill} />;
+  if (shape === "band") return <rect x={12} y={y - 11} width={96} height={22} rx={2} fill={t.fill} />;
   if (shape === "arc")
-    return <path d={`M13 ${y - 12} Q60 ${y + 6} 107 ${y - 12} V${y + 4} Q60 ${y + 22} 13 ${y + 4} Z`} fill={t.fill} />;
+    return <path d={`M12 ${y - 14} Q60 ${y + 4} 108 ${y - 14} V${y + 6} Q60 ${y + 24} 12 ${y + 6} Z`} fill={t.fill} />;
   return (
     <path
-      d={`M6 ${y - 24} L60 ${y + 6} L114 ${y - 24} V${y - 9} L60 ${y + 21} L6 ${y - 9} Z`}
+      d={`M6 ${y - 26} L60 ${y + 4} L114 ${y - 26} V${y - 8} L60 ${y + 24} L6 ${y - 8} Z`}
       fill={t.fill}
     />
   );
@@ -104,7 +104,7 @@ export function BadgeArt({
   const words = size >= 64 && title ? title.toUpperCase() : "";
   const long = words.length * 5.9 > 70;
   const showCount = count != null && count > 1;
-  const countY = design.ribbon === "none" ? 104 : ry + COUNT_AT[design.ribbon];
+  const countY = design.ribbon === "none" ? 102 : ry + COUNT_AT[design.ribbon];
   const shape = BASE_PATH[design.base];
 
   return (
@@ -156,10 +156,11 @@ export function BadgeArt({
       {showCount ? (
         <g key={count} className="badge-count-roll">
           {design.ribbon === "none" ? (
-            <circle cx={CX} cy={countY} r={10} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={1.5} />
+            <circle cx={CX} cy={countY} r={14} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={2} />
           ) : null}
-          <text x={CX} y={countY + 3.6} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#fff">
-            ×{count}
+          <text x={CX} y={countY + 6.4} textAnchor="middle" fontSize={18} fontWeight={900} fill={tone.ribbon(design.c.ribbon).ink}>
+            <tspan fontSize={11} dy={-1}>×</tspan>
+            <tspan dy={1}>{count}</tspan>
           </text>
         </g>
       ) : null}

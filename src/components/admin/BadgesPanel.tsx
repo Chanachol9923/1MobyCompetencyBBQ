@@ -200,8 +200,15 @@ export function BadgesPanel({
     setDraft((d) => ({ ...d, [key]: value }));
   }
 
+  /** a look no other badge has (the one being edited aside) */
+  const freshDesign = (except?: string) =>
+    randomDesign(
+      Object.keys(BADGE_ICONS),
+      badges.filter((x) => x.id !== except).map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x),
+    );
+
   function openAdd() {
-    setDraft(emptyDraft());
+    setDraft({ ...emptyDraft(), design: freshDesign() });
     setEditing(null);
     setOpen(true);
   }
@@ -218,7 +225,7 @@ export function BadgesPanel({
       target: String(b.target ?? 1),
       tone: b.tone ?? TONES[0].value,
       icon: b.icon ?? "",
-      design: readDesign(b.design),
+      design: readDesign(b.design) ?? freshDesign(b.id),
       perCycle: b.perCycle,
     });
     setEditing(b);
@@ -585,63 +592,18 @@ export function BadgesPanel({
               onChange={(e) => set("points", e.target.value)}
             />
           </Field>
-          <Field label={tt("Colour", "สี")}>
-            <Select value={draft.tone} onChange={(e) => set("tone", e.target.value)}>
-              {/* a colour from before this list, kept until another is picked */}
-              {TONES.some((x) => x.value === draft.tone) ? null : (
-                <option value={draft.tone}>{tt("Current colour", "สีปัจจุบัน")}</option>
-              )}
-              {TONES.map((tone) => (
-                <option key={tone.value} value={tone.value}>
-                  {tt(tone.en, tone.th)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {/* the badge's look: put together from parts (owner, 2026-12-19), or the plain medal */}
-          <div className="sm:col-span-2">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
-              {draft.design ? (
-                <button type="button" onClick={() => set("design", null)} className="text-xs font-bold text-muted hover:text-ink">
-                  {tt("Use the plain medal", "ใช้เหรียญแบบเรียบ")}
-                </button>
-              ) : null}
-            </div>
-            {draft.design ? (
+          {/* the badge's look, put together from parts (owner, 2026-12-19); it is the badge's only colour */}
+          {draft.design ? (
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
               <BadgeDesigner
                 design={draft.design}
                 title={lang === "th" ? draft.nameTh || draft.nameEn : draft.nameEn}
                 taken={badges.filter((x) => x.id !== editing?.id).map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x)}
                 onChange={(d) => set("design", d)}
               />
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  set(
-                    "design",
-                    randomDesign(
-                      Object.keys(BADGE_ICONS),
-                      badges.map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x),
-                    ),
-                  )
-                }
-                className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-line p-3 text-left hover:bg-surface"
-              >
-                <span className={cn("grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white", draft.tone || "from-brand to-brand-dark")}>
-                  {(() => {
-                    const Pic = badgeIcon({ key: editing?.key ?? "", icon: draft.icon });
-                    return <Pic size={20} aria-hidden />;
-                  })()}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-ink">{tt("Design this badge", "ออกแบบเหรียญนี้")}</span>
-                  <span className="block text-xs text-muted">{tt("Put a base, a ribbon and an icon together. It starts from a look no other badge has.", "ประกอบฐาน ริบบิ้น และไอคอน เริ่มจากแบบที่ไม่ซ้ำเหรียญอื่น")}</span>
-                </span>
-              </button>
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
       </Modal>
 
