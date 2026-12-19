@@ -192,7 +192,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const item: LessonItem = wantedDoc
     ? { kind: "document", id: wantedDoc.id }
     : search?.get("test")
-      ? { kind: "test" }
+      ? { kind: "test", pre: search.get("test") === "pre" }
       : { kind: "chapter", id: search?.get("chapter") ?? firstOpen, item: search?.get("item") ?? undefined };
   // the chapter stays the one last studied while a document or the test is open
   const lastChapter = useRef(firstOpen);
@@ -229,7 +229,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   const openItem = useCallback((next: LessonItem, how: "replace" | "push" = "replace") => {
     const q = new URLSearchParams(
-      next.kind === "test" ? { test: "1" } : next.kind === "document" ? { doc: next.id } : { chapter: next.id, ...(next.item ? { item: next.item } : {}) },
+      next.kind === "test" ? { test: next.pre ? "pre" : "1" } : next.kind === "document" ? { doc: next.id } : { chapter: next.id, ...(next.item ? { item: next.item } : {}) },
     );
     here.current = {};
     window.history[how === "push" ? "pushState" : "replaceState"](null, "", `?${q}`);
@@ -857,7 +857,9 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   };
   const title =
     item.kind === "test"
-      ? tt("Post-test and certificate", "แบบทดสอบหลังเรียนและใบรับรอง")
+      ? item.pre
+        ? tt("Your pre-test result", "ผลแบบทดสอบก่อนเรียน")
+        : tt("Post-test and certificate", "แบบทดสอบหลังเรียนและใบรับรอง")
       : openDoc
         ? pick(lang, openDoc.titleEn, openDoc.titleTh)
         : itemTitle(lang, chapter, part);

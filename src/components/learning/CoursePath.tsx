@@ -20,7 +20,7 @@ import { MAP, mapOf } from "./trail";
 /** What is open on the course page. */
 export type LessonItem =
   /** `item` is the piece of the chapter; the one they stopped at when left out */
-  { kind: "chapter"; id: string; item?: string } | { kind: "document"; id: string } | { kind: "test" };
+  { kind: "chapter"; id: string; item?: string } | { kind: "document"; id: string } | { kind: "test"; /** pressed from the pre-test's stop: looking back at its result */ pre?: boolean };
 
 /** How a stop on the way stands, in one word and one colour. */
 type Standing = "clear" | "here" | "todo" | "locked";
@@ -100,10 +100,12 @@ export function CoursePath({
   const allDone = doneCount === chapters.length;
   const total = chapters.length + 2;
   const cleared = doneCount + Number(begun) + Number(passed);
-  const at = !begun ? "pre" : open.kind === "test" ? "test" : open.id;
+  // the pre-test's result is looked at from its own stop, so Moby goes there
+  const lookingBack = open.kind === "test" && open.pre === true;
+  const at = !begun || lookingBack ? "pre" : open.kind === "test" ? "test" : open.id;
   // A post-test that is not open yet (chapters left) is only being looked at:
   // the person is still at the next thing to watch or read, and Moby stays there.
-  const resumeChapter = open.kind === "test" && begun && !allDone ? chapters.find((x) => !isDone(x.id) && !isLocked(x.id)) : undefined;
+  const resumeChapter = open.kind === "test" && !lookingBack && begun && !allDone ? chapters.find((x) => !isDone(x.id) && !isLocked(x.id)) : undefined;
   const resume = resumeChapter ? (resumeChapter.items.find((it) => !isItemDone(it.id)) ?? resumeChapter.items[0])?.id ?? null : null;
 
   /** one video or file of a chapter: a small dot on the path up to the chapter's stop */
@@ -153,9 +155,9 @@ export function CoursePath({
     title: tt("Pre-test", "แบบทดสอบก่อนเรียน"),
     note: tt("Where you start from", "วัดจุดเริ่มต้น"),
     done: begun,
-    active: !begun,
+    active: !begun || lookingBack,
     locked: false,
-    onPress: () => begun && onOpen({ kind: "test" }),
+    onPress: () => begun && onOpen({ kind: "test", pre: true }),
   });
   chapters.forEach((c, i) => {
     const here = begun && (isOpen("chapter", c.id) || resumeChapter?.id === c.id);
@@ -228,7 +230,7 @@ export function CoursePath({
     title: tt("Post-test", "แบบทดสอบหลังเรียน"),
     note: passed ? tt("Certificate earned", "ได้ใบรับรองแล้ว") : allDone ? tt("Ready to take", "พร้อมทำแล้ว") : tt("After every chapter", "เปิดเมื่อเรียนครบทุกบท"),
     done: passed,
-    active: begun && allDone && open.kind === "test",
+    active: begun && allDone && open.kind === "test" && !lookingBack,
     locked: !allDone || !begun,
     onPress: () => begun && onOpen({ kind: "test" }),
   });
