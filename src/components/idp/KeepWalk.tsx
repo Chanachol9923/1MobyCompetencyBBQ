@@ -799,12 +799,23 @@ const Passage = memo(function Passage({ biome, room, rise, spots, lit }: { biome
       );
       if (climbs && k) {
         const up = rise / (cuts - 1);
+        // the step's face: the ground's own colour, a shade darker, and the path's
+        // colour only where the path crosses it, so no line runs across the map
+        const t = from / GAP;
+        const x = a + (b - a) * t * t * (3 - 2 * t);
+        const face = id === "forge" ? "#d2e7f4" : id === "peaks" ? "#e3c47f" : "#82c98c";
+        const tread = id === "forge" ? "#eef6fb" : id === "peaks" ? "#f2deb0" : "#eee5cc";
         strips.push(
           <div
             key={`r${s}.${k}`}
             data-d={d}
             className="pointer-events-none"
-            style={{ width: SIDE * 2, height: up + 1, background: "linear-gradient(#cdbf95 22%, #b7a77a 22%)", transform: `translate3d(${-SIDE}px, ${y}px, ${-d + 0.5}px)` }}
+            style={{
+              width: SIDE * 2,
+              height: up + 1,
+              background: `linear-gradient(90deg, ${face} ${x - 75}px, ${tread} ${x - 75}px, ${tread} ${x + 75}px, ${face} ${x + 75}px)`,
+              transform: `translate3d(${-SIDE}px, ${y}px, ${-d + 0.5}px)`,
+            }}
           />,
         );
       }
