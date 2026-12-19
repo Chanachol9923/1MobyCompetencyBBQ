@@ -139,8 +139,8 @@ export function BadgesPanel({
 
   const { badges, employees, cycleKey } = data;
 
-  const name = (b: { nameEn: string; nameTh: string | null }) =>
-    lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn;
+  // a badge is always in English (owner, 2026-12-19)
+  const name = (b: { nameEn: string; nameTh: string | null }) => b.nameEn;
 
   const requirement = (b: AdminBadgeRow) =>
     (lang === "th" ? (b.requirementTh ?? b.requirementEn) : b.requirementEn) ?? "";
@@ -515,18 +515,11 @@ export function BadgesPanel({
           </div>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field twin={twin(draft.nameTh, draft.nameEn, "en", "badge name", (v) => set("nameEn", v))} label={`${tt("Title (English)", "ชื่อ (อังกฤษ)")} *`}>
+          <Field className="sm:col-span-2" label={`${tt("Title", "ชื่อ")} *`}>
             <Input
               value={draft.nameEn}
               placeholder={tt("Badge name", "ชื่อเหรียญตรา")}
               onChange={(e) => set("nameEn", e.target.value)}
-            />
-          </Field>
-          <Field twin={twin(draft.nameEn, draft.nameTh, "th", "badge name", (v) => set("nameTh", v))} label={tt("Title (Thai)", "ชื่อ (ไทย)")}>
-            <Input
-              value={draft.nameTh}
-              placeholder={tt("Optional", "ไม่บังคับ")}
-              onChange={(e) => set("nameTh", e.target.value)}
             />
           </Field>
           <Field twin={twin(draft.requirementTh, draft.requirementEn, "en", "what earns the badge", (v) => set("requirementEn", v))} label={tt("What earns it (English)", "เงื่อนไขการได้รับ (อังกฤษ)")}>
@@ -598,7 +591,7 @@ export function BadgesPanel({
               <p className="mb-2 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
               <BadgeDesigner
                 design={draft.design}
-                title={lang === "th" ? draft.nameTh || draft.nameEn : draft.nameEn}
+                title={draft.nameEn}
                 taken={badges.filter((x) => x.id !== editing?.id).map((x) => readDesign(x.design)).filter((x): x is BadgeDesign => !!x)}
                 onChange={(d) => set("design", d)}
               />

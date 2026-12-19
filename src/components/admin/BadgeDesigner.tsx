@@ -8,6 +8,7 @@ import {
   BASES,
   COLORS,
   MOVE,
+  TEXT_MAX,
   RIBBONS,
   randomDesign,
   type BadgeDesign,
@@ -166,7 +167,20 @@ export function BadgeDesigner({
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-xs text-muted">{tt("The text is the badge's title.", "ข้อความบนเหรียญคือชื่อเหรียญ")}</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {(["t1", "t2"] as const).map((k, i) => (
+              <label key={k} className="text-xs font-bold text-muted">
+                {tt(`Text line ${i + 1}`, `ข้อความบรรทัด ${i + 1}`)}
+                <input
+                  value={k === "t1" ? (design.t1 ?? title) : (design.t2 ?? "")}
+                  maxLength={TEXT_MAX}
+                  placeholder={k === "t1" ? title : tt("Optional", "ไม่บังคับ")}
+                  onChange={(e) => set({ [k]: e.target.value })}
+                  className="mt-1 block h-9 w-full rounded-lg border border-line bg-[var(--color-card)] px-2.5 text-sm font-medium text-ink outline-none focus:border-brand"
+                />
+              </label>
+            ))}
+          </div>
         )}
 
         {/* its colour: twelve, drawn in this part's own tone on the badge */}

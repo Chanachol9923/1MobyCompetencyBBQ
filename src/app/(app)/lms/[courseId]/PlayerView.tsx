@@ -339,12 +339,13 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const toReview = useMemo(() => new Set(notes.map((n) => n.spot.documentId ?? n.spot.chapterId)), [notes]);
   const certificateOf = (c: { code: string; score: number | null; issuedAt: string }): CertificateData => ({
     recipient: viewer.employeeName ?? viewer.name,
-    subject: courseTitle,
+    // a certificate is always in English (owner, 2026-12-19)
+    subject: view.titleEn,
     kind: "COURSE",
     code: c.code,
     issuedAt: c.issuedAt,
     score: c.score,
-    lang,
+    lang: "en",
   });
 
   /* ------------------------------------------------------- the whiteboard */

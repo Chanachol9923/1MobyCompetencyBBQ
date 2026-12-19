@@ -256,8 +256,8 @@ export function GoalEvidencePanel({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-tint px-3 py-2.5">
           <p className="min-w-0 text-xs text-brand">
             {tt(
-              `You already earned a certificate for ${pick(lang, courseCertificate.titleEn, courseCertificate.titleTh)}.`,
-              `คุณได้รับใบรับรองของหลักสูตร ${pick(lang, courseCertificate.titleEn, courseCertificate.titleTh)} แล้ว`,
+              `You already earned a certificate for ${courseCertificate.titleEn}.`,
+              `คุณได้รับใบรับรองของหลักสูตร ${courseCertificate.titleEn} แล้ว`,
             )}
           </p>
           <Button
@@ -342,7 +342,7 @@ export function GoalEvidencePanel({
                   <option value="">{tt("Select…", "เลือก…")}</option>
                   {certificates.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {pick(lang, c.titleEn, c.titleTh)}
+                      {c.titleEn}
                       {c.score !== null ? ` — ${c.score}%` : ""} ·{" "}
                       {c.issuedAt.slice(0, 10)}
                     </option>

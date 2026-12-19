@@ -112,9 +112,13 @@ export function BadgeArt({
   const b = tone.base(design.c.base);
   const Icon = BADGE_ICONS[design.icon] ?? Trophy;
   const ry = 84 + design.y.ribbon;
-  const iconY = 31 + design.y.icon;
-  const textY = 66 + design.y.text;
-  const words = size >= 64 && title ? title.toUpperCase() : "";
+  // a second line lifts the icon and the text a little, clear of the ribbon
+  const two = size >= 64 && !!design.t2;
+  const iconY = (two ? 28 : 31) + design.y.icon;
+  const textY = (two ? 60 : 66) + design.y.text;
+  // two lines: the first is the title unless changed, the second only when written
+  const words = size >= 64 ? (design.t1 ?? title ?? "").toUpperCase() : "";
+  const second = size >= 64 ? (design.t2 ?? "").toUpperCase() : "";
   const long = words.length * 5.9 > 70;
   const showCount = !!label;
   const countY = design.ribbon === "none" ? 102 : ry + COUNT_AT[design.ribbon];
@@ -158,20 +162,26 @@ export function BadgeArt({
         <circle cx={CX} cy={iconY} r={19} fill={tone.icon(design.c.icon)} opacity={0.16} />
         <Icon x={CX - 16} y={iconY - 16} width={32} height={32} color={tone.icon(design.c.icon)} strokeWidth={2.4} />
       </g>
-      {words ? (
-        <text
-          data-part="text"
-          x={CX}
-          y={textY}
-          textAnchor="middle"
-          fontSize={9}
-          fontWeight={800}
-          letterSpacing={0.6}
-          fill={tone.text(design.c.text)}
-          {...(long ? { textLength: 70, lengthAdjust: "spacingAndGlyphs" } : {})}
-        >
-          {words}
-        </text>
+      {words || second ? (
+        <g data-part="text" fill={tone.text(design.c.text)} fontWeight={800} textAnchor="middle">
+          {words ? (
+            <text x={CX} y={textY} fontSize={9} letterSpacing={0.6} {...(long ? { textLength: 70, lengthAdjust: "spacingAndGlyphs" } : {})}>
+              {words}
+            </text>
+          ) : null}
+          {second ? (
+            <text
+              x={CX}
+              y={textY + (words ? 10 : 0)}
+              fontSize={7}
+              letterSpacing={0.5}
+              opacity={0.85}
+              {...(second.length * 4.6 > 64 ? { textLength: 64, lengthAdjust: "spacingAndGlyphs" } : {})}
+            >
+              {second}
+            </text>
+          ) : null}
+        </g>
       ) : null}
       <g data-part="ribbon">
         <Ribbon shape={design.ribbon} y={ry} color={design.c.ribbon} behind={false} />

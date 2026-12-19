@@ -298,7 +298,7 @@ function BadgeRow({ badge }: { badge: EarnedBadge }) {
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold text-ink">{pick(lang, badge.nameEn, badge.nameTh)}</span>
+        <span className="block truncate text-sm font-bold text-ink">{badge.nameEn}</span>
         <span className="block text-xs text-muted">{formatDateLocale(badge.earnedAt, lang === "th" ? "th-TH" : "en-GB")}</span>
       </span>
       {badge.points > 0 ? (

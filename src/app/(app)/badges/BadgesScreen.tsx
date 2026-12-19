@@ -310,12 +310,12 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
                 <Certificate
                   data={{
                     recipient: c.holderName,
-                    subject: lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn,
+                    subject: c.titleEn,
                     kind: c.kind,
                     code: c.code,
                     issuedAt: c.issuedAt,
                     score: c.score,
-                    lang,
+                    lang: "en",
                   }}
                 />
               </div>
@@ -388,7 +388,7 @@ function BadgeTile({
           <BadgeArt
             design={design}
             size={88}
-            title={lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
+            title={b.nameEn}
             label={cycle ? cycleLabel(cycle) : undefined}
             muted={!have}
           />
@@ -424,7 +424,7 @@ function BadgeTile({
           have ? "text-ink" : "text-muted",
         )}
       >
-        {lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
+        {b.nameEn}
       </p>
       <p className="text-center text-xs text-muted">
         {(lang === "th" ? (b.requirementTh ?? b.requirementEn) : b.requirementEn) ?? ""}

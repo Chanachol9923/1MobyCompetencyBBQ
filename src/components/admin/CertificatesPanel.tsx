@@ -26,7 +26,8 @@ export function CertificatesPanel({ certificates }: { certificates: AdminCertifi
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<AdminCertificateRow | null>(null);
 
-  const subject = (c: AdminCertificateRow) => (lang === "th" ? (c.titleTh ?? c.titleEn) : c.titleEn);
+  // a certificate is always in English (owner, 2026-12-19)
+  const subject = (c: AdminCertificateRow) => c.titleEn;
   const sheet = (c: AdminCertificateRow): CertificateData => ({
     recipient: c.holderName,
     subject: subject(c),
@@ -34,7 +35,7 @@ export function CertificatesPanel({ certificates }: { certificates: AdminCertifi
     code: c.code,
     issuedAt: c.issuedAt,
     score: c.score,
-    lang,
+    lang: "en",
   });
 
   const departments = useMemo(

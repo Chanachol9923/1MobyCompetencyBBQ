@@ -237,7 +237,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
               <span>
                 <span className="block text-xs text-muted">{tt("New badge", "ได้รับเหรียญใหม่")}</span>
                 <span className="block text-base font-bold text-ink">
-                  {lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
+                  {b.nameEn}
                   {b.points ? (
                     <span className="ml-2 text-brand">
                       +{b.points} {tt("points", "คะแนน")}

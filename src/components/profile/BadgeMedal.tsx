@@ -109,7 +109,7 @@ export function BadgeMedal({
 }) {
   const { lang } = useT();
   const Icon = badgeIcon(badge);
-  const name = lang === "th" ? (badge.nameTh ?? badge.nameEn) : badge.nameEn;
+  const name = badge.nameEn; // a badge is always in English (owner, 2026-12-19)
   const design = readDesign(badge.design);
   if (design)
     return (

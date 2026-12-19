@@ -26,7 +26,7 @@ export function BadgeTile({ badge }: { badge: EarnedBadge }) {
     <div className="text-center">
       {design ? (
         <div className="grid h-28 place-items-center rounded-xl bg-surface">
-          <BadgeArt design={design} size={100} title={pick(lang, badge.nameEn, badge.nameTh)} />
+          <BadgeArt design={design} size={100} title={badge.nameEn} />
         </div>
       ) : (
       <div
@@ -38,7 +38,7 @@ export function BadgeTile({ badge }: { badge: EarnedBadge }) {
       </div>
       )}
       <p className="mt-3 text-sm font-bold text-ink">
-        {pick(lang, badge.nameEn, badge.nameTh)}
+        {badge.nameEn}
       </p>
       {badge.points > 0 ? (
         <p className="text-xs font-light text-muted">

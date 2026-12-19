@@ -22,6 +22,9 @@ export type BadgeDesign = {
   c: Record<Part, number>;
   /** how far each part is moved down (negative: up), in drawing units */
   y: Record<Exclude<Part, "base">, number>;
+  /** the text's two lines; the first left out is the badge's title, the second left out is none */
+  t1?: string;
+  t2?: string;
 };
 
 /**
@@ -56,6 +59,9 @@ export const tone = {
   text: (i: number) => at(i).text,
 };
 
+/** the longest a line of text on a badge may be */
+export const TEXT_MAX = 24;
+
 export const MOVE = 14; // how far a part may move either way
 
 export const DEFAULT_DESIGN: BadgeDesign = {
@@ -89,6 +95,8 @@ export function readDesign(raw: unknown, icons?: Record<string, unknown>): Badge
       text: color(r.c?.text, DEFAULT_DESIGN.c.text),
     },
     y: { ribbon: clampY(r.y?.ribbon), icon: clampY(r.y?.icon), text: clampY(r.y?.text) },
+    ...(typeof r.t1 === "string" ? { t1: r.t1.slice(0, TEXT_MAX) } : {}),
+    ...(typeof r.t2 === "string" && r.t2.trim() ? { t2: r.t2.slice(0, TEXT_MAX) } : {}),
   };
 }
 
