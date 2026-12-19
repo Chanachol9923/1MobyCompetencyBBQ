@@ -73,7 +73,7 @@ export function RewardScene({ className }: { className?: string }) {
       ))}
 
       {/* the chest: open, gold heaped inside, its glow and a few coins spilled */}
-      <g transform="translate(1010 268)">
+      <g transform="translate(1020 272) scale(.78)">
         <circle cy="-80" r="150" fill="url(#reward-glow)" />
         <ellipse cy="6" rx="112" ry="15" fill="#000" opacity=".13" />
         {/* the lid, thrown back: its inside faces us */}
