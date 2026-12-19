@@ -1065,7 +1065,7 @@ export async function getBadgeLinkData() {
   const [badges, courses] = await Promise.all([
     db.badge.findMany({
       orderBy: { nameEn: "asc" },
-      select: { id: true, key: true, nameEn: true, design: true, rule: true, source: true, target: true, active: true },
+      select: { id: true, key: true, nameEn: true, nameTh: true, requirementEn: true, requirementTh: true, points: true, tone: true, icon: true, perCycle: true, design: true, rule: true, source: true, target: true, active: true },
     }),
     // drafts too: a badge can be set up before its course goes live
     db.course.findMany({

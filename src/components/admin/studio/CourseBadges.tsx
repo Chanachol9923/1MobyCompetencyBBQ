@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Award, Lock, Plus } from "lucide-react";
+import { Award, Lock, Pencil, Plus } from "lucide-react";
 import { Button, Field, Input, Modal } from "@/components/ui";
 import { BadgeArt } from "@/components/profile/BadgeArt";
 import { BadgeDesigner } from "@/components/admin/BadgeDesigner";
 import { BADGE_ICONS } from "@/components/profile/BadgeMedal";
 import { randomDesign, readDesign, type BadgeDesign } from "@/lib/badge-design";
-import { legacyOf, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
-import { createBadge, type BadgeLinkData } from "@/server/admin-content";
+import { legacyOf, readRule, ruleOf, sayRule, type BadgeRule, type Condition } from "@/lib/badge-rule";
+import { createBadge, deleteBadge, updateBadge, type BadgeLinkData } from "@/server/admin-content";
+
+type Linked = BadgeLinkData["badges"][number];
 import { useT } from "@/lib/i18n";
-import { useUi } from "@/lib/ui-state";
+import { undoable, useUndo } from "@/lib/undo";
 
 /**
  * The badges this course earns, in the course editor (owner, 2026-12-19): the
@@ -29,7 +31,7 @@ export function CourseBadges({
   links: BadgeLinkData;
 }) {
   const { tt, lang } = useT();
-  const { notify } = useUi();
+  const { report } = useUndo();
   const router = useRouter();
   const [busy, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -49,13 +51,19 @@ export function CourseBadges({
   // the condition is this course, locked; only things about it can be added
   const [minScore, setMinScore] = useState<number | null>(null);
   const [firstTry, setFirstTry] = useState(false);
+  /** the badge being edited; null makes a new one */
+  const [editing, setEditing] = useState<Linked | null>(null);
+  /** conditions set under Rewards → Badges, kept as they are */
+  const [kept, setKept] = useState<{ same: Condition[]; ways: Condition[][] }>({ same: [], ways: [] });
   const rule: BadgeRule = {
     any: [
       [
         { m: "course", n: 1, course: courseId },
+        ...kept.same,
         ...(minScore !== null ? [{ m: "postTest" as const, n: 1, score: minScore, course: courseId }] : []),
         ...(firstTry ? [{ m: "firstTry" as const, n: 1, course: courseId }] : []),
       ],
+      ...kept.ways,
     ],
   };
 
@@ -66,6 +74,29 @@ export function CourseBadges({
     setDesign({ ...randomDesign(Object.keys(BADGE_ICONS), taken), t2: "Graduate" });
     setMinScore(null);
     setFirstTry(false);
+    setKept({ same: [], ways: [] });
+    setEditing(null);
+    setError(null);
+    setOpen(true);
+  }
+
+  /** the same form, for a badge already made (owner, 2026-12-19) */
+  function openEdit(b: Linked) {
+    const all = ruleOf(b)?.any ?? [];
+    const mine = (c: Condition) => c.m === "course" && c.course === courseId;
+    const at = Math.max(0, all.findIndex((w) => w.some(mine)));
+    const way = all[at] ?? [];
+    const about = (m: string) => way.find((c) => c.m === m && c.course === courseId);
+    setName(b.nameEn);
+    setPoints(String(b.points));
+    setDesign(readDesign(b.design) ?? randomDesign(Object.keys(BADGE_ICONS), taken));
+    setMinScore(about("postTest")?.score ?? null);
+    setFirstTry(!!about("firstTry"));
+    setKept({
+      same: way.filter((c) => !mine(c) && !((c.m === "postTest" || c.m === "firstTry") && c.course === courseId)),
+      ways: all.filter((_, i) => i !== at),
+    });
+    setEditing(b);
     setError(null);
     setOpen(true);
   }
@@ -76,23 +107,45 @@ export function CourseBadges({
       setError(tt("Give the badge a name and a condition.", "ตั้งชื่อเหรียญและเงื่อนไขก่อน"));
       return;
     }
+    const was = editing;
+    const payload = {
+      nameEn: name.trim(),
+      nameTh: was?.nameTh ?? "",
+      requirementEn: was?.requirementEn || `Complete ${courseTitle}`.slice(0, 200),
+      requirementTh: was?.requirementTh ?? "",
+      points,
+      tone: was?.tone ?? "",
+      icon: was?.icon ?? "",
+      design,
+      rule: usable,
+      ...legacyOf(usable),
+      perCycle: was?.perCycle ?? false,
+    };
     start(async () => {
-      const res = await createBadge({
-        nameEn: name.trim(),
-        nameTh: "",
-        requirementEn: `Complete ${courseTitle}`.slice(0, 200),
-        requirementTh: "",
-        points: points,
-        tone: "",
-        icon: "",
-        design,
-        rule: usable,
-        ...legacyOf(usable),
-        perCycle: false,
-      });
+      const res = await (was
+        ? undoable(
+            () => updateBadge({ ...payload, badgeId: was.id }),
+            () =>
+              updateBadge({
+                badgeId: was.id,
+                nameEn: was.nameEn,
+                nameTh: was.nameTh ?? "",
+                requirementEn: was.requirementEn ?? "",
+                requirementTh: was.requirementTh ?? "",
+                points: was.points,
+                tone: was.tone ?? "",
+                icon: was.icon ?? "",
+                design: was.design,
+                rule: was.rule,
+                source: was.source as ReturnType<typeof legacyOf>["source"],
+                target: was.target ?? undefined,
+                perCycle: was.perCycle,
+              }).then((r) => (router.refresh(), r)),
+          )
+        : undoable(() => createBadge(payload), (badgeId) => deleteBadge({ badgeId }).then((r) => (router.refresh(), r))))();
       if (!res.ok) return setError(tt(res.error.en, res.error.th));
       setOpen(false);
-      notify(tt("Badge created", "สร้างเหรียญแล้ว"));
+      report(res);
       router.refresh();
     });
   }
@@ -113,6 +166,14 @@ export function CourseBadges({
                   </span>
                   <span className="block truncate text-xs text-muted">{sayRule(ruleOf(b), lang === "th", badgeName, courseName)}</span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => openEdit(b)}
+                  aria-label={`${tt("Edit", "แก้ไข")} ${b.nameEn}`}
+                  className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface hover:text-brand"
+                >
+                  <Pencil size={15} />
+                </button>
               </li>
             );
           })}
@@ -131,7 +192,7 @@ export function CourseBadges({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={tt("New badge for this course", "เหรียญใหม่ของคอร์สนี้")}
+        title={editing ? tt("Edit badge", "แก้ไขเหรียญ") : tt("New badge for this course", "เหรียญใหม่ของคอร์สนี้")}
         width="max-w-2xl"
         footer={
           <>
@@ -139,7 +200,9 @@ export function CourseBadges({
               {tt("Cancel", "ยกเลิก")}
             </Button>
             <Button onClick={save} disabled={busy}>
-              {busy ? tt("Creating…", "กำลังสร้าง…") : tt("Create badge", "สร้างเหรียญ")}
+              {editing
+                ? busy ? tt("Saving…", "กำลังบันทึก…") : tt("Save changes", "บันทึก")
+                : busy ? tt("Creating…", "กำลังสร้าง…") : tt("Create badge", "สร้างเหรียญ")}
             </Button>
           </>
         }
@@ -184,7 +247,9 @@ export function CourseBadges({
           </label>
         </div>
         <p className="mt-2 text-xs text-muted">
-          {tt("Other conditions are set under Rewards → Badges.", "เงื่อนไขแบบอื่นตั้งได้ที่ Rewards → Badges")}
+          {kept.same.length || kept.ways.length
+            ? `${tt("Also kept, set under Rewards → Badges: ", "เงื่อนไขอื่นที่ตั้งไว้ใน Rewards → Badges ยังอยู่ครบ: ")}${sayRule({ any: [...(kept.same.length ? [kept.same] : []), ...kept.ways] }, lang === "th", badgeName, courseName)}`
+            : tt("Other conditions are set under Rewards → Badges.", "เงื่อนไขแบบอื่นตั้งได้ที่ Rewards → Badges")}
         </p>
         {design ? (
           <>
