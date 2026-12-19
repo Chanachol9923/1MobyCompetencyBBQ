@@ -69,12 +69,19 @@ export type MemberCells = Record<
   }
 >;
 
+/** A category's palest wash, on white, for its tab and the box under it. */
+const groupWash = (g: CompetencyGroup) => `color-mix(in srgb, ${groupColor(g)} 7%, var(--color-card))`;
+
 export type TeamProfileMember = {
   id: string;
   name: string;
   position: string | null;
   jobRole: string;
   level: string;
+  /** who they report to; null for the viewer's own direct reports */
+  parentId: string | null;
+  /** how many people stand under them, at any depth */
+  under: number;
   cycleProgress: number;
   /** ISO timestamp of this manager's submitted supervisor assessment */
   reviewedAt: string | null;
@@ -116,7 +123,7 @@ export type TeamGoal = {
 type LearningFilter = "all" | "learning" | "completed";
 
 export function TeamProfileView({
-  members,
+  members: everyone,
   competencies,
   rowsByMember,
   goalsByMember,
@@ -130,6 +137,9 @@ export function TeamProfileView({
 }) {
   const { t, tt, lang, lv } = useT();
   const router = useRouter();
+  // the viewer's own team; people further down are only on the heat map and
+  // can be looked at, not changed (the server refuses that too)
+  const members = useMemo(() => everyone.filter((m) => m.parentId === null), [everyone]);
 
   const [group, setGroup] = useState<CompetencyGroup | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
@@ -180,7 +190,9 @@ export function TeamProfileView({
   );
 
   const selected =
-    members.find((m) => m.id === selectedId) ?? members[0] ?? null;
+    everyone.find((m) => m.id === selectedId) ?? members[0] ?? null;
+  const lookOnly = selected ? selected.parentId !== null : false;
+  const managerOf = selected?.parentId ? everyone.find((m) => m.id === selected.parentId) : null;
 
   /* --------------------------------------------------------- headline numbers */
   const reviewed = members.filter((m) => m.reviewedAt !== null).length;
@@ -409,17 +421,16 @@ export function TeamProfileView({
                 className={cn(
                   "flex shrink-0 items-center gap-2 rounded-t-xl border px-5 py-3 text-sm font-bold transition-colors",
                   active
-                    ? "border-line border-b-white bg-white text-ink"
+                    ? "border-line text-ink"
                     : "border-transparent bg-surface text-muted hover:bg-line/40 hover:text-ink",
                 )}
+                // the category's own wash, carried on into the panel below (owner, 2026-12-19)
+                style={active ? { background: groupWash(g), borderBottomColor: groupWash(g) } : undefined}
               >
-                {active ? <span className="size-2 rounded-full bg-brand" aria-hidden /> : null}
                 {groupLabel(g)}
                 <span
-                  className={cn(
-                    "rounded-full px-2 py-px text-[11px] font-semibold",
-                    active ? "bg-brand/10 text-brand" : "bg-white text-muted",
-                  )}
+                  className={cn("rounded-full px-2 py-px text-[11px] font-semibold", !active && "bg-white text-muted")}
+                  style={active ? { background: `color-mix(in srgb, ${groupColor(g)} 16%, white)`, color: groupColor(g) } : undefined}
                 >
                   {tt(`${count} competencies`, `${count} สมรรถนะ`)}
                 </span>
@@ -428,7 +439,11 @@ export function TeamProfileView({
           })}
         </div>
 
-        <div role="tabpanel" className="rounded-2xl rounded-tl-none border border-line bg-white p-4 sm:p-5">
+        <div
+          role="tabpanel"
+          className="rounded-2xl rounded-tl-none border border-line bg-white p-4 sm:p-5"
+          style={activeGroup ? { background: groupWash(activeGroup) } : undefined}
+        >
           {/* how the team spreads on this group */}
           <div className="flex flex-col items-center gap-5 rounded-xl bg-[linear-gradient(100deg,#0b1b3f_0%,#00306e_35%,#006bff_100%)] p-5 sm:flex-row sm:gap-10">
             <SweepDonut data={distribution} total={rated} totalLabel={tt("Total", "ทั้งหมด")} size={140} dark />
@@ -454,13 +469,14 @@ export function TeamProfileView({
             <HeatMapTable
               // a new category draws its cells in again, in a wave from the top left
               key={activeGroup}
-              members={members}
+              members={everyone}
+              tint={groupColor(activeGroup)}
               competencies={groupCompetencies}
               scoreOf={(id, cid) =>
-                members.find((m) => m.id === id)?.cells[cid]?.score ?? null
+                everyone.find((m) => m.id === id)?.cells[cid]?.score ?? null
               }
               expectedOf={(id, cid) =>
-                members.find((m) => m.id === id)?.cells[cid]?.expected ?? null
+                everyone.find((m) => m.id === id)?.cells[cid]?.expected ?? null
               }
               selectedId={selected.id}
               onSelect={(id) => {
@@ -498,6 +514,11 @@ export function TeamProfileView({
               </p>
               <p className="truncate text-sm font-light text-muted">
                 {selected.position ?? selected.jobRole} ({lv(selected.level)})
+                {managerOf ? (
+                  <span className="mt-0.5 block text-xs font-normal text-muted">
+                    {tt(`In ${managerOf.name}'s team · view only`, `อยู่ในทีมของ ${managerOf.name} · ดูได้อย่างเดียว`)}
+                  </span>
+                ) : null}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -535,6 +556,7 @@ export function TeamProfileView({
               ) : null}
               <SkillPointsList rows={groupRows} color={groupColor(activeGroup)} compact className={cn(groupRows.length >= 3 && "lg:pt-4")} />
             </div>
+            {lookOnly ? null : (
             <div className="flex flex-col rounded-xl bg-white p-4">
               <p className="mb-2 text-base font-medium text-ink">
                 {t("label.notes")}:
@@ -565,6 +587,7 @@ export function TeamProfileView({
                 </Button>
               </div>
             </div>
+            )}
           </div>
 
           {/* development plan — add / edit / delete */}
@@ -578,12 +601,15 @@ export function TeamProfileView({
                   )}
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {tt(
-                    `${memberGoals.length} activities — add, edit or remove any of them.`,
-                    `${memberGoals.length} กิจกรรม — เพิ่ม แก้ไข หรือลบได้`,
-                  )}
+                  {lookOnly
+                    ? tt(`${memberGoals.length} activities.`, `${memberGoals.length} กิจกรรม`)
+                    : tt(
+                        `${memberGoals.length} activities — add, edit or remove any of them.`,
+                        `${memberGoals.length} กิจกรรม — เพิ่ม แก้ไข หรือลบได้`,
+                      )}
                 </p>
               </div>
+              {lookOnly ? null : (
               <Button
                 onClick={() => setGoalForm({ goal: null })}
                 disabled={pending || selectedRows.length === 0}
@@ -591,6 +617,7 @@ export function TeamProfileView({
                 <Plus size={16} />
                 {tt("Add goal", "เพิ่มเป้าหมาย")}
               </Button>
+              )}
             </div>
 
             <ResponsiveTable className="mt-3" cardClassName="border-line">
@@ -651,7 +678,7 @@ export function TeamProfileView({
                         <Progress value={g.progress} tone="amber" showLabel />
                       </td>
                       <td className="px-3 py-3">
-                        <span className="flex flex-wrap justify-end gap-2">
+                        <span className={cn("flex flex-wrap justify-end gap-2", lookOnly && "hidden")}>
                           <Button
                             variant="outline"
                             size="sm"
@@ -693,8 +720,8 @@ export function TeamProfileView({
             </ResponsiveTable>
           </div>
 
-          {/* evaluated */}
-          {selected.reviewedAt ? (
+          {/* evaluated; someone further down is reviewed by their own manager */}
+          {lookOnly ? null : selected.reviewedAt ? (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 rounded-xl bg-white px-4 py-4 text-center">
               <span className="grid size-8 place-items-center rounded-full bg-success/15 text-success">
                 <Check size={18} />

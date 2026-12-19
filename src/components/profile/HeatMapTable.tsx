@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { heatColor } from "@/components/charts";
 import { useT } from "@/lib/i18n";
 import { cn, initials } from "@/lib/utils";
@@ -10,6 +11,10 @@ export type HeatMember = {
   id: string;
   name: string;
   position: string | null;
+  /** who they report to, when they are further down the tree; a row opens to show them */
+  parentId?: string | null;
+  /** how many people stand under them; those with more come first */
+  under?: number;
 };
 
 export type HeatCompetency = {
@@ -40,7 +45,10 @@ export function HeatMapTable({
   onSelect,
   maxHeight,
   className,
+  tint,
 }: {
+  /** the category's colour: a very faint wash, a little deeper on each level down */
+  tint?: string;
   members: HeatMember[];
   competencies: HeatCompetency[];
   scoreOf: (employeeId: string, competencyId: string) => number | null;
@@ -65,6 +73,44 @@ export function HeatMapTable({
    */
   const minWidth = 140 + competencies.length * 46;
 
+  // the tree: the viewer's own people first, each opening onto theirs
+  // (owner, 2026-12-19); team leads with the most people come first
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const rows = useMemo(() => {
+    const ids = new Set(members.map((m) => m.id));
+    const kids = new Map<string | null, HeatMember[]>();
+    for (const m of members) {
+      const p = m.parentId && ids.has(m.parentId) ? m.parentId : null;
+      kids.set(p, [...(kids.get(p) ?? []), m]);
+    }
+    const order = (a: HeatMember, b: HeatMember) => (b.under ?? 0) - (a.under ?? 0) || a.name.localeCompare(b.name);
+    const out: { m: HeatMember; depth: number; has: boolean }[] = [];
+    const walk = (p: string | null, depth: number) => {
+      for (const m of [...(kids.get(p) ?? [])].sort(order)) {
+        const has = (kids.get(m.id)?.length ?? 0) > 0;
+        out.push({ m, depth, has });
+        if (has && open.has(m.id)) walk(m.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return out;
+  }, [members, open]);
+  const anyTree = rows.some((x) => x.has) || rows.some((x) => x.depth > 0);
+  const toggle = (id: string) =>
+    setOpen((now) => {
+      const next = new Set(now);
+      if (next.has(id)) {
+        next.delete(id);
+        // closing a branch closes everything inside it too
+        const drop = (p: string) => members.filter((x) => x.parentId === p).forEach((x) => (next.delete(x.id), drop(x.id)));
+        drop(id);
+      } else next.add(id);
+      return next;
+    });
+  /** faint, and a little deeper on each level, never enough to hide a score */
+  const wash = (depth: number) =>
+    tint ? `color-mix(in srgb, ${tint} ${Math.min(depth * 14, 42)}%, transparent)` : undefined;
+
   // where the chosen row is, for the sliding outline
   const rowsRef = useRef<HTMLDivElement>(null);
   const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
@@ -79,12 +125,14 @@ export function HeatMapTable({
     const ro = new ResizeObserver(place);
     ro.observe(box);
     return () => ro.disconnect();
-  }, [selectedId, members]);
+  }, [selectedId, members, rows]);
 
   return (
     <div
       className={cn("scroll-thin overflow-x-auto px-1 pb-1", className)}
-      style={maxHeight ? { maxHeight, overflowY: "auto" } : undefined}
+      style={{
+        ...(maxHeight ? { maxHeight, overflowY: "auto" as const } : {}),
+      }}
     >
       <div
         role="table"
@@ -122,11 +170,33 @@ export function HeatMapTable({
               style={{ transform: `translateY(${mark.top}px)`, height: mark.height }}
             />
           ) : null}
-          {members.map((m, row) => {
+          {rows.map(({ m, depth, has }, row) => {
             const active = selectedId === m.id;
+            const isOpen = open.has(m.id);
             const cells = (
               <>
-                <span className="flex min-w-0 items-center gap-2 pl-1 pr-2">
+                <span className="flex min-w-0 items-center gap-1.5 pr-2" style={{ paddingLeft: 4 + depth * 14 }}>
+                  {/* opens the people under this person, and picks them (owner, 2026-12-19) */}
+                  {has ? (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-label={tt(
+                        `${isOpen ? "Hide" : "Show"} the ${m.under ?? ""} people under ${m.name}`,
+                        `${isOpen ? "ซ่อน" : "ดู"}ลูกทีม ${m.under ?? ""} คนของ ${m.name}`,
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggle(m.id);
+                        onSelect?.(m.id);
+                      }}
+                      className="grid size-6 shrink-0 place-items-center rounded-md border border-line bg-[var(--color-card)] text-muted transition-colors hover:border-brand hover:text-brand"
+                    >
+                      <ChevronRight size={14} className={cn("transition-transform duration-200", isOpen && "rotate-90")} />
+                    </button>
+                  ) : anyTree ? (
+                    <span aria-hidden className="size-6 shrink-0" />
+                  ) : null}
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-line-2/60 text-[10px] font-bold text-white">
                     {initials(m.name)}
                   </span>
@@ -181,24 +251,32 @@ export function HeatMapTable({
             );
 
             const rowClass = cn(
-              "grid w-full gap-1 rounded-md",
-              onSelect && "cursor-pointer transition-colors hover:bg-surface/70",
+              "grid w-full gap-1 rounded-md text-left",
+              depth > 0 && "animate-fade-up",
+              onSelect && "cursor-pointer outline-none transition-colors hover:bg-surface/70 focus-visible:ring-2 focus-visible:ring-brand",
             );
 
             return onSelect ? (
-              <button
+              <div
                 key={m.id}
-                type="button"
                 role="row"
+                tabIndex={0}
                 aria-current={active || undefined}
+                aria-level={depth + 1}
                 data-row={m.id}
                 onClick={() => onSelect(m.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onSelect(m.id));
+                  else if (e.key === "ArrowRight" && has && !isOpen) toggle(m.id);
+                  else if (e.key === "ArrowLeft" && isOpen) toggle(m.id);
+                }}
                 className={rowClass}
-                style={columns}
+                style={{ ...columns, background: depth > 0 ? wash(depth) : undefined }}
                 title={m.name}
               >
                 {cells}
-              </button>
+              </div>
             ) : (
               <div
                 key={m.id}

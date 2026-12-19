@@ -50,8 +50,28 @@ export default async function TeamProfilePage() {
     getDirectReports(managerId),
     getTeamSummaries(managerId),
   ]);
-  const memberIds = members.map((m) => m.id);
-  const summaryById = new Map(summaries.map((s) => [s.id, s]));
+  // everyone further down, a level at a time, with who they report to
+  // (owner, 2026-12-19: a manager sees their reports' teams on the heat map)
+  const below: (Awaited<ReturnType<typeof getDirectReports>>[number] & { parentId: string })[] = [];
+  let level = members.map((m) => m.id);
+  const seen = new Set([managerId, ...level]);
+  for (let depth = 0; depth < 8 && level.length; depth++) {
+    const next = await Promise.all(level.map((id) => getDirectReports(id).then((rows) => rows.map((r) => ({ ...r, parentId: id })))));
+    level = [];
+    for (const r of next.flat()) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      below.push(r);
+      level.push(r.id);
+    }
+  }
+  const leads = [...new Set(below.map((b) => b.parentId))];
+  const lowerSummaries = (await Promise.all(leads.map((id) => getTeamSummaries(id)))).flat();
+  const memberIds = [...members.map((m) => m.id), ...below.map((b) => b.id)];
+  const summaryById = new Map([...summaries, ...lowerSummaries].map((s) => [s.id, s]));
+  /** how many people stand under each person, at any depth */
+  const under = new Map<string, number>();
+  for (const b of [...below].reverse()) under.set(b.parentId, (under.get(b.parentId) ?? 0) + 1 + (under.get(b.id) ?? 0));
 
   const [matrix, goalsByMember, notes, reviews, learning, courses, gapRows] =
     await Promise.all([
@@ -69,7 +89,8 @@ export default async function TeamProfilePage() {
     memberIds.map((id, i): [string, NamedGapRow[]] => [id, gapRows[i] ?? []]),
   );
 
-  const teamMembers: TeamProfileMember[] = members.map((m) => {
+  const everyone = [...members.map((m) => ({ ...m, parentId: null as string | null })), ...below];
+  const teamMembers: TeamProfileMember[] = everyone.map((m) => {
     const summary = summaryById.get(m.id);
     const learn = learning.get(m.id);
     return {
@@ -78,6 +99,8 @@ export default async function TeamProfilePage() {
       position: m.position,
       jobRole: m.jobRole,
       level: m.level,
+      parentId: m.parentId,
+      under: under.get(m.id) ?? 0,
       cycleProgress: summary?.cycleProgress ?? 0,
       reviewedAt: reviews.get(m.id)?.toISOString() ?? null,
       note: notes.get(m.id) ?? "",
