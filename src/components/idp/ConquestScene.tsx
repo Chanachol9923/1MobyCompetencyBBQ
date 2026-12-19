@@ -126,7 +126,6 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
             href: `/idp?land=${here}&to=${q.nextLand.toLowerCase()}`,
           }
         : null;
-  const taken = q.land.filter((k) => k.state === "cleared" || k.state === "held").length;
 
   return createPortal(
     <div
@@ -191,32 +190,14 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
           {grand ? tt(`${biome.nameEn} is done`, `ผ่าน${biome.nameTh}ครบแล้ว`) : tt(`Summit reached: ${name}`, `ถึงยอด ${name} แล้ว`)}
         </h2>
 
-        {/* the whole land, a flag on everything that is taken */}
-        <ul className="mt-6 flex flex-wrap items-end justify-center gap-x-3 gap-y-4 sm:gap-x-6">
-          {q.land.map((k, i) => (
-            <li key={k.key} className="conquest-plant w-[76px] sm:w-[112px]" style={{ animationDelay: `${1.1 + i * 0.16}s` }}>
-              <KeepArt
-                biome={biome}
-                shape={i}
-                open={k.state === "ready" || k.state === "battle"}
-                flag={k.state}
-                className={cn("w-full", k.key === q.key && "keep-cut", (k.state === "fog" || k.state === "sealed") && "opacity-60 grayscale")}
-              />
-              <span className={cn("mt-1 block text-xs leading-tight sm:text-sm", k.key === q.key ? "font-bold" : "text-white/85")}>{pick(lang, k.nameEn, k.nameTh)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="conquest-line mt-4 text-sm tabular-nums text-white/90" style={{ animationDelay: `${1.2 + q.land.length * 0.16}s` }}>
-          {tt(`${taken} of ${q.land.length} landmarks done`, `ผ่านแล้ว ${taken} จาก ${q.land.length} จุด`)}
-        </p>
-
+        {/* only this summit; the rest of the land is not listed here (owner, 2026-12-20: too busy) */}
         {q.hoard.points ? (
           <button
             type="button"
             onClick={() => void openChest()}
             disabled={chest !== "shut"}
             className="conquest-line relative mt-6 flex items-center gap-3 rounded-2xl border-2 border-[#ffd45c] bg-black/45 py-2 pl-3 pr-5 text-left transition-transform active:scale-[.98] disabled:cursor-default"
-            style={{ animationDelay: "1.9s" }}
+            style={{ animationDelay: "1.2s" }}
           >
             <ChestArt open={chest === "open"} className={cn("w-[68px]", chest === "shut" && "animate-chest-call", chest === "busy" && "animate-chest-strain")} />
             <span>
@@ -228,7 +209,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
           </button>
         ) : null}
 
-        <div className="conquest-line mt-7 flex w-full flex-col items-center justify-center gap-3 sm:flex-row" style={{ animationDelay: "2.1s" }}>
+        <div className="conquest-line mt-7 flex w-full flex-col items-center justify-center gap-3 sm:flex-row" style={{ animationDelay: "1.4s" }}>
           {on ? (
             <button
               type="button"
