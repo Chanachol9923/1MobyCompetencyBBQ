@@ -29,7 +29,6 @@ import {
   PageHeading,
   Pill,
   Select,
-  Tabs,
 } from "@/components/ui";
 import {
   CountTile,
@@ -124,6 +123,50 @@ const emptyDraft = (): Draft => ({
   stock: "10",
   preset: "voucher",
 });
+
+/** The tabs of managing rewards, in labelled groups split by a thin line. */
+function RewardNav({
+  value,
+  onChange,
+  groups,
+}: {
+  value: RewardTab;
+  onChange: (v: RewardTab) => void;
+  groups: { label: string; items: { value: RewardTab; label: string; count?: number }[] }[];
+}) {
+  return (
+    <div role="tablist" className="mt-2 flex flex-wrap gap-x-6 gap-y-3 border-b border-line">
+      {groups.map((g, gi) => (
+        <div key={g.label} className={cn("min-w-0", gi > 0 && "sm:border-l sm:border-line sm:pl-6")}>
+          <p className="text-[11px] font-bold text-muted">{g.label}</p>
+          <div className="flex gap-4">
+            {g.items.map((o) => {
+              const on = value === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => onChange(o.value)}
+                  className={cn(
+                    "-mb-px flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 text-sm font-bold transition-colors",
+                    on ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink",
+                  )}
+                >
+                  <span>{o.label}</span>
+                  {o.count ? (
+                    <span className="grid min-w-5 place-items-center rounded-full bg-[#ffc21a] px-1.5 text-[11px] leading-5 text-ink tabular-nums">{o.count}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function stockTone(stock: number, active: boolean) {
   if (!active) return { key: "off", tone: "neutral" as const };
@@ -275,22 +318,29 @@ export function RewardAdminScreen({
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
-      <Tabs
-        className="gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-6"
-        variant="underline"
+      {/* the parts in three plain groups, so the queue to hand out is not lost among the rest (owner, 2026-12-19) */}
+      <RewardNav
         value={tab}
         onChange={setTab}
-        options={[
-          { value: "catalogue" as const, label: tt("Rewards", "ของรางวัล") },
+        groups={[
           {
-            value: "queue" as const,
-            label: counts.preparing
-              ? tt(`Redemption queue (${counts.preparing})`, `คิวรอส่งมอบ (${counts.preparing})`)
-              : tt("Redemption queue", "คิวรอส่งมอบ"),
+            label: tt("Redeem", "การแลกของรางวัล"),
+            items: [
+              { value: "catalogue", label: tt("Rewards", "ของรางวัล") },
+              { value: "queue", label: tt("Redemption queue", "คิวรอส่งมอบ"), count: counts.preparing },
+            ],
           },
-          { value: "badges" as const, label: tt("Badges", "เหรียญตรา") },
-          { value: "certificates" as const, label: tt("Certificates", "ใบรับรอง") },
-          { value: "earning" as const, label: tt("Edit How to earn points", "แก้ไขวิธีได้คะแนน") },
+          {
+            label: tt("Awards", "รางวัลที่ได้รับ"),
+            items: [
+              { value: "badges", label: tt("Badges", "เหรียญตรา") },
+              { value: "certificates", label: tt("Certificates", "ใบรับรอง") },
+            ],
+          },
+          {
+            label: tt("Points", "คะแนน"),
+            items: [{ value: "earning", label: tt("How to earn points", "วิธีได้คะแนน") }],
+          },
         ]}
       />
 
