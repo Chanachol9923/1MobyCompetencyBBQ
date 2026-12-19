@@ -4,7 +4,8 @@
    Design tokens extracted from Figma "1Moby - Demo"
    (file key kept out of this repo)
    --------------------------------------------------------------- */
-/* The brand fonts (see --font-sans). MeroThai draws only Thai, so Latin is always Geometrica. */
+/* The brand fonts (see --font-sans). MeroThai draws only Thai, so Latin is always Geometrica.
+   Where their files are not there, Geologica and Anuphan (layout.tsx) stand in for them. */
 @font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Book.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Regular.otf") format("opentype"); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "Geometrica"; src: url("/fonts/brand/Geometrica-Medium.otf") format("opentype"); font-weight: 600; font-style: normal; font-display: swap; }
@@ -42,8 +43,8 @@
   /* the company's own fonts only (owner, 2026-12-18): Geometrica for Latin,
      MeroThai for Thai. Their files are kept out of this public repository
      (desktop licences), so where they are missing the old font stands in. */
-  --font-sans: "Geometrica", "MeroThai", var(--font-geologica), sans-serif;
-  --font-mono: "Geometrica", "MeroThai", var(--font-geologica), monospace;
+  --font-sans: "Geometrica", "MeroThai", var(--font-geologica), var(--font-anuphan), sans-serif;
+  --font-mono: "Geometrica", "MeroThai", var(--font-geologica), var(--font-anuphan), monospace;
 
   --radius-card: 12px;
 

@@ -9,7 +9,7 @@ import { authConfig } from "@/lib/auth.config";
  */
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC = ["/login", "/activate/", "/api/auth", "/api/keepalive", "/api/upload", "/api/transcripts", "/_next", "/favicon.ico"];
+const PUBLIC = ["/login", "/activate/", "/api/auth", "/api/keepalive", "/api/upload", "/api/transcripts", "/_next", "/fonts", "/favicon.ico"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
