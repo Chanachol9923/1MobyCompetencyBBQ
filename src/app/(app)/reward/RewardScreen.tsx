@@ -84,10 +84,10 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
 
       {/* ----------------------------------------------------------- banner */}
       {/* the same art as the course overview's banner (owner, 2026-12-20): the
-          picture, its way ending at a vector treasure chest, washed white from the left under the numbers */}
-      <div className="keep-light relative isolate overflow-hidden rounded-3xl px-6 py-8 text-ink sm:px-10 sm:py-10">
+          picture, its way ending at a vector treasure chest, washed only lightly from the left, so it still stands apart from the page (owner, 2026-12-20) */}
+      <div className="keep-light relative isolate overflow-hidden rounded-3xl px-6 py-8 text-ink ring-1 ring-[#b9d8e8] sm:px-10 sm:py-10">
         <RewardScene className="absolute inset-0 -z-10 size-full" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white/95 via-white/75 to-white/0 max-md:via-white/85" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white/55 via-white/20 to-white/0 max-md:from-white/65 max-md:via-white/40" />
         <p className="text-sm font-bold text-muted">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
         {/* after a redemption the balance counts down to its new value, so
             spending points is seen, not just stated */}
