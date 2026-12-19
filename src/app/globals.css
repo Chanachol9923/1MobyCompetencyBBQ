@@ -1373,12 +1373,6 @@ video::cue {
   }
 }
 
-/* The Rewards banner (owner, 2026-12-19: in the IDP map's look): a light sky over a strip of sea, the chest on the water. */
-.reward-head {
-  background:
-    radial-gradient(ellipse 30% 14% at 82% 88%, rgb(255 255 255 / .35), transparent 70%),
-    linear-gradient(180deg, #cdeaf8 0%, #a9dcf3 72%, #3d8fe0 72%, #2f78d0 100%);
-}
 .reward-card { transition: transform .2s cubic-bezier(.22, 1, .36, 1), box-shadow .2s ease-out; }
 @media (hover: hover) and (pointer: fine) {
   .reward-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgb(13 42 74 / .12); }

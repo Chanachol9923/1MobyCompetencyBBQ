@@ -2,7 +2,8 @@
 
 import { rewardPicture } from "@/lib/reward-picture";
 import { useMemo, useState, useTransition } from "react";
-import { Coins, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { TrailScene } from "@/components/learning/TrailScene";
 import {
   AnimatedNumber,
   Button,
@@ -82,26 +83,25 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
       {/* ----------------------------------------------------------- banner */}
-      {/* in the IDP map's look (owner, 2026-12-19): sky and a strip of sea */}
-      <div className="reward-head keep-light relative overflow-hidden rounded-[28px] px-6 pb-16 pt-6 text-[#0d2a4a] sm:px-8 sm:pb-8 sm:pt-7">
-        {/* a plain icon, not the drawn chest (owner, 2026-12-20: minimal) */}
-        <span aria-hidden className="pointer-events-none absolute right-5 top-5 grid size-14 place-items-center rounded-2xl bg-white/90 text-[#1f6fd1] shadow-[0_4px_14px_rgb(13_42_74/.12)] sm:right-10 sm:top-1/2 sm:size-20 sm:-translate-y-1/2 sm:rounded-3xl">
-          <Coins className="size-7 sm:size-10" strokeWidth={1.8} />
-        </span>
-        <p className="text-sm font-bold opacity-75">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
+      {/* the same art as the course overview's banner (owner, 2026-12-20): the
+          trail picture, washed white from the left under the numbers */}
+      <div className="keep-light relative isolate overflow-hidden rounded-3xl px-6 py-8 text-ink sm:px-10 sm:py-10">
+        <TrailScene className="absolute inset-0 -z-10 size-full" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white/95 via-white/75 to-white/0 max-md:via-white/85" />
+        <p className="text-sm font-bold text-muted">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
         {/* after a redemption the balance counts down to its new value, so
             spending points is seen, not just stated */}
-        <p className="mt-0.5 text-5xl font-bold tabular-nums sm:text-6xl">
+        <p className="mt-0.5 text-5xl font-bold tabular-nums tracking-tight sm:text-6xl">
           <AnimatedNumber value={balance} duration={600} format={(n) => formatNumber(Math.round(n))} />
         </p>
-        <div className="relative mt-4 flex flex-wrap gap-2 text-xs font-bold sm:max-w-[60%]">
-          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+        <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
+          <span className="rounded-full bg-white/90 px-3 py-1.5 tabular-nums shadow-[0_1px_3px_rgb(16_24_40/.08)]">
             {tt("Earned", "ได้รับทั้งหมด")} {formatNumber(totalEarned)}
           </span>
-          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+          <span className="rounded-full bg-white/90 px-3 py-1.5 tabular-nums shadow-[0_1px_3px_rgb(16_24_40/.08)]">
             {tt("Spent", "ใช้ไป")} {formatNumber(spent)}
           </span>
-          <span className="rounded-full bg-white/85 px-3 py-1.5 tabular-nums">
+          <span className="rounded-full bg-white/90 px-3 py-1.5 tabular-nums shadow-[0_1px_3px_rgb(16_24_40/.08)]">
             {tt(`${redeemedCount} redeemed`, `แลกแล้ว ${redeemedCount} ชิ้น`)}
           </span>
         </div>
