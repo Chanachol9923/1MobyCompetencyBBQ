@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, Gem, Footprints, Lock, Users } from "lucide-react";
+import { CalendarDays, Check, Footprints, Lock, Users } from "lucide-react";
+import { Coin } from "@/components/reward/Coin";
 import { categoryDictKey, coverClass, coverPicture, pick } from "@/components/learning/model";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -194,7 +195,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
             ) : null}
             {k.ahead ? (
               <span className="flex items-center gap-1.5 tabular-nums">
-                <Gem size={13} /> {tt(`${k.ahead} points`, `${k.ahead} คะแนน`)}
+                <Coin size={13} /> {tt(`${k.ahead} points`, `${k.ahead} คะแนน`)}
               </span>
             ) : null}
             <span className="ml-auto flex items-center gap-1.5 font-bold" style={{ color: biome.main }}>

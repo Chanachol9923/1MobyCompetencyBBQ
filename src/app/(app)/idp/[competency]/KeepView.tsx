@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, Flag, Gem } from "lucide-react";
+import { ArrowRight, CalendarDays, Flag } from "lucide-react";
+import { Coin } from "@/components/reward/Coin";
 import { BIOMES, type Biome } from "@/components/idp/biomes";
 import { GuardianArt } from "@/components/idp/KeepArt";
 import { ConquestScene, conquestSeen } from "@/components/idp/ConquestScene";
@@ -155,7 +156,7 @@ export function KeepView({
                 <dl className="grid grid-cols-2 gap-2">
                   <div ref={counter} className="rounded-xl bg-[#fff6dc] px-3 py-2">
                     <dt className="flex items-center gap-1.5 text-xs text-[#8a5200]">
-                      <Gem size={13} /> {tt("Points here", "คะแนนที่เก็บได้")}
+                      <Coin size={13} /> {tt("Points here", "คะแนนที่เก็บได้")}
                     </dt>
                     <dd className="text-xl font-bold tabular-nums leading-tight text-ink">{collected}</dd>
                     {ahead ? <dd className="text-xs tabular-nums text-muted">{tt(`${ahead} still ahead`, `รออยู่อีก ${ahead}`)}</dd> : null}
@@ -234,7 +235,7 @@ export function KeepView({
                     {coursesDone}/{steps.length}
                   </span>
                   <span ref={stripCounter} className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
-                    <Gem size={13} className="text-[#d08a00]" /> {collected}
+                    <Coin size={13} /> {collected}
                   </span>
                 </div>
               }

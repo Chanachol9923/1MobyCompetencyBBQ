@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Gem, Map as MapIcon } from "lucide-react";
+import { ArrowRight, Map as MapIcon } from "lucide-react";
+import { Coin } from "@/components/reward/Coin";
 import { openPlanChestAction } from "@/app/(app)/idp/actions";
 import { ChestArt } from "@/components/learning/journey/ChestArt";
 import { travel } from "@/components/layout/TravelVeil";
@@ -215,7 +216,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
             <span>
               <span className="block text-base font-bold">{chest === "open" ? tt("The great chest is open", "เปิดหีบใหญ่แล้ว") : tt("Open the great chest", "เปิดหีบใหญ่")}</span>
               <span key={chest} className={cn("flex items-center gap-1.5 text-lg font-bold tabular-nums text-[#ffd45c]", chest === "open" && "animate-celebrate")}>
-                <Gem size={17} /> +{q.hoard.points}
+                <Coin size={17} /> +{q.hoard.points}
               </span>
             </span>
           </button>

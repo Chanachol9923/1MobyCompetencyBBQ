@@ -7,6 +7,7 @@ import {
   CupSoda,
   Eye,
   EyeOff,
+  Coins,
   Gem,
   Gift,
   Minus,
@@ -435,7 +436,7 @@ export function RewardAdminScreen({
               value={formatNumber(counts.pointsSpent)}
               label={tt("Points spent by staff", "คะแนนที่พนักงานใช้ไป")}
               tone="ink"
-              icon={<Gem size={20} />}
+              icon={<Coins size={20} />}
             />
           </div>
         ) : null}

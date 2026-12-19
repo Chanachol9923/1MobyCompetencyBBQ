@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Gem } from "lucide-react";
+import { Coin } from "@/components/reward/Coin";
 import { landingBurst } from "@/components/streak/streak-fx";
 import { useT } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -138,7 +138,7 @@ export function ChestScene({
           {opened ? (
             <div className="animate-celebrate">
               <p className="flex items-center justify-center gap-2 text-5xl font-bold tabular-nums">
-                <Gem size={38} className="text-[#ffd45c]" /> +{n}
+                <Coin size={38} /> +{n}
               </p>
               <p className="mt-2 text-sm text-white">{tt("points from this chest", "คะแนนจากหีบนี้")}</p>
               <button
