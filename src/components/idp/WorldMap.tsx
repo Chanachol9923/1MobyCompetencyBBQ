@@ -16,7 +16,6 @@ import { BIOMES, Emblem, type Biome } from "./biomes";
 import { BiomeAir, BiomeScene, ISLAND_FIT } from "./BiomeScene";
 import { DEEP } from "./WorldArt";
 import { CloudBank } from "./CloudBank";
-import { SeaMist } from "./SeaMist";
 import { GuardianTalk } from "./GuardianTalk";
 import { KeepArt } from "./KeepArt";
 import { flagOf } from "./StatusFlag";
@@ -211,7 +210,6 @@ export function WorldMap({
       onClick={seaClick}
       onAnimationEnd={(e) => (e.target === e.currentTarget ? setFromSky(false) : undefined)}
     >
-      <SeaMist />
       {/* ------------------------------------------------ the lands themselves */}
       {/* the same width as the landmarks over it (`.idp-lands`), so they stay on their island on a wide screen */}
       <div aria-hidden className="idp-lands absolute inset-y-0 left-1/2 -z-10 w-full -translate-x-1/2 overflow-hidden">
