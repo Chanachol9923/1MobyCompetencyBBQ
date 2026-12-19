@@ -249,7 +249,7 @@ export function useChapterUploader({
           upload: null,
           uploadError: /403|permission|authori/i.test(msg)
             ? { en: "You don't have permission to upload.", th: "คุณไม่มีสิทธิ์อัปโหลดไฟล์" }
-            : { en: "Upload failed — check the connection and try again.", th: "อัปโหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง" },
+            : { en: "The upload failed. Check your connection and try again.", th: "อัปโหลดไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง" },
         });
       }
     });
@@ -289,7 +289,7 @@ export function useChapterUploader({
           progress: null,
           error: /403|permission|authori/i.test(err instanceof Error ? err.message : "")
             ? { en: "You don't have permission to upload.", th: "คุณไม่มีสิทธิ์อัปโหลดไฟล์" }
-            : { en: "Not uploaded. Check the connection.", th: "อัปโหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อ" },
+            : { en: "Not uploaded. Check the connection.", th: "อัปโหลดไม่สำเร็จ เช็กอินเทอร์เน็ต" },
         });
       }
     });

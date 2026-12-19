@@ -249,8 +249,8 @@ function Learn({ state, busy, run, autoPass, path }: { state: GodState | null; b
           <Part key={k.key} title={`${k.group} · ${pick(lang, k.nameEn, k.nameTh)} (${k.done}/${k.total})`}>
             <div className="mb-2 flex flex-wrap gap-1.5">
               <Key off={!!busy} onPress={() => void run(`k${k.key}`, () => godKeep(k.key, "last"), true)}>{tt("Up to the last test", "ถึงก่อนสอบสุดท้าย")}</Key>
-              <Key off={!!busy || k.done >= k.total} onPress={() => void run(`k${k.key}`, () => godKeep(k.key, "pass"))}>{tt("Conquer it", "พิชิตป้อมนี้")}</Key>
-              <Key red off={!!busy} onPress={() => void run(`k${k.key}`, () => godKeep(k.key, "reset"), true)}>{tt("Start over", "เริ่มใหม่ทั้งป้อม")}</Key>
+              <Key off={!!busy || k.done >= k.total} onPress={() => void run(`k${k.key}`, () => godKeep(k.key, "pass"))}>{tt("Finish it", "เรียนจบเส้นทางนี้")}</Key>
+              <Key red off={!!busy} onPress={() => void run(`k${k.key}`, () => godKeep(k.key, "reset"), true)}>{tt("Start over", "เริ่มใหม่ทั้งเส้นทาง")}</Key>
             </div>
             <div className="space-y-2">{inside.map(row)}</div>
           </Part>
@@ -279,7 +279,7 @@ function CourseRow({ c, busy, run }: { c: GodCourse; busy: string | null; run: R
         {c.certificate ? ` · ${tt("certificate", "มีใบรับรอง")}` : ""}
       </p>
       <div className="flex flex-wrap gap-1.5">
-        <Key off={!!busy || c.certificate} onPress={() => go("step")}>{tt("+1 stop", "+1 ด่าน")}</Key>
+        <Key off={!!busy || c.certificate} onPress={() => go("step")}>{tt("+1 stop", "+1 จุด")}</Key>
         <Key off={!!busy || c.done >= c.total} onPress={() => go("chapters")}>{tt("All chapters", "จบทุกบท")}</Key>
         <Key off={!!busy || c.certificate} onPress={() => go("pass")}>{tt("Pass it", "ผ่านทั้งคอร์ส")}</Key>
         <Key red off={!!busy || fresh} onPress={() => go("reset")}>{tt("Undo course", "ล้างคอร์ส")}</Key>
@@ -365,13 +365,13 @@ function Scenes({ staff, play, say }: { staff: boolean; play: (s: Scene) => void
       </Part>
       {staff ? (
         <>
-          <Part title={tt("A stronghold falls", "พิชิตป้อม")}>
+          <Part title={tt("A trail is finished", "เรียนจบเส้นทาง")}>
             <div className="flex flex-wrap gap-1.5">{GROUPS.map((g) => <Key key={g} onPress={() => void conquer(g, false)}>{g}</Key>)}</div>
           </Part>
-          <Part title={tt("A whole land is cleared", "เคลียร์ทั้งดินแดน")}>
+          <Part title={tt("A whole side is finished", "เรียนจบทั้งด้าน")}>
             <div className="flex flex-wrap gap-1.5">{GROUPS.map((g) => <Key key={g} onPress={() => void conquer(g, true)}>{g}</Key>)}</div>
           </Part>
-          <Part title={tt("Journey between lands", "เดินทางข้ามดินแดน")}>
+          <Part title={tt("Journey between lands", "เดินทางข้ามเกาะ")}>
             <div className="flex flex-wrap gap-1.5">
               {[["core", "functional"], ["functional", "managerial"], ["functional", "core"]].map(([a, b]) => (
                 <Key key={a! + b} onPress={() => window.location.assign(`/idp?land=${a}&to=${b}`)}>{a} → {b}</Key>
@@ -420,7 +420,7 @@ const WHAT: Record<string, { en: string; th: string }> = {
   Certificate: { en: "certificates", th: "ใบรับรอง" },
   PathCompletion: { en: "journeys", th: "เส้นทางที่จบ" },
   EmployeeBadge: { en: "badges", th: "เหรียญตรา" },
-  BadgePin: { en: "pins", th: "เหรียญที่ปัก" },
+  BadgePin: { en: "pins", th: "เหรียญตราที่ปัก" },
   PointLedger: { en: "point entries", th: "รายการคะแนน" },
   LoginDay: { en: "fire days", th: "วันเติมไฟ" },
   Redemption: { en: "rewards", th: "ของรางวัล" },

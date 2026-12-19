@@ -86,7 +86,7 @@ function shortAgent(ua: string | null) {
 export function Claimers({ claims, size = 28 }: { claims: ProblemClaimRow[]; size?: number }) {
   const { tt, lang } = useT();
   if (!claims.length) {
-    return <span className="text-[11px] text-line-2">{tt("Nobody yet", "ยังไม่มีผู้รับเรื่อง")}</span>;
+    return <span className="text-[11px] text-line-2">{tt("Nobody yet", "ยังไม่มีคนรับเรื่อง")}</span>;
   }
   return (
     <span className="flex items-center">
@@ -173,14 +173,14 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
       <PageHeading
         title={tt("Problem reports", "ปัญหาที่ได้รับแจ้ง")}
         subtitle={tt(
-          "What people reported with “Report a problem”. Claim one to show you're on it — several admins can share a report.",
-          "เรื่องที่ผู้ใช้แจ้งผ่าน “รายงานปัญหา” กดรับเรื่องเพื่อบอกว่าคุณกำลังดูแล ผู้ดูแลหลายคนรับเรื่องเดียวกันได้",
+          "What people reported with “Report a problem”. Claim one to show you're on it. Several admins can share a report.",
+          "เรื่องที่พนักงานแจ้งเข้ามา กดรับเรื่องเพื่อบอกคนอื่นว่าคุณกำลังดูแลอยู่ รับเรื่องเดียวกันหลายคนก็ได้",
         )}
       />
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <CountTile value={data.counts.OPEN} label={tt("Unclaimed", "ยังไม่มีผู้รับเรื่อง")} tone="amber" icon={<Hand size={20} />} />
+        <CountTile value={data.counts.OPEN} label={tt("Unclaimed", "ยังไม่มีคนรับเรื่อง")} tone="amber" icon={<Hand size={20} />} />
         <CountTile value={data.counts.IN_PROGRESS} label={tt("In progress", "กำลังดำเนินการ")} icon={<Wrench size={20} />} />
         <CountTile value={data.counts.FIXED} label={tt("Fixed", "แก้ไขแล้ว")} tone="success" icon={<CheckCircle2 size={20} />} />
         <CountTile value={myCount} label={tt("Claimed by me", "เรื่องที่ฉันรับ")} tone="ink" icon={<User size={20} />} />
@@ -203,7 +203,7 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
           <SearchInput
             value={query}
             onChange={setQuery}
-            placeholder={tt("Search reports...", "ค้นหารายงาน...")}
+            placeholder={tt("Search reports…", "ค้นหาเรื่องที่แจ้ง…")}
             className="w-full sm:ml-auto sm:w-64"
           />
         </div>
@@ -253,7 +253,7 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
                     {p.status !== "FIXED" ? (
                       claimed ? (
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => run(release(p.id))}>
-                          <Release size={14} /> {tt("Release", "ถอนตัว")}
+                          <Release size={14} /> {tt("Release", "เลิกรับเรื่อง")}
                         </Button>
                       ) : (
                         <Button size="sm" disabled={busy} onClick={() => run(claim(p.id))}>
@@ -274,15 +274,15 @@ export function ProblemsAdminScreen({ data }: { data: ProblemsAdminData }) {
             <EmptyState
               title={
                 data.problems.length
-                  ? tt("No reports match", "ไม่พบรายงานที่ตรงกัน")
+                  ? tt("No reports match", "ไม่พบเรื่องที่ตรงกับที่ค้นหา")
                   : tt("No problems reported yet", "ยังไม่มีการแจ้งปัญหา")
               }
               hint={
                 data.problems.length
                   ? tt("Try another filter or search.", "ลองเปลี่ยนตัวกรองหรือคำค้น")
                   : tt(
-                      "Reports from the “Report a problem” link appear here, and every admin is notified.",
-                      "รายงานจากลิงก์ “รายงานปัญหา” จะแสดงที่นี่ และผู้ดูแลทุกคนจะได้รับการแจ้งเตือน",
+                      "Whatever people report appears here, and every admin is notified.",
+                      "มีใครแจ้งปัญหาเมื่อไรจะขึ้นที่นี่ และแจ้งเตือนผู้ดูแลทุกคน",
                     )
               }
             />
@@ -366,7 +366,7 @@ function ProblemDetail({
               disabled={busy || uploading}
               onClick={() => {
                 if (note.trim().length < 3) {
-                  setError(tt("Write what was fixed, so the reporter knows.", "กรุณาเขียนว่าแก้ไขอะไรไป เพื่อให้ผู้แจ้งทราบ"));
+                  setError(tt("Write what was fixed, so the reporter knows.", "เขียนว่าแก้อะไรไปบ้าง คนแจ้งจะได้รู้"));
                   return;
                 }
                 saved.current = true;
@@ -392,11 +392,11 @@ function ProblemDetail({
                     commit: () => reopenProblem({ id: p.id }),
                   })
                 }>
-                <RotateCcw size={14} /> {tt("Reopen", "เปิดเรื่องใหม่")}
+                <RotateCcw size={14} /> {tt("Reopen", "เปิดเรื่องอีกครั้ง")}
               </Button>
             ) : claimed ? (
               <Button variant="outline" disabled={busy} onClick={() => run(release(p.id))}>
-                <Release size={14} /> {tt("Release", "ถอนตัว")}
+                <Release size={14} /> {tt("Release", "เลิกรับเรื่อง")}
               </Button>
             ) : (
               <Button variant="outline" disabled={busy} onClick={() => run(claim(p.id))}>
@@ -425,7 +425,7 @@ function ProblemDetail({
             <p className="text-sm text-muted">
               {tt(
                 `${p.reporter.name} will be notified with your note and evidence.`,
-                `${p.reporter.name} จะได้รับการแจ้งเตือนพร้อมบันทึกและหลักฐานของคุณ`,
+                `${p.reporter.name} จะได้รับการแจ้งเตือนพร้อมข้อความและหลักฐานของคุณ`,
               )}
             </p>
             <Field label={`${tt("What was fixed?", "แก้ไขอะไรไปบ้าง")} *`}>
@@ -435,7 +435,7 @@ function ProblemDetail({
                 maxLength={4000}
                 placeholder={tt(
                   "e.g. The Save button now works on phones. The cause was…",
-                  "เช่น ตอนนี้ปุ่มบันทึกใช้งานบนมือถือได้แล้ว สาเหตุเกิดจาก…",
+                  "เช่น ตอนนี้กดปุ่มบันทึกบนมือถือได้แล้ว สาเหตุคือ…",
                 )}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -494,7 +494,7 @@ function ProblemDetail({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted">{tt("Nobody has claimed this yet.", "ยังไม่มีผู้รับเรื่องนี้")}</p>
+                <p className="text-sm text-muted">{tt("Nobody has claimed this yet.", "ยังไม่มีคนรับเรื่องนี้")}</p>
               )}
             </div>
 

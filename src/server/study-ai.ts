@@ -166,7 +166,7 @@ export async function correctTranscript(transcriptId: string) {
           content:
             "You proofread Thai speech-recognition output from company training videos. " +
             "The recogniser often mishears English loanwords and technical terms as Thai words that sound alike " +
-            '(for example "คุด" for "โค้ด", "คอนเฟิร์ต" for "conflict"). ' +
+            '(for example “คุด” for “โค้ด”, “คอนเฟิร์ต” for “conflict”). ' +
             "Using the reference text and glossary, fix only words that are clearly misheard. " +
             "A Thai word that makes sense where it stands is not a mistake, even if another word would also fit. " +
             "Keep everything else exactly as it is: do not rephrase, translate, summarise, reorder or add words, and do not change spacing. " +
@@ -454,13 +454,13 @@ export async function analyseQuestion(
               "You prepare a learner's question for search over a company training course. " +
               'Reply with JSON only: {"question": string, "keywords": string, "company_specific": boolean, "small_talk": boolean, "scope": "moment" | "whole" | "topic"}. ' +
               'question: the new question rewritten so it can be understood on its own, filling in what words like "it" or "more" refer to in the conversation. ' +
-              '"The second one" or "ข้อที่สอง" means that item of the list in the last assistant message: write out what that item says. ' +
+              '“The second one” or “ข้อที่สอง” means that item of the list in the last assistant message: write out what that item says. ' +
               "Keep it in the language it was asked in, and leave it unchanged when it already stands alone. " +
               "keywords: Thai and English search keywords and close synonyms, separated by spaces. " +
               "company_specific: true only when the answer depends on this particular company's own facts (its policies, benefits, leave, pay, " +
               "rules, people, org structure, internal systems or procedures) rather than general knowledge or skills. " +
               "small_talk: true only for a greeting, thanks or a remark with nothing to look up. " +
-              'scope: "moment" when they ask about what is on screen right now ("this page", "what was just said", "ตรงนี้", "หน้านี้"); ' +
+              'scope: “moment” when they ask about what is on screen right now (“this page”, “what was just said”, “ตรงนี้”, “หน้านี้”); ' +
               '"whole" when they ask for a summary or overview of the chapter, video or document that is open; otherwise "topic".',
           },
           { role: "user", content: `Course: ${courseTitle}\n${past ? `Conversation so far:\n${past}\n` : ""}New question: ${question}` },

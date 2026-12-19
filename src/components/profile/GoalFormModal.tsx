@@ -167,8 +167,8 @@ export function GoalFormModal({
       setLocalError(
         currentLevel >= 4
           ? tt(
-              "Already at the highest level — pick another competency.",
-              "อยู่ในระดับสูงสุดแล้ว กรุณาเลือกสมรรถนะอื่น",
+              "Already at the highest level. Pick another competency.",
+              "อยู่ระดับสูงสุดแล้ว เลือกสมรรถนะอื่น",
             )
           : tt(
               "The target level must be above the current level.",
@@ -218,7 +218,7 @@ export function GoalFormModal({
           : tt(`Add a goal for ${memberName}`, `เพิ่มเป้าหมายให้ ${memberName}`)
       }
       subtitle={tt("Choose the competency, the target level, the course to take and the timeline.",
-        "เลือกสมรรถนะ ระดับเป้าหมาย คอร์สที่จะเรียน และกรอบเวลา",
+        "เลือกสมรรถนะ ระดับเป้าหมาย คอร์สที่จะเรียน และช่วงเวลา",
       )}
       footer={
         <>
@@ -234,7 +234,7 @@ export function GoalFormModal({
       {row ? (
         <p className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-brand-tint px-3 py-2 text-xs text-muted">
           {tt("Current", "ปัจจุบัน")}{" "}
-          <b className="text-ink">{row.score ?? tt("not scored", "ยังไม่มีคะแนน")}</b>{" "}
+          <b className="text-ink">{row.score ?? tt("not rated", "ยังไม่มีคะแนน")}</b>{" "}
           · {t("label.expected")} <b className="text-ink">{row.expected}</b> ·{" "}
           {t("label.gap")}{" "}
           <b className={row.gap < 0 ? "text-accent" : "text-success"}>
@@ -255,7 +255,7 @@ export function GoalFormModal({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-4 sm:col-span-2">
-        <Step n={1} done={Boolean(competencyId)} label={tt("Competency (largest gap first)", "สมรรถนะ (ช่องว่างมากสุดก่อน)")}>
+        <Step n={1} done={Boolean(competencyId)} label={tt("Competency (largest gap first)", "สมรรถนะ (เรียงจากที่ยังขาดมากที่สุด)")}>
           <Select
             value={competencyId}
             onChange={(e) => {
@@ -284,7 +284,7 @@ export function GoalFormModal({
             ))}
           </Select>
           ) : (
-            <Locked text={tt("Already at the highest level", "อยู่ในระดับสูงสุดแล้ว")} />
+            <Locked text={tt("Already at the highest level", "อยู่ระดับสูงสุดแล้ว")} />
           )}
         </Step>
         <Step n={3} done={Boolean(picked)} label={t("label.course")}>
@@ -298,7 +298,7 @@ export function GoalFormModal({
               ))}
             </Select>
           ) : (
-            <Locked text={tt("No course above their level teaches this yet", "ยังไม่มีคอร์สที่สูงกว่าระดับปัจจุบันของสมรรถนะนี้")} />
+            <Locked text={tt("No course above their level teaches this yet", "เรื่องนี้ยังไม่มีคอร์สในระดับที่สูงกว่า")} />
           )}
           {firstOf.length ? (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
@@ -333,8 +333,8 @@ export function GoalFormModal({
           className="sm:col-span-2"
           label={t("label.remark")}
           hint={tt(
-            "Shown on the employee's plan as the reason you assigned it.",
-            "จะแสดงในแผนของพนักงานเพื่อบอกเหตุผลที่คุณมอบหมาย",
+            "The employee sees this in their plan.",
+            "พนักงานจะเห็นข้อความนี้ในแผนของเขา",
           )}
         >
           <Input

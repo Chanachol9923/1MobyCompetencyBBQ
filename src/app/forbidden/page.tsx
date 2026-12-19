@@ -16,22 +16,21 @@ export default async function ForbiddenPage() {
           <ShieldAlert size={22} />
         </span>
         <h1 className="mt-4 text-xl font-medium text-ink">
-          Not your screen
+          You cannot open this page
           <span className="mt-1 block text-base text-muted">คุณไม่มีสิทธิ์เข้าหน้านี้</span>
         </h1>
         <p className="mt-3 text-sm text-muted">
-          Your role does not include this area. If you think it should, ask an
-          administrator to adjust your permissions.
+          Your role does not include it. If you think it should, ask an
+          administrator.
         </p>
         <p className="mt-2 text-sm text-muted">
-          บทบาทของคุณไม่ครอบคลุมส่วนนี้ หากคิดว่าควรเข้าถึงได้
-          กรุณาแจ้งผู้ดูแลระบบให้ปรับสิทธิ์
+          บทบาทของคุณเปิดหน้านี้ไม่ได้ ถ้าคิดว่าควรเปิดได้ บอกผู้ดูแลระบบได้เลย
         </p>
         <Link
           href={home}
           className="mt-6 inline-flex h-11 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition-colors hover:bg-brand-dark"
         >
-          Back
+          Back / กลับ
         </Link>
       </div>
     </main>

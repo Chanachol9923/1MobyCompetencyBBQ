@@ -85,7 +85,7 @@ export function GoalDetails({
               <span>
                 {tt(
                   "Assigned from your assessment: your score is below what your position expects, so this course was added to your plan automatically.",
-                  "มอบหมายจากผลการประเมิน: คะแนนของคุณต่ำกว่าที่ตำแหน่งคาดหวัง ระบบจึงเพิ่มคอร์สนี้ในแผนของคุณโดยอัตโนมัติ",
+                  "คอร์สนี้มาจากผลการประเมิน คะแนนของคุณยังไม่ถึงระดับที่ตำแหน่งคาดหวัง ระบบจึงเพิ่มคอร์สนี้ในแผนให้",
                 )}
               </span>
             </p>
@@ -100,7 +100,7 @@ export function GoalDetails({
           {details.courses.length ? (
             <div>
               <p className="mb-2 text-xs font-bold text-ink">
-                {tt("Courses for this competency", "หลักสูตรสำหรับสมรรถนะนี้")}
+                {tt("Courses for this competency", "คอร์สสำหรับสมรรถนะนี้")}
               </p>
               <ul className="divide-y divide-line rounded-lg border border-line">
                 {details.courses.map((c) => {
@@ -116,7 +116,7 @@ export function GoalDetails({
                             {c.titleEn}
                           </span>
                           <span className="block truncate text-[11px] text-muted">
-                            {c.chapterCount} {tt("lessons", "บทเรียน")} · {c.hours}
+                            {c.chapterCount} {tt("chapters", "บท")} · {c.hours}
                             {tt("h", " ชม.")}
                             {c.inPlan ? " · " + tt("in your plan", "อยู่ในแผนของคุณ") : ""}
                             {c.assigned ? " · " + tt("assigned", "ได้รับมอบหมาย") : ""}
@@ -133,7 +133,7 @@ export function GoalDetails({
                 <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-muted">
                   <RefreshCw size={12} className="shrink-0" />
                   {tt("Finishing the course in your plan completes this goal",
-                    "เรียนหลักสูตรในแผนจบแล้ว เป้าหมายนี้จะเสร็จเอง",
+                    "เรียนคอร์สในแผนจบเมื่อไร เป้าหมายนี้จะเสร็จเอง",
                   )}
                 </p>
               ) : null}

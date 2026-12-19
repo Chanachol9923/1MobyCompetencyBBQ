@@ -219,7 +219,7 @@ export function ItemRow({
             <Input value={item.titleTh} maxLength={160} placeholder={tt("Optional", "ไม่บังคับ")} onChange={(e) => onPatch({ titleTh: e.target.value })} />
           </Field>
           <div className={cn("grid items-end gap-3", pdf && (item.media || item.upload) && "grid-cols-2")}>
-            <Field label={pdf ? tt("Reading minutes", "นาทีในการอ่าน") : tt("Minutes", "นาที")}>
+            <Field label={pdf ? tt("Reading minutes", "เวลาอ่าน (นาที)") : tt("Minutes", "นาที")}>
               <Input type="number" min={0} value={item.minutes} onChange={(e) => onPatch({ minutes: e.target.value })} />
             </Field>
             {pdf && (item.media || item.upload) ? (

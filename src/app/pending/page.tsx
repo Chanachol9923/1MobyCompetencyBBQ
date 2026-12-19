@@ -30,12 +30,12 @@ export default async function PendingPage() {
         </h1>
         <p className="mt-3 text-sm text-muted">
           You are signed in as <strong className="text-ink">{viewer.email}</strong>,
-          but the account is not linked to your staff record and its role does not
-          open any module yet. HROD can finish this on the Accounts screen.
+          but your account is not linked to your staff record yet. Ask HR to
+          finish setting it up.
         </p>
         <p className="mt-2 text-sm text-muted">
           คุณเข้าสู่ระบบแล้ว แต่บัญชียังไม่ได้เชื่อมกับข้อมูลพนักงาน
-          และบทบาทยังไม่มีสิทธิ์เข้าโมดูลใด กรุณาติดต่อฝ่าย HROD
+          แจ้งฝ่าย HR ให้ตั้งค่าให้เสร็จได้เลย
         </p>
         <div className="mt-6">
           <SignOutButton />

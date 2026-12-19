@@ -174,13 +174,13 @@ export function ReportsView({
   const exportCsv = () => {
     if (!rows.length) {
       setNotice(
-        tt("Nothing to export in this scope", "ไม่มีข้อมูลให้ส่งออกในขอบเขตนี้"),
+        tt("There is nothing to export here", "ส่วนที่เลือกไม่มีข้อมูลให้ส่งออก"),
       );
       return;
     }
     const data: (string | number)[][] = [
       [tt("Gap analysis report", "รายงานวิเคราะห์ช่องว่างสมรรถนะ")],
-      [tt("Scope", "ขอบเขต"), scopeCaption],
+      [tt("Scope", "ข้อมูลของ"), scopeCaption],
       [tt("Headcount", "จำนวนพนักงาน"), headcount],
       [tt("Generated", "สร้างเมื่อ"), new Date().toISOString().slice(0, 10)],
       [],
@@ -279,8 +279,8 @@ export function ReportsView({
         <PageHeading
           title={tt("Gap analysis report", "รายงานวิเคราะห์ช่องว่างสมรรถนะ")}
           subtitle={tt(
-            "Manager score against the expected level from the competency map",
-            "คะแนนจากหัวหน้าเทียบกับระดับที่คาดหวังตามผังสมรรถนะ",
+            "The manager's score against the expected level",
+            "คะแนนจากหัวหน้าเทียบกับระดับที่คาดหวัง",
           )}
           right={exportButton}
         />
@@ -345,7 +345,7 @@ export function ReportsView({
                 size="sm"
                 onClick={() => go({ dept: "", div: "" })}
               >
-                {tt("Clear filter", "ล้างตัวกรอง")}
+                {tt("Clear filters", "ล้างตัวกรอง")}
               </Button>
             ) : null}
           </div>
@@ -363,12 +363,12 @@ export function ReportsView({
         <Card className="mt-6">
           <EmptyState
             title={tt(
-              "No assessed competencies in scope",
-              "ไม่มีสมรรถนะที่ประเมินในขอบเขตนี้",
+              "No assessed competencies here",
+              "ส่วนที่เลือกยังไม่มีสมรรถนะที่ประเมิน",
             )}
             hint={tt(
-              "Change the filter or pick another scope.",
-              "เปลี่ยนตัวกรองหรือเลือกขอบเขตอื่น",
+              "Try a different filter.",
+              "ลองเปลี่ยนตัวกรอง",
             )}
           />
         </Card>
@@ -443,8 +443,8 @@ export function ReportsView({
                 "จุดแข็งและจุดที่ต้องพัฒนาของทีม",
               )}
               subtitle={tt(
-                "Generated from the manager scores in this scope",
-                "สรุปจากคะแนนที่หัวหน้าประเมินในขอบเขตนี้",
+                "From the managers' scores",
+                "สรุปจากคะแนนที่หัวหน้าให้",
               )}
             />
             <div className="px-5 pb-5">
@@ -471,7 +471,7 @@ export function ReportsView({
                   }
                 />
                 <ReadPanel
-                  title={tt("Short on", "ยังขาดมากที่สุด")}
+                  title={tt("Short on", "ยังขาดอยู่มากที่สุด")}
                   rows={weakest}
                   tone="danger"
                   single={single}
@@ -483,7 +483,7 @@ export function ReportsView({
               {people.length > 1 ? (
                 <div className="mt-5">
                   <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
-                    {tt("Who needs attention first", "ใครควรได้รับการดูแลก่อน")}
+                    {tt("Who needs help first", "ใครควรได้รับการช่วยเหลือก่อน")}
                   </p>
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {people.slice(0, 4).map((p) => (
@@ -517,8 +517,8 @@ export function ReportsView({
                   {peopleTruncated ? (
                     <p className="mt-2 text-[11px] text-muted">
                       {tt(
-                        `Ranked across all ${headcount} people in scope; the ${peopleLimit} with the most competencies below target are listed.`,
-                        `จัดอันดับจากพนักงานทั้ง ${headcount} คนในขอบเขตนี้ และแสดง ${peopleLimit} รายที่มีข้อต่ำกว่าเป้ามากที่สุด`,
+                        `Ranked across all ${headcount} people; the ${peopleLimit} with the most competencies below target are listed.`,
+                        `จากพนักงานทั้งหมด ${headcount} คน แสดงเฉพาะ ${peopleLimit} คนที่มีข้อต่ำกว่าเป้ามากที่สุด`,
                       )}
                     </p>
                   ) : null}
@@ -531,8 +531,8 @@ export function ReportsView({
           <Card className="mt-6">
             <CardHeader
               title={tt("Gap table", "ตารางวิเคราะห์ช่องว่าง")}
-              subtitle={tt("Click a column heading to sort — furthest below target first by default",
-                "คลิกหัวตารางเพื่อจัดเรียง — ค่าเริ่มต้นเรียงข้อที่ต่ำกว่าเป้ามากที่สุดก่อน",
+              subtitle={tt("Click a column heading to sort. Furthest below target comes first.",
+                "กดหัวตารางเพื่อเรียงใหม่ ตอนแรกเรียงจากข้อที่ต่ำกว่าเป้ามากที่สุด",
               )}
             />
             <ResponsiveTable className="px-4 pb-5" cardClassName="border-line">
@@ -792,7 +792,7 @@ function Narrative({
   const best = strongest[0];
   const worst = weakest[0];
   if (!best && !worst) {
-    return <>{tt("Not enough data yet.", "ข้อมูลยังไม่เพียงพอ")}</>;
+    return <>{tt("Not enough data yet.", "ข้อมูลยังไม่พอ")}</>;
   }
 
   const who =

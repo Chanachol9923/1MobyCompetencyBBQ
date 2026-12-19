@@ -23,10 +23,10 @@ const fail = (status: number, en: string, th: string) => NextResponse.json({ err
 export async function POST(request: Request) {
   const viewer = await getViewer();
   if (!viewer || viewer.status === "SUSPENDED" || !can(viewer.permissions, PERMISSIONS.MANAGE_LMS)) {
-    return fail(403, "You do not have permission to do that.", "คุณไม่มีสิทธิ์ทำรายการนี้");
+    return fail(403, "You do not have permission to do that.", "คุณไม่มีสิทธิ์ทำสิ่งนี้");
   }
   if (!typhoonConfigured()) {
-    return fail(503, "The AI assistant is not switched on. Write the questions by hand.", "ยังไม่ได้เปิดใช้ผู้ช่วย AI กรุณาเขียนข้อสอบเอง");
+    return fail(503, "The AI assistant is not switched on. Write the questions by hand.", "ยังไม่ได้เปิดใช้ผู้ช่วย AI เขียนข้อสอบเอง");
   }
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(400, "Unknown course.", "ไม่พบคอร์สนี้");

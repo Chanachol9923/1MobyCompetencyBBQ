@@ -165,14 +165,14 @@ export function CourseTestModal({
       title={`${heading} — ${title}`}
       subtitle={
         score !== null
-          ? tt("Your result", "ผลการทำแบบทดสอบ")
+          ? tt("Your result", "ผลของคุณ")
           : paper === null
             ? tt("Preparing the test…", "กำลังเตรียมแบบทดสอบ…")
             : paper.source === "bank"
               ? tt(`${questions.length} questions`, `${questions.length} ข้อ`)
               : tt(
-                  `${questions.length} questions generated from this course's chapters`,
-                  `${questions.length} ข้อ สร้างจากบทเรียนของหลักสูตรนี้`,
+                  `${questions.length} questions from this course's chapters`,
+                  `${questions.length} ข้อ จากบทเรียนของคอร์สนี้`,
                 )
       }
       footer={
@@ -181,7 +181,7 @@ export function CourseTestModal({
             {/* nothing to leave by while it is under way: answer every question and hand it in */}
             {taking ? (
               <span className="mr-auto self-center text-xs text-muted">
-                {tt("Stay on the test until you submit it.", "ทำแบบทดสอบให้เสร็จแล้วส่งก่อนออกจากหน้านี้")}
+                {tt("Stay on the test until you submit it.", "ทำให้เสร็จแล้วกดส่งก่อนออกจากหน้านี้")}
               </span>
             ) : (
               <Button variant="outline" onClick={onClose}>
@@ -198,14 +198,14 @@ export function CourseTestModal({
             </Button>
           </>
         ) : (
-          <Button onClick={onClose}>{tt("Done", "เสร็จสิ้น")}</Button>
+          <Button onClick={onClose}>{tt("Done", "เสร็จแล้ว")}</Button>
         )
       }
     >
       {score === null ? (
         paper === null ? (
           // the shape of the paper while it loads, so the dialog is never blank
-          <div role="status" aria-label={tt("Loading questions…", "กำลังโหลดคำถาม…")} className="space-y-4">
+          <div role="status" aria-label={tt("Loading questions…", "กำลังโหลดข้อสอบ…")} className="space-y-4">
             <Skeleton className="h-2 w-full" />
             {[0, 1, 2].map((i) => (
               <div key={i} className="rounded-xl border border-line/70 p-4">
@@ -305,28 +305,28 @@ export function CourseTestModal({
             </div>
             <div className="min-w-0 flex-1">
               {variant === "pre" ? (
-                <Pill tone="neutral">{tt("Baseline", "คะแนนตั้งต้น")}</Pill>
+                <Pill tone="neutral">{tt("Starting score", "คะแนนตั้งต้น")}</Pill>
               ) : (
                 <Pill tone={score >= PASS_MARK ? "success" : "danger"}>
                   {score >= PASS_MARK
-                    ? tt("Passed", "ผ่านเกณฑ์")
-                    : tt("Not passed", "ยังไม่ผ่านเกณฑ์")}
+                    ? tt("Passed", "ผ่าน")
+                    : tt("Not passed", "ยังไม่ผ่าน")}
                 </Pill>
               )}
               <p className="mt-1.5 text-xs text-muted">
                 {variant === "pre"
                   ? tt(
-                      "This is your baseline. Work through the chapters and take the post-test at the end — the answers are shown once you pass the post-test.",
-                      "นี่คือคะแนนตั้งต้นของคุณ เรียนให้ครบทุกบทแล้วทำแบบทดสอบหลังเรียน เฉลยจะแสดงเมื่อคุณผ่านแบบทดสอบหลังเรียนแล้ว",
+                      "This is your starting score. Work through the chapters, then take the post-test. The answers are shown once you pass it.",
+                      "นี่คือคะแนนตั้งต้นของคุณ เรียนให้ครบทุกบทแล้วทำแบบทดสอบหลังเรียน สอบผ่านแล้วจะเห็นเฉลย",
                     )
                   : score >= PASS_MARK
                     ? tt(
-                        `Pass mark is ${PASS_MARK}% — your certificate has been issued.`,
-                        `เกณฑ์ผ่านคือ ${PASS_MARK}% ระบบได้ออกใบรับรองให้คุณแล้ว`,
+                        `Pass mark is ${PASS_MARK}%. Your certificate has been issued.`,
+                        `เกณฑ์ผ่านคือ ${PASS_MARK}% คุณได้รับใบรับรองแล้ว`,
                       )
                     : tt(
                         `Pass mark is ${PASS_MARK}%. Watch the chapters below again, then retake the post-test. The correct answers are shown once you pass.`,
-                        `เกณฑ์ผ่านคือ ${PASS_MARK}% กลับไปดูบทด้านล่างอีกครั้ง แล้วทำแบบทดสอบใหม่ เฉลยจะแสดงเมื่อคุณผ่านแล้ว`,
+                        `เกณฑ์ผ่านคือ ${PASS_MARK}% กลับไปดูบทด้านล่างอีกครั้งแล้วลองทำใหม่ สอบผ่านแล้วจะเห็นเฉลย`,
                       )}
               </p>
             </div>
@@ -429,8 +429,8 @@ export function TestResultPanel({
         {post !== null ? (
           <Pill tone={post >= PASS_MARK ? "success" : "danger"}>
             {post >= PASS_MARK
-              ? tt("Passed", "ผ่านเกณฑ์")
-              : tt("Not passed", "ยังไม่ผ่านเกณฑ์")}
+              ? tt("Passed", "ผ่าน")
+              : tt("Not passed", "ยังไม่ผ่าน")}
           </Pill>
         ) : null}
       </div>
@@ -438,12 +438,12 @@ export function TestResultPanel({
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <ScoreTile
           label={tt("Pre-test", "ก่อนเรียน")}
-          value={pre === null ? tt("Unknown", "ไม่ทราบ") : `${pre}%`}
+          value={pre === null ? tt("None", "ไม่มี") : `${pre}%`}
           hint={
             pre === null
               ? tt(
-                  "Baseline unknown — started before the pre-test was required",
-                  "ไม่ทราบคะแนนตั้งต้น เนื่องจากเริ่มเรียนก่อนที่ระบบจะบังคับทำแบบทดสอบก่อนเรียน",
+                  "No pre-test score: this course was started before the pre-test was required",
+                  "ไม่มีคะแนนก่อนเรียน เพราะเริ่มคอร์สนี้ก่อนที่จะมีแบบทดสอบก่อนเรียน",
                 )
               : undefined
           }
@@ -455,7 +455,7 @@ export function TestResultPanel({
           tone={post !== null && post >= PASS_MARK ? "success" : "ink"}
         />
         <ScoreTile
-          label={tt("Improvement", "พัฒนาการ")}
+          label={tt("Improvement", "ดีขึ้น")}
           value={
             delta === null
               ? "—"
@@ -463,7 +463,7 @@ export function TestResultPanel({
           }
           hint={
             delta === null
-              ? tt("Needs both scores", "ต้องมีคะแนนทั้งสองครั้ง")
+              ? tt("Needs both scores", "ต้องทำครบทั้งสองครั้งก่อน")
               : undefined
           }
           tone={delta !== null && delta > 0 ? "success" : "ink"}
@@ -473,7 +473,7 @@ export function TestResultPanel({
 
       {post !== null && post < PASS_MARK && onRetakePost ? (
         <Button className="mt-4" variant="outline" onClick={onRetakePost}>
-          {tt("Retake post-test", "ทำแบบทดสอบหลังเรียนอีกครั้ง")}
+          {tt("Retake the post-test", "ทำแบบทดสอบหลังเรียนอีกครั้ง")}
         </Button>
       ) : null}
     </div>

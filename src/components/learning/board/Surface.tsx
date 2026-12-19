@@ -650,7 +650,7 @@ export function Surface({
             <div
               className="absolute inset-0 bg-white shadow-[0_1px_2px_rgba(16,24,40,.08),0_8px_24px_rgba(16,24,40,.10)]"
               role="img"
-              aria-label={tt("Paper to write on", "กระดาษสำหรับเขียน")}
+              aria-label={tt("Paper to write on", "กระดาษไว้เขียน")}
             >
               {s.state === "loading" ? <div className="skeleton absolute inset-0" /> : null}
               {s.state === "failed" ? (

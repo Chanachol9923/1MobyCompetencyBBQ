@@ -56,7 +56,7 @@ const warn = (e: BeforeUnloadEvent) => e.preventDefault();
 
 const LOST: Bilingual = {
   en: "The AI did not answer. Please try again.",
-  th: "AI ไม่ตอบกลับ กรุณาลองใหม่อีกครั้ง",
+  th: "AI ไม่ตอบ ลองใหม่อีกครั้ง",
 };
 
 export async function startQuestionDraft(course: { id: string; title: string }, asked: string[]) {

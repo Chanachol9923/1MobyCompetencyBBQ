@@ -24,7 +24,7 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "nav.announcement": { en: "Announcement", th: "ประกาศ" },
   "nav.announcements": { en: "Announcements", th: "ประกาศ" },
   "nav.staffRecords": { en: "Staff records", th: "ข้อมูลพนักงาน" },
-  "nav.auditLog": { en: "Activity log", th: "บันทึกกิจกรรม" },
+  "nav.auditLog": { en: "Activity log", th: "ประวัติการใช้งาน" },
   "nav.problems": { en: "Problem reports", th: "ปัญหาที่ได้รับแจ้ง" },
   "nav.accounts": { en: "Accounts", th: "บัญชีผู้ใช้" },
 
@@ -40,14 +40,14 @@ export const DICT: Record<string, { en: string; th: string }> = {
 
   // rating scale
   "rating.1": { en: "Unacceptable", th: "ต้องปรับปรุงเร่งด่วน" },
-  "rating.2": { en: "Needs Improvement", th: "ต้องได้รับการพัฒนา" },
+  "rating.2": { en: "Needs Improvement", th: "ต้องพัฒนา" },
   "rating.3": { en: "Meets Expectations", th: "ทำได้ตามมาตรฐาน" },
-  "rating.4": { en: "Exceeds Expectations", th: "เกินความคาดหมาย" },
+  "rating.4": { en: "Exceeds Expectations", th: "เกินความคาดหวัง" },
 
   // assessment modes (180 degree)
   "mode.self": { en: "Self", th: "ประเมินตนเอง" },
   "mode.peer": { en: "Peer", th: "เพื่อนร่วมงาน" },
-  "mode.supervisor": { en: "Supervisor", th: "หัวหน้าประเมิน" },
+  "mode.supervisor": { en: "Manager", th: "หัวหน้าประเมิน" },
 
   // common actions
   "action.save": { en: "Save", th: "บันทึก" },
@@ -66,23 +66,23 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "action.viewMore": { en: "View more", th: "ดูเพิ่มเติม" },
   "action.seeAll": { en: "See all", th: "ดูทั้งหมด" },
   "action.redeem": { en: "Redeem", th: "แลก" },
-  "action.logout": { en: "Log out", th: "ออกจากระบบ" },
+  "action.logout": { en: "Sign out", th: "ออกจากระบบ" },
 
   // common nouns
   "label.progress": { en: "Progress", th: "ความคืบหน้า" },
-  "label.complete": { en: "Complete", th: "เสร็จสิ้น" },
+  "label.complete": { en: "Complete", th: "เสร็จแล้ว" },
   "label.expected": { en: "Expected level", th: "ระดับที่คาดหวัง" },
   "label.actual": { en: "Current score", th: "คะแนนที่ได้" },
   "label.gap": { en: "Gap", th: "ส่วนต่าง" },
   "label.points": { en: "Points", th: "คะแนนสะสม" },
-  "label.skills": { en: "Skills", th: "สมรรถนะ" },
+  "label.skills": { en: "Competencies", th: "สมรรถนะ" },
   "label.member": { en: "Member", th: "สมาชิก" },
   "label.status": { en: "Status", th: "สถานะ" },
   "label.department": { en: "Department", th: "ฝ่าย" },
   "label.division": { en: "Division", th: "แผนก" },
   "label.position": { en: "Position", th: "ตำแหน่ง" },
   "label.level": { en: "Level", th: "ระดับ" },
-  "label.course": { en: "Course", th: "หลักสูตร" },
+  "label.course": { en: "Course", th: "คอร์ส" },
   "label.notes": { en: "Note", th: "บันทึก" },
   "label.startDate": { en: "Start date", th: "วันเริ่มต้น" },
   "label.dueDate": { en: "Due date", th: "กำหนดเสร็จ" },
@@ -113,7 +113,7 @@ export const DICT: Record<string, { en: string; th: string }> = {
   // table furniture
   "label.actions": { en: "Actions", th: "จัดการ" },
   "label.action": { en: "Action", th: "รายการ" },
-  "label.actor": { en: "Actor", th: "ผู้ดำเนินการ" },
+  "label.actor": { en: "Actor", th: "ผู้ทำรายการ" },
   "label.target": { en: "Item", th: "รายการที่เปลี่ยน" },
   "label.detail": { en: "Detail", th: "รายละเอียด" },
   "label.date": { en: "Date", th: "วันที่" },
@@ -125,41 +125,41 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "label.group": { en: "Category", th: "ด้าน" },
   "label.competency": { en: "Competency", th: "สมรรถนะ" },
   "label.channel": { en: "Channel", th: "ช่องทาง" },
-  "label.audience": { en: "Audience", th: "กลุ่มผู้รับ" },
+  "label.audience": { en: "Sent to", th: "ส่งถึง" },
   "label.all": { en: "All", th: "ทั้งหมด" },
   "label.total": { en: "Total", th: "รวม" },
   "label.everyone": { en: "All employees", th: "พนักงานทั้งหมด" },
   "label.notAssessed": { en: "Not assessed", th: "ไม่ประเมิน" },
-  "label.careerPath": { en: "Career path", th: "เส้นทางความก้าวหน้า" },
+  "label.careerPath": { en: "Career path", th: "เส้นทางอาชีพ" },
 
   // extra actions used across the admin screens
-  "action.sendReminder": { en: "Send reminder", th: "ส่งการเตือน" },
+  "action.sendReminder": { en: "Send reminder", th: "เตือน" },
   "action.runNow": { en: "Run now", th: "ส่งทันที" },
   "action.exportCsv": { en: "Export CSV", th: "ส่งออก CSV" },
-  "action.saveChanges": { en: "Save changes", th: "บันทึกการแก้ไข" },
-  "action.reset": { en: "Reset", th: "รีเซ็ต" },
+  "action.saveChanges": { en: "Save changes", th: "บันทึก" },
+  "action.reset": { en: "Reset", th: "คืนค่าเดิม" },
   "action.create": { en: "Create", th: "สร้าง" },
 
   // extra status words
   "status.published": { en: "Published", th: "เผยแพร่แล้ว" },
-  "status.scheduled": { en: "Scheduled", th: "ตั้งเวลาไว้" },
+  "status.scheduled": { en: "Scheduled", th: "ตั้งเวลาไว้แล้ว" },
   "status.draft": { en: "Draft", th: "ฉบับร่าง" },
   "status.active": { en: "Active", th: "ใช้งานอยู่" },
   "status.inactive": { en: "Inactive", th: "ปิดใช้งาน" },
-  "status.completed": { en: "Completed", th: "เสร็จสมบูรณ์" },
+  "status.completed": { en: "Completed", th: "เสร็จแล้ว" },
   "status.incomplete": { en: "Incomplete", th: "ยังไม่เสร็จ" },
 
   // admin boilerplate
-  "admin.searchEmployee": { en: "Search employee...", th: "ค้นหาพนักงาน..." },
+  "admin.searchEmployee": { en: "Search employee…", th: "ค้นหาพนักงาน…" },
   "admin.noMatch": {
     en: "Nothing matches the current filters.",
-    th: "ไม่พบข้อมูลที่ตรงกับตัวกรองปัจจุบัน",
+    th: "ไม่พบข้อมูลที่ตรงกับตัวกรอง",
   },
 
   /* ----------------------------------------------- reward shared vocabulary */
 
   // redemption + stock words, shared by /reward and /admin/reward
-  "status.delivered": { en: "Delivered", th: "ส่งมอบแล้ว" },
+  "status.delivered": { en: "Delivered", th: "ส่งแล้ว" },
   "status.preparing": { en: "Preparing", th: "กำลังเตรียม" },
   "status.outOfStock": { en: "Out of stock", th: "ของหมด" },
 };

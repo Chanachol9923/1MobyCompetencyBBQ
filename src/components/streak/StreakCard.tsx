@@ -53,7 +53,7 @@ export function StreakCard({ streak, track, className }: { streak: StreakState; 
 
   const status =
     phase === "lit"
-      ? tt("Fed today. Come back tomorrow to keep it burning.", "วันนี้เติมไฟแล้ว พรุ่งนี้กลับมาเติมต่อ")
+      ? tt("Fed today. Come back tomorrow to keep it burning.", "วันนี้เติมไฟแล้ว พรุ่งนี้กลับมาเติมต่อนะ")
       : phase === "waiting"
         ? tt("Not fed yet today.", "วันนี้ยังไม่ได้เติมไฟ")
         : phase === "thawing"
@@ -69,7 +69,7 @@ export function StreakCard({ streak, track, className }: { streak: StreakState; 
                 )
               : tt(
                   `Frozen after ${missed} missed ${missed === 1 ? "day" : "days"}. Come back ${need} ${need === 1 ? "day" : "days"} in a row to melt it.`,
-                  `ไฟแข็งตัว (ขาด ${missed} วัน) เข้ามาติดกัน ${need} วันเพื่อละลาย`,
+                  `ไฟแข็งเพราะขาดไป ${missed} วัน เข้ามาติดกัน ${need} วันเพื่อละลายน้ำแข็ง`,
                 )
             : lost > 0
               ? tt(`The ${lost}-day fire went out. Light a new one today.`, `ไฟ ${lost} วันดับไปแล้ว จุดไฟใหม่ได้วันนี้`)
@@ -132,9 +132,9 @@ export function StreakCard({ streak, track, className }: { streak: StreakState; 
               {when}
               <span className={icy ? "text-[#2b8fd9]" : "text-[#e84a00]"}>
                 {nextName && !nextPoints
-                  ? tt(`the ${nextName} badge`, `เหรียญ${nextName}`)
+                  ? tt(`the ${nextName} badge`, `เหรียญตรา${nextName}`)
                   : nextName
-                  ? tt(`the ${nextName} badge and +${nextPoints} points`, `เหรียญ${nextName} และ +${nextPoints} คะแนน`)
+                  ? tt(`the ${nextName} badge and +${nextPoints} points`, `เหรียญตรา${nextName} และ +${nextPoints} คะแนน`)
                   : tt(`+${nextPoints} points`, `+${nextPoints} คะแนน`)}
               </span>
             </p>

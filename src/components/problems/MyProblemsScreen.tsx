@@ -23,10 +23,10 @@ export function MyProblemsScreen({ problems }: { problems: MyProblemRow[] }) {
   return (
     <div className="mx-auto max-w-[900px] p-6 lg:p-10">
       <PageHeading
-        title={tt("My problem reports", "รายงานปัญหาของฉัน")}
+        title={tt("My problem reports", "ปัญหาที่ฉันแจ้ง")}
         subtitle={tt(
           "Everything you reported, and where each one stands. Send a new one with “Report a problem” at the bottom of the menu.",
-          "ทุกเรื่องที่คุณแจ้งและสถานะล่าสุด แจ้งเรื่องใหม่ได้ที่ “รายงานปัญหา” ด้านล่างของเมนู",
+          "ทุกเรื่องที่คุณแจ้งและสถานะล่าสุด แจ้งเรื่องใหม่ได้ที่ “แจ้งปัญหา” ด้านล่างของเมนู",
         )}
       />
 
@@ -59,7 +59,7 @@ export function MyProblemsScreen({ problems }: { problems: MyProblemRow[] }) {
 
                 {p.status === "IN_PROGRESS" && p.handlers.length ? (
                   <p className="mt-3 text-xs text-brand">
-                    {tt("Being handled by", "กำลังดูแลโดย")} {p.handlers.join(", ")}
+                    {tt("Being handled by", "คนที่ดูแลเรื่องนี้")} {p.handlers.join(", ")}
                   </p>
                 ) : p.status === "OPEN" ? (
                   <p className="mt-3 text-xs text-muted">
@@ -105,7 +105,7 @@ export function MyProblemsScreen({ problems }: { problems: MyProblemRow[] }) {
             title={tt("You haven't reported anything", "คุณยังไม่ได้แจ้งปัญหา")}
             hint={tt(
               "If something isn't working, use “Report a problem” at the bottom of the menu.",
-              "หากมีอะไรใช้งานไม่ได้ ให้กด “รายงานปัญหา” ด้านล่างของเมนู",
+              "ถ้ามีอะไรใช้ไม่ได้ กด “แจ้งปัญหา” ด้านล่างของเมนู",
             )}
           />
         </Card>

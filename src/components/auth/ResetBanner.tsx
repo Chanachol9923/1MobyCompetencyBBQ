@@ -19,8 +19,8 @@ export function ResetBanner() {
         <KeyRound size={18} className="shrink-0 text-[#b57408]" />
         <p className="min-w-0 flex-1 text-sm text-ink">
           {tt(
-            "HROD asked you to set a new password.",
-            "ฝ่าย HROD ขอให้คุณตั้งรหัสผ่านใหม่",
+            "HR asked you to set a new password.",
+            "ฝ่าย HR ขอให้คุณตั้งรหัสผ่านใหม่",
           )}
         </p>
         <Link

@@ -268,10 +268,10 @@ export async function submitAssessmentAction(
         employeeId: who.subjectId,
         kind: "ASSESSMENT",
         channel: "BOTH",
-        titleEn: "Your supervisor review has been submitted",
+        titleEn: "Your manager review has been submitted",
         titleTh: "หัวหน้าของคุณส่งผลการประเมินแล้ว",
-        bodyEn: `${who.viewer.name} submitted your ${cycle.nameEn} supervisor review. Open Assessment to see your score in each competency and gap analysis.`,
-        bodyTh: `${who.viewer.name} ส่งผลการประเมินรอบ ${cycle.nameTh} ของคุณแล้ว เปิดหน้าการประเมินเพื่อดูคะแนนแต่ละสมรรถนะและการวิเคราะห์ส่วนต่าง`,
+        bodyEn: `${who.viewer.name} submitted your ${cycle.nameEn} manager review. Open Assessment to see your score in each competency and how far it is from the expected level.`,
+        bodyTh: `${who.viewer.name} ส่งผลการประเมินรอบ ${cycle.nameTh} ของคุณแล้ว เปิดหน้าการประเมินเพื่อดูคะแนนแต่ละสมรรถนะและดูว่ายังห่างจากเป้าแค่ไหน`,
         href: "/assessment#result",
       },
     });

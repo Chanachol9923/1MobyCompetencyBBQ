@@ -57,7 +57,7 @@ export function CompetencyPanel({
         ) : (
           <p className="text-sm text-muted">
             {tt("Your career role is not assessed on any competency.",
-              "บทบาทสายอาชีพของคุณไม่ได้ถูกประเมินสมรรถนะใด",
+              "บทบาทของคุณไม่มีสมรรถนะที่ต้องประเมิน",
             )}
           </p>
         )}
@@ -71,7 +71,7 @@ export function CompetencyPanel({
             <Pill tone="neutral">
               {tt(
                 `Self and manager agree on ${agreed} of ${bothRated.length}`,
-                `ตนเองกับหัวหน้าให้ตรงกัน ${agreed} จาก ${bothRated.length} ข้อ`,
+                `คุณกับหัวหน้าให้คะแนนตรงกัน ${agreed} จาก ${bothRated.length} ข้อ`,
               )}
             </Pill>
           ) : null}
@@ -90,8 +90,8 @@ export function CompetencyPanel({
       </SmoothPanel>
 
       <p className="mt-5 text-xs text-muted">
-        {tt("The manager's score is the official result; Self is your own rating. Competencies your role is not assessed on are hidden.",
-          "คะแนนจากหัวหน้าคือผลอย่างเป็นทางการ ส่วน “ตนเอง” คือคะแนนที่คุณให้ตัวเอง สมรรถนะที่บทบาทของคุณไม่ได้ประเมินจะไม่แสดง",
+        {tt("The manager's score is the official result; Self is your own rating. Only what your role is assessed on is shown.",
+          "คะแนนจากหัวหน้าคือผลอย่างเป็นทางการ ส่วน “ตนเอง” คือคะแนนที่คุณให้ตัวเอง แสดงเฉพาะข้อที่บทบาทของคุณต้องประเมิน",
         )}
       </p>
     </>

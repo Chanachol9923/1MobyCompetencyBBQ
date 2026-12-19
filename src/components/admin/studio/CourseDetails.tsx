@@ -76,8 +76,8 @@ export function CourseDetails({
       <Group
         title={tt("Who it is for", "เหมาะกับใคร")}
         hint={tt(
-          "The system assigns the course to people who score below this level in the competency and whose position expects at least it.",
-          "ระบบจะมอบหมายให้พนักงานที่ผลประเมินสมรรถนะนี้ต่ำกว่าระดับที่เลือก และตำแหน่งคาดหวังอย่างน้อยระดับนี้",
+          "The course is assigned to people whose score is below this level and whose position expects this level or higher.",
+          "ระบบจะมอบหมายคอร์สนี้ให้คนที่คะแนนยังไม่ถึงระดับที่เลือก และตำแหน่งของเขาคาดหวังระดับนี้ขึ้นไป",
         )}
       >
         <Step n={1} done={Boolean(draft.category)} label={t("label.group")}>
@@ -125,10 +125,10 @@ export function CourseDetails({
             <Locked text={tt("This category has no competencies", "ด้านนี้ยังไม่มีสมรรถนะ")} />
           )}
         </Step>
-        <Step n={3} done={Boolean(draft.level)} label={tt("Brings learners up to", "พาผู้เรียนไปถึงระดับ")}>
+        <Step n={3} done={Boolean(draft.level)} label={tt("Brings learners up to", "เรียนจบแล้วจะถึงระดับ")}>
           {draft.competencyId ? (
             <Select
-              aria-label={tt("Brings learners up to", "พาผู้เรียนไปถึงระดับ")}
+              aria-label={tt("Brings learners up to", "เรียนจบแล้วจะถึงระดับ")}
               value={draft.level}
               onChange={(e) => onChange({ level: e.target.value, path: [] })}
             >
@@ -145,7 +145,7 @@ export function CourseDetails({
         <Step
           n={4}
           done={Boolean(draft.competencyId && draft.level)}
-          label={tt("Set learning path", "กำหนดเส้นทางการเรียน")}
+          label={tt("Set learning path", "กำหนดเส้นทางการเรียนรู้")}
           aside={competency && draft.level ? `${name(competency)} · ${tt(`Level ${draft.level}`, `ระดับ ${draft.level}`)}` : undefined}
         >
           {draft.competencyId && draft.level ? (
@@ -174,8 +174,8 @@ export function CourseDetails({
       {/* badges earned by finishing this course, linked both ways with the badge triggers (owner, 2026-12-19) */}
       {badges ? (
         <Group
-          title={tt("Badges", "เหรียญ")}
-          hint={tt("Badges a learner earns by completing this course.", "เหรียญที่ผู้เรียนได้เมื่อเรียนจบคอร์สนี้")}
+          title={tt("Badges", "เหรียญตรา")}
+          hint={tt("Badges a learner earns by completing this course.", "เหรียญตราที่ผู้เรียนได้เมื่อเรียนจบคอร์สนี้")}
         >
           {badges}
         </Group>
@@ -198,8 +198,8 @@ export function CourseDetails({
       <Group
         title={tt("Words for the AI", "คำศัพท์ให้ AI")}
         hint={tt(
-          "Helps the AI work better in this course. Type the names and special terms used in it, so the AI writes the subtitles correctly and Moby understands learners' questions. Separate them with commas.",
-          "ช่วยให้ AI ทำงานในคอร์สนี้ได้ดีขึ้น พิมพ์ชื่อเฉพาะและศัพท์เฉพาะที่ใช้ในคอร์ส AI จะได้เขียนซับไตเติลถูก และโมบี้เข้าใจคำถามของผู้เรียนมากขึ้น คั่นแต่ละคำด้วยจุลภาค ( , )",
+          "Type the names and special terms used in this course, so the AI writes the subtitles correctly and Moby understands learners' questions. Separate them with commas.",
+          "พิมพ์ชื่อและศัพท์เฉพาะที่ใช้ในคอร์ส AI จะได้เขียนคำบรรยายถูก และโมบี้เข้าใจคำถามของผู้เรียนมากขึ้น คั่นแต่ละคำด้วยเครื่องหมาย ,",
         )}
       >
         <Input

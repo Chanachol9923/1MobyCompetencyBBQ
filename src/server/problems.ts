@@ -106,10 +106,10 @@ export async function submitProblem(input: z.input<typeof reportSchema>): Promis
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path[0];
       return field === "title"
-        ? fail("Give the problem a short title (3 characters or more).", "กรุณาใส่หัวข้อสั้น ๆ อย่างน้อย 3 ตัวอักษร")
+        ? fail("Give the problem a short title (3 characters or more).", "ใส่หัวข้อสั้น ๆ อย่างน้อย 3 ตัวอักษร")
         : field === "description"
-          ? fail("Describe what happened (5 characters or more).", "กรุณาอธิบายสิ่งที่เกิดขึ้นอย่างน้อย 5 ตัวอักษร")
-          : fail("Some details could not be read. Please try again.", "อ่านข้อมูลบางส่วนไม่ได้ กรุณาลองใหม่");
+          ? fail("Describe what happened (5 characters or more).", "เล่าว่าเกิดอะไรขึ้น อย่างน้อย 5 ตัวอักษร")
+          : fail("Some details could not be read. Please try again.", "อ่านข้อมูลบางส่วนไม่ได้ ลองใหม่");
     }
     const d = parsed.data;
 
@@ -120,7 +120,7 @@ export async function submitProblem(input: z.input<typeof reportSchema>): Promis
     if (recent >= 10) {
       return fail(
         "You've sent 10 reports in the last hour. Please wait a little before sending another.",
-        "คุณส่งรายงานครบ 10 เรื่องในชั่วโมงที่ผ่านมาแล้ว กรุณารอสักครู่ก่อนส่งเพิ่ม",
+        "คุณแจ้งมาครบ 10 เรื่องใน 1 ชั่วโมงแล้ว รอสักครู่แล้วค่อยแจ้งเพิ่ม",
       );
     }
 
@@ -171,7 +171,7 @@ export async function submitProblem(input: z.input<typeof reportSchema>): Promis
     refresh();
     return done(
       `Report #${report.number} sent. The admin team has been notified.`,
-      `ส่งรายงาน #${report.number} แล้ว ทีมผู้ดูแลระบบได้รับการแจ้งเตือนแล้ว`,
+      `แจ้งเรื่อง #${report.number} แล้ว ทีมผู้ดูแลระบบได้รับเรื่องแล้ว`,
       report.number,
     );
   }, false);
@@ -290,11 +290,11 @@ async function findReport(id: string) {
 export async function claimProblem(input: z.input<typeof idSchema>): Promise<ProblemResult> {
   return guarded(async (viewer) => {
     const parsed = idSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown report.", "ไม่พบรายงานที่ระบุ");
+    if (!parsed.success) return fail("Unknown report.", "ไม่พบเรื่องนี้");
     const report = await findReport(parsed.data.id);
-    if (!report) return fail("That report no longer exists.", "ไม่พบรายงานนี้แล้ว");
+    if (!report) return fail("That report no longer exists.", "ไม่พบเรื่องนี้แล้ว");
     if (report.status === "FIXED") {
-      return fail("This report is already fixed. Reopen it first.", "รายงานนี้แก้ไขแล้ว ต้องเปิดเรื่องใหม่ก่อน");
+      return fail("This report is already fixed. Reopen it first.", "เรื่องนี้แก้ไขแล้ว ถ้ายังไม่หายให้เปิดเรื่องอีกครั้ง");
     }
     if (report.claims.some((c) => c.userId === viewer.userId)) {
       return done(`You're already on #${report.number}.`, `คุณรับเรื่อง #${report.number} อยู่แล้ว`);
@@ -313,7 +313,7 @@ export async function claimProblem(input: z.input<typeof idSchema>): Promise<Pro
           userId: report.reporterId,
           kind: "PROBLEM",
           titleEn: `Your report #${report.number} is being looked at`,
-          titleTh: `รายงาน #${report.number} ของคุณกำลังได้รับการดูแล`,
+          titleTh: `เรื่อง #${report.number} ที่คุณแจ้ง มีคนดูแลแล้ว`,
           bodyEn: `${viewer.name} has picked up “${report.title}”.`,
           bodyTh: `${viewer.name} รับเรื่อง “${report.title}” แล้ว`,
           href: `/problems?id=${report.id}`,
@@ -336,9 +336,9 @@ export async function claimProblem(input: z.input<typeof idSchema>): Promise<Pro
 export async function releaseProblem(input: z.input<typeof idSchema>): Promise<ProblemResult> {
   return guarded(async (viewer) => {
     const parsed = idSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown report.", "ไม่พบรายงานที่ระบุ");
+    if (!parsed.success) return fail("Unknown report.", "ไม่พบเรื่องนี้");
     const report = await findReport(parsed.data.id);
-    if (!report) return fail("That report no longer exists.", "ไม่พบรายงานนี้แล้ว");
+    if (!report) return fail("That report no longer exists.", "ไม่พบเรื่องนี้แล้ว");
     if (!report.claims.some((c) => c.userId === viewer.userId)) {
       return fail("You haven't claimed this report.", "คุณยังไม่ได้รับเรื่องนี้");
     }
@@ -359,7 +359,7 @@ export async function releaseProblem(input: z.input<typeof idSchema>): Promise<P
     refresh();
     return done(
       left ? `You stepped back from #${report.number}.` : `#${report.number} is unclaimed again.`,
-      left ? `คุณถอนตัวจากเรื่อง #${report.number} แล้ว` : `เรื่อง #${report.number} กลับเป็นยังไม่มีผู้รับเรื่อง`,
+      left ? `คุณถอนตัวจากเรื่อง #${report.number} แล้ว` : `เรื่อง #${report.number} กลับเป็นยังไม่มีคนรับเรื่อง`,
     );
   });
 }
@@ -376,12 +376,12 @@ export async function resolveProblem(input: z.input<typeof resolveSchema>): Prom
     const parsed = resolveSchema.safeParse(input);
     if (!parsed.success) {
       return parsed.error.issues[0]?.path[0] === "note"
-        ? fail("Write what was fixed, so the reporter knows.", "กรุณาเขียนว่าแก้ไขอะไรไป เพื่อให้ผู้แจ้งทราบ")
+        ? fail("Write what was fixed, so the reporter knows.", "เขียนว่าแก้อะไรไปบ้าง คนแจ้งจะได้รู้")
         : fail("Some details could not be read.", "อ่านข้อมูลบางส่วนไม่ได้");
     }
     const report = await findReport(parsed.data.id);
-    if (!report) return fail("That report no longer exists.", "ไม่พบรายงานนี้แล้ว");
-    if (report.status === "FIXED") return fail("This report is already fixed.", "รายงานนี้แก้ไขแล้ว");
+    if (!report) return fail("That report no longer exists.", "ไม่พบเรื่องนี้แล้ว");
+    if (report.status === "FIXED") return fail("This report is already fixed.", "เรื่องนี้แก้ไขแล้ว");
 
     const now = new Date();
     await db.$transaction([
@@ -412,7 +412,7 @@ export async function resolveProblem(input: z.input<typeof resolveSchema>): Prom
                 userId: report.reporterId,
                 kind: "PROBLEM" as const,
                 titleEn: `Fixed: your report #${report.number}`,
-                titleTh: `แก้ไขแล้ว: รายงาน #${report.number} ของคุณ`,
+                titleTh: `แก้ไขแล้ว: เรื่อง #${report.number} ที่คุณแจ้ง`,
                 bodyEn: parsed.data.note.slice(0, 280),
                 bodyTh: parsed.data.note.slice(0, 280),
                 href: `/problems?id=${report.id}`,
@@ -424,7 +424,7 @@ export async function resolveProblem(input: z.input<typeof resolveSchema>): Prom
           userId,
           kind: "PROBLEM" as const,
           titleEn: `#${report.number} was marked fixed`,
-          titleTh: `เรื่อง #${report.number} ถูกแจ้งว่าแก้ไขแล้ว`,
+          titleTh: `เรื่อง #${report.number} แก้ไขแล้ว`,
           bodyEn: `${viewer.name} closed “${report.title}”.`,
           bodyTh: `${viewer.name} ปิดเรื่อง “${report.title}” แล้ว`,
           href: `/admin/problems?id=${report.id}`,
@@ -442,7 +442,7 @@ export async function resolveProblem(input: z.input<typeof resolveSchema>): Prom
     refresh();
     return done(
       `#${report.number} marked fixed. The reporter has been notified.`,
-      `แจ้งว่าแก้ไขเรื่อง #${report.number} แล้ว ระบบแจ้งผู้รายงานให้แล้ว`,
+      `แจ้งว่าแก้ไขเรื่อง #${report.number} แล้ว และบอกคนที่แจ้งให้แล้ว`,
     );
   });
 }
@@ -451,10 +451,10 @@ export async function resolveProblem(input: z.input<typeof resolveSchema>): Prom
 export async function reopenProblem(input: z.input<typeof idSchema>): Promise<ProblemResult> {
   return guarded(async (viewer) => {
     const parsed = idSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown report.", "ไม่พบรายงานที่ระบุ");
+    if (!parsed.success) return fail("Unknown report.", "ไม่พบเรื่องนี้");
     const report = await findReport(parsed.data.id);
-    if (!report) return fail("That report no longer exists.", "ไม่พบรายงานนี้แล้ว");
-    if (report.status !== "FIXED") return fail("This report is still open.", "รายงานนี้ยังเปิดอยู่");
+    if (!report) return fail("That report no longer exists.", "ไม่พบเรื่องนี้แล้ว");
+    if (report.status !== "FIXED") return fail("This report is still open.", "เรื่องนี้ยังเปิดอยู่");
     await db.problemReport.update({
       where: { id: report.id },
       data: {

@@ -27,11 +27,11 @@ export default function AppError({
           <AlertTriangle size={22} />
         </span>
         <h1 className="mt-4 text-xl font-medium text-ink">
-          {tt("This screen hit an error", "หน้านี้เกิดข้อผิดพลาด")}
+          {tt("Something went wrong on this page", "หน้านี้มีปัญหา")}
         </h1>
         <p className="mt-1 text-sm text-muted">
           {tt("The rest of the system is still fine. Try again, or go back to your home page.",
-            "ส่วนอื่นของระบบยังใช้งานได้ตามปกติ ลองใหม่อีกครั้ง หรือกลับไปหน้าแรก",
+            "ส่วนอื่นยังใช้ได้ตามปกติ ลองอีกครั้งหรือกลับไปหน้าแรก",
           )}
         </p>
         {/* the raw message helps a developer; in production people get a
@@ -52,7 +52,7 @@ export default function AppError({
             className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white transition-colors hover:bg-brand-dark"
           >
             <RotateCcw size={15} />
-            {tt("Try again", "ลองใหม่อีกครั้ง")}
+            {tt("Try again", "ลองอีกครั้ง")}
           </button>
           <button
             type="button"

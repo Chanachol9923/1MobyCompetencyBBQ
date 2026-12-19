@@ -75,7 +75,7 @@ export function CoverPicker({
     if (!file) return;
     setError(null);
     if (!(MEDIA_LIMITS.image.types as readonly string[]).includes(file.type)) {
-      setError(tt("Use a JPG, PNG or WebP picture.", "กรุณาใช้รูป JPG, PNG หรือ WebP"));
+      setError(tt("Use a JPG, PNG or WebP picture.", "ใช้รูป JPG, PNG หรือ WebP"));
       return;
     }
     // placed in a 16:9 frame first (owner, 2026-12-19), then uploaded
@@ -88,7 +88,7 @@ export function CoverPicker({
     try {
       await keep(picture);
     } catch {
-      setError(tt("That picture did not upload. Please try again.", "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"));
+      setError(tt("That picture did not upload. Please try again.", "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง"));
     } finally {
       setBusy(false);
     }
@@ -261,7 +261,7 @@ function FramePicker({
       onClose();
     } catch {
       setBusy(false);
-      setError(tt("That frame could not be saved. Please try again.", "บันทึกภาพนี้ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"));
+      setError(tt("That frame could not be saved. Please try again.", "บันทึกภาพนี้ไม่สำเร็จ ลองใหม่อีกครั้ง"));
     }
   }
 

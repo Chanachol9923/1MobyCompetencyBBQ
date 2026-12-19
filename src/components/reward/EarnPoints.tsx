@@ -45,18 +45,18 @@ export function EarnPoints({ data }: { data: EarnPointsData }) {
     { icon: FileText, points: String(rules.document), label: tt("Read a document to the end", "อ่านเอกสารจนจบ") },
     { icon: Target, points: String(rules.idpGoal), label: tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ") },
     { icon: Coins, points: String(rules.planChest), label: tt("Open a chest in your plan (IDP)", "เปิดหีบในแผนพัฒนา (IDP)") },
-    { icon: Castle, points: String(rules.planKeep), label: tt("Conquer a stronghold in your plan (IDP)", "พิชิตป้อมในแผนพัฒนา (IDP)") },
-    { icon: Flame, points: String(rules.streakDay), label: tt("Feed the fire each day", "เติมไฟในแต่ละวัน") },
-    { icon: Milestone, points: range(milestones), label: tt("Keep the fire going to a milestone", "เติมไฟต่อเนื่องจนถึงหมุดหมาย") },
+    { icon: Castle, points: String(rules.planKeep), label: tt("Complete a competency in your plan (IDP)", "เรียนครบทั้งสมรรถนะในแผนพัฒนา (IDP)") },
+    { icon: Flame, points: String(rules.streakDay), label: tt("Feed the fire each day", "เข้ามาเติมไฟแต่ละวัน") },
+    { icon: Milestone, points: range(milestones), label: tt("Keep the fire going for a set number of days", "เติมไฟติดกันครบตามจำนวนวันที่กำหนด") },
     { icon: UserCheck, points: String(badges.selfAssessment), label: tt("Submit your self assessment, every cycle", "ส่งแบบประเมินตนเอง ได้ทุกรอบ") },
-    { icon: Award, points: range(badges), label: tt("Receive a badge, depending on the badge", "ได้รับเหรียญตรา ตามแต่ละเหรียญ") },
+    { icon: Award, points: range(badges), label: tt("Receive a badge, depending on the badge", "ได้รับเหรียญตรา คะแนนแล้วแต่เหรียญ") },
   ].filter((r) => r.points !== "0");
 
   return (
     <div className="rounded-xl bg-brand-tint/60 p-5">
       <p className="flex items-center gap-2 text-base font-medium text-ink">
         <Lightbulb size={18} className="shrink-0 text-amber" />
-        {tt("How to earn points", "วิธีสะสมคะแนน")}
+        {tt("How to earn points", "วิธีได้คะแนน")}
       </p>
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-muted">

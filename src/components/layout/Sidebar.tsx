@@ -244,7 +244,7 @@ function NavList({
               {item.href === "/admin/problems" && openProblems > 0 ? (
                 <span
                   className="ml-2 inline-grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold leading-5 text-white"
-                  aria-label={tt(`${openProblems} unclaimed`, `ยังไม่มีผู้รับเรื่อง ${openProblems} เรื่อง`)}
+                  aria-label={tt(`${openProblems} unclaimed`, `ยังไม่มีคนรับเรื่อง ${openProblems} เรื่อง`)}
                 >
                   {openProblems}
                 </span>

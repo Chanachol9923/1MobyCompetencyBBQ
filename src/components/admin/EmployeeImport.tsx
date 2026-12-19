@@ -168,7 +168,7 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
       try {
         preview(await readFile(file), file.name);
       } catch {
-        setError(tt("That file could not be read. Use .xlsx or .csv.", "อ่านไฟล์ไม่ได้ กรุณาใช้ไฟล์ .xlsx หรือ .csv"));
+        setError(tt("That file could not be read. Use .xlsx or .csv.", "อ่านไฟล์ไม่ได้ ใช้ไฟล์ .xlsx หรือ .csv"));
       }
     });
   };
@@ -208,8 +208,8 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
       onClose={close}
       title={tt("Import employees", "นำเข้ารายชื่อพนักงาน")}
       subtitle={tt(
-        "From an Excel file or a Google Sheet, in the data-set columns: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark.",
-        "จากไฟล์ Excel หรือ Google Sheet ตามคอลัมน์ชุดข้อมูล: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark",
+        "From an Excel file or a Google Sheet with these columns: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark.",
+        "ใช้ไฟล์ Excel หรือ Google Sheet ที่มีคอลัมน์เหล่านี้:  Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark",
       )}
       width="max-w-4xl"
       footer={
@@ -237,7 +237,7 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
               <FileSpreadsheet size={16} className="text-success" /> {tt("Excel or CSV file", "ไฟล์ Excel หรือ CSV")}
             </p>
             <p className="mt-1 text-xs text-muted">
-              {tt("The first sheet is read; the header row must name Employee_ID.", "ระบบอ่านชีตแรก และแถวหัวตารางต้องมี Employee_ID")}
+              {tt("The first sheet is read; the header row must name Employee_ID.", "ระบบอ่านชีตแรก แถวหัวตารางต้องมี Employee_ID")}
             </p>
             <input
               ref={fileInput}
@@ -259,8 +259,8 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
             </p>
             <p className="mt-1 text-xs text-muted">
               {tt(
-                'Share the sheet as "Anyone with the link can view", then paste its link. The tab in the link is the one read.',
-                'แชร์ชีตเป็น "ทุกคนที่มีลิงก์ดูได้" แล้ววางลิงก์ ระบบอ่านแท็บที่อยู่ในลิงก์',
+                'Share the sheet as “Anyone with the link can view”, then paste its link. The tab in the link is the one read.',
+                'แชร์ชีตเป็น “ทุกคนที่มีลิงก์ดูได้” แล้ววางลิงก์ที่นี่ ระบบจะอ่านแท็บที่ลิงก์เปิดไป',
               )}
             </p>
             <div className="mt-3 flex gap-2">
@@ -301,7 +301,7 @@ export function EmployeeImport({ open, onClose }: { open: boolean; onClose: () =
               {tt("Will also be created: ", "จะสร้างเพิ่มด้วย: ")}
               {[
                 plan.create.departments.length ? `${tt("Departments", "ฝ่าย")} ${plan.create.departments.join(", ")}` : "",
-                plan.create.divisions.length ? `${tt("Divisions", "ส่วนงาน")} ${plan.create.divisions.join(", ")}` : "",
+                plan.create.divisions.length ? `${tt("Divisions", "แผนก")} ${plan.create.divisions.join(", ")}` : "",
                 plan.create.positions.length ? `${tt("Roles", "ตำแหน่ง")} ${plan.create.positions.join(", ")}` : "",
               ]
                 .filter(Boolean)

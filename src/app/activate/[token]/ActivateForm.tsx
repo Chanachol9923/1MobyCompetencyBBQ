@@ -79,11 +79,11 @@ export function ActivateForm({ token, link }: { token: string; link: LinkState }
         {isReset
           ? tt(
               "Choose a new password. Other devices will be signed out.",
-              "ตั้งรหัสผ่านใหม่ อุปกรณ์อื่นที่เข้าสู่ระบบอยู่จะถูกออกจากระบบ",
+              "ตั้งรหัสผ่านใหม่ เครื่องอื่นที่ใช้บัญชีนี้อยู่จะออกจากระบบ",
             )
           : tt(
               `Welcome, ${valid?.name}. Set the password you will use to sign in.`,
-              `ยินดีต้อนรับ ${valid?.name} กรุณาตั้งรหัสผ่านสำหรับเข้าสู่ระบบ`,
+              `ยินดีต้อนรับ ${valid?.name} ตั้งรหัสผ่านสำหรับเข้าสู่ระบบ`,
             )}
       </p>
 
@@ -117,7 +117,7 @@ export function ActivateForm({ token, link }: { token: string; link: LinkState }
           <PasswordChecklist password={password} />
         </div>
         <PasswordInput
-          label={tt("Type it again", "ยืนยันรหัสผ่าน")}
+          label={tt("Type it again", "พิมพ์รหัสผ่านอีกครั้ง")}
           name="confirm-password"
           autoComplete="new-password"
           value={confirm}
@@ -151,24 +151,24 @@ function DeadLink({ state }: { state: "invalid" | "expired" | "used" }) {
       icon: <Clock3 size={22} />,
       title: tt("This link has expired", "ลิงก์นี้หมดอายุแล้ว"),
       body: tt(
-        "Links work for a limited time. Ask HROD to send you a new one.",
-        "ลิงก์มีอายุการใช้งานจำกัด กรุณาติดต่อฝ่าย HROD เพื่อขอลิงก์ใหม่",
+        "Links work for a limited time. Ask HR to send you a new one.",
+        "ลิงก์ใช้ได้ในเวลาจำกัด ขอลิงก์ใหม่ได้ที่ฝ่าย HR",
       ),
     },
     used: {
       icon: <CheckCircle2 size={22} />,
-      title: tt("This link has already been used", "ลิงก์นี้ถูกใช้ไปแล้ว"),
+      title: tt("This link has already been used", "ลิงก์นี้ใช้ไปแล้ว"),
       body: tt(
-        "If you set your password with it, just sign in. If that was not you, tell HROD straight away.",
-        "หากคุณตั้งรหัสผ่านด้วยลิงก์นี้แล้ว เข้าสู่ระบบได้เลย หากไม่ใช่คุณ กรุณาแจ้งฝ่าย HROD ทันที",
+        "If you set your password with it, just sign in. If that was not you, tell HR straight away.",
+        "ถ้าคุณตั้งรหัสผ่านจากลิงก์นี้แล้ว เข้าสู่ระบบได้เลย ถ้าไม่ใช่คุณ แจ้งฝ่าย HR ทันที",
       ),
     },
     invalid: {
       icon: <LinkIcon size={22} />,
       title: tt("This link is not valid", "ลิงก์นี้ใช้ไม่ได้"),
       body: tt(
-        "Check that the whole link was copied, or ask HROD for a new one. A newer link replaces any older one.",
-        "ตรวจสอบว่าคัดลอกลิงก์มาครบ หรือขอลิงก์ใหม่จากฝ่าย HROD ลิงก์ที่ออกใหม่จะทำให้ลิงก์เดิมใช้ไม่ได้",
+        "Check that the whole link was copied, or ask HR for a new one. A newer link replaces any older one.",
+        "ดูว่าคัดลอกลิงก์มาครบไหม หรือขอลิงก์ใหม่จากฝ่าย HR ถ้ามีลิงก์ใหม่แล้ว ลิงก์เดิมจะใช้ไม่ได้",
       ),
     },
   }[state];

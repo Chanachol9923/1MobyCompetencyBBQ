@@ -247,7 +247,7 @@ function Bar({ editor, off, onRestore }: { editor: Editor; off: boolean; onResto
     <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 border-t border-line bg-white px-2 py-2 pointer-coarse:@max-[560px]:flex-nowrap pointer-coarse:@max-[560px]:justify-start pointer-coarse:@max-[560px]:overflow-x-auto [scrollbar-width:none]">
       <div className={group}>
         {key(`${tt("Undo", "เลิกทำ")} (Ctrl+Z)`, <Undo2 size={17} />, () => go().undo().run(), undefined, on.undo)}
-        {key(`${tt("Redo", "ทำซ้ำ")} (Ctrl+Y)`, <Redo2 size={17} />, () => go().redo().run(), undefined, on.redo)}
+        {key(`${tt("Redo", "ทำอีกครั้ง")} (Ctrl+Y)`, <Redo2 size={17} />, () => go().redo().run(), undefined, on.redo)}
       </div>
       <div className={group}>
         {key(tt("Large heading", "หัวข้อใหญ่"), <Heading1 size={18} />, () => go().toggleHeading({ level: 1 }).run(), on.h1)}
@@ -263,7 +263,7 @@ function Bar({ editor, off, onRestore }: { editor: Editor; off: boolean; onResto
       <div className={group}>
         {key(tt("Bullets", "รายการแบบจุด"), <List size={18} />, () => go().toggleBulletList().run(), on.ul)}
         {key(tt("Numbers", "รายการแบบตัวเลข"), <ListOrdered size={18} />, () => go().toggleOrderedList().run(), on.ol)}
-        {onRestore ? key(tt("Back to the original words (can be undone)", "กลับไปเป็นต้นฉบับ (ย้อนได้)"), <RotateCcw size={16} />, onRestore) : null}
+        {onRestore ? key(tt("Back to the original words (can be undone)", "กลับไปเป็นต้นฉบับ (เลิกทำได้)"), <RotateCcw size={16} />, onRestore) : null}
       </div>
     </div>
   );

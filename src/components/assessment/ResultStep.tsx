@@ -46,7 +46,7 @@ export function ResultStep({
   const compare = counterpart !== null;
   const counterpartLabel =
     mode === "self"
-      ? tt("Supervisor", "หัวหน้า")
+      ? tt("Manager", "หัวหน้า")
       : tt("Self", "ตนเอง");
 
   return (
@@ -57,7 +57,7 @@ export function ResultStep({
           title={tt("Result by category", "ผลการประเมินแยกตามด้าน")}
           subtitle={tt(
             "Each competency has its own score from 1 to 4, against the level this career role expects.",
-            "แต่ละสมรรถนะมีคะแนนของตัวเอง 1–4 เทียบกับระดับที่คาดหวังของบทบาทนี้",
+            "แต่ละสมรรถนะได้คะแนน 1–4 เทียบกับระดับที่บทบาทนี้คาดหวัง",
           )}
         />
         <div className="px-5 pb-5">
@@ -78,7 +78,7 @@ export function ResultStep({
         <CardHeader
           title={tt("Competency detail", "รายละเอียดสมรรถนะ")}
           subtitle={tt("Gap = score − expected level for this career role. Only competencies this role is assessed on are shown.",
-            "ส่วนต่าง = คะแนน − ระดับที่คาดหวังของบทบาทนี้ แสดงเฉพาะสมรรถนะที่บทบาทนี้ต้องประเมิน",
+            "ส่วนต่าง = คะแนน − ระดับที่คาดหวัง แสดงเฉพาะข้อที่บทบาทนี้ต้องประเมิน",
           )}
         />
         <ResponsiveTable className="px-5 pb-5">
@@ -90,7 +90,7 @@ export function ResultStep({
                 <th className="py-2 text-center font-medium">
                   {mode === "self"
                     ? tt("Self", "ตนเอง")
-                    : tt("Supervisor", "หัวหน้า")}
+                    : tt("Manager", "หัวหน้า")}
                 </th>
                 {compare ? (
                   <th className="py-2 text-center font-medium">
@@ -199,11 +199,11 @@ export function ResultStep({
         {compare ? (
           <p className="break-words px-5 pb-5 text-xs leading-relaxed text-muted">
             {mode === "self"
-              ? tt("Difference is your own rating minus your supervisor's — a positive number means you rated yourself higher. Supervisor scores come from this cycle's review.",
-                  "ส่วนต่าง คือคะแนนที่คุณให้ตนเอง ลบด้วยคะแนนจากหัวหน้า ค่าบวกหมายถึงคุณประเมินตนเองสูงกว่า คะแนนหัวหน้ามาจากการประเมินในรอบนี้",
+              ? tt("Difference is your own rating minus your manager's. A positive number means you rated yourself higher. Manager scores come from this cycle's review.",
+                  "ส่วนต่างคือคะแนนที่คุณให้ตัวเองลบด้วยคะแนนที่หัวหน้าให้ในรอบนี้ ถ้าเป็นบวกแปลว่าคุณให้ตัวเองสูงกว่า",
                 )
-              : tt("Difference is your rating minus their own — a positive number means you rated them higher than they rated themselves.",
-                  "ส่วนต่าง คือคะแนนที่คุณให้ ลบด้วยคะแนนที่เจ้าตัวให้ตนเอง ค่าบวกหมายถึงคุณให้คะแนนสูงกว่าที่เจ้าตัวให้ตนเอง",
+              : tt("Difference is your rating minus their own. A positive number means you rated them higher than they rated themselves.",
+                  "ส่วนต่างคือคะแนนที่คุณให้ลบด้วยคะแนนที่เจ้าตัวให้ตัวเอง ถ้าเป็นบวกแปลว่าคุณให้สูงกว่า",
                 )}
           </p>
         ) : null}

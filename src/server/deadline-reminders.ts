@@ -184,8 +184,8 @@ export async function sendDeadlineReminders(now = new Date()): Promise<{ goals: 
           : `Assigned course due ${whenEn(c.daysLeft)} — ${c.nameEn}`,
       titleTh:
         c.kind === "IDP"
-          ? `เป้าหมายพัฒนาครบกำหนด${whenTh(c.daysLeft)} — ${c.nameTh}`
-          : `คอร์สที่ได้รับมอบหมายครบกำหนด${whenTh(c.daysLeft)} — ${c.nameTh}`,
+          ? `เป้าหมายพัฒนาครบกำหนด${whenTh(c.daysLeft)} ${c.nameTh}`
+          : `คอร์สที่ได้รับมอบหมายครบกำหนด${whenTh(c.daysLeft)} ${c.nameTh}`,
       bodyEn:
         c.kind === "IDP"
           ? `Your development goal is due on ${c.dueDay} and is not complete yet.`
@@ -193,7 +193,7 @@ export async function sendDeadlineReminders(now = new Date()): Promise<{ goals: 
       bodyTh:
         c.kind === "IDP"
           ? `เป้าหมายพัฒนาของคุณครบกำหนดวันที่ ${c.dueDay} และยังไม่เสร็จ`
-          : `คอร์สนี้ได้รับมอบหมายจากผลประเมินของคุณ ครบกำหนดวันที่ ${c.dueDay} กรุณาเรียนให้จบก่อนวันดังกล่าว`,
+          : `คอร์สนี้ได้รับมอบหมายจากผลประเมินของคุณ ครบกำหนดวันที่ ${c.dueDay} เรียนให้จบก่อนวันดังกล่าว`,
       href: hrefOf(c),
     })),
   });

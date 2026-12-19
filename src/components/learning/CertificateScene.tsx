@@ -242,7 +242,7 @@ export function CertificateScene({ data, onClose }: { data: CertificateData; onC
               <p className="animate-fade-up mt-1 text-sm text-white [animation-delay:.08s]">
                 {data.kind === "PATH"
                   ? tt("You finished the whole learning path", "คุณเรียนจบเส้นทางการเรียนรู้ครบทุกขั้นแล้ว")
-                  : tt("You passed the course and earned its certificate", "คุณผ่านหลักสูตรนี้และได้รับใบรับรองแล้ว")}
+                  : tt("You passed the course and earned its certificate", "คุณผ่านคอร์สนี้และได้รับใบรับรองแล้ว")}
               </p>
             </>
           ) : null}

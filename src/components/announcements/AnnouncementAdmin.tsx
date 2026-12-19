@@ -254,7 +254,7 @@ export function AnnouncementAdmin({
       setFeedback({
         tone: "error",
         en: "Pick who this announcement goes to.",
-        th: "กรุณาเลือกกลุ่มผู้รับของประกาศนี้",
+        th: "เลือกว่าจะส่งประกาศนี้ถึงใคร",
       });
       return;
     }
@@ -262,7 +262,7 @@ export function AnnouncementAdmin({
       setFeedback({
         tone: "error",
         en: "Pick a date and time to publish, or publish now.",
-        th: "กรุณาเลือกวันและเวลาเผยแพร่ หรือเลือกเผยแพร่ทันที",
+        th: "เลือกวันและเวลาเผยแพร่ หรือเผยแพร่เลยตอนนี้",
       });
       return;
     }
@@ -277,12 +277,12 @@ export function AnnouncementAdmin({
           : createAnnouncement(body),
       draft.publishNow
         ? {
-            en: "Published — everyone in the audience has been notified.",
-            th: "เผยแพร่แล้ว — ส่งการแจ้งเตือนถึงกลุ่มผู้รับเรียบร้อย",
+            en: "Published. Everyone it is for has been notified.",
+            th: "เผยแพร่แล้ว และแจ้งเตือนผู้รับทุกคนแล้ว",
           }
         : {
-            en: "Saved as a scheduled draft. Nobody has been notified yet.",
-            th: "บันทึกเป็นฉบับร่างที่ตั้งเวลาไว้ ยังไม่ได้แจ้งเตือนใคร",
+            en: "Scheduled. Nobody has been notified yet.",
+            th: "ตั้งเวลาไว้แล้ว ตอนนี้ยังไม่ได้แจ้งใคร",
           },
       () => setOpen(false),
       (saved) => (was ? restore(was) : deleteAnnouncement(saved.id)),
@@ -359,7 +359,7 @@ export function AnnouncementAdmin({
         title={tt("Announcements", "ประกาศ")}
         subtitle={tt(
           "Write, schedule and publish. Everyone it is addressed to reads it in their notifications.",
-          "เขียน ตั้งเวลา และเผยแพร่ประกาศ ผู้รับจะอ่านได้จากการแจ้งเตือน (กระดิ่ง)",
+          "เขียน ตั้งเวลา และเผยแพร่ประกาศ ผู้รับอ่านได้ในการแจ้งเตือน",
         )}
         right={createButton}
       />
@@ -373,7 +373,7 @@ export function AnnouncementAdmin({
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder={tt("Search announcements...", "ค้นหาประกาศ...")}
+              placeholder={tt("Search announcements…", "ค้นหาประกาศ…")}
             />
           </div>
           <Field label={t("label.status")}>
@@ -474,7 +474,7 @@ export function AnnouncementAdmin({
                           id: row.id,
                           saying: {
                             en: "Taken back from everyone's notifications.",
-                            th: "ยกเลิกแล้ว ประกาศหายไปจากการแจ้งเตือนของทุกคน",
+                            th: "นำประกาศออกจากการแจ้งเตือนของทุกคนแล้ว",
                           },
                           commit: () => plain(unpublishAnnouncement(row.id)),
                         })
@@ -490,8 +490,8 @@ export function AnnouncementAdmin({
                       disabled={pending}
                       onClick={() =>
                         run(() => publishAnnouncementNow(row.id), {
-                          en: "Published — the audience has been notified.",
-                          th: "เผยแพร่แล้ว — ส่งการแจ้งเตือนถึงกลุ่มผู้รับเรียบร้อย",
+                          en: "Published. Everyone it is for has been notified.",
+                          th: "เผยแพร่แล้ว และแจ้งเตือนผู้รับทุกคนแล้ว",
                         }, undefined, () => restore(row))
                       }
                     >
@@ -555,7 +555,7 @@ export function AnnouncementAdmin({
           }
           subtitle={tt(
             "System-generated notifications, separate from announcements.",
-            "การแจ้งเตือนที่ระบบสร้างขึ้นเอง แยกจากประกาศทั่วไป",
+            "การแจ้งเตือนที่ระบบส่งเอง ไม่เกี่ยวกับประกาศ",
           )}
         />
         <ul className="border-t border-line/70">
@@ -575,7 +575,7 @@ export function AnnouncementAdmin({
           ))}
           {rules.length === 0 ? (
             <li className="px-5 py-8 text-center text-xs text-muted">
-              {tt("No rules configured.", "ยังไม่มีการตั้งกฎการแจ้งเตือน")}
+              {tt("No rules yet.", "ยังไม่มีกฎการแจ้งเตือน")}
             </li>
           ) : null}
         </ul>
@@ -583,7 +583,7 @@ export function AnnouncementAdmin({
           <Note>
             {tt(
               "Automatic reminders the system sends on its own. They are set up by the system team; to reach people yourself, publish an announcement above.",
-              "การแจ้งเตือนอัตโนมัติที่ระบบส่งเอง ตั้งค่าโดยทีมดูแลระบบ หากต้องการแจ้งพนักงานเอง ให้เผยแพร่ประกาศด้านบน",
+              "ระบบส่งการแจ้งเตือนเหล่านี้ให้เอง โดยทีมดูแลระบบเป็นคนตั้ง ถ้าอยากบอกพนักงานเอง ให้เขียนประกาศด้านบน",
             )}
           </Note>
         </div>
@@ -601,7 +601,7 @@ export function AnnouncementAdmin({
         subtitle={
           step === 1
             ? tt("Step 1 of 2 · Content and audience", "ขั้นที่ 1 จาก 2 · เนื้อหาและกลุ่มผู้รับ")
-            : tt("Step 2 of 2 · Schedule & preview", "ขั้นที่ 2 จาก 2 · กำหนดเวลาและตัวอย่าง")
+            : tt("Step 2 of 2 · Schedule & preview", "ขั้นที่ 2 จาก 2 · ตั้งเวลาและดูตัวอย่าง")
         }
         width="max-w-2xl"
         footer={
@@ -611,7 +611,7 @@ export function AnnouncementAdmin({
                 {t("action.cancel")}
               </Button>
               <Button onClick={() => setStep(2)}>
-                {tt("Next: schedule", "ถัดไป: กำหนดเวลา")}
+                {tt("Next: schedule", "ถัดไป: ตั้งเวลา")}
               </Button>
             </>
           ) : (
@@ -662,7 +662,7 @@ export function AnnouncementAdmin({
               label={`${t("label.title")} (TH)`}
               hint={tt(
                 "Optional — Thai readers fall back to the English title.",
-                "ไม่บังคับ — หากเว้นว่างจะแสดงหัวข้อภาษาอังกฤษแทน",
+                "ไม่บังคับ ถ้าไม่ใส่จะแสดงหัวข้อภาษาอังกฤษแทน",
               )}
             >
               <Input
@@ -681,8 +681,8 @@ export function AnnouncementAdmin({
             <Field twin={twin(draft.bodyEn, draft.bodyTh, "th", "announcement to staff", (v) => set("bodyTh", v))}
               label={`${tt("Message", "ข้อความ")} (TH)`}
               hint={tt(
-                "Optional — falls back to the English message.",
-                "ไม่บังคับ — หากเว้นว่างจะแสดงข้อความภาษาอังกฤษแทน",
+                "Optional. Falls back to the English message.",
+                "ไม่บังคับ ถ้าไม่ใส่จะแสดงข้อความภาษาอังกฤษแทน",
               )}
             >
               <Textarea
@@ -716,18 +716,18 @@ export function AnnouncementAdmin({
                 hint={
                   draft.audience === "ALL"
                     ? undefined
-                    : tt("Only these people will get it.", "เฉพาะกลุ่มนี้เท่านั้นที่จะได้รับประกาศ")
+                    : tt("Only these people will get it.", "เฉพาะกลุ่มนี้ที่จะได้รับ")
                 }
               >
                 {draft.audience === "ALL" ? (
-                  <Locked text={tt("Every active employee receives this", "พนักงานที่ยังทำงานอยู่ทุกคนจะได้รับ")} />
+                  <Locked text={tt("Every active employee receives this", "พนักงานทุกคนที่ยังทำงานอยู่จะได้รับ")} />
                 ) : (
                   <Select
                     aria-label={tt("Send to", "ส่งถึง")}
                     value={draft.audienceRef}
                     onChange={(e) => set("audienceRef", e.target.value)}
                   >
-                    <option value="">{tt("Choose...", "เลือก...")}</option>
+                    <option value="">{tt("Choose…", "เลือก…")}</option>
                     {targets.map((target) => (
                       <option key={target.id} value={target.id}>
                         {target.label}
@@ -763,7 +763,7 @@ export function AnnouncementAdmin({
               <p className="text-xs text-muted">
                 {tt(
                   "Delivered in the app: email is not set up yet.",
-                  "ส่งในแอป: ยังไม่ได้ตั้งค่าการส่งอีเมล",
+                  "ส่งในแอป ยังส่งทางอีเมลไม่ได้",
                 )}
               </p>
             )}
@@ -782,7 +782,7 @@ export function AnnouncementAdmin({
           <div className="grid gap-4">
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium text-ink">
-                {tt("Schedule", "กำหนดเวลา")}
+                {tt("Schedule", "ตั้งเวลา")}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
@@ -815,8 +815,8 @@ export function AnnouncementAdmin({
               <Field
                 label={tt("Publish date and time", "วันและเวลาที่เผยแพร่")}
                 hint={tt(
-                  "It stays a draft until it is published — nobody is notified in the meantime.",
-                  "จะยังเป็นฉบับร่างจนกว่าจะกดเผยแพร่ และจะไม่มีการแจ้งเตือนใครในระหว่างนี้",
+                  "It stays a draft until it is published. Nobody is notified in the meantime.",
+                  "เป็นฉบับร่างไปก่อนจนกว่าจะเผยแพร่ ระหว่างนี้ยังไม่แจ้งใคร",
                 )}
               >
                 <Input
@@ -859,12 +859,12 @@ export function AnnouncementAdmin({
 
             <Note>
               {draft.publishNow
-                ? tt("Publishing notifies everyone in the audience with a link to the announcement, and is recorded in the activity log.",
-                    "การเผยแพร่จะสร้างการแจ้งเตือนให้ผู้รับทุกคนพร้อมลิงก์ไปยังประกาศ และบันทึกลงบันทึกกิจกรรม",
+                ? tt("Publishing notifies everyone it is for, and is kept in the activity log.",
+                    "เมื่อเผยแพร่ ผู้รับทุกคนจะได้การแจ้งเตือน และระบบจะเก็บไว้ในประวัติการใช้งาน",
                   )
                 : tt(
-                    "A scheduled announcement stays a draft until its publish time, then goes out and notifies its audience on its own. You can still publish it early.",
-                    "ประกาศที่ตั้งเวลาไว้จะเป็นฉบับร่างจนถึงเวลาเผยแพร่ แล้วจะเผยแพร่และแจ้งเตือนผู้รับเอง หรือกดเผยแพร่ก่อนเวลาก็ได้",
+                    "A scheduled announcement stays a draft until its publish time, then goes out and notifies everyone by itself. You can still publish it early.",
+                    "ถึงเวลาที่ตั้งไว้ ระบบจะเผยแพร่และแจ้งเตือนผู้รับให้เอง จะกดเผยแพร่ก่อนเวลาก็ได้",
                   )}
             </Note>
           </div>

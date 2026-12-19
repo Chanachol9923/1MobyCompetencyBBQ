@@ -14,7 +14,7 @@ const CATEGORIES: { key: string; en: string; th: string; kinds: NotificationKind
   { key: "news", en: "Announcements", th: "ประกาศ", kinds: ["ANNOUNCEMENT"] },
   { key: "growth", en: "Assessment & plan", th: "ประเมินและแผน", kinds: ["ASSESSMENT", "IDP"] },
   { key: "learning", en: "Learning", th: "การเรียนรู้", kinds: ["LMS"] },
-  { key: "rewards", en: "Rewards", th: "รางวัล", kinds: ["REWARD"] },
+  { key: "rewards", en: "Rewards", th: "ของรางวัล", kinds: ["REWARD"] },
   { key: "system", en: "System", th: "ระบบ", kinds: ["SYSTEM", "PROBLEM"] },
 ];
 
@@ -85,12 +85,12 @@ export function NotificationList({
           disabled={total === 0}
           className="rounded px-1 text-xs font-medium text-brand transition-colors hover:underline disabled:opacity-45 disabled:hover:no-underline max-lg:min-h-11"
         >
-          {tt("Mark all as read", "อ่านทั้งหมดแล้ว")}
+          {tt("Mark all as read", "ทำเป็นอ่านแล้วทั้งหมด")}
         </button>
       </div>
       <div
         role="group"
-        aria-label={tt("Category", "หมวด")}
+        aria-label={tt("Category", "หมวดหมู่")}
         className="flex flex-wrap gap-1.5 border-b border-line px-4 pb-3 pt-2.5"
       >
         {chip("all", tt("All", "ทั้งหมด"), total)}
@@ -101,7 +101,7 @@ export function NotificationList({
         {shown.length === 0 ? (
           <li className="grid h-full place-items-center px-4 text-center text-xs text-muted">
             {!loaded
-              ? tt("Loading...", "กำลังโหลด...")
+              ? tt("Loading…", "กำลังโหลด…")
               : category
                 ? tt(`Nothing under ${category.en} yet`, `ยังไม่มีรายการในหมวด${category.th}`)
                 : tt("No notifications yet", "ยังไม่มีการแจ้งเตือน")}
@@ -140,7 +140,7 @@ export function NotificationList({
                   {/* only claim an email when one is really sent (lib/delivery) */}
                   {EMAIL_DELIVERY && n.channel !== "IN_APP" ? (
                     <span className="mt-1 inline-block rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted">
-                      {tt("also emailed", "ส่งอีเมลด้วย")}
+                      {tt("also emailed", "ส่งทางอีเมลด้วย")}
                     </span>
                   ) : null}
                 </span>

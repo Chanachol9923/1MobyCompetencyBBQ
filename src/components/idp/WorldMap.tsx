@@ -267,7 +267,7 @@ export function WorldMap({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold leading-tight max-sm:text-[13px]">{t(categoryDictKey(g))}</span>
               </span>
-              <Tally done={won} total={all.length} label={tt("done", "ผ่านแล้ว")} className="max-sm:py-0.5" />
+              <Tally done={won} total={all.length} label={tt("done", "เรียนจบ")} className="max-sm:py-0.5" />
             </button>
           );
         })}
@@ -464,7 +464,7 @@ function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
       )}
       style={{ color: biome.main }}
     >
-      {k.chestWaiting ? tt("Collect points", "รับแต้ม") : k.state === "battle" ? tt("Continue", "เรียนต่อ") : tt("Open", "เปิดดู")}
+      {k.chestWaiting ? tt("Collect points", "รับคะแนน") : k.state === "battle" ? tt("Continue", "เรียนต่อ") : tt("Open", "เปิดดู")}
       <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
     </span>
   );
@@ -474,13 +474,13 @@ function Call({ k, biome, shape }: { k: Keep; biome: Biome; shape: number }) {
 export function stateText(k: Keep, late: boolean, tt: (en: string, th: string) => string) {
   switch (k.state) {
     case "fog":
-      return tt("Waiting for your supervisor's assessment", "รอหัวหน้าประเมิน");
+      return tt("Waiting for your manager's assessment", "รอหัวหน้าประเมิน");
     case "held":
-      return tt("No skill gap", "ไม่มีช่องว่างทักษะ");
+      return tt("No skill gap", "ถึงเป้าแล้ว");
     case "sealed":
       return tt("No course assigned", "ยังไม่มีคอร์สที่มอบหมาย");
     case "cleared":
-      return tt("Completed", "เรียนครบแล้ว");
+      return tt("Completed", "เรียนจบแล้ว");
     default:
       if (late) return tt("Overdue", "เลยกำหนด");
       return k.state === "ready" ? tt("Not started", "ยังไม่เริ่ม") : tt("In progress", "กำลังเรียน");

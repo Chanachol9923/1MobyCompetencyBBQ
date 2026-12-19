@@ -24,7 +24,7 @@ import { PERMISSIONS, can } from "@/lib/permissions";
  * - thaw-step: a frozen flame shakes and cracks, part of the ice melts away
  *              (drips, a progress pip fills); more days in a row still needed
  * - thaw:      the last of the ice cracks and shatters, the fire relights and
- *              the repair days are added to the number
+ *              the days melted are added to the number
  * - stone:     a stone flame (more than 3 missed) cracks and crumbles, the
  *              number drops to 0, then a new spark lights day 1
  *
@@ -208,9 +208,9 @@ export function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: Ch
     const t = before.thaw ?? { need: 1, done: 0 };
     if (t.done > 0) {
       const left = t.need - t.done;
-      return [tt("Keep melting the ice", "ละลายน้ำแข็งต่อ"), tt(`${t.done} of ${t.need} days done. Today makes ${t.done + 1}${left === 1 ? " — the last one!" : "."}`, `ซ่อมไปแล้ว ${t.done} จาก ${t.need} วัน วันนี้เป็นวันที่ ${t.done + 1}${left === 1 ? " วันสุดท้าย!" : ""}`)];
+      return [tt("Keep melting the ice", "ละลายน้ำแข็งต่อ"), tt(`${t.done} of ${t.need} days done. Today makes ${t.done + 1}${left === 1 ? ", the last one!" : "."}`, `ละลายไปแล้ว ${t.done} จาก ${t.need} วัน วันนี้เป็นวันที่ ${t.done + 1}${left === 1 ? " วันสุดท้าย!" : ""}`)];
     }
-    return [tt("Your fire froze", "ไฟของคุณแข็งตัว"), tt(`You missed ${before.missed} ${before.missed === 1 ? "day" : "days"}. Come back ${t.need} ${t.need === 1 ? "day" : "days"} in a row to melt it.`, `ขาดไป ${before.missed} วัน เข้ามาติดกัน ${t.need} วันเพื่อละลายน้ำแข็ง`)];
+    return [tt("Your fire froze", "ไฟของคุณกลายเป็นน้ำแข็ง"), tt(`You missed ${before.missed} ${before.missed === 1 ? "day" : "days"}. Come back ${t.need} ${t.need === 1 ? "day" : "days"} in a row to melt it.`, `ขาดไป ${before.missed} วัน เข้ามาติดกัน ${t.need} วันเพื่อละลายน้ำแข็ง`)];
   };
 
   const text: [string, string] = (() => {
@@ -227,17 +227,17 @@ export function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: Ch
         const t = after.thaw ?? { need: 1, done: 1 };
         const left = t.need - t.done;
         return broken
-          ? [tt(`Melting: ${t.done} of ${t.need}`, `ละลายไป ${t.done} จาก ${t.need} วัน`), tt(`Come back ${left} more ${left === 1 ? "day" : "days"} in a row to relight it. Miss a day and it refreezes.`, `เข้ามาติดกันอีก ${left} วัน ไฟจะกลับมาลุก ถ้าขาดอีกจะแข็งตัวใหม่`)]
+          ? [tt(`Melting: ${t.done} of ${t.need}`, `ละลายไป ${t.done} จาก ${t.need} วัน`), tt(`Come back ${left} more ${left === 1 ? "day" : "days"} in a row to relight it. Miss a day and it refreezes.`, `เข้ามาติดกันอีก ${left} วัน ไฟจะกลับมาลุก ถ้าขาดอีกจะกลับไปแข็งใหม่`)]
           : frozenIntro();
       }
       case "thaw":
         return broken
-          ? [tt("Thawed! The fire is back", "ละลายแล้ว! ไฟกลับมาลุก"), tt(`+${(before.thaw?.need ?? 1)} repair ${(before.thaw?.need ?? 1) === 1 ? "day" : "days"} counted: ${after.days}-day streak.`, `นับวันที่ซ่อมไฟเพิ่ม ${before.thaw?.need ?? 1} วัน ไฟต่อเนื่อง ${after.days} วัน`)]
+          ? [tt("Thawed! The fire is back", "ละลายแล้ว! ไฟกลับมาลุก"), tt(`+${(before.thaw?.need ?? 1)} repair ${(before.thaw?.need ?? 1) === 1 ? "day" : "days"} counted: ${after.days}-day streak.`, `นับวันที่ละลายน้ำแข็งเพิ่มให้ ${before.thaw?.need ?? 1} วัน ไฟต่อเนื่อง ${after.days} วัน`)]
           : frozenIntro();
       case "stone":
         return lit
-          ? [tt("A new fire!", "เริ่มจุดไฟใหม่!"), tt("Day 1. Don't stay away more than 3 days.", "วันที่ 1 อย่าหายไปเกิน 3 วันนะ")]
-          : [tt("Your fire turned to stone", "ไฟกลายเป็นหิน"), tt(`More than 3 days away: the ${before.lost}-day streak is gone.`, `ไม่ได้เข้ามาเกิน 3 วัน สตรีค ${before.lost} วันหายไป`)];
+          ? [tt("A new fire!", "จุดไฟดวงใหม่แล้ว!"), tt("Day 1. Don't stay away more than 3 days.", "วันที่ 1 อย่าหายไปเกิน 3 วันนะ")]
+          : [tt("Your fire turned to stone", "ไฟกลายเป็นหิน"), tt(`More than 3 days away: the ${before.lost}-day streak is gone.`, `ไม่ได้เข้ามาเกิน 3 วัน ไฟต่อเนื่อง ${before.lost} วันจึงดับไป`)];
     }
   })();
 
@@ -316,7 +316,7 @@ export function StreakMoment({ event, kind, onDone }: { event: FedFire; kind: Ch
           ) : null}
           <WeekRow week={lit || broken ? after.week : before.week} lightToday={paid} />
           {prize ? <Prize event={event} shown={paid} /> : null}
-          <p className="mt-6 text-xs text-white/50">{tt("Tap anywhere to continue", "แตะที่ใดก็ได้เพื่อไปต่อ")}</p>
+          <p className="mt-6 text-xs text-white/50">{tt("Tap anywhere to continue", "แตะตรงไหนก็ได้เพื่อไปต่อ")}</p>
         </div>
       </div>
     </div>
@@ -376,7 +376,7 @@ function Prize({ event, shown }: { event: FedFire; shown: boolean }) {
       {next ? (
         <p className={cn("mt-3 text-sm text-white/75 transition-opacity duration-500", shown ? "opacity-100 delay-500" : "opacity-0")}>
           {next.badge
-            ? tt(`${next.left} more ${next.left === 1 ? "day" : "days"} to the ${nameOf(next.badge)} badge`, `อีก ${next.left} วัน ได้เหรียญ${nameOf(next.badge)}`)
+            ? tt(`${next.left} more ${next.left === 1 ? "day" : "days"} to the ${nameOf(next.badge)} badge`, `อีก ${next.left} วัน ได้เหรียญตรา${nameOf(next.badge)}`)
             : tt(`${next.left} more ${next.left === 1 ? "day" : "days"} to +${next.points} points`, `อีก ${next.left} วัน ได้ +${next.points} คะแนน`)}
         </p>
       ) : null}
@@ -667,7 +667,7 @@ function Drips() {
 function ThawPips({ need, done }: { need: number; done: number }) {
   const { tt } = useT();
   return (
-    <div className="mt-4 flex items-center justify-center gap-2" aria-label={tt(`${done} of ${need} repair days`, `ซ่อมไฟ ${done} จาก ${need} วัน`)}>
+    <div className="mt-4 flex items-center justify-center gap-2" aria-label={tt(`${done} of ${need} days melted`, `ละลายไป ${done} จาก ${need} วัน`)}>
       {Array.from({ length: need }, (_, i) => {
         const on = i < done;
         return (

@@ -297,7 +297,7 @@ export function ChapterEditor({
           </span>
           <span className="mt-0.5 block text-sm leading-relaxed text-muted">
             {chapters.length
-              ? tt("Drop files on a chapter to add to it, or here to choose where they go.", "ลากไฟล์ไปวางบนบทเพื่อเพิ่มเข้าบทนั้น หรือวางตรงนี้แล้วเลือกว่าจะให้อยู่ที่ไหน")
+              ? tt("Drop files on a chapter to add to it, or here to choose where they go.", "ลากไฟล์ไปวางบนบทที่ต้องการ หรือวางตรงนี้แล้วค่อยเลือกว่าจะให้อยู่บทไหน")
               : tt("Drop several at once. One chapter can hold many of them.", "วางได้หลายไฟล์พร้อมกัน และ 1 บทมีได้หลายไฟล์")}
           </span>
           <span className="mt-0.5 block text-xs text-muted">

@@ -56,7 +56,7 @@ export async function loadTestAccounts(): Promise<DemoAccount[]> {
       loginId: admin.email,
       name: admin.name ?? admin.email,
       roleLabel: "Administrator",
-      detail: "HROD — runs the framework",
+      detail: "HR — runs the framework",
     });
   }
   return out;

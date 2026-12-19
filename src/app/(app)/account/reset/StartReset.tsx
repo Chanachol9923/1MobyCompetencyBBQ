@@ -43,8 +43,8 @@ export function StartReset({
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
               {tt(
-                `HROD asked you to set a new password for ${loginId}. Press Start and choose it on the next screen. Other devices will be signed out.`,
-                `ฝ่าย HROD ขอให้คุณตั้งรหัสผ่านใหม่สำหรับ ${loginId} กดเริ่มแล้วตั้งรหัสผ่านในหน้าถัดไป อุปกรณ์อื่นจะถูกออกจากระบบ`,
+                `HR asked you to set a new password for ${loginId}. Press Start and choose it on the next screen. Other devices will be signed out.`,
+                `ฝ่าย HR ขอให้ตั้งรหัสผ่านใหม่ของบัญชี ${loginId} กด “เริ่ม” แล้วตั้งรหัสผ่านในหน้าถัดไป เครื่องอื่นที่ใช้บัญชีนี้อยู่จะออกจากระบบ`,
               )}
             </p>
             <p className="mt-2 text-xs text-muted">
@@ -61,12 +61,12 @@ export function StartReset({
         ) : (
           <>
             <h1 className="mt-4 text-2xl font-medium text-ink">
-              {tt("Nothing to do", "ไม่มีรายการที่ต้องทำ")}
+              {tt("Nothing to do", "ไม่มีอะไรต้องทำตอนนี้")}
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
               {tt(
-                "There is no open request to set a new password — it may already be done, or it expired. To change your password yourself, use Change password in the menu.",
-                "ไม่มีคำขอตั้งรหัสผ่านใหม่ที่ค้างอยู่ อาจทำไปแล้วหรือหมดอายุ หากต้องการเปลี่ยนรหัสผ่านเอง ใช้เมนูเปลี่ยนรหัสผ่าน",
+                "There is no open request to set a new password. It may already be done, or it expired. To change your password yourself, use Change password in the menu.",
+                "ไม่มีคำขอตั้งรหัสผ่านใหม่ค้างอยู่ คุณอาจตั้งไปแล้วหรือคำขอหมดอายุ ถ้าอยากเปลี่ยนรหัสผ่านเอง ให้เลือก “เปลี่ยนรหัสผ่าน” ในเมนู",
               )}
             </p>
             <Link href="/" className="mt-6 inline-block">

@@ -114,7 +114,7 @@ export function CourseOverview({
                         ? tt("Completed", "เรียนจบแล้ว")
                         : started.isLocked(c.id)
                           ? tt("Locked", "ยังล็อก")
-                          : tt("Open", "เปิดแล้ว")
+                          : tt("Open", "เรียนได้เลย")
                       : i === 0
                         ? tt("First", "บทแรก")
                         : tt("Locked", "ยังล็อก")}
@@ -191,7 +191,7 @@ export function CourseOverview({
               </span>
             </div>
             <p className="mt-4 text-base font-semibold text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</p>
-            <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
+            <p className="mt-0.5 text-sm text-muted">{tt("You take it once and cannot fail it. It opens chapter 1.", "ทำครั้งเดียว ไม่มีสอบตก ทำเสร็จแล้วบทที่ 1 จะเปิด")}</p>
             <button
               type="button"
               onClick={onStart}
@@ -201,9 +201,9 @@ export function CourseOverview({
               {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
             </button>
             <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-ink/80">
-              <Meta icon={<Award size={16} />} text={tt(`Certificate at ${passMark}% in the post-test`, `ได้ใบรับรองเมื่อทำแบบทดสอบหลังเรียนได้ ${passMark}%`)} />
+              <Meta icon={<Award size={16} />} text={tt(`Certificate at ${passMark}% in the post-test`, `สอบหลังเรียนได้ ${passMark}% รับใบรับรอง`)} />
               {files ? <Meta icon={<FileText size={16} />} text={tt("Slides and files to take away", "มีสไลด์และไฟล์ให้ดาวน์โหลด")} /> : null}
-              {ai ? <Meta icon={<MessageCircle size={16} />} text={tt("Ask Moby while you learn", "ถาม Moby ได้ระหว่างเรียน")} /> : null}
+              {ai ? <Meta icon={<MessageCircle size={16} />} text={tt("Ask Moby while you learn", "ถามโมบี้ได้ระหว่างเรียน")} /> : null}
               {goal ? <Meta icon={<Check size={16} />} text={`${tt("In your plan", "อยู่ในแผนของคุณ")}: ${goal}`} /> : null}
             </ul>
           </div>

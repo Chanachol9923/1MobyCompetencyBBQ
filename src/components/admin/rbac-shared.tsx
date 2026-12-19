@@ -66,7 +66,7 @@ export function PropagationNote({ className }: { className?: string }) {
       <span>
         {tt(
           "Saved immediately. Access that was removed is blocked at once; menus of people already signed in update within five minutes, or on their next sign-in.",
-          "บันทึกทันที สิทธิ์ที่ถูกถอนจะถูกปิดกั้นทันที ส่วนเมนูของผู้ที่เข้าสู่ระบบอยู่จะอัปเดตภายใน 5 นาที หรือเมื่อเข้าสู่ระบบครั้งถัดไป",
+          "บันทึกให้ทันที สิทธิ์ที่เอาออกจะใช้ไม่ได้ทันที ส่วนเมนูของคนที่ใช้งานอยู่จะเปลี่ยนภายใน 5 นาที หรือเมื่อเข้าสู่ระบบครั้งหน้า",
         )}
       </span>
     </p>

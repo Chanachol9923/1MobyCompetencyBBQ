@@ -56,10 +56,10 @@ export function SkillPointsList({
         {showSelf ? (
           <span className="w-10 shrink-0 text-center">{t("mode.self")}</span>
         ) : null}
-        <span className="w-12 shrink-0 text-center">
+        <span className="w-14 shrink-0 text-center">
           {tt("Manager", "หัวหน้า")}
         </span>
-        <span className="w-14 shrink-0 text-center">{t("label.expected")}</span>
+        <span className="w-16 shrink-0 text-center">{t("label.expected")}</span>
       </div>
 
       <ul
@@ -90,11 +90,11 @@ export function SkillPointsList({
                 </span>
               ) : null}
               <span
-                className={cn("w-12 shrink-0 text-center font-bold text-ink", text)}
+                className={cn("w-14 shrink-0 text-center font-bold text-ink", text)}
               >
                 {r.manager ?? dash}
               </span>
-              <span className="flex w-14 shrink-0 justify-center">
+              <span className="flex w-16 shrink-0 justify-center">
                 <span
                   className={cn("rounded-md bg-surface px-3 py-0.5 text-muted", text)}
                 >

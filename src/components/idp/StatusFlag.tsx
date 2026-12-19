@@ -13,8 +13,8 @@ export const FLAG_KINDS: FlagKind[] = ["cleared", "held", "battle", "ready", "la
  *  The colours are the Learning overview's (owner, 2026-12-18): green done,
  *  amber in progress, red not started; overdue a deeper red with a clock. */
 const FLAG: Record<FlagKind, { cloth: string | null; fold: string; ink: string; icon: LucideIcon | null; en: string; th: string }> = {
-  cleared: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Trophy, en: "Completed", th: "เรียนครบแล้ว" },
-  held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "No skill gap", th: "ไม่มีช่องว่างทักษะ" },
+  cleared: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Trophy, en: "Completed", th: "เรียนจบแล้ว" },
+  held: { cloth: "#12a150", fold: "#0b7a3a", ink: "#fff", icon: Check, en: "No skill gap", th: "ถึงเป้าแล้ว" },
   battle: { cloth: "#f5a524", fold: "#c98200", ink: "#3d2800", icon: BookOpen, en: "In progress", th: "กำลังเรียน" },
   ready: { cloth: "#e5484d", fold: "#b4262b", ink: "#fff", icon: null, en: "Not started", th: "ยังไม่เริ่ม" },
   late: { cloth: "#ae1d16", fold: "#7d120d", ink: "#fff", icon: Clock, en: "Overdue", th: "เลยกำหนด" },

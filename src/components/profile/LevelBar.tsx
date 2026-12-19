@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 
 /** the rating scale (brief-06, 1.2 Rating Scale 1-4) */
 export const RATING_LEVELS = [
-  { en: "Unacceptable", th: "ต่ำกว่ามาตรฐาน" },
+  { en: "Unacceptable", th: "ต้องปรับปรุงเร่งด่วน" },
   { en: "Needs improvement", th: "ต้องพัฒนา" },
-  { en: "Meets", th: "ตามมาตรฐาน" },
+  { en: "Meets", th: "ทำได้ตามมาตรฐาน" },
   { en: "Exceeds", th: "เกินความคาดหวัง" },
 ] as const;
 

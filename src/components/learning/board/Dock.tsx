@@ -185,7 +185,7 @@ export function Dock({
         <button type="button" className={flat} disabled={!undo} onClick={() => undo?.()} aria-label={tt("Undo", "เลิกทำ")} title={`${tt("Undo", "เลิกทำ")} (Ctrl+Z)`}>
           <Undo2 size={18} />
         </button>
-        <button type="button" className={flat} disabled={!redo} onClick={() => redo?.()} aria-label={tt("Redo", "ทำซ้ำ")} title={`${tt("Redo", "ทำซ้ำ")} (Ctrl+Y)`}>
+        <button type="button" className={flat} disabled={!redo} onClick={() => redo?.()} aria-label={tt("Redo", "ทำอีกครั้ง")} title={`${tt("Redo", "ทำอีกครั้ง")} (Ctrl+Y)`}>
           <Redo2 size={18} />
         </button>
         <span className="mx-1 h-7 w-px bg-line" aria-hidden />

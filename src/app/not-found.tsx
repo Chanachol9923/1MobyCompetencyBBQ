@@ -10,12 +10,12 @@ export default function NotFound() {
       <div className="w-full max-w-md rounded-2xl bg-white p-10 text-center shadow-[0_10px_40px_rgba(16,24,40,.12)]">
         <p className="text-5xl font-bold text-brand">404</p>
         <h1 className="mt-3 text-xl font-medium text-ink">
-          {tt("Page not found", "ไม่พบหน้าที่ต้องการ")}
+          {tt("Page not found", "ไม่พบหน้านี้")}
         </h1>
         <p className="mt-1 text-sm text-muted">
           {tt(
             "The page may have moved, or the link is mistyped.",
-            "หน้านี้อาจถูกย้าย หรือพิมพ์ลิงก์ผิด",
+            "หน้านี้อาจย้ายไปที่อื่น หรือลิงก์อาจพิมพ์ผิด",
           )}
         </p>
         <Link

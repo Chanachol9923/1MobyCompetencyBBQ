@@ -298,7 +298,7 @@ export function PdfReader({
         </form>
         <p className="mx-2 min-w-0 flex-1 truncate text-center text-sm text-muted max-md:invisible">{title}</p>
         <div className="flex shrink-0 items-center">
-          <ToolButton label={tt("Zoom out", "ย่อ")} onClick={() => setZoom(ZOOMS[Math.max(0, zoomIndex - 1)]!)} disabled={zoomIndex <= 0}>
+          <ToolButton label={tt("Zoom out", "ซูมออก")} onClick={() => setZoom(ZOOMS[Math.max(0, zoomIndex - 1)]!)} disabled={zoomIndex <= 0}>
             <Minus size={16} />
           </ToolButton>
           <button
@@ -311,13 +311,13 @@ export function PdfReader({
             {Math.round(zoom * 100)}%
           </button>
           <ToolButton
-            label={tt("Zoom in", "ขยาย")}
+            label={tt("Zoom in", "ซูมเข้า")}
             onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zoomIndex + 1)]!)}
             disabled={zoomIndex >= ZOOMS.length - 1}
           >
             <Plus size={16} />
           </ToolButton>
-          <ToolButton label={full ? tt("Exit full screen", "ออกจากเต็มจอ") : tt("Full screen", "เต็มจอ")} onClick={toggleFull}>
+          <ToolButton label={full ? tt("Leave full screen", "ออกจากเต็มจอ") : tt("Full screen", "เต็มจอ")} onClick={toggleFull}>
             {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </ToolButton>
           <a
@@ -394,7 +394,7 @@ export function PdfReader({
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div>
               <p className="text-sm font-bold text-ink">
-                {tt("This PDF could not be shown here", "ไม่สามารถแสดง PDF นี้ในหน้านี้ได้")}
+                {tt("This PDF could not be shown here", "เปิด PDF นี้ในหน้านี้ไม่ได้")}
               </p>
               <a
                 href={url}
@@ -437,7 +437,7 @@ export function QuoteNote({ text, onClose }: { text: string | null; onClose: () 
               {tt("On this page", "ข้อความในหน้านี้")}: <span className="text-[#ffe27a]">“{text}”</span>
             </>
           ) : (
-            tt("Highlighted: what the AI refers to", "ไฮไลต์ไว้ให้: จุดที่ AI อ้างถึง")
+            tt("Highlighted: what Moby refers to", "ไฮไลต์ไว้ตรงที่โมบี้พูดถึง")
           )}
         </p>
         <button

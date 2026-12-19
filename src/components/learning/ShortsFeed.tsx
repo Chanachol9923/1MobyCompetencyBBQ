@@ -374,7 +374,7 @@ function Slide({
             >
               <BookOpen size={14} className="shrink-0 text-brand" />
               <span className="truncate">
-                {tt("Full course:", "เรียนเต็ม:")} {pick(lang, short.course.titleEn, short.course.titleTh)}
+                {tt("Full course:", "คอร์สเต็ม:")} {pick(lang, short.course.titleEn, short.course.titleTh)}
               </span>
             </Link>
           ) : null}
@@ -469,14 +469,14 @@ function EndSlide({ index, course }: { index: number; course: ShortCard["course"
           <CheckCircle2 size={32} />
         </span>
         <h2 className="mt-4 text-xl font-bold">{course
-            ? tt("That is every short in this course", "ครบทุกคลิปของหลักสูตรนี้แล้ว")
+            ? tt("That is every short in this course", "ครบทุกคลิปของคอร์สนี้แล้ว")
             : tt("You're all caught up", "คุณดูครบทุกคลิปแล้ว")}</h2>
         <p className="mt-2 text-sm text-white/70">
           {course
-            ? tt("Carry on with the chapters, or watch the shorts of other courses.", "เรียนบทเรียนต่อ หรือดูคลิปของหลักสูตรอื่นได้เลย")
+            ? tt("Carry on with the chapters, or watch the shorts of other courses.", "เรียนต่อในคอร์ส หรือดู Shorts ของคอร์สอื่นก็ได้")
             : tt(
-                "New shorts appear here as soon as they are published. Keep going with a course.",
-                "คลิปใหม่จะปรากฏที่นี่ทันทีที่เผยแพร่ ระหว่างนี้เรียนต่อจากหลักสูตรได้เลย",
+                "New clips will appear here. Meanwhile, carry on with a course.",
+                "มีคลิปใหม่เมื่อไรจะขึ้นที่นี่ ระหว่างนี้ไปเรียนคอร์สต่อได้เลย",
               )}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -484,7 +484,7 @@ function EndSlide({ index, course }: { index: number; course: ShortCard["course"
             href={course ? `/lms/${course.slug}` : "/lms"}
             className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-ink hover:bg-white/90"
           >
-            <BookOpen size={16} /> {course ? tt("Back to the course", "กลับไปหลักสูตร") : tt("Courses", "หลักสูตร")}
+            <BookOpen size={16} /> {course ? tt("Back to the course", "กลับไปคอร์ส") : tt("Courses", "คอร์ส")}
           </Link>
           {course ? (
             <Link

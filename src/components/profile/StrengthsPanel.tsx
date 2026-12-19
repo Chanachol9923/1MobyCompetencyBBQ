@@ -77,7 +77,7 @@ export function StrengthsPanel({
     `(${best.score} vs ${best.expected} expected, ${formatGap(best.gap)} — ${verdictLabel(best.verdict)}).`;
   const openingTh =
     `คุณทำได้ดีที่สุดในสมรรถนะ ${bestName} ` +
-    `(${best.score} เทียบกับเกณฑ์ ${best.expected} · ${formatGap(best.gap)} — ${verdictLabel(best.verdict)})`;
+    `(${best.score} เทียบกับเกณฑ์ ${best.expected} · ${formatGap(best.gap)} ${verdictLabel(best.verdict)})`;
 
   const closingEn = worst
     ? ` ${shortfalls.length} of ${scored.length} scored competencies sit below expectation, starting with ` +
@@ -101,7 +101,7 @@ export function StrengthsPanel({
           "จุดแข็งของคุณและสิ่งที่ควรพัฒนา",
         )}
         subtitle={tt("Based on your manager's scores against the expected level for your role",
-          "สรุปจากคะแนนที่หัวหน้าประเมินเทียบกับระดับที่คาดหวังของบทบาทคุณ",
+          "ดูจากคะแนนที่หัวหน้าให้เทียบกับระดับที่บทบาทของคุณคาดหวัง",
         )}
       />
       <div className="px-5 pb-5">
@@ -140,8 +140,8 @@ export function StrengthsPanel({
             {shortfalls.length === 0 ? (
               <p className="rounded-lg bg-white px-3 py-3 text-[13px] leading-relaxed text-muted">
                 {tt(
-                  "Nothing is below expectation right now. There is no development area to flag — the plan below is about stretching further, not catching up.",
-                  "ตอนนี้ไม่มีสมรรถนะใดต่ำกว่าเกณฑ์ จึงไม่มีจุดที่ต้องเร่งพัฒนา แผนด้านล่างจึงเป็นการต่อยอด ไม่ใช่การไล่ตาม",
+                  "Everything is at the expected level right now. The plan below is there to take you further.",
+                  "ตอนนี้ทุกข้อถึงระดับที่คาดหวังแล้ว แผนด้านล่างมีไว้ให้คุณเก่งขึ้นอีก",
                 )}
               </p>
             ) : (
@@ -179,8 +179,8 @@ export function StrengthsPanel({
                       ) : (
                         <p className="mt-1.5 text-[11px] text-muted">
                           {tt(
-                            "No course covers this yet — ask your manager for coaching or on-the-job training.",
-                            "ยังไม่มีหลักสูตรที่ตรงกับสมรรถนะนี้ ปรึกษาหัวหน้าเพื่อขอโค้ชชิ่งหรือฝึกจากงานจริง",
+                            "No course covers this yet. Ask your manager for coaching or on-the-job training.",
+                            "ยังไม่มีคอร์สที่ตรงกับสมรรถนะนี้ ลองคุยกับหัวหน้าเรื่องการโค้ชหรือฝึกจากงานจริง",
                           )}
                         </p>
                       )}
@@ -195,7 +195,7 @@ export function StrengthsPanel({
                       onClick={() => setAll(!all)}
                       className="min-h-10 w-full rounded-lg text-sm font-bold text-accent transition-colors hover:bg-white"
                     >
-                      {all ? tt("Show fewer", "แสดงน้อยลง") : tt(`Show all ${shortfalls.length}`, `ดูทั้งหมด ${shortfalls.length}`)}
+                      {all ? tt("Show less", "แสดงน้อยลง") : tt(`Show all ${shortfalls.length}`, `ดูทั้งหมด ${shortfalls.length}`)}
                     </button>
                   </li>
                 ) : null}
@@ -222,7 +222,7 @@ function Line({ row: r, name, good }: { row: GapRow; name: string; good?: boolea
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-bold text-ink">{name}</p>
         <p className="text-[11px] text-muted">
-          {tt(`Score ${score} · expected ${r.expected}`, `คะแนน ${score} · เกณฑ์ ${r.expected}`)} · {verdictLabel(r.verdict)}
+          {tt(`Score ${score} · expected ${r.expected}`, `คะแนน ${score} · คาดหวัง ${r.expected}`)} · {verdictLabel(r.verdict)}
         </p>
       </div>
       <span aria-hidden className="flex shrink-0 items-center gap-1">

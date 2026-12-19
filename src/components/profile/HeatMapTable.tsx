@@ -292,7 +292,7 @@ export function HeatMapTable({
 
           {members.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted">
-              {tt("No team members yet.", "ยังไม่มีสมาชิกในทีม")}
+              {tt("No team members yet.", "ยังไม่มีใครในทีม")}
             </p>
           ) : null}
         </div>

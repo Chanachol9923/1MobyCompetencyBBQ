@@ -429,8 +429,8 @@ const invalid = (errorEn: string, errorTh: string): ActionResult<never> => ({
 });
 
 const BAD_INPUT = invalid(
-  "Title and message are required, and a narrowed audience needs a target.",
-  "ต้องกรอกหัวข้อและข้อความ และหากเลือกกลุ่มผู้รับแบบเจาะจงต้องระบุเป้าหมายด้วย",
+  "Write a title and a message, and choose who it goes to.",
+  "ใส่หัวข้อและข้อความ และเลือกว่าจะส่งถึงใคร",
 );
 
 /** Confirms the audience target actually exists before it is stored. */
@@ -645,7 +645,7 @@ export async function createAnnouncement(
   const draft = parsed.data;
   const ref = draft.audience === "ALL" ? null : draft.audienceRef;
   if (!(await audienceExists(draft.audience, ref))) {
-    return invalid("That audience no longer exists.", "ไม่พบกลุ่มผู้รับที่เลือก");
+    return invalid("The group you chose no longer exists.", "ไม่พบกลุ่มผู้รับที่เลือก");
   }
 
   const { publishAt, publish } = scheduleOf(draft);
@@ -712,7 +712,7 @@ export async function updateAnnouncement(
   }
   const ref = draft.audience === "ALL" ? null : draft.audienceRef;
   if (!(await audienceExists(draft.audience, ref))) {
-    return invalid("That audience no longer exists.", "ไม่พบกลุ่มผู้รับที่เลือก");
+    return invalid("The group you chose no longer exists.", "ไม่พบกลุ่มผู้รับที่เลือก");
   }
 
   const wasPublished = existing.status === "PUBLISHED";

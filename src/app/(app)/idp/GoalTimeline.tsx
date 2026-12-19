@@ -23,7 +23,7 @@ export function useStatusLabel() {
       : s === "overdue"
         ? t("status.overdue")
         : s === "atRisk"
-          ? tt("At risk", "เสี่ยงล่าช้า")
+          ? tt("At risk", "อาจไม่ทันกำหนด")
           : t("status.onTrack");
 }
 

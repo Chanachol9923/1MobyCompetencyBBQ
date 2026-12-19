@@ -35,7 +35,7 @@ const KIND_ICON: Record<Kind, typeof Award> = {
 };
 
 /**
- * "แนบหลักฐานการเรียนรู้" — the employee's own record of what they did to close
+ * "แนบหลักฐาน" — the employee's own record of what they did to close
  * the gap.
  *
  * The rows are `GoalEvidence` and every change goes through a server action:
@@ -99,25 +99,25 @@ export function GoalEvidencePanel({
     ({
       not_authorised: tt(
         "You can only attach evidence to your own plan.",
-        "คุณแนบหลักฐานได้เฉพาะในแผนพัฒนาของคุณเอง",
+        "แนบหลักฐานได้เฉพาะในแผนของตัวเอง",
       ),
       invalid: tt("Check the form and try again.", "ตรวจสอบข้อมูลแล้วลองใหม่"),
       not_found: tt("That goal no longer exists.", "ไม่พบเป้าหมายนี้แล้ว"),
       bad_url: tt(
         "Enter a full link starting with http:// or https://",
-        "กรุณากรอกลิงก์เต็มที่ขึ้นต้นด้วย http:// หรือ https://",
+        "ใส่ลิงก์เต็มที่ขึ้นต้นด้วย http:// หรือ https://",
       ),
       short_note: tt(
         "Write a few words about what you did.",
-        "กรุณาเขียนอธิบายสั้น ๆ ว่าคุณทำอะไรไปบ้าง",
+        "เขียนสั้น ๆ ว่าคุณทำอะไรไปบ้าง",
       ),
       no_certificate: tt(
         "Choose one of your certificates.",
-        "กรุณาเลือกใบรับรองของคุณหนึ่งรายการ",
+        "เลือกใบรับรองของคุณหนึ่งใบ",
       ),
       already_attached: tt(
         "That is already attached to this goal.",
-        "หลักฐานนี้ถูกแนบกับเป้าหมายนี้อยู่แล้ว",
+        "แนบหลักฐานนี้กับเป้าหมายนี้ไว้แล้ว",
       ),
     })[code];
 
@@ -245,8 +245,8 @@ export function GoalEvidencePanel({
       ) : (
         <p className="mt-2 text-xs text-muted">
           {tt(
-            "Nothing attached yet — add the certificate, a link or a short note describing what you did.",
-            "ยังไม่มีหลักฐานแนบ — เพิ่มใบรับรอง ลิงก์ หรือบันทึกสั้น ๆ ว่าคุณทำอะไรไปบ้าง",
+            "Nothing attached yet. Add the certificate, a link or a short note describing what you did.",
+            "ยังไม่ได้แนบอะไร ใส่ใบรับรอง ลิงก์ หรือเขียนสั้น ๆ ว่าคุณทำอะไรไปบ้างก็ได้",
           )}
         </p>
       )}
@@ -257,7 +257,7 @@ export function GoalEvidencePanel({
           <p className="min-w-0 text-xs text-brand">
             {tt(
               `You already earned a certificate for ${courseCertificate.titleEn}.`,
-              `คุณได้รับใบรับรองของหลักสูตร ${courseCertificate.titleEn} แล้ว`,
+              `คุณได้รับใบรับรองของคอร์ส ${courseCertificate.titleEn} แล้ว`,
             )}
           </p>
           <Button
@@ -286,7 +286,7 @@ export function GoalEvidencePanel({
       <Modal
         open={open}
         onClose={closeModal}
-        title={tt("Attach evidence", "แนบหลักฐานการเรียนรู้")}
+        title={tt("Attach evidence", "แนบหลักฐาน")}
         subtitle={tt(
           `Evidence for “${goalName}”`,
           `หลักฐานสำหรับ “${goalName}”`,
@@ -314,7 +314,7 @@ export function GoalEvidencePanel({
               }}
             >
               <option value="CERTIFICATE">
-                {tt("Certificate from the LMS", "ใบรับรองจากระบบการเรียนรู้")}
+                {tt("Certificate from a course", "ใบรับรองจากคอร์สที่เรียน")}
               </option>
               <option value="LINK">
                 {tt("Link to your work", "ลิงก์ผลงานของคุณ")}
@@ -329,7 +329,7 @@ export function GoalEvidencePanel({
                 label={tt("Choose a certificate", "เลือกใบรับรอง")}
                 hint={tt(
                   "Certificates are issued when you pass a course post-test.",
-                  "ระบบจะออกใบรับรองให้เมื่อคุณผ่านแบบทดสอบหลังเรียน",
+                  "สอบหลังเรียนผ่านเมื่อไร ระบบจะออกใบรับรองให้",
                 )}
               >
                 <Select
@@ -339,7 +339,7 @@ export function GoalEvidencePanel({
                     setError(null);
                   }}
                 >
-                  <option value="">{tt("Select…", "เลือก…")}</option>
+                  <option value="">{tt("Choose…", "เลือก…")}</option>
                   {certificates.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.titleEn}
@@ -353,7 +353,7 @@ export function GoalEvidencePanel({
               <p className="rounded-lg bg-surface px-3 py-2.5 text-xs text-muted">
                 {tt(
                   "You have no certificates yet. Finish a course and pass its post-test, or attach a link or a note instead.",
-                  "คุณยังไม่มีใบรับรอง กรุณาเรียนจบหลักสูตรและผ่านแบบทดสอบหลังเรียน หรือแนบลิงก์หรือบันทึกแทน",
+                  "คุณยังไม่มีใบรับรอง เรียนให้จบและสอบหลังเรียนให้ผ่านก่อน หรือแนบลิงก์หรือเขียนบันทึกแทนก็ได้",
                 )}
               </p>
             )
@@ -365,7 +365,7 @@ export function GoalEvidencePanel({
                 label={tt("Link", "ลิงก์")}
                 hint={tt(
                   "A full address starting with http:// or https://",
-                  "ที่อยู่เต็มที่ขึ้นต้นด้วย http:// หรือ https://",
+                  "ลิงก์เต็มที่ขึ้นต้นด้วย http:// หรือ https://",
                 )}
               >
                 <Input
@@ -396,7 +396,7 @@ export function GoalEvidencePanel({
               label={t("label.notes")}
               hint={tt(
                 "Describe the coaching session or on-the-job work you completed.",
-                "อธิบายการโค้ชชิ่งหรือการฝึกจากงานจริงที่คุณทำ",
+                "เล่าว่าคุณได้รับการโค้ชหรือฝึกจากงานจริงอะไรไปบ้าง",
               )}
             >
               <Textarea
@@ -407,7 +407,7 @@ export function GoalEvidencePanel({
                 }}
                 placeholder={tt(
                   "Ran the sprint retro for my squad on 12 May and wrote up the actions.",
-                  "นำการประชุมสรุปสปรินต์ของทีมเมื่อ 12 พ.ค. และสรุปสิ่งที่ต้องทำต่อ",
+                  "นำประชุมทบทวนสปรินต์ของทีมเมื่อ 12 พ.ค. แล้วสรุปสิ่งที่ต้องทำต่อ",
                 )}
               />
             </Field>
@@ -421,7 +421,7 @@ export function GoalEvidencePanel({
       <Modal
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
-        title={tt("Remove this evidence?", "ลบหลักฐานนี้หรือไม่?")}
+        title={tt("Remove this evidence?", "ลบหลักฐานนี้ไหม?")}
         width="max-w-md"
         footer={
           <>
@@ -441,7 +441,7 @@ export function GoalEvidencePanel({
         <p className="text-sm text-muted">
           {tt(
             `“${removing?.label ?? ""}” will be detached from ${goalName}. Your certificate itself is not deleted.`,
-            `“${removing?.label ?? ""}” จะถูกนำออกจากเป้าหมาย ${goalName} ทั้งนี้ใบรับรองของคุณจะไม่ถูกลบ`,
+            `“${removing?.label ?? ""}” จะถูกนำออกจากเป้าหมาย ${goalName} ตัวใบรับรองยังอยู่ ไม่ได้ถูกลบ`,
           )}
         </p>
       </Modal>

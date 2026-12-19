@@ -111,7 +111,7 @@ export function LevelMatrix({
                                 value === null && "text-line-2",
                                 changed && "border-brand bg-brand-tint font-bold text-brand",
                               )}
-                              aria-label={`${c.nameEn} — ${role.name}${changed ? `, ${tt(`was ${wasText}`, `เดิม ${wasText}`)}` : ""}`}
+                              aria-label={`${c.nameEn} ${role.name}${changed ? `, ${tt(`was ${wasText}`, `เดิม ${wasText}`)}` : ""}`}
                             >
                               <option value="none">–</option>
                               {[1, 2, 3, 4].map((n) => (

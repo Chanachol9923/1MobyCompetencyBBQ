@@ -357,7 +357,7 @@ export function GrowButtons({ onGrow }: { onGrow: (as?: "float") => void }) {
         onClick={() => onGrow("float")}
         aria-label={tt("Floating", "ลอย")}
         className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand px-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-dark pointer-coarse:h-10"
-        title={tt("Float it over the page", "ให้ลอยเหนือหน้า")}
+        title={tt("Float it over the page", "ให้ลอยบนหน้านี้")}
       >
         <PictureInPicture2 size={15} /> {tt("Float", "ลอย")}
       </button>
@@ -368,7 +368,7 @@ export function GrowButtons({ onGrow }: { onGrow: (as?: "float") => void }) {
         className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-brand px-2 text-xs font-bold text-brand transition-colors hover:bg-brand-tint pointer-coarse:h-10"
         title={tt("Make it large", "ขยายใหญ่")}
       >
-        <Maximize2 size={15} /> {tt("Large", "ขยาย")}
+        <Maximize2 size={15} /> {tt("Large", "ขยายใหญ่")}
       </button>
     </>
   );

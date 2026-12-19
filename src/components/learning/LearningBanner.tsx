@@ -35,10 +35,10 @@ export function LearningBanner({
   const trail = first ? TRAILS[first.category] : category === "ALL" ? null : TRAILS[category];
   const said = first
     ? late
-      ? tt(`${late} ${late === 1 ? "course is" : "courses are"} past due. Start with this one?`, `มี ${late} คอร์สเลยกำหนดแล้ว เริ่มจากอันนี้กันไหม`)
+      ? tt(`${late} ${late === 1 ? "course is" : "courses are"} past due. Start with this one?`, `มี ${late} คอร์สเลยกำหนดแล้ว เริ่มจากคอร์สนี้กันไหม`)
       : first.assigned
-        ? tt("This one is due first. Shall we?", "อันนี้ครบกำหนดก่อนเพื่อน ไปเรียนกันไหม")
-        : tt("You were in the middle of this one.", "อันนี้เรียนค้างไว้อยู่นะ")
+        ? tt("This one is due first. Shall we?", "คอร์สนี้ครบกำหนดก่อน ไปเรียนกันไหม")
+        : tt("You were in the middle of this one.", "คอร์สนี้เรียนค้างไว้อยู่นะ")
     : tt("Nothing is waiting. Pick anything you like.", "ไม่มีคอร์สค้างแล้ว เลือกที่สนใจได้เลย");
 
   return (
@@ -57,8 +57,8 @@ export function LearningBanner({
           <h1 className="text-2xl font-bold tracking-tight sm:text-[32px] sm:leading-tight">{t("nav.lms")}</h1>
           <p className="mt-1 max-w-[46ch] text-sm text-muted">
             {tt(
-              "Courses, one-minute shorts, your learning path and your history, all in one place",
-              "หลักสูตร คลิปสั้น เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ รวมไว้ในที่เดียว",
+              "Courses, one-minute Shorts, your learning path and your history, all in one place",
+              "คอร์ส Shorts เส้นทางการเรียนรู้ และประวัติการเรียนของคุณ อยู่ที่นี่ทั้งหมด",
             )}
           </p>
           <dl className="mt-5 grid max-w-[480px] grid-cols-3 gap-2 sm:gap-3">

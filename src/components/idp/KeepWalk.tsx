@@ -422,7 +422,7 @@ export function KeepWalk({
                   <Link
                     href={`/lms/${spot.step.slug}`}
                     data-travel={biome.id}
-                    title={tt("Open the course", "เปิดหน้าคอร์ส")}
+                    title={tt("Open the course", "เปิดคอร์ส")}
                     className="flex items-center gap-1.5 text-xs text-muted hover:text-ink hover:underline"
                   >
                     <BookOpen size={13} className="shrink-0" />
@@ -437,7 +437,7 @@ export function KeepWalk({
               <Action spot={spot} inside={inside} biome={biome} onPress={() => act(spot)} />
             </div>
             <div className="flex w-12 shrink-0 flex-col gap-2">
-              <Walk label={tt("Walk on", "เดินหน้า")} off={near === last} onPress={() => walkTo(near + 1)}>
+              <Walk label={tt("Walk on", "เดินต่อ")} off={near === last} onPress={() => walkTo(near + 1)}>
                 <ArrowUp size={20} strokeWidth={2.6} />
               </Walk>
               <Walk label={tt("Step back", "ถอยกลับ")} off={near === 0} onPress={() => walkTo(near - 1)}>
@@ -534,19 +534,19 @@ function Told({ spot: s, inside, biome }: { spot: Spot; inside: KeepInside; biom
     title = chest.state === "opened" ? tt("Chest opened", "เปิดหีบแล้ว") : tt(`Chest, ${chest.points} points`, `หีบ ${chest.points} คะแนน`);
     note =
       chest.state === "opened"
-        ? tt(`You got ${chest.points} points here.`, `ได้รับ ${chest.points} คะแนนจากหีบนี้แล้ว`)
+        ? tt(`You got ${chest.points} points here.`, `ได้ ${chest.points} คะแนนจากหีบนี้แล้ว`)
         : chest.state === "ready"
           ? tt("It is yours. Open it.", "หีบนี้เป็นของคุณ เปิดได้เลย")
           : chest.beforeTest
-            ? tt("Finish every chapter of this course to open it.", "เรียนครบทุกบทของคอร์สนี้ แล้วเปิดได้เลย")
-            : tt("Finish everything up to here to open it.", "เรียนให้ครบทุกจุดก่อนถึงหีบนี้ แล้วเปิดได้เลย");
+            ? tt("Finish every chapter of this course to open it.", "เรียนครบทุกบทของคอร์สนี้แล้วจะเปิดได้")
+            : tt("Finish everything up to here to open it.", "เรียนทุกคอร์สก่อนหน้านี้ให้จบแล้วจะเปิดได้");
   } else {
     const won = keep.state === "cleared";
     title = won ? tt("Summit reached", "ถึงยอดแล้ว") : tt("The summit", "ยอดเขา");
     note = won
       ? hoard.state === "ready" && hoard.points
         ? tt("You made it to the top. The big chest is yours.", "ถึงยอดแล้ว หีบใหญ่เป็นของคุณ")
-        : tt("Every stop on this trail is done. Well walked.", "ผ่านครบทุกจุดบนเส้นทางนี้แล้ว เยี่ยมมาก")
+        : tt("Every stop on this trail is done. Well done.", "เรียนครบทุกคอร์สบนเส้นทางนี้แล้ว เก่งมาก")
       : `${(() => {
           const left = inside.steps.filter((x) => courseState(x) !== "done").length;
           return tt(`${left} more ${left === 1 ? "course" : "courses"} to the top.`, `อีก ${left} คอร์สถึงยอด`);
@@ -662,7 +662,7 @@ function Medal({
 }) {
   const { tt } = useT();
   const state = courseState(step);
-  const says = { done: tt("complete", "เรียนจบแล้ว"), current: tt("in progress", "กำลังเรียน"), open: tt("open", "เปิดแล้ว"), locked: tt("locked", "ยังล็อก") };
+  const says = { done: tt("complete", "เรียนจบแล้ว"), current: tt("in progress", "กำลังเรียน"), open: tt("open", "เรียนได้เลย"), locked: tt("locked", "ยังล็อก") };
   const Icon: LucideIcon = state === "done" ? Check : state === "locked" ? Lock : state === "current" ? Play : BookOpen;
   const fill = state === "done" ? "#14a05c" : state === "current" ? "#ffb020" : state === "open" ? "#fff" : "#e3e8ee";
   const ink = state === "open" ? biome.main : state === "locked" ? "#8592a0" : "#fff";

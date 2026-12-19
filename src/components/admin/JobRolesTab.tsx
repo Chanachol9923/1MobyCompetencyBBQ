@@ -123,7 +123,7 @@ export function JobRolesTab({
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder={tt("Search career roles...", "ค้นหาบทบาทสายอาชีพ...")}
+          placeholder={tt("Search career roles…", "ค้นหาบทบาทสายอาชีพ…")}
           className="w-full sm:w-64"
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -220,7 +220,7 @@ export function JobRolesTab({
       <div className="p-5">
         <Note>
           {tt("A career role decides which competencies someone is assessed on and the level expected for each. Moving someone to another role changes both; a role with no expected levels is not assessed at all.",
-            "บทบาทสายอาชีพเป็นตัวกำหนดว่าพนักงานถูกประเมินสมรรถนะใด และคาดหวังระดับเท่าไร การย้ายบทบาทจะเปลี่ยนทั้งสองอย่าง บทบาทที่ยังไม่กำหนดระดับที่คาดหวังจะไม่ถูกประเมินเลย",
+            "บทบาทสายอาชีพเป็นตัวบอกว่าพนักงานต้องประเมินสมรรถนะอะไรบ้าง และควรอยู่ระดับไหน ถ้าย้ายบทบาท ทั้งสองอย่างจะเปลี่ยนตาม บทบาทที่ยังไม่ตั้งระดับที่คาดหวังจะไม่มีการประเมิน",
           )}
         </Note>
       </div>
@@ -300,7 +300,7 @@ export function JobRolesTab({
                 if (target)
                   hold({
                     id: target.id,
-                    saying: { en: `"${target.name}" deleted.`, th: `ลบ "${target.name}" แล้ว` },
+                    saying: { en: `“${target.name}” deleted.`, th: `ลบ “${target.name}” แล้ว` },
                     commit: () => deleteJobRole({ jobRoleId: target.id }),
                   });
               }}
@@ -315,7 +315,7 @@ export function JobRolesTab({
           <span className="font-medium text-ink">{confirm?.name}</span>?{" "}
           {confirm && confirm.employeeCount > 0
             ? tt(`${confirm.employeeCount} people hold it, so it can't be deleted until they move to another role.`,
-                `มีพนักงาน ${confirm.employeeCount} คนอยู่ในบทบาทนี้ จึงลบไม่ได้จนกว่าจะย้ายไปบทบาทอื่นก่อน`,
+                `มีพนักงาน ${confirm.employeeCount} คนอยู่ในบทบาทนี้ ต้องย้ายไปบทบาทอื่นก่อนจึงจะลบได้`,
               )
             : tt(`Its ${confirm?.assessedCount ?? 0} expected levels are deleted with it.`,
                 `ระดับที่คาดหวัง ${confirm?.assessedCount ?? 0} ช่องของบทบาทนี้จะถูกลบไปด้วย`,

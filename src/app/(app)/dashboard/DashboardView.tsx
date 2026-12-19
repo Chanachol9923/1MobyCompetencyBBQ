@@ -133,7 +133,7 @@ export function DashboardView({
             <h1 className="truncate text-2xl font-medium text-white lg:text-4xl">
               {name}
             </h1>
-            <p className="mt-0.5 truncate text-sm font-light text-white/90 lg:text-lg">
+            <p className="mt-0.5 truncate text-sm text-white/90 lg:text-lg">
               {position}
               {level ? ` (${lv(level)})` : ""}
             </p>
@@ -179,7 +179,7 @@ export function DashboardView({
 
         {/* ------------------------------------------------------- bottom grid */}
         {/* owner, 2026-12-19: this row looked odd. Each card now carries its
-            own heading and a quiet "View all"; the badges are a short list of
+            own heading and a quiet "See all"; the badges are a short list of
             the latest, and the two stand side by side only where the heat map
             has room for its names and columns */}
         <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
@@ -200,8 +200,8 @@ export function DashboardView({
                   <p className="mt-1 text-sm text-muted">{t("label.points")}</p>
                   <p className="mt-3 text-xs text-muted">
                     {tt(
-                      "No badges earned yet — finish a course or an assessment to unlock the first one.",
-                      "ยังไม่ได้รับเหรียญตรา เรียนจบหลักสูตรหรือทำการประเมินให้เสร็จเพื่อรับเหรียญแรก",
+                      "No badges earned yet. Finish a course or an assessment to unlock the first one.",
+                      "ยังไม่มีเหรียญตรา เรียนจบสักคอร์สหรือทำแบบประเมินให้เสร็จ แล้วจะได้เหรียญตราแรก",
                     )}
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export function DashboardView({
                     <li className="py-8 text-center text-sm text-muted">
                       {tt(
                         "Your manager has not set a development plan yet.",
-                        "หัวหน้ายังไม่ได้กำหนดแผนพัฒนาให้คุณ",
+                        "หัวหน้ายังไม่ได้วางแผนพัฒนาให้คุณ",
                       )}
                     </li>
                   ) : null}
@@ -278,7 +278,7 @@ function SectionHead({ title, href }: { title: string; href: string }) {
     <div className="mb-4 flex items-baseline justify-between gap-3">
       <h2 className="min-w-0 text-lg font-bold text-ink">{title}</h2>
       <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-md text-sm font-semibold text-brand hover:underline">
-        {tt("View all", "ดูทั้งหมด")} <ArrowRight size={14} aria-hidden />
+        {tt("See all", "ดูทั้งหมด")} <ArrowRight size={14} aria-hidden />
       </Link>
     </div>
   );
@@ -303,7 +303,7 @@ function BadgeRow({ badge }: { badge: EarnedBadge }) {
       </span>
       {badge.points > 0 ? (
         <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-ink">
-          {tt(`+${badge.points} pts`, `+${badge.points} แต้ม`)}
+          {tt(`+${badge.points} points`, `+${badge.points} คะแนน`)}
         </span>
       ) : null}
     </li>

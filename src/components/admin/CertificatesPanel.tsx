@@ -68,7 +68,7 @@ export function CertificatesPanel({ certificates }: { certificates: AdminCertifi
           value={department}
           onChange={(e) => setDepartment(e.target.value)}
         >
-          <option value="all">{tt("Every department", "ทุกฝ่าย")}</option>
+          <option value="all">{tt("All departments", "ทุกฝ่าย")}</option>
           {departments.map((d) => (
             <option key={d} value={d}>
               {d}
@@ -126,7 +126,7 @@ export function CertificatesPanel({ certificates }: { certificates: AdminCertifi
                   <div className="flex items-center justify-end gap-2">
                     <IconAction
                       aria-label={tt(`Look at ${c.holderName}'s certificate`, `ดูใบรับรองของ ${c.holderName}`)}
-                      title={tt("Look at it", "ดูใบรับรอง")}
+                      title={tt("View certificate", "ดูใบรับรอง")}
                       onClick={() => setOpen(c)}
                     >
                       <Eye size={14} />
@@ -143,7 +143,7 @@ export function CertificatesPanel({ certificates }: { certificates: AdminCertifi
                     ? t("admin.noMatch")
                     : tt(
                         "No certificates yet. One is issued when somebody passes a course's post-test.",
-                        "ยังไม่มีใบรับรอง ระบบจะออกให้เมื่อพนักงานสอบหลังเรียนผ่าน",
+                        "ยังไม่มีใบรับรอง ระบบจะออกให้เมื่อมีคนสอบหลังเรียนผ่าน",
                       )}
                 </Td>
               </tr>

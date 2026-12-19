@@ -98,7 +98,7 @@ export function BadgeSlots({
               title={badge ? nameOf(badge) : tt("Pin a badge", "แปะเหรียญตรา")}
               aria-label={
                 badge
-                  ? tt(`Change badge ${i + 1}: ${nameOf(badge)}`, `เปลี่ยนเหรียญช่องที่ ${i + 1}: ${nameOf(badge)}`)
+                  ? tt(`Change badge ${i + 1}: ${nameOf(badge)}`, `เปลี่ยนเหรียญตราช่องที่ ${i + 1}: ${nameOf(badge)}`)
                   : tt(`Pin a badge in place ${i + 1}`, `แปะเหรียญตราช่องที่ ${i + 1}`)
               }
               className={cn(
@@ -165,8 +165,8 @@ function Picker({
       width="max-w-2xl"
       title={tt("Your badges", "เหรียญตราของคุณ")}
       subtitle={tt(
-        "Up to three show beside your name, on your profile, the leaderboard and the podium.",
-        "เลือกได้สูงสุด 3 เหรียญ แสดงข้างชื่อคุณในโปรไฟล์ ตารางอันดับ และโพเดียม",
+        "Up to three show beside your name, on your profile and the leaderboard.",
+        "เลือกได้สูงสุด 3 เหรียญ จะอยู่ข้างชื่อคุณในโปรไฟล์และตารางอันดับ",
       )}
       footer={<Button onClick={() => onSlot(null)}>{tt("Done", "เสร็จแล้ว")}</Button>}
     >
@@ -214,7 +214,7 @@ function Picker({
 
       {choices.some((c) => c.times > 0) ? null : (
         <p className="mt-4 text-sm text-muted">
-          {tt("You have not earned a badge yet. What each one asks for is on the ", "คุณยังไม่มีเหรียญตรา ดูวิธีได้แต่ละเหรียญที่")}
+          {tt("You have not earned a badge yet. What each one asks for is on the ", "คุณยังไม่มีเหรียญตรา ดูวิธีได้แต่ละเหรียญได้ที่")}
           <Link href="/badges#badges" className="font-semibold text-brand hover:underline" onClick={() => onSlot(null)}>
             {tt("Achievements page", "หน้าความสำเร็จ")}
           </Link>

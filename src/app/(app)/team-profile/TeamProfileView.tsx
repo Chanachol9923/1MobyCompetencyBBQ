@@ -152,13 +152,13 @@ export function TeamProfileView({
     ({
       not_authorised: tt(
         "Only this person's manager can do that.",
-        "เฉพาะหัวหน้าโดยตรงของพนักงานคนนี้เท่านั้นที่ทำรายการนี้ได้",
+        "ทำได้เฉพาะหัวหน้าโดยตรงของคนนี้",
       ),
       invalid: tt("Check the form and try again.", "ตรวจสอบข้อมูลแล้วลองใหม่"),
       unknown_competency: tt("This role is not assessed on that competency.",
-        "บทบาทนี้ไม่ได้ประเมินสมรรถนะดังกล่าว",
+        "บทบาทนี้ไม่ได้ประเมินสมรรถนะนี้",
       ),
-      unknown_course: tt("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว"),
+      unknown_course: tt("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว"),
       duplicate: tt("This course is in their plan already.", "คอร์สนี้อยู่ในแผนของเขาแล้ว"),
       bad_dates: tt(
         "Due date must be after the start date.",
@@ -345,9 +345,9 @@ export function TeamProfileView({
     return (
         <Card>
           <EmptyState
-            title={tt("No direct reports", "ยังไม่มีผู้ใต้บังคับบัญชาโดยตรง")}
+            title={tt("No direct reports", "ยังไม่มีลูกทีม")}
             hint={tt("Team Profile shows the people who report to you. Nobody reports to you yet.",
-              "หน้านี้แสดงผู้ที่รายงานต่อคุณ ขณะนี้ยังไม่มีผู้ใต้บังคับบัญชาโดยตรง",
+              "หน้านี้แสดงลูกทีมของคุณ ตอนนี้ยังไม่มีใครอยู่ในทีม",
             )}
           />
         </Card>
@@ -466,7 +466,7 @@ export function TeamProfileView({
               <p className="mb-3 text-base font-bold text-white">
                 {tt(
                   `Scores given · ${groupLabel(activeGroup)}`,
-                  `จำนวนข้อที่ได้แต่ละระดับ · ${groupLabel(activeGroup)}`,
+                  `แต่ละระดับมีกี่ข้อ · ${groupLabel(activeGroup)}`,
                 )}
               </p>
               <DonutLegend data={distribution} dark />
@@ -506,7 +506,7 @@ export function TeamProfileView({
             />
             <p className="mt-3 text-xs text-muted">
               {tt("Select someone to see their details below. N/A means their role is not assessed on that competency.",
-                "เลือกสมาชิกเพื่อดูรายละเอียดด้านล่าง “ไม่ประเมิน” หมายถึงบทบาทของคนนั้นไม่ได้ประเมินสมรรถนะนี้",
+                "กดชื่อคนเพื่อดูรายละเอียดด้านล่าง “ไม่ประเมิน” คือบทบาทของคนนั้นไม่ต้องประเมินข้อนี้",
               )}
             </p>
           </div>
@@ -531,7 +531,7 @@ export function TeamProfileView({
               <p className="truncate text-xl font-medium text-ink lg:text-2xl">
                 {selected.name}
               </p>
-              <p className="truncate text-sm font-light text-muted">
+              <p className="truncate text-sm text-muted">
                 {selected.position ?? selected.jobRole} ({lv(selected.level)})
                 {managerOf ? (
                   <span className="mt-0.5 block text-xs font-normal text-muted">
@@ -592,7 +592,7 @@ export function TeamProfileView({
               />
               <p className="mt-2 text-[11px] text-muted" aria-live="polite">
                 {noteState === "failed"
-                  ? tt("Could not save. It will try again as you type.", "บันทึกไม่สำเร็จ จะลองใหม่เมื่อพิมพ์ต่อ")
+                  ? tt("Could not save. It will try again as you type.", "บันทึกไม่สำเร็จ พิมพ์ต่อแล้วระบบจะลองใหม่เอง")
                   : noteState === "saving" || noteDirty
                     ? tt("Saving…", "กำลังบันทึก…")
                     : tt("Saves automatically", "บันทึกอัตโนมัติ")}
@@ -615,8 +615,8 @@ export function TeamProfileView({
                   {lookOnly
                     ? tt(`${memberGoals.length} activities.`, `${memberGoals.length} กิจกรรม`)
                     : tt(
-                        `${memberGoals.length} activities — add, edit or remove any of them.`,
-                        `${memberGoals.length} กิจกรรม — เพิ่ม แก้ไข หรือลบได้`,
+                        `${memberGoals.length} activities. Add, edit or remove any of them.`,
+                        `${memberGoals.length} กิจกรรม เพิ่ม แก้ไข หรือลบได้`,
                       )}
                 </p>
               </div>
@@ -645,7 +645,7 @@ export function TeamProfileView({
                       {tt("Activity", "วิธีการพัฒนา")}
                     </th>
                     <th className="px-3 py-3 font-normal">
-                      {tt("Timeline", "กรอบเวลา")}
+                      {tt("Timeline", "ช่วงเวลา")}
                     </th>
                     <th className="w-[180px] px-3 py-3 font-normal">
                       {t("label.progress")}
@@ -674,15 +674,15 @@ export function TeamProfileView({
                           </Pill>
                         ) : null}
                       </td>
-                      <td className="px-3 py-3 font-light text-ink">
+                      <td className="px-3 py-3 text-ink">
                         {g.courseTitleEn
                           ? pick(lang, g.courseTitleEn, g.courseTitleTh)
-                          : tt("No course", "ไม่มีหลักสูตร")}
+                          : tt("No course", "ไม่มีคอร์ส")}
                       </td>
                       <td className="px-3 py-3">
                         <Pill tone="brand">{activityLabel(g.activity)}</Pill>
                       </td>
-                      <td className="px-3 py-3 text-[12px] font-light text-ink">
+                      <td className="px-3 py-3 text-[12px] text-ink">
                         {g.startDate} → {g.dueDate}
                       </td>
                       <td className="px-3 py-3">
@@ -720,8 +720,8 @@ export function TeamProfileView({
                         className="py-8 text-center text-sm text-muted"
                       >
                         {tt(
-                          `${firstName} has no development activities yet — add the first one.`,
-                          `${firstName} ยังไม่มีกิจกรรมพัฒนา — เพิ่มรายการแรกได้เลย`,
+                          `${firstName} has no development activities yet. Add the first one.`,
+                          `${firstName} ยังไม่มีกิจกรรมพัฒนา เพิ่มอันแรกได้เลย`,
                         )}
                       </td>
                     </tr>
@@ -738,7 +738,7 @@ export function TeamProfileView({
                 <Check size={18} />
               </span>
               <p className="text-lg font-bold text-success">
-                {tt("Evaluated", "ประเมินแล้ว")} ·{" "}
+                {tt("Assessed", "ประเมินแล้ว")} ·{" "}
                 {new Date(selected.reviewedAt).toLocaleDateString(
                   lang === "th" ? "th-TH" : "en-GB",
                   { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short", year: "numeric" },
@@ -815,7 +815,7 @@ export function TeamProfileView({
                 <tr className="border-b border-line text-left text-xs font-normal text-muted">
                   <th className="px-3 py-3 font-normal">{t("label.member")}</th>
                   <th className="px-3 py-3 font-normal">
-                    {tt("Current course", "หลักสูตรปัจจุบัน")}
+                    {tt("Current course", "คอร์สปัจจุบัน")}
                   </th>
                   <th className="w-[200px] px-3 py-3 font-normal">
                     {t("label.progress")}
@@ -846,22 +846,22 @@ export function TeamProfileView({
                         </span>
                       </span>
                     </td>
-                    <td className="px-3 py-3 font-light text-ink">
+                    <td className="px-3 py-3 text-ink">
                       {m.learning.courseTitleEn
                         ? pick(
                             lang,
                             m.learning.courseTitleEn,
                             m.learning.courseTitleTh,
                           )
-                        : tt("Not enrolled", "ยังไม่ได้ลงทะเบียน")}
+                        : tt("Nothing started", "ยังไม่ได้เริ่มเรียน")}
                     </td>
                     <td className="px-3 py-3">
                       <Progress value={m.learning.progress} showLabel />
                     </td>
-                    <td className="px-3 py-3 font-light text-ink">
+                    <td className="px-3 py-3 text-ink">
                       {m.learning.hours} h
                     </td>
-                    <td className="px-3 py-3 font-light text-ink">
+                    <td className="px-3 py-3 text-ink">
                       {m.learning.lastActivity
                         ? new Date(m.learning.lastActivity).toLocaleDateString(
                             lang === "th" ? "th-TH" : "en-GB",
@@ -874,7 +874,7 @@ export function TeamProfileView({
                 {visibleLearning.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-sm text-muted">
-                      {tt("No members in this state.", "ไม่มีสมาชิกในสถานะนี้")}
+                      {tt("Nobody is in this group.", "ไม่มีใครอยู่ในกลุ่มนี้")}
                     </td>
                   </tr>
                 ) : null}
@@ -917,7 +917,7 @@ export function TeamProfileView({
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
         width="max-w-md"
-        title={tt("Remove this goal?", "ลบเป้าหมายนี้หรือไม่?")}
+        title={tt("Remove this goal?", "ลบเป้าหมายนี้ไหม?")}
         footer={
           <>
             <Button variant="outline" onClick={() => setPendingDelete(null)}>
@@ -943,8 +943,8 @@ export function TeamProfileView({
             </p>
             <p className="mt-2">
               {tt(
-                `Any course progress stays in the LMS, and ${firstName} is notified.`,
-                `ความคืบหน้าของหลักสูตรยังคงอยู่ในระบบการเรียนรู้ และ ${firstName} จะได้รับการแจ้งเตือน`,
+                `What they have already studied is kept, and ${firstName} is notified.`,
+                `ที่เรียนไปแล้วยังอยู่ครบ และ ${firstName} จะได้รับการแจ้งเตือน`,
               )}
             </p>
           </div>

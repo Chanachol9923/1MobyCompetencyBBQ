@@ -121,7 +121,7 @@ export function IdpView({
     onClose={() => setTimeline(false)}
     width="max-w-4xl"
     title={tt("Development timeline", "ไทม์ไลน์การพัฒนา")}
-    subtitle={tt("Each bar is a goal's time frame; the filled part is its progress. Press one for its details.", "แต่ละแท่งคือช่วงเวลาของเป้าหมาย ส่วนที่ทึบคือความคืบหน้า กดที่แท่งเพื่อดูรายละเอียด")}
+    subtitle={tt("Each bar is a goal's time frame; the filled part is its progress. Press one for its details.", "แต่ละแท่งคือช่วงเวลาของหนึ่งเป้าหมาย ส่วนที่ทึบคือทำไปแล้วเท่าไร กดที่แท่งเพื่อดูรายละเอียด")}
   >
     <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
       <div className="min-w-[200px] flex-1">
@@ -170,7 +170,7 @@ export function IdpView({
             <p className="mt-1 line-clamp-2 max-w-[64ch] text-sm text-white/80 lg:text-base">
               {tt(
                 "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
-                "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+                "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เรียนตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
               )}
             </p>
           </div>
@@ -199,7 +199,7 @@ export function IdpView({
         title={tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}
         subtitle={tt(
           "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
-          "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+          "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เรียนตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
         )}
       />
 
@@ -208,8 +208,8 @@ export function IdpView({
           <EmptyState
             title={tt("No development goals yet", "ยังไม่มีเป้าหมายการพัฒนา")}
             hint={tt(
-              "Your goals are set for you. Courses are assigned from your assessment: where your supervisor's score is below the level your position and career role expect, the courses in between are added here. Your supervisor can also set goals.",
-              "เป้าหมายถูกกำหนดให้คุณ คอร์สมอบหมายจากผลประเมิน: สมรรถนะที่หัวหน้าให้คะแนนต่ำกว่าระดับที่ตำแหน่งและสายงานของคุณคาดหวัง ระบบจะเพิ่มคอร์สที่ต้องเรียนไว้ที่นี่ หัวหน้าก็กำหนดเป้าหมายเพิ่มได้",
+              "You do not need to set goals yourself. Where your manager's score is below the level your position expects, the courses to take are added here for you. Your manager can add goals too.",
+              "คุณไม่ต้องตั้งเป้าหมายเอง ถ้าหัวหน้าให้คะแนนสมรรถนะไหนต่ำกว่าระดับที่ตำแหน่งของคุณคาดหวัง ระบบจะเพิ่มคอร์สที่ต้องเรียนไว้ที่นี่ให้ หัวหน้าเพิ่มเป้าหมายให้คุณได้ด้วย",
             )}
           />
         </Card>

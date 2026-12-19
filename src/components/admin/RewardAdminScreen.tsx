@@ -102,7 +102,7 @@ const PRESETS = [
   {
     key: "tumbler",
     en: "Experience",
-    th: "ประสบการณ์",
+    th: "กิจกรรม",
     tone: "from-[#9fd8dd] to-[#dff2f4]",
     icon: CupSoda,
   },
@@ -199,7 +199,7 @@ function RewardPhoto({ photo, kind, onPhoto }: { photo: string; kind: PresetKey;
     try {
       onPhoto(await uploadMedia(picture, "image", "pictures", undefined, "reward.jpg"));
     } catch {
-      setError({ en: "That picture did not upload. Please try again.", th: "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" });
+      setError({ en: "That picture did not upload. Please try again.", th: "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง" });
     } finally {
       setBusy(false);
     }
@@ -399,7 +399,7 @@ export function RewardAdminScreen({
             ],
           },
           {
-            label: tt("Awards", "รางวัลที่ได้รับ"),
+            label: tt("Badges and certificates", "เหรียญตราและใบรับรอง"),
             items: [
               { value: "badges", label: tt("Badges", "เหรียญตรา") },
               { value: "certificates", label: tt("Certificates", "ใบรับรอง") },
@@ -422,7 +422,7 @@ export function RewardAdminScreen({
             />
             <CountTile
               value={counts.inStock}
-              label={tt("Listed and in stock", "เปิดขายและมีของ")}
+              label={tt("Available now", "แลกได้ตอนนี้")}
               tone="success"
               icon={<Package size={20} />}
             />
@@ -456,7 +456,7 @@ export function RewardAdminScreen({
           <Card className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-3 p-5">
               <h3 className="text-lg font-bold text-ink">
-                {tt("Reward catalogue", "รายการของรางวัล")}
+                {tt("Rewards", "ของรางวัล")}
               </h3>
               <div className="flex flex-wrap items-center gap-2">
                 <SearchInput
@@ -477,7 +477,7 @@ export function RewardAdminScreen({
                 <thead>
                   <tr className="border-y border-line/70 bg-surface/60">
                     <Th>{tt("Reward", "ของรางวัล")}</Th>
-                    <Th>{t("label.points")}</Th>
+                    <Th>{tt("Points", "คะแนน")}</Th>
                     <Th className="w-44">{tt("Rewards", "คงเหลือ")}</Th>
                     <Th>{tt("Redeemed", "แลกไปแล้ว")}</Th>
                     <Th>{t("label.status")}</Th>
@@ -499,7 +499,7 @@ export function RewardAdminScreen({
                         </Td>
                         <Td className="font-bold text-brand">
                           {tt(
-                            `${formatNumber(r.points)} pts`,
+                            `${formatNumber(r.points)} points`,
                             `${formatNumber(r.points)} คะแนน`,
                           )}
                         </Td>
@@ -558,10 +558,10 @@ export function RewardAdminScreen({
                             {status.key === "off"
                               ? tt("Delisted", "ซ่อนอยู่")
                               : status.key === "out"
-                                ? tt("Out of stock", "หมด")
+                                ? tt("Out of stock", "ของหมด")
                                 : status.key === "low"
                                   ? tt("Low stock", "เหลือน้อย")
-                                  : tt("In stock", "มีสินค้า")}
+                                  : tt("In stock", "มีของ")}
                           </Pill>
                         </Td>
                         <Td>
@@ -619,14 +619,14 @@ export function RewardAdminScreen({
             <CardHeader
               title={tt("Redemption requests", "คำขอแลกของรางวัล")}
               subtitle={tt(
-                "Preparing orders need to be handed over and marked delivered. Cancelling refunds the points and returns the item to stock.",
-                "รายการที่กำลังเตรียมต้องส่งมอบและบันทึกว่าส่งแล้ว การยกเลิกจะคืนคะแนนและนำของกลับเข้าสต๊อก",
+                "Hand each item over, then mark it delivered. Cancelling gives the points back and returns the item to stock.",
+                "ส่งของให้พนักงานแล้วกดว่าส่งแล้ว ถ้ายกเลิก พนักงานจะได้คะแนนคืนและของจะกลับเข้าสต๊อก",
               )}
               right={
                 <Pill tone={pendingQueue.length ? "warn" : "success"}>
                   {tt(
                     `${pendingQueue.length} waiting`,
-                    `รอดำเนินการ ${pendingQueue.length} รายการ`,
+                    `รอส่ง ${pendingQueue.length} รายการ`,
                   )}
                 </Pill>
               }
@@ -637,7 +637,7 @@ export function RewardAdminScreen({
                   <tr className="border-y border-line/70 bg-surface/60">
                     <Th>{t("label.employee")}</Th>
                     <Th>{tt("Reward", "ของรางวัล")}</Th>
-                    <Th>{t("label.points")}</Th>
+                    <Th>{tt("Points", "คะแนน")}</Th>
                     <Th>{t("label.date")}</Th>
                     <Th>{t("label.status")}</Th>
                     <Th className="text-right">{t("label.actions")}</Th>
@@ -661,7 +661,7 @@ export function RewardAdminScreen({
                       <Td className="font-bold">{name({ nameEn: r.rewardNameEn, nameTh: r.rewardNameTh })}</Td>
                       <Td className="text-muted">
                         {tt(
-                          `${formatNumber(r.points)} pts`,
+                          `${formatNumber(r.points)} points`,
                           `${formatNumber(r.points)} คะแนน`,
                         )}
                       </Td>
@@ -701,7 +701,7 @@ export function RewardAdminScreen({
                                 }
                               >
                                 <Check size={13} className="text-success" />
-                                {tt("Mark delivered", "ทำเครื่องหมายว่าส่งแล้ว")}
+                                {tt("Mark delivered", "กดว่าส่งแล้ว")}
                               </Button>
                               <IconAction
                                 tone="danger"
@@ -856,8 +856,8 @@ export function RewardAdminScreen({
                   hold({
                     id: target.id,
                     saying: {
-                      en: `"${target.nameEn}" deleted.`,
-                      th: `ลบ "${target.nameTh ?? target.nameEn}" แล้ว`,
+                      en: `“${target.nameEn}” deleted.`,
+                      th: `ลบ “${target.nameTh ?? target.nameEn}” แล้ว`,
                     },
                     commit: () => deleteReward({ rewardId: target.id }),
                   });
@@ -874,8 +874,8 @@ export function RewardAdminScreen({
             {confirmDelete ? name(confirmDelete) : ""}
           </span>{" "}
           {tt(
-            "from the catalogue? A reward anybody has redeemed cannot be deleted — delist it instead and the history stays intact.",
-            "ออกจากรายการหรือไม่? ของรางวัลที่มีคนแลกไปแล้วจะลบไม่ได้ กรุณาใช้การซ่อนแทน เพื่อให้ประวัติยังคงอยู่",
+            "from the rewards? A reward anybody has redeemed cannot be deleted. Delist it instead and the history stays intact.",
+            "ออกจากรายการไหม? ของที่มีคนแลกไปแล้วลบไม่ได้ ให้ซ่อนแทน ประวัติการแลกจะได้ยังอยู่",
           )}
         </p>
       </Modal>
@@ -918,8 +918,8 @@ export function RewardAdminScreen({
         {cancelTarget ? (
           <p className="text-sm leading-relaxed text-muted">
             {tt(
-              `${cancelTarget.employeeName} gets ${formatNumber(cancelTarget.points)} points back and "${cancelTarget.rewardNameEn}" returns to stock.`,
-              `${cancelTarget.employeeName} จะได้รับ ${formatNumber(cancelTarget.points)} คะแนนคืน และ "${cancelTarget.rewardNameTh ?? cancelTarget.rewardNameEn}" จะกลับเข้าสต๊อก`,
+              `${cancelTarget.employeeName} gets ${formatNumber(cancelTarget.points)} points back and “${cancelTarget.rewardNameEn}” returns to stock.`,
+              `${cancelTarget.employeeName} จะได้รับ ${formatNumber(cancelTarget.points)} คะแนนคืน และ “${cancelTarget.rewardNameTh ?? cancelTarget.rewardNameEn}” จะกลับเข้าสต๊อก`,
             )}
           </p>
         ) : null}

@@ -184,11 +184,11 @@ export function PointRulesPanel({
     ["document", tt("Read a document to the end", "อ่านเอกสารจนจบ")],
     ["idpGoal", tt("Complete a development goal (IDP)", "ทำเป้าหมายในแผนพัฒนาสำเร็จ")],
     ["planChest", tt("Open a chest in the plan (IDP), one per course", "เปิดหีบในแผนพัฒนา (IDP) คอร์สละ 1 หีบ")],
-    ["planKeep", tt("Clear a whole competency in the plan (IDP)", "พิชิตครบทั้งสมรรถนะในแผนพัฒนา (IDP)")],
+    ["planKeep", tt("Complete a competency in the plan (IDP)", "เรียนครบทั้งสมรรถนะในแผนพัฒนา (IDP)")],
   ];
   const fire: [PointRuleKey, string][] = [
-    ["streakDay", tt("Every day the fire is fed", "เติมไฟในแต่ละวัน")],
-    ["streak3", tt("3 days in a row", "ต่อเนื่องครบ 3 วัน")],
+    ["streakDay", tt("Each day you keep the fire going", "เติมไฟในแต่ละวัน")],
+    ["streak3", tt("3 days in a row", "ครบ 3 วันติดกัน")],
     ["streak14", tt("14 days", "ครบ 14 วัน")],
     ["streak60", tt("60 days", "ครบ 60 วัน")],
     ["streak180", tt("180 days", "ครบ 180 วัน")],
@@ -211,7 +211,7 @@ export function PointRulesPanel({
           <ul className="mt-1 divide-y divide-line/70">{learning.map(([k, label]) => field(k, label))}</ul>
         </section>
         <section>
-          <h4 className={heading}>{tt("Learning fire", "ไฟแห่งการเรียนรู้")}</h4>
+          <h4 className={heading}>{tt("Learning fire", "ไฟการเรียนรู้")}</h4>
           <ul className="mt-1 divide-y divide-line/70">{fire.map(([k, label]) => field(k, label))}</ul>
         </section>
         <section>
@@ -227,7 +227,7 @@ export function PointRulesPanel({
           <p className="mt-2.5 text-sm text-muted">
             {tt(
               "Each badge has its own points, set where the badge is. Switched off, badges are still given, without points.",
-              "แต่ละเหรียญมีคะแนนของตัวเอง ปรับได้ที่แท็บเหรียญตรา เมื่อปิดไว้ พนักงานยังได้เหรียญ แต่ไม่ได้คะแนน",
+              "แต่ละเหรียญมีคะแนนของตัวเอง ปรับได้ที่แท็บเหรียญตรา ถ้าปิดไว้ พนักงานยังได้เหรียญตราแต่ไม่ได้คะแนน",
             )}
           </p>
           <button
@@ -235,7 +235,7 @@ export function PointRulesPanel({
             onClick={onBadges}
             className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline max-lg:min-h-11"
           >
-            {tt("Set badge points", "ไปปรับคะแนนของเหรียญ")} <ArrowRight size={14} />
+            {tt("Set badge points", "ไปปรับคะแนนของเหรียญตรา")} <ArrowRight size={14} />
           </button>
         </section>
       </div>

@@ -199,10 +199,10 @@ function ConditionRow({
         ) : null}
         {info.badge ? (
           <label className={cn(label, "sm:col-span-full")}>
-            {tt("Badge", "เหรียญ")}
+            {tt("Badge", "เหรียญตรา")}
             <SearchPick
               value={c.badge ?? ""}
-              placeholder={tt("Search a badge…", "ค้นหาเหรียญ…")}
+              placeholder={tt("Search a badge…", "ค้นหาเหรียญตรา…")}
               options={badges.map((b) => ({ value: b.key, label: b.nameEn }))}
               onChange={(v) => onChange({ ...c, badge: v })}
             />

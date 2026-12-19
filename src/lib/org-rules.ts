@@ -54,10 +54,10 @@ export function supervisorProblem(
   const same = boss.levelRank === report.levelRank;
   return {
     en: same
-      ? `${boss.name} is on the same career level, so cannot be the supervisor. Pick someone on a higher level.`
-      : `${boss.name} is on a lower career level, so cannot be the supervisor. Pick someone on a higher level.`,
+      ? `${boss.name} is on the same career level, so cannot be the manager. Pick someone on a higher level.`
+      : `${boss.name} is on a lower career level, so cannot be the manager. Pick someone on a higher level.`,
     th: same
-      ? `${boss.name} อยู่ระดับสายอาชีพเดียวกัน จึงเป็นหัวหน้าไม่ได้ กรุณาเลือกคนที่อยู่ระดับสูงกว่า`
-      : `${boss.name} อยู่ระดับสายอาชีพต่ำกว่า จึงเป็นหัวหน้าไม่ได้ กรุณาเลือกคนที่อยู่ระดับสูงกว่า`,
+      ? `${boss.name} อยู่ระดับสายอาชีพเดียวกัน จึงเป็นหัวหน้าไม่ได้ เลือกคนที่อยู่ระดับสูงกว่า`
+      : `${boss.name} อยู่ระดับสายอาชีพต่ำกว่า จึงเป็นหัวหน้าไม่ได้ เลือกคนที่อยู่ระดับสูงกว่า`,
   };
 }

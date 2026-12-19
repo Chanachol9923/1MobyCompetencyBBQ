@@ -44,7 +44,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
       <Link
         href={href}
         data-travel={biome.id}
-        aria-label={tt(`Open ${course.titleEn}`, `เปิดหลักสูตร ${title}`)}
+        aria-label={tt(`Open ${course.titleEn}`, `เปิดคอร์ส ${title}`)}
         className={cn(
           "relative grid h-32 place-items-center bg-gradient-to-br text-white/90",
           coverClass(course.cover),
@@ -55,7 +55,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
         {done ? (
           <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white py-0.5 pl-1.5 pr-2.5 text-[11px] font-bold text-[#00800f]">
             <StatusFlag kind="cleared" biome={biome} className="h-5 w-4" />
-            {tt("Cleared", "เคลียร์แล้ว")}
+            {tt("Completed", "เรียนจบแล้ว")}
           </span>
         ) : course.assigned ? (
           <span
@@ -99,7 +99,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             <span>
               {tt(
                 `From your assessment: ${course.assigned.competencyNameEn} is at ${course.assigned.score}, your position expects ${course.assigned.expected}`,
-                `จากผลประเมิน: ${course.assigned.competencyNameTh ?? course.assigned.competencyNameEn} ได้ระดับ ${course.assigned.score} ตำแหน่งของคุณคาดหวังระดับ ${course.assigned.expected}`,
+                `จากผลประเมิน ${course.assigned.competencyNameTh ?? course.assigned.competencyNameEn} ได้ระดับ ${course.assigned.score} ตำแหน่งของคุณคาดหวังระดับ ${course.assigned.expected}`,
               )}
             </span>
           </p>
@@ -117,8 +117,8 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             <CalendarClock size={12} className="shrink-0" />
             {course.assigned.overdue
               ? tt(
-                  `Overdue — was due ${formatDateLocale(course.assigned.dueAt, "en-GB")}`,
-                  `เลยกำหนดแล้ว — ครบกำหนด ${formatDateLocale(course.assigned.dueAt, "th-TH")}`,
+                  `Overdue, was due ${formatDateLocale(course.assigned.dueAt, "en-GB")}`,
+                  `เลยกำหนดแล้ว ครบกำหนด ${formatDateLocale(course.assigned.dueAt, "th-TH")}`,
                 )
               : tt(
                   `Due ${formatDateLocale(course.assigned.dueAt, "en-GB")}`,
@@ -154,7 +154,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
           </span>
           <span className="inline-flex items-center gap-1">
             <BookOpen size={13} /> {course.chapterCount}{" "}
-            {tt("lessons", "บทเรียน")}
+            {tt("chapters", "บท")}
           </span>
         </div>
 
@@ -178,7 +178,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             style={{ borderColor: biome.tones[0]!.paleEdge, color: biome.edge }}
           >
             <Lock size={15} />
-            {tt("Locked: see what comes first", "ล็อกอยู่ ดูคอร์สที่ต้องเรียนก่อน")}
+            {tt("Locked: see what comes first", "ยังล็อกอยู่ ดูว่าต้องเรียนอะไรก่อน")}
           </button>
         ) : (
           <Link
@@ -190,7 +190,7 @@ export function CourseCard({ course }: { course: CatalogueCourse }) {
             )}
             style={done ? { borderColor: biome.tones[0]!.paleEdge, color: biome.edge } : { background: biome.main, boxShadow: `0 3px 0 ${biome.edge}` }}
           >
-            {done ? tt("Review course", "ทบทวนหลักสูตร") : started ? t("action.continue") : tt("Start course", "เริ่มเรียน")}
+            {done ? tt("Review course", "ทบทวนคอร์ส") : started ? t("action.continue") : tt("Start course", "เริ่มเรียน")}
           </Link>
         )}
       </div>
@@ -228,7 +228,7 @@ function WayIn({
       open={open}
       onClose={onClose}
       width="max-w-lg"
-      title={tt("Learning path", "เส้นทางการเรียน")}
+      title={tt("Learning path", "เส้นทางการเรียนรู้")}
       subtitle={tt("Levels cannot be skipped. Follow the path to open it.", "ข้ามระดับไม่ได้ เรียนตามเส้นทางเพื่อเปิดคอร์สนี้")}
     >
       <ol className="relative px-1 py-2">
@@ -280,7 +280,7 @@ function WayIn({
           <span className="min-w-0 flex-1 rounded-xl border-2 border-accent/40 bg-accent/5 px-4 py-3">
             <span className="flex items-center gap-1.5 text-xs font-bold text-accent">
               <Lock size={11} />
-              {tt(`The course you want · ${nth(level, required.length)}`, `คอร์สที่คุณเลือก · ${nth(level, required.length)}`)}
+              {tt(`The course you want · ${nth(level, required.length)}`, `คอร์สที่อยากเรียน ·  ${nth(level, required.length)}`)}
             </span>
             <span className="mt-1 block text-base font-bold leading-snug text-ink">{title}</span>
           </span>

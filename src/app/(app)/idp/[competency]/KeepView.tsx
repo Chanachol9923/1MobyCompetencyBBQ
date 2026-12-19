@@ -95,10 +95,10 @@ export function KeepView({
       if (!res?.ok) {
         notify(
           res?.error === "not_complete"
-            ? tt("There is still something to finish before this.", "ยังมีบางอย่างที่ต้องทำให้เสร็จก่อน")
+            ? tt("There is still something to finish before this.", "ยังมีบางอย่างต้องทำให้เสร็จก่อน")
             : res?.error === "not_authorised"
-              ? tt("Your session ended. Sign in again.", "หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง")
-              : tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+              ? tt("Your session ended. Sign in again.", "หมดเวลาใช้งานแล้ว เข้าสู่ระบบอีกครั้ง")
+              : tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ ลองใหม่อีกครั้ง"),
           "error",
         );
         return null;
@@ -263,14 +263,14 @@ function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Bio
   return (
     <div>
       <p className="flex items-center justify-between gap-3 text-sm">
-        <span className="truncate font-medium text-ink">{tt("Way to the summit", "ทางขึ้นยอด")}</span>
+        <span className="truncate font-medium text-ink">{tt("Way to the summit", "เส้นทางสู่ยอด")}</span>
         <b className="shrink-0 tabular-nums text-ink">
           {total - left}/{total}
         </b>
       </p>
       <div
         role="meter"
-        aria-label={tt("Courses done on the way to the summit", "คอร์สที่เรียนจบแล้วบนทางขึ้นยอด")}
+        aria-label={tt("Courses done on the way to the summit", "คอร์สที่เรียนจบแล้วบนเส้นทางนี้")}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={total - left}
@@ -280,7 +280,7 @@ function GuardianLife({ biome, total, left, percent, struck, won }: { biome: Bio
       </div>
       <p className="mt-1.5 text-xs text-muted">
         {won
-          ? tt("Completed. This competency has no gap left.", "เรียนครบแล้ว สมรรถนะนี้ไม่มีช่องว่างแล้ว")
+          ? tt("Completed. This competency is at the expected level.", "เรียนครบแล้ว สมรรถนะนี้ถึงระดับที่คาดหวังแล้ว")
           : tt(`${left} ${left === 1 ? "course" : "courses"} to the top.`, `อีก ${left} คอร์สถึงยอด`)}
       </p>
     </div>
@@ -308,11 +308,11 @@ function Goal({ goal: g, onOpen }: { goal: IdpGoalView; onOpen: () => void }) {
           {status === "complete"
             ? null
             : status === "overdue"
-              ? tt(` · ${-left} days overdue`, ` · เลยมา ${-left} วัน`)
+              ? tt(` · ${-left} days overdue`, ` · เลยกำหนด ${-left} วัน`)
               : tt(` · ${left} days left`, ` · เหลือ ${left} วัน`)}
         </span>
         <button type="button" onClick={onOpen} className="min-h-8 shrink-0 text-xs font-medium text-brand hover:underline max-lg:min-h-11">
-          {course ? tt("Details", "รายละเอียด") : tt("Add evidence", "แนบหลักฐาน")}
+          {course ? tt("Details", "รายละเอียด") : tt("Attach evidence", "แนบหลักฐาน")}
         </button>
       </div>
     </li>

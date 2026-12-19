@@ -61,33 +61,33 @@ export const METRIC_GROUPS: { en: string; th: string; metrics: Metric[] }[] = [
   { en: "Learning", th: "การเรียน", metrics: ["course", "courses", "chapters", "preTests", "postTest", "firstTry", "certificates", "paths", "shorts"] },
   { en: "Assessment and IDP", th: "การประเมินและ IDP", metrics: ["assessments", "onTarget", "aboveTarget", "teamReviews", "goals", "goalsOnTime", "evidence"] },
   { en: "Activity", th: "ความต่อเนื่องและคะแนน", metrics: ["streak", "activeDays", "points", "redemptions", "reports"] },
-  { en: "Badges", th: "เหรียญ", metrics: ["badge", "badgeCount"] },
+  { en: "Badges", th: "เหรียญตรา", metrics: ["badge", "badgeCount"] },
 ];
 
 export const METRIC_INFO: Record<Metric, { en: string; th: string; unitEn: string; unitTh: string; cat?: boolean; score?: boolean; badge?: boolean; course?: boolean }> = {
   course: { en: "Completed a specific course", th: "เรียนจบคอร์สที่กำหนด", unitEn: "", unitTh: "", course: true },
   courses: { en: "Courses completed", th: "คอร์สที่เรียนจบ", unitEn: "courses", unitTh: "คอร์ส", cat: true },
   chapters: { en: "Chapters finished", th: "บทเรียนที่เรียนจบ", unitEn: "chapters", unitTh: "บท", cat: true },
-  postTest: { en: "Post-tests passed at a score", th: "ผ่าน post-test ตามคะแนนที่กำหนด", unitEn: "courses", unitTh: "คอร์ส", cat: true, score: true },
+  postTest: { en: "Post-tests passed at a score", th: "สอบหลังเรียนผ่านด้วยคะแนนที่กำหนด", unitEn: "courses", unitTh: "คอร์ส", cat: true, score: true },
   certificates: { en: "Certificates earned", th: "ใบรับรองที่ได้รับ", unitEn: "certificates", unitTh: "ใบ", cat: true },
-  paths: { en: "Learning paths finished", th: "learning path ที่จบ", unitEn: "paths", unitTh: "เส้นทาง" },
-  assessments: { en: "Self assessments submitted", th: "ประเมินตนเองที่ส่ง", unitEn: "assessments", unitTh: "ครั้ง" },
+  paths: { en: "Learning paths finished", th: "เส้นทางการเรียนรู้ที่เรียนจบ", unitEn: "paths", unitTh: "เส้นทาง" },
+  assessments: { en: "Self assessments submitted", th: "แบบประเมินตนเองที่ส่ง", unitEn: "assessments", unitTh: "ครั้ง" },
   onTarget: { en: "Competencies on target", th: "สมรรถนะที่ถึงเป้า", unitEn: "competencies", unitTh: "ข้อ", cat: true },
   goals: { en: "IDP goals completed", th: "เป้าหมาย IDP ที่สำเร็จ", unitEn: "goals", unitTh: "เป้าหมาย" },
-  streak: { en: "Days in a row on the learning streak", th: "วันต่อเนื่องของ learning streak", unitEn: "days", unitTh: "วัน" },
+  streak: { en: "Days in a row on the learning streak", th: "จำนวนวันที่เรียนต่อเนื่อง", unitEn: "days", unitTh: "วัน" },
   points: { en: "Points earned", th: "คะแนนที่ได้รับ", unitEn: "points", unitTh: "คะแนน" },
-  badge: { en: "Already holds the badge", th: "มีเหรียญนี้แล้ว", unitEn: "", unitTh: "", badge: true },
-  preTests: { en: "Pre-tests taken", th: "ทำ pre-test แล้ว", unitEn: "pre-tests", unitTh: "ครั้ง", cat: true },
-  firstTry: { en: "Post-tests passed on the first try", th: "ผ่าน post-test ในครั้งแรก", unitEn: "courses", unitTh: "คอร์ส", cat: true },
+  badge: { en: "Already holds the badge", th: "มีเหรียญตรานี้แล้ว", unitEn: "", unitTh: "", badge: true },
+  preTests: { en: "Pre-tests taken", th: "ทำแบบทดสอบก่อนเรียน", unitEn: "pre-tests", unitTh: "ครั้ง", cat: true },
+  firstTry: { en: "Post-tests passed on the first try", th: "สอบหลังเรียนผ่านตั้งแต่ครั้งแรก", unitEn: "courses", unitTh: "คอร์ส", cat: true },
   shorts: { en: "Shorts watched to the end", th: "ดู Shorts จนจบ", unitEn: "shorts", unitTh: "คลิป" },
   aboveTarget: { en: "Competencies above target", th: "สมรรถนะที่เกินเป้า", unitEn: "competencies", unitTh: "ข้อ", cat: true },
-  teamReviews: { en: "Team reviews submitted (managers)", th: "ประเมินลูกทีมที่ส่งแล้ว (หัวหน้า)", unitEn: "reviews", unitTh: "คน" },
+  teamReviews: { en: "Team reviews submitted (managers)", th: "ส่งผลประเมินลูกทีม (สำหรับหัวหน้า)", unitEn: "reviews", unitTh: "คน" },
   goalsOnTime: { en: "IDP goals completed on time", th: "เป้าหมาย IDP ที่สำเร็จทันกำหนด", unitEn: "goals", unitTh: "เป้าหมาย" },
   evidence: { en: "Evidence added to IDP goals", th: "หลักฐานที่แนบในเป้าหมาย IDP", unitEn: "pieces", unitTh: "ชิ้น" },
   activeDays: { en: "Days on the system in total", th: "จำนวนวันที่เข้าใช้ระบบทั้งหมด", unitEn: "days", unitTh: "วัน" },
-  redemptions: { en: "Rewards redeemed", th: "แลกของรางวัลแล้ว", unitEn: "rewards", unitTh: "ครั้ง" },
-  reports: { en: "Problem reports sent", th: "แจ้งปัญหาแล้ว", unitEn: "reports", unitTh: "ครั้ง" },
-  badgeCount: { en: "Badges earned", th: "จำนวนเหรียญที่ได้", unitEn: "badges", unitTh: "เหรียญ" },
+  redemptions: { en: "Rewards redeemed", th: "แลกของรางวัล", unitEn: "rewards", unitTh: "ครั้ง" },
+  reports: { en: "Problem reports sent", th: "แจ้งปัญหา", unitEn: "reports", unitTh: "ครั้ง" },
+  badgeCount: { en: "Badges earned", th: "จำนวนเหรียญตราที่ได้", unitEn: "badges", unitTh: "เหรียญตรา" },
 };
 
 export const CATEGORY_NAME: Record<Category, string> = { CORE: "Core", FUNCTIONAL: "Functional", MANAGERIAL: "Managerial" };
@@ -140,7 +140,7 @@ export function ruleOf(badge: { rule?: unknown; source: string; target: number |
 export function sayCondition(c: Condition, th: boolean, badgeName?: (key: string) => string, courseName?: (id: string) => string) {
   const info = METRIC_INFO[c.m];
   if (c.m === "course") return th ? `จบคอร์ส ${courseName?.(c.course!) ?? "ที่กำหนด"}` : `completed ${courseName?.(c.course!) ?? "a set course"}`;
-  if (c.m === "badge") return th ? `มีเหรียญ ${badgeName?.(c.badge!) ?? c.badge}` : `holds ${badgeName?.(c.badge!) ?? c.badge}`;
+  if (c.m === "badge") return th ? `มีเหรียญตรา ${badgeName?.(c.badge!) ?? c.badge}` : `holds ${badgeName?.(c.badge!) ?? c.badge}`;
   const cat = c.cat ? `${CATEGORY_NAME[c.cat]} ` : "";
   if ((c.m === "postTest" || c.m === "firstTry") && c.course) {
     const name = courseName?.(c.course) ?? "";

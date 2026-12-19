@@ -297,8 +297,8 @@ export async function POST(request: Request) {
           answer =
             `${OUTSIDE}\n` +
             say(
-              "This is specific to the company and isn't in this course's material, so the assistant won't guess: the real policy may differ.\n\nPlease ask HR (HROD) or your supervisor.",
-              "เรื่องนี้เป็นข้อมูลเฉพาะของบริษัท ซึ่งไม่มีอยู่ในเนื้อหาคอร์สนี้ ผู้ช่วยจึงไม่ตอบแทน เพื่อไม่ให้ได้ข้อมูลที่อาจไม่ตรงกับนโยบายจริง\n\nสอบถามได้ที่ฝ่าย HR (HROD) หรือหัวหน้าของคุณ",
+              "This is specific to the company and isn't in this course's material, so I won't guess: the real policy may differ.\n\nPlease ask HR or your manager.",
+              "เรื่องนี้เป็นข้อมูลเฉพาะของบริษัทและไม่มีในคอร์สนี้ เลยไม่ขอเดาคำตอบ เพราะอาจไม่ตรงกับนโยบายจริง\n\nลองถามฝ่าย HR หรือหัวหน้าของคุณได้เลย",
             );
           send(answer);
           return;
@@ -321,7 +321,7 @@ export async function POST(request: Request) {
         if (!answer) {
           answer = say(
             "Sorry, the assistant can't answer right now. Please try again in a moment.",
-            "ขออภัย ตอนนี้ผู้ช่วยตอบไม่ได้ ลองใหม่อีกครั้งในอีกสักครู่",
+            "ขออภัย ตอนนี้ผู้ช่วยตอบไม่ได้ รอสักครู่แล้วลองใหม่นะ",
           );
           send(answer);
         }

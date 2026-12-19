@@ -62,14 +62,14 @@ export function checkFile(file: File, kind: MediaKind): { en: string; th: string
       kind === "file" ? "PDF, Word, Excel, CSV, TXT, JPG, PNG or ZIP" :
       kind === "video" ? "MP4, WebM or MOV" : kind === "pdf" ? "PDF" : "JPG, PNG or WebP";
     return {
-      en: `That file type isn't supported — use ${what}.`,
-      th: `ไม่รองรับไฟล์ประเภทนี้ กรุณาใช้ ${what}`,
+      en: `That file type isn't supported. Use ${what}.`,
+      th: `ใช้ไฟล์ประเภทนี้ไม่ได้ ใช้ได้เฉพาะ ${what}`,
     };
   }
   if (file.size > limit.maxMB * 1024 * 1024) {
     return {
       en: `That file is ${formatBytes(file.size)}; the limit is ${limit.maxMB} MB.`,
-      th: `ไฟล์มีขนาด ${formatBytes(file.size)} เกินขีดจำกัด ${limit.maxMB} MB`,
+      th: `ไฟล์นี้ใหญ่ ${formatBytes(file.size)} ใช้ได้ไม่เกิน ${limit.maxMB} MB`,
     };
   }
   return null;
@@ -177,7 +177,7 @@ export function FileField({
       setError(
         /403|permission|Not authori/i.test(msg)
           ? tt("You don't have permission to upload.", "คุณไม่มีสิทธิ์อัปโหลดไฟล์")
-          : tt("The upload failed — check your connection and try again.", "อัปโหลดไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"),
+          : tt("The upload failed. Check your connection and try again.", "อัปโหลดไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง"),
       );
     } finally {
       setProgress(null);

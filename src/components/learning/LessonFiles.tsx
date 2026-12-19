@@ -124,8 +124,8 @@ export function LessonFiles({
           <li className={rowClass}>
             <p className="min-w-0 flex-1 basis-40 text-sm text-muted">
               {slides
-                ? tt("This chapter has no slides of its own. Write on a blank page among the others.", "บทนี้ไม่มีสไลด์ จดบนหน้าเปล่าที่คั่นอยู่ได้เลย")
-                : (since(board) ?? tt("Draw or type while you learn. Only you see it.", "วาดหรือพิมพ์ระหว่างเรียน เห็นคนเดียว"))}
+                ? tt("This chapter has no slides. Write on a blank page instead.", "บทนี้ไม่มีสไลด์ จดบนหน้าเปล่าได้เลย")
+                : (since(board) ?? tt("Draw or type while you learn. Only you see it.", "วาดหรือพิมพ์ระหว่างเรียนได้ มีแค่คุณที่เห็น"))}
             </p>
             <div className={actionsClass}>{opens}</div>
           </li>
@@ -137,7 +137,7 @@ export function LessonFiles({
               key={f.url}
               file={f}
               opens={f === deck ? opens : null}
-              about={since(key) ?? since(`doc:${f.url}`) ?? (own?.url === f.url ? tt("The document of this lesson", "เอกสารของบทนี้") : null)}
+              about={since(key) ?? since(`doc:${f.url}`) ?? (own?.url === f.url ? tt("The document of this chapter", "เอกสารของบทนี้") : null)}
               onEdit={board && /\.docx$/i.test(f.name) ? () => onBoard(`doc:${f.url}`) : null}
               // the slides are on the board already
               onWrite={(isPdf(f) && !slides) || fileType(f.name)?.mime.startsWith("image/") ? () => onBoard(key) : null}
@@ -215,7 +215,7 @@ function FileRow({
       // some kinds of file are not let through
       if (how === "refused") await link();
     } catch {
-      setNote(tt("Could not get the file. Check the connection and try again.", "โหลดไฟล์ไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"));
+      setNote(tt("Could not get the file. Check the connection and try again.", "โหลดไฟล์ไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง"));
     }
   }
 

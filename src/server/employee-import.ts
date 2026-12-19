@@ -28,8 +28,8 @@ import { splitDivisions, MAX_ROWS, buildPlan, cellsSchema, ci, toCells } from "@
 const NO_HEADER: ImportResult = {
   ok: false,
   error: {
-    en: "No header row with Employee_ID was found. Use the template: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark.",
-    th: "ไม่พบแถวหัวตารางที่มี Employee_ID กรุณาใช้แม่แบบ: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark",
+    en: "No header row with Employee_ID was found. Use the form: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark.",
+    th: "ไม่พบแถวหัวตารางที่มี Employee_ID ให้ใช้แบบฟอร์มนี้: Employee_ID, Name, Email, Level, Role, Business Unit, Department, Division, Report to, Remark",
   },
 };
 
@@ -182,7 +182,7 @@ export async function fetchGoogleSheet(input: { url: string }): Promise<{ ok: tr
   if (!m) {
     return {
       ok: false,
-      error: { en: "Paste a Google Sheets link (docs.google.com/spreadsheets/…).", th: "กรุณาวางลิงก์ Google Sheets (docs.google.com/spreadsheets/…)" },
+      error: { en: "Paste a Google Sheets link (docs.google.com/spreadsheets/…).", th: "วางลิงก์ Google Sheets (docs.google.com/spreadsheets/…)" },
     };
   }
   const gid = /(?:^|[?&#])gid=(\d+)/.exec(String(input.url))?.[1];
@@ -194,8 +194,8 @@ export async function fetchGoogleSheet(input: { url: string }): Promise<{ ok: tr
       return {
         ok: false,
         error: {
-          en: 'The sheet could not be read. Share it as "Anyone with the link can view", then try again.',
-          th: 'อ่านชีตไม่ได้ กรุณาแชร์ชีตเป็น "ทุกคนที่มีลิงก์ดูได้" แล้วลองอีกครั้ง',
+          en: 'The sheet could not be read. Share it as “Anyone with the link can view”, then try again.',
+          th: 'อ่านชีตไม่ได้ แชร์ชีตเป็น “ทุกคนที่มีลิงก์ดูได้” แล้วลองอีกครั้ง',
         },
       };
     }

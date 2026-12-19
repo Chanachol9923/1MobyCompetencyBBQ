@@ -130,8 +130,8 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
         <CardHeader
           title={tt("Leaderboard", "ตารางอันดับ")}
           subtitle={tt(
-            `Top ${Math.min(BOARD_SIZE, board.length)} of ${board.length} employees, by points earned this cycle — spending points on rewards never lowers your rank`,
-            `อันดับ ${Math.min(BOARD_SIZE, board.length)} จากพนักงาน ${board.length} คน จัดตามคะแนนที่ได้ในรอบนี้ — การแลกของรางวัลไม่ทำให้อันดับลดลง`,
+            `Top ${Math.min(BOARD_SIZE, board.length)} of ${board.length} employees, by points earned this cycle. Spending points on rewards never lowers your rank`,
+            `อันดับ ${Math.min(BOARD_SIZE, board.length)} จากพนักงาน ${board.length} คน นับจากคะแนนที่ได้ในรอบนี้ แลกของรางวัลแล้วอันดับไม่ตก`,
           )}
           right={
             board.length > BOARD_SIZE ? (
@@ -199,22 +199,22 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
               <p className="min-w-[200px] flex-1 text-sm text-ink">
                 <b>{tt(`${pinnedCount} of 3 pinned`, `แปะแล้ว ${pinnedCount} จาก 3`)}</b>{" "}
                 {badges.some((b) => b.times > 0)
-                  ? tt("They show beside your name on your profile, the leaderboard and the podium.", "แสดงข้างชื่อคุณในโปรไฟล์ ตารางอันดับ และโพเดียม")
-                  : tt("Earn your first badge to pin it beside your name.", "เมื่อได้รับเหรียญแรก คุณจะนำมาแปะข้างชื่อได้")}
+                  ? tt("They show beside your name on your profile and the leaderboard.", "เหรียญตราที่แปะจะอยู่ข้างชื่อคุณในโปรไฟล์และตารางอันดับ")
+                  : tt("Earn your first badge to pin it beside your name.", "ได้เหรียญตราแรกเมื่อไร เอามาแปะข้างชื่อได้เลย")}
               </p>
             </div>
           ) : null}
           <p className="mb-4 text-xs text-muted">
             {tt(`Your progress: ${counters.coursesCompleted} courses completed · ${counters.certificatesEarned} certificates · ${counters.assessmentsSubmitted} self-assessments submitted · ${counters.pathsFinished} of ${counters.pathsAvailable} learning paths finished.`,
-              `ความคืบหน้าของคุณ: เรียนจบ ${counters.coursesCompleted} หลักสูตร · ใบรับรอง ${counters.certificatesEarned} ใบ · ส่งแบบประเมินตนเอง ${counters.assessmentsSubmitted} ครั้ง · จบเส้นทางการเรียนรู้ ${counters.pathsFinished} จาก ${counters.pathsAvailable} เส้นทาง`,
+              `ความคืบหน้าของคุณ: เรียนจบ ${counters.coursesCompleted} คอร์ส · ใบรับรอง ${counters.certificatesEarned} ใบ · ส่งแบบประเมินตนเอง ${counters.assessmentsSubmitted} ครั้ง · จบเส้นทางการเรียนรู้ ${counters.pathsFinished} จาก ${counters.pathsAvailable} เส้นทาง`,
             )}
           </p>
           {/* by type (owner, 2026-12-19) */}
-          <div role="radiogroup" aria-label={tt("Badge type", "ประเภทเหรียญ")} className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1 sm:inline-flex sm:rounded-full">
+          <div role="radiogroup" aria-label={tt("Badge type", "ประเภทเหรียญตรา")} className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1 sm:inline-flex sm:rounded-full">
             {(
               [
                 ["all", tt("All", "ทั้งหมด"), badges.length, null],
-                ["good", tt("Yours for good", "เก็บถาวร"), badges.filter((b) => !b.perCycle).length, InfinityIcon],
+                ["good", tt("Yours for good", "ได้แล้วเก็บถาวร"), badges.filter((b) => !b.perCycle).length, InfinityIcon],
                 ["cycle", tt("Every cycle", "รับได้ทุกรอบ"), badges.filter((b) => b.perCycle).length, Repeat],
               ] as const
             ).map(([k, label, n, Mark]) => (
@@ -327,13 +327,13 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
               title={tt("No certificates yet", "ยังไม่มีใบรับรอง")}
               hint={tt(
                 "Certificates are issued automatically when you pass a course post-test or finish a learning path.",
-                "ระบบจะออกใบรับรองอัตโนมัติเมื่อคุณผ่านแบบทดสอบหลังเรียน หรือเรียนจบเส้นทางการเรียนรู้",
+                "สอบหลังเรียนผ่านหรือเรียนจบเส้นทางการเรียนรู้เมื่อไร ระบบจะออกใบรับรองให้เอง",
               )}
             />
             <div className="grid place-items-center pb-8">
               <Link href="/lms">
                 <Button variant="outline">
-                  {tt("Go to the LMS", "ไปที่ระบบการเรียนรู้")}
+                  {tt("Go to Learning", "ไปหน้าการเรียนรู้")}
                 </Button>
               </Link>
             </div>
@@ -560,7 +560,7 @@ function StreakChip({ days, phase }: { days: number; phase: StreakPhase }) {
       )}
       title={
         phase === "frozen" || phase === "thawing"
-          ? tt(`${days}-day streak, frozen`, `ไฟต่อเนื่อง ${days} วัน (แข็งตัว)`)
+          ? tt(`${days}-day streak, frozen`, `ไฟต่อเนื่อง ${days} วัน (ไฟแข็งอยู่)`)
           : tt(`${days}-day learning streak`, `เรียนต่อเนื่อง ${days} วัน`)
       }
     >

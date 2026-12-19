@@ -228,8 +228,8 @@ export function BadgesPanel({
     if (!rule || draft.rule.any.some((w) => w.some((c) => (c.m === "badge" && !c.badge) || (c.m === "course" && !c.course)))) {
       setFormError(
         !rule
-          ? tt("Add at least one condition: every badge is earned by itself.", "เพิ่มเงื่อนไขอย่างน้อยหนึ่งข้อ เหรียญทุกอันได้รับอัตโนมัติ")
-          : tt("Pick the badge or course each condition asks for.", "เลือกเหรียญหรือคอร์สให้ครบทุกเงื่อนไข"),
+          ? tt("Add at least one condition. Whoever meets it gets the badge automatically.", "ใส่เงื่อนไขอย่างน้อยหนึ่งข้อ ใครทำครบจะได้เหรียญตราเอง")
+          : tt("Pick the badge or course each condition asks for.", "เลือกเหรียญตราหรือคอร์สให้ครบทุกเงื่อนไข"),
       );
       return;
     }
@@ -282,8 +282,8 @@ export function BadgesPanel({
             </h3>
             <p className="mt-0.5 text-xs text-muted">
               {tt(
-                "Every badge is earned by itself, the moment someone meets its condition.",
-                "เหรียญทุกอันได้รับอัตโนมัติ ทันทีที่พนักงานทำได้ตามเงื่อนไข",
+                "People get a badge automatically, the moment they meet its condition.",
+                "พนักงานทำครบตามเงื่อนไขเมื่อไร จะได้เหรียญตราทันที ไม่ต้องมีใครมอบให้",
               )}
             </p>
           </div>
@@ -291,7 +291,7 @@ export function BadgesPanel({
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder={tt("Search badges...", "ค้นหาเหรียญตรา...")}
+              placeholder={tt("Search badges…", "ค้นหาเหรียญตรา…")}
               className="w-full sm:w-56"
             />
             <Button size="sm" onClick={openAdd}>
@@ -377,14 +377,14 @@ export function BadgesPanel({
                 <div className="mt-3 flex items-center gap-4">
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-muted">
-                      {t("label.points")}
+                      {tt("Points", "คะแนน")}
                     </p>
                     {(b.source === "assessments" ? paying.selfAssessment : paying.badge) ? (
                       <p className="text-sm font-bold text-brand">+ {b.points}</p>
                     ) : (
                       <p
                         className="text-sm font-bold text-muted line-through"
-                        title={tt("Switched off under How to earn points", "ปิดไว้ในแท็บแก้ไขวิธีได้คะแนน")}
+                        title={tt("Switched off under How to earn points", "ปิดไว้ในแท็บวิธีได้คะแนน")}
                       >
                         + {b.points}
                       </p>
@@ -398,7 +398,7 @@ export function BadgesPanel({
                     className="text-left transition-colors hover:text-brand"
                   >
                     <p className="text-[10px] uppercase tracking-wide text-muted">
-                      {tt("Unlocked by", "ผู้ที่ปลดล็อกแล้ว")}
+                      {tt("Earned by", "คนที่ได้แล้ว")}
                     </p>
                     <p className="text-sm font-bold text-ink underline decoration-dotted underline-offset-2">
                       {b.holderCount}
@@ -476,7 +476,7 @@ export function BadgesPanel({
         ) : null}
         <fieldset className="mb-5">
           <legend className="mb-1.5 text-xs font-medium text-ink">
-            {tt("How long it lasts", "ได้แล้วอยู่นานแค่ไหน")}
+            {tt("How long it lasts", "เหรียญตรานี้อยู่นานแค่ไหน")}
           </legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {(
@@ -493,7 +493,7 @@ export function BadgesPanel({
                   title: tt("Every cycle", "ทุกรอบการประเมิน"),
                   hint: tt(
                     "Starts over each assessment cycle and pays its points again.",
-                    "เริ่มนับใหม่ทุกรอบการประเมิน และได้คะแนนอีกครั้ง",
+                    "เริ่มนับใหม่ทุกรอบการประเมิน ได้อีกก็ได้คะแนนอีก",
                   ),
                 },
               ] as const
@@ -532,14 +532,14 @@ export function BadgesPanel({
               onChange={(e) => set("nameEn", e.target.value)}
             />
           </Field>
-          <Field twin={twin(draft.requirementTh, draft.requirementEn, "en", "what earns the badge", (v) => set("requirementEn", v))} label={tt("What earns it (English)", "เงื่อนไขการได้รับ (อังกฤษ)")}>
+          <Field twin={twin(draft.requirementTh, draft.requirementEn, "en", "what earns the badge", (v) => set("requirementEn", v))} label={tt("What earns it (English)", "ทำอะไรจึงได้ (อังกฤษ)")}>
             <Textarea
               value={draft.requirementEn}
-              placeholder={tt("Complete 5 courses", "เรียนจบ 5 หลักสูตร")}
+              placeholder={tt("Complete 5 courses", "เรียนจบ 5 คอร์ส")}
               onChange={(e) => set("requirementEn", e.target.value)}
             />
           </Field>
-          <Field twin={twin(draft.requirementEn, draft.requirementTh, "th", "what earns the badge", (v) => set("requirementTh", v))} label={tt("What earns it (Thai)", "เงื่อนไขการได้รับ (ไทย)")}>
+          <Field twin={twin(draft.requirementEn, draft.requirementTh, "th", "what earns the badge", (v) => set("requirementTh", v))} label={tt("What earns it (Thai)", "ทำอะไรจึงได้ (ไทย)")}>
             <Textarea
               value={draft.requirementTh}
               placeholder={tt("Optional", "ไม่บังคับ")}
@@ -557,10 +557,10 @@ export function BadgesPanel({
             />
           </div>
           <Field
-            label={t("label.points")}
+            label={tt("Points", "คะแนน")}
             hint={tt(
-              "Added to the person's points when they receive the badge.",
-              "จะเพิ่มเข้าคะแนนของพนักงานเมื่อได้รับเหรียญ",
+              "The person gets these points together with the badge.",
+              "พนักงานจะได้คะแนนนี้พร้อมเหรียญตรา",
             )}
           >
             <Input
@@ -573,7 +573,7 @@ export function BadgesPanel({
           {/* the badge's look, put together from parts (owner, 2026-12-19); it is the badge's only colour */}
           {draft.design ? (
             <div className="sm:col-span-2">
-              <p className="mb-2 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
+              <p className="mb-2 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญตรา")}</p>
               <BadgeDesigner
                 design={draft.design}
                 title={draft.nameEn}
@@ -594,7 +594,7 @@ export function BadgesPanel({
           holdersRow
             ? tt(
                 `${holdersRow.holderCount} holder(s)`,
-                `ผู้ถือครอง ${holdersRow.holderCount} คน`,
+                `มีคนได้แล้ว ${holdersRow.holderCount} คน`,
               )
             : undefined
         }
@@ -608,7 +608,7 @@ export function BadgesPanel({
         {holdersRow ? (
           <div className="space-y-4">
             <p className="rounded-xl bg-surface px-3 py-2 text-xs leading-relaxed text-muted">
-              {tt("Earned by itself when: ", "ได้รับอัตโนมัติเมื่อ: ")}
+              {tt("Earned automatically when: ", "ได้รับอัตโนมัติเมื่อ: ")}
               {sayRule(ruleOf(holdersRow), lang === "th", badgeName, courseName)}
             </p>
 
@@ -636,14 +636,14 @@ export function BadgesPanel({
                       disabled={busy}
                       aria-label={tt(
                         `Withdraw from ${h.name}`,
-                        `ถอนเหรียญจาก ${h.name}`,
+                        `ถอนเหรียญตราจาก ${h.name}`,
                       )}
                       onClick={() =>
                         hold({
                           id: `${holdersRow.id}:${h.employeeId}`,
                           saying: {
-                            en: `"${holdersRow.nameEn}" withdrawn from ${h.name}.`,
-                            th: `ถอน "${holdersRow.nameTh ?? holdersRow.nameEn}" จาก ${h.name} แล้ว`,
+                            en: `“${holdersRow.nameEn}” withdrawn from ${h.name}.`,
+                            th: `ถอน “${holdersRow.nameTh ?? holdersRow.nameEn}” จาก ${h.name} แล้ว`,
                           },
                           commit: () => revokeBadge({ badgeId: holdersRow.id, employeeId: h.employeeId }),
                         })
@@ -656,7 +656,7 @@ export function BadgesPanel({
               </ul>
             ) : (
               <p className="py-6 text-center text-sm text-muted">
-                {tt("Nobody holds this badge yet.", "ยังไม่มีใครได้รับเหรียญนี้")}
+                {tt("Nobody holds this badge yet.", "ยังไม่มีใครได้รับเหรียญตรานี้")}
               </p>
             )}
           </div>
@@ -684,8 +684,8 @@ export function BadgesPanel({
                   hold({
                     id: target.id,
                     saying: {
-                      en: `"${target.nameEn}" deleted.`,
-                      th: `ลบ "${target.nameTh ?? target.nameEn}" แล้ว`,
+                      en: `“${target.nameEn}” deleted.`,
+                      th: `ลบ “${target.nameTh ?? target.nameEn}” แล้ว`,
                     },
                     commit: () => deleteBadge({ badgeId: target.id }),
                   });
@@ -703,8 +703,8 @@ export function BadgesPanel({
           </span>
           ?{" "}
           {tt(
-            "A badge somebody already holds cannot be deleted — deactivate it instead and they keep what they earned.",
-            "เหรียญที่มีผู้ถือครองอยู่แล้วจะลบไม่ได้ กรุณาปิดใช้งานแทน เพื่อให้พวกเขายังคงเหรียญที่ได้รับไว้",
+            "A badge somebody already holds cannot be deleted. Deactivate it instead and they keep what they earned.",
+            "เหรียญตราที่มีคนได้ไปแล้วลบไม่ได้ ให้ปิดใช้งานแทน คนที่ได้ไปแล้วจะยังเก็บไว้ได้",
           )}
         </p>
       </Modal>

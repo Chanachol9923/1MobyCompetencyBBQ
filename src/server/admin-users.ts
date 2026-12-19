@@ -237,14 +237,14 @@ export async function requestPasswordReset(
     if (!user) return fail("That account no longer exists.", "ไม่พบบัญชีผู้ใช้นี้แล้ว");
     if (user.status !== "ACTIVE" || !user.passwordSetAt) {
       return fail(
-        "This account has not been activated yet — send it an activation link instead.",
-        "บัญชีนี้ยังไม่ได้เปิดใช้งาน กรุณาส่งลิงก์เปิดใช้งานแทน",
+        "This account has not been activated yet. Send it an activation link instead.",
+        "บัญชีนี้ยังไม่ได้เปิดใช้งาน ให้ส่งลิงก์เปิดใช้งานแทน",
       );
     }
     if (!user.employee) {
       return fail(
         "This account has no staff record, so it has no notifications. Use a link instead.",
-        "บัญชีนี้ไม่มีข้อมูลพนักงาน จึงไม่มีการแจ้งเตือน กรุณาใช้ลิงก์แทน",
+        "บัญชีนี้ไม่มีข้อมูลพนักงาน จึงไม่มีการแจ้งเตือน ให้ส่งเป็นลิงก์แทน",
       );
     }
     const employee = user.employee;
@@ -273,7 +273,7 @@ export async function requestPasswordReset(
           titleEn: "Set a new password",
           titleTh: "ตั้งรหัสผ่านใหม่",
           bodyEn: `${viewer.name} asked you to set a new password. Open this and press Start.`,
-          bodyTh: `${viewer.name} ขอให้คุณตั้งรหัสผ่านใหม่ เปิดรายการนี้แล้วกดเริ่ม`,
+          bodyTh: `${viewer.name} ขอให้คุณตั้งรหัสผ่านใหม่ เปิดข้อความนี้แล้วกด “เริ่ม”`,
           href: "/account/reset",
         },
       });
@@ -290,7 +290,7 @@ export async function requestPasswordReset(
     revalidateAdmin();
     return done(
       `Sent to ${employee.name}'s notifications. It waits there until they press Start (valid 72 hours).`,
-      `ส่งไปที่การแจ้งเตือนของ ${employee.name} แล้ว จะค้างอยู่จนกว่าจะกดเริ่ม (ใช้ได้ 72 ชั่วโมง)`,
+      `ส่งไปที่การแจ้งเตือนของ ${employee.name} แล้ว จะอยู่ตรงนั้นจนกว่าเจ้าตัวจะกด “เริ่ม” (ใช้ได้ 72 ชั่วโมง)`,
     );
   });
 }
@@ -625,7 +625,7 @@ export async function createMissingAccounts(): Promise<BulkLinkResult> {
     ok: true,
     message: msg(
       `${links.length} account(s) created.${skipped.length ? ` Skipped ${skipped.join(", ")} — no usable English name; create those one by one.` : ""}`,
-      `สร้างบัญชีแล้ว ${links.length} บัญชี${skipped.length ? ` ข้าม ${skipped.join(", ")} เพราะไม่มีชื่อภาษาอังกฤษที่ใช้สร้างไอดีได้ กรุณาสร้างทีละบัญชี` : ""}`,
+      `สร้างบัญชีแล้ว ${links.length} บัญชี${skipped.length ? ` ข้าม ${skipped.join(", ")} เพราะไม่มีชื่อภาษาอังกฤษที่ใช้สร้างไอดีได้ สร้างทีละบัญชี` : ""}`,
     ),
     links,
   };
@@ -645,15 +645,15 @@ export async function createAccount(
   return guardedLink(PERMISSIONS.MANAGE_USERS, async (viewer) => {
     const parsed = createSchema.safeParse(input);
     if (!parsed.success) {
-      return fail("Fill in the login ID and pick a role.", "กรุณากรอกไอดีเข้าสู่ระบบและเลือกบทบาท");
+      return fail("Fill in the login ID and pick a role.", "กรอกไอดีเข้าสู่ระบบและเลือกบทบาท");
     }
     const loginId = normaliseLoginId(parsed.data.loginId);
     const { employeeId, displayName, roleId } = parsed.data;
 
     if (!isValidLoginId(loginId)) {
       return fail(
-        `The login ID must look like name.sur@${LOGIN_DOMAIN} — lower-case letters, one dot, optionally a number.`,
-        `ไอดีเข้าสู่ระบบต้องอยู่ในรูปแบบ name.sur@${LOGIN_DOMAIN} (ตัวอักษรภาษาอังกฤษพิมพ์เล็ก จุดหนึ่งตัว และตัวเลขต่อท้ายได้)`,
+        `The login ID must look like name.sur@${LOGIN_DOMAIN}. Lower-case letters, one dot, optionally a number.`,
+        `ไอดีเข้าสู่ระบบต้องเป็นแบบ name.sur@${LOGIN_DOMAIN} (ตัวอักษรภาษาอังกฤษพิมพ์เล็ก จุดหนึ่งตัว และตัวเลขต่อท้ายได้)`,
       );
     }
 
@@ -672,11 +672,11 @@ export async function createAccount(
     if (!employeeId && !isAdminLoginId(loginId)) {
       return fail(
         `An admin ID belongs to a job, not a person: use admin.team@${LOGIN_DOMAIN}, e.g. admin.hrod@${LOGIN_DOMAIN}.`,
-        `ไอดีแอดมินเป็นของหน้าที่ ไม่ใช่ของคน ใช้ admin.ทีม@${LOGIN_DOMAIN} เช่น admin.hrod@${LOGIN_DOMAIN}`,
+        `ไอดีแอดมินเป็นของตำแหน่งงาน ไม่ใช่ของคนใดคนหนึ่ง ใช้ admin.ทีม@${LOGIN_DOMAIN} เช่น admin.hrod@${LOGIN_DOMAIN}`,
       );
     }
     if (employeeId && !employee) {
-      return fail("That employee no longer exists.", "ไม่พบข้อมูลพนักงานนี้แล้ว");
+      return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
     }
     if (employee?.userId) {
       return fail(
@@ -687,7 +687,7 @@ export async function createAccount(
     if (!employee && !displayName) {
       return fail(
         "An account without a staff record needs a display name.",
-        "บัญชีที่ไม่ผูกกับข้อมูลพนักงานต้องระบุชื่อที่แสดง",
+        "บัญชีที่ไม่ผูกกับข้อมูลพนักงานต้องใส่ชื่อที่แสดงด้วย",
       );
     }
     if (await loginIdClash(loginId, undefined, employee?.id)) {
@@ -760,7 +760,7 @@ export async function issueAccessLink(
     if (user.status === "SUSPENDED") {
       return fail(
         "Reactivate the account before sending it a link.",
-        "กรุณาเปิดใช้งานบัญชีก่อนส่งลิงก์",
+        "เปิดใช้งานบัญชีก่อนส่งลิงก์",
       );
     }
 
@@ -840,12 +840,12 @@ export async function changeLoginId(
 ): Promise<ActionResult> {
   return guarded(PERMISSIONS.MANAGE_USERS, async (viewer) => {
     const parsed = renameSchema.safeParse(input);
-    if (!parsed.success) return fail("Enter the new login ID.", "กรุณากรอกไอดีเข้าสู่ระบบใหม่");
+    if (!parsed.success) return fail("Enter the new login ID.", "กรอกไอดีเข้าสู่ระบบใหม่");
     const loginId = normaliseLoginId(parsed.data.loginId);
     if (!isValidLoginId(loginId)) {
       return fail(
         `The login ID must look like name.sur@${LOGIN_DOMAIN}.`,
-        `ไอดีเข้าสู่ระบบต้องอยู่ในรูปแบบ name.sur@${LOGIN_DOMAIN}`,
+        `ไอดีเข้าสู่ระบบต้องเป็นแบบ name.sur@${LOGIN_DOMAIN}`,
       );
     }
     const user = await db.user.findUnique({
@@ -875,7 +875,7 @@ export async function changeLoginId(
     revalidateAdmin();
     return done(
       `The login ID is now ${loginId}. Let the person know.`,
-      `เปลี่ยนไอดีเข้าสู่ระบบเป็น ${loginId} แล้ว กรุณาแจ้งเจ้าของบัญชี`,
+      `เปลี่ยนไอดีเข้าสู่ระบบเป็น ${loginId} แล้ว อย่าลืมบอกเจ้าของบัญชี`,
     );
   });
 }
@@ -889,7 +889,7 @@ export async function linkEmployee(
   return guarded(PERMISSIONS.MANAGE_USERS, async (viewer) => {
     const parsed = linkSchema.safeParse(input);
     if (!parsed.success) {
-      return fail("Pick an employee to link.", "กรุณาเลือกพนักงานที่ต้องการเชื่อมบัญชี");
+      return fail("Pick an employee to link.", "เลือกพนักงานที่ต้องการเชื่อมบัญชี");
     }
     const { userId, employeeId } = parsed.data;
 
@@ -905,12 +905,12 @@ export async function linkEmployee(
     ]);
     if (!user) return fail("That account no longer exists.", "ไม่พบบัญชีผู้ใช้นี้แล้ว");
     if (!employee) {
-      return fail("That employee no longer exists.", "ไม่พบข้อมูลพนักงานนี้แล้ว");
+      return fail("That employee no longer exists.", "ไม่พบพนักงานคนนี้แล้ว");
     }
     if (employee.userId && employee.userId !== user.id) {
       return fail(
         "That employee is already linked to another account.",
-        "พนักงานคนนี้ถูกเชื่อมกับบัญชีอื่นอยู่แล้ว",
+        "พนักงานคนนี้เชื่อมกับบัญชีอื่นอยู่แล้ว",
       );
     }
 
@@ -970,7 +970,7 @@ export async function setUserRole(
 ): Promise<ActionResult> {
   return guarded(PERMISSIONS.MANAGE_USERS, async (viewer) => {
     const parsed = roleSchema.safeParse(input);
-    if (!parsed.success) return fail("Pick a role.", "กรุณาเลือกบทบาท");
+    if (!parsed.success) return fail("Pick a role.", "เลือกบทบาท");
     const { userId, roleId } = parsed.data;
 
     const [user, role] = await Promise.all([
@@ -1022,8 +1022,8 @@ export async function setUserRole(
       for (const key of [PERMISSIONS.MANAGE_ROLES, PERMISSIONS.MANAGE_USERS]) {
         if (!next.has(key)) {
           return fail(
-            `"${role.nameEn}" does not include "${key}". You cannot take that permission away from your own account — ask another administrator.`,
-            `บทบาท "${role.nameTh}" ไม่มีสิทธิ์ "${key}" คุณจึงไม่สามารถกำหนดบทบาทนี้ให้บัญชีของตนเองได้ กรุณาให้ผู้ดูแลระบบคนอื่นดำเนินการแทน`,
+            `“${role.nameEn}” does not include “${key}”. You cannot take that permission away from your own account. Ask another administrator.`,
+            `บทบาท “${role.nameTh}” ไม่มีสิทธิ์ “${key}” คุณจึงตั้งบทบาทนี้ให้ตัวเองไม่ได้ ให้ผู้ดูแลระบบคนอื่นทำแทน`,
           );
         }
       }
@@ -1038,7 +1038,7 @@ export async function setUserRole(
     ) {
       return fail(
         "This is the last active account that can manage roles. Give another account that permission first.",
-        "นี่เป็นบัญชีที่ใช้งานอยู่บัญชีสุดท้ายที่จัดการบทบาทได้ กรุณามอบสิทธิ์นี้ให้บัญชีอื่นก่อน",
+        "เหลือบัญชีนี้บัญชีเดียวที่จัดการบทบาทได้ ต้องให้สิทธิ์นี้กับบัญชีอื่นก่อน",
       );
     }
 
@@ -1090,7 +1090,7 @@ export async function setUserStatus(
     if (status === "SUSPENDED" && user.id === viewer.userId) {
       return fail(
         "You cannot suspend your own account. Another administrator has to do that.",
-        "คุณไม่สามารถระงับบัญชีของตนเองได้ ต้องให้ผู้ดูแลระบบคนอื่นดำเนินการแทน",
+        "ระงับบัญชีของตัวเองไม่ได้ ให้ผู้ดูแลระบบคนอื่นทำแทน",
       );
     }
 
@@ -1105,7 +1105,7 @@ export async function setUserStatus(
       ) {
         return fail(
           "This is the last active account that can manage roles. Suspending it would lock the system.",
-          "นี่เป็นบัญชีสุดท้ายที่จัดการบทบาทได้ การระงับบัญชีนี้จะทำให้ไม่มีใครแก้ไขสิทธิ์ได้อีก",
+          "เหลือบัญชีนี้บัญชีเดียวที่จัดการบทบาทได้ ถ้าระงับจะไม่มีใครแก้ไขสิทธิ์ได้อีก",
         );
       }
     }
@@ -1136,13 +1136,13 @@ export async function setUserStatus(
     if (next === "SUSPENDED") {
       return done(
         `${user.email} is suspended and signed out everywhere.`,
-        `ระงับบัญชี ${user.email} แล้ว และออกจากระบบในทุกอุปกรณ์`,
+        `ระงับบัญชี ${user.email} แล้ว และออกจากระบบทุกเครื่องแล้ว`,
       );
     }
     if (next === "PENDING") {
       return done(
-        `${user.email} is back to awaiting activation — send them a new link.`,
-        `${user.email} กลับไปเป็นสถานะรอเปิดใช้งาน กรุณาส่งลิงก์ใหม่ให้`,
+        `${user.email} is back to awaiting activation. Send them a new link.`,
+        `${user.email} กลับไปรอเปิดใช้งาน อย่าลืมส่งลิงก์ใหม่ให้`,
       );
     }
     return done(
@@ -1178,8 +1178,8 @@ export async function unlinkUser(
     }
     if (user.id === viewer.userId) {
       return fail(
-        "You cannot detach your own staff record.",
-        "คุณไม่สามารถยกเลิกการเชื่อมข้อมูลพนักงานของตนเองได้",
+        "You cannot unlink your own staff record.",
+        "ยกเลิกการเชื่อมข้อมูลของตัวเองไม่ได้",
       );
     }
 

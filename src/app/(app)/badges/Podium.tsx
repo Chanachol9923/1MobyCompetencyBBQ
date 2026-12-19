@@ -19,10 +19,10 @@ const PODIUM_METRICS: {
   unitEn: string;
   unitTh: string;
 }[] = [
-  { key: "points", icon: Trophy, en: "Points", th: "คะแนนสะสม", unitEn: "pts", unitTh: "คะแนน" },
+  { key: "points", icon: Trophy, en: "Points", th: "คะแนนสะสม", unitEn: "points", unitTh: "คะแนน" },
   { key: "streak", icon: Flame, en: "Learning streak", th: "ไฟการเรียนต่อเนื่อง", unitEn: "days", unitTh: "วัน" },
-  { key: "courses", icon: BookOpenCheck, en: "Courses finished", th: "หลักสูตรที่เรียนจบ", unitEn: "courses", unitTh: "หลักสูตร" },
-  { key: "certs", icon: Award, en: "Certificates", th: "ใบรับรอง", unitEn: "certs", unitTh: "ใบ" },
+  { key: "courses", icon: BookOpenCheck, en: "Courses completed", th: "คอร์สที่เรียนจบ", unitEn: "courses", unitTh: "คอร์ส" },
+  { key: "certs", icon: Award, en: "Certificates", th: "ใบรับรอง", unitEn: "certificates", unitTh: "ใบ" },
 ];
 /** long enough to read all three and rest before the next ranking */
 const PODIUM_MS = 9000;

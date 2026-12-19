@@ -25,52 +25,52 @@ const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> =
   forest: {
     fog: (_, tt) =>
       tt(
-        "The trail is still covered in mist. Your supervisor has not scored this competency yet. Once they do, we will see whether there is a walk to take here.",
-        "เส้นทางนี้ยังมีหมอกคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินเมื่อไร เราจะรู้ว่ามีเส้นทางให้เดินที่นี่ไหม",
+        "This place is still in the mist, because your manager has not scored this competency yet. Once they do, we will know whether there is anything for you to study here.",
+        "ตรงนี้ยังมีหมอกบังอยู่ เพราะหัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วเราจะรู้ว่าคุณมีอะไรต้องเรียนไหม",
       ),
     held: (at, tt) =>
       tt(
-        `You already know this part of the forest. You are at the level your role expects (${at}), so there is nothing to walk here for now.`,
-        `คุณรู้จักป่าส่วนนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
+        `You are doing well here, at the level your role expects (${at}), so there is nothing to study for now.`,
+        `เรื่องนี้คุณทำได้ดีแล้ว ถึงระดับที่ตำแหน่งคาดหวัง (${at}) ตอนนี้จึงยังไม่มีคอร์สที่ต้องเรียน`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is room to grow here (${at}), but no trail has been laid yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
+        `There is room to grow here (${at}), but there is no course for it yet. The trail opens by itself when one is added. Until then, ask your manager how else to practise.`,
+        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีคอร์สให้เรียน มีเมื่อไรเส้นทางจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   forge: {
     fog: (_, tt) =>
       tt(
-        "This part of the ice is still under snow. Your supervisor has not scored this competency. Once they do, we will know whether there is a trail here.",
-        "ตรงนี้ยังมีหิมะปกคลุมอยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วจะรู้ว่ามีเส้นทางให้เดินไหม",
+        "This place is still under snow, because your manager has not scored this competency yet. Once they do, we will know whether there is anything for you to study here.",
+        "ตรงนี้ยังมีหิมะปกคลุมอยู่ เพราะหัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วเราจะรู้ว่าคุณมีอะไรต้องเรียนไหม",
       ),
     held: (at, tt) =>
       tt(
-        `You know your way across this ice. You are at the level your role expects (${at}), so there is no trail to walk here for now.`,
-        `คุณรู้ทางบนน้ำแข็งตรงนี้ดีแล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้จึงไม่มีเส้นทางให้เดินที่นี่`,
+        `You are doing well here, at the level your role expects (${at}), so there is nothing to study for now.`,
+        `เรื่องนี้คุณทำได้ดีแล้ว ถึงระดับที่ตำแหน่งคาดหวัง (${at}) ตอนนี้จึงยังไม่มีคอร์สที่ต้องเรียน`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is room to grow here (${at}), but no trail is cut through the ice yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีทางผ่านน้ำแข็ง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
+        `There is room to grow here (${at}), but there is no course for it yet. The trail opens by itself when one is added. Until then, ask your manager how else to practise.`,
+        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีคอร์สให้เรียน มีเมื่อไรเส้นทางจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   peaks: {
     fog: (_, tt) =>
       tt(
-        "A sandstorm still hides this place. Your supervisor has not scored this competency. When they have, the sand settles and you will see the way across.",
-        "พายุทรายยังบังที่นี่อยู่ หัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วทรายจะสงบ แล้วจะเห็นทางเดินข้าม",
+        "A sandstorm still hides this place, because your manager has not scored this competency yet. Once they do, we will know whether there is anything for you to study here.",
+        "พายุทรายยังบังที่นี่อยู่ เพราะหัวหน้ายังไม่ได้ประเมินสมรรถนะนี้ ประเมินแล้วเราจะรู้ว่าคุณมีอะไรต้องเรียนไหม",
       ),
     held: (at, tt) =>
       tt(
-        `You have already reached this place, at the level your role expects (${at}). There is no way to walk here for now. Rest in the shade.`,
-        `คุณมาถึงที่นี่แล้ว ถึงระดับที่ตำแหน่งคาดไว้ (${at}) ตอนนี้ไม่มีทางให้เดินที่นี่ พักในร่มเงาได้เลย`,
+        `You are doing well here, at the level your role expects (${at}), so there is nothing to study for now. Rest in the shade.`,
+        `เรื่องนี้คุณทำได้ดีแล้ว ถึงระดับที่ตำแหน่งคาดหวัง (${at}) ตอนนี้ยังไม่มีคอร์สที่ต้องเรียน พักใต้ร่มไม้ก่อนได้เลย`,
       ),
     sealed: (at, tt) =>
       tt(
-        `There is still some way to go (${at}), but no trail across the sand yet: no course covers this. It opens by itself once there is one. Meanwhile your supervisor may know another way to practise.`,
-        `ยังไปต่อได้อีก (${at}) แต่ยังไม่มีเส้นทางข้ามทะเลทราย เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้หัวหน้าอาจแนะวิธีฝึกแบบอื่นได้`,
+        `There is room to grow here (${at}), but there is no course for it yet. The trail opens by itself when one is added. Until then, ask your manager how else to practise.`,
+        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีคอร์สให้เรียน มีเมื่อไรเส้นทางจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
 };

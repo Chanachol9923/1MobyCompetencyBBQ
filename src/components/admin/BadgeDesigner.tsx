@@ -102,11 +102,11 @@ export function BadgeDesigner({
           onPointerCancel={() => (drag.current = null)}
           className="touch-none select-none [&_[data-part=base]]:cursor-pointer [&_[data-part=icon]]:cursor-ns-resize [&_[data-part=ribbon]]:cursor-ns-resize [&_[data-part=text]]:cursor-ns-resize"
         >
-        <BadgeArt design={design} title={title || tt("Badge", "เหรียญ")} label={counting ? `Q${count} ${new Date().getFullYear()}` : undefined} size={PREVIEW} />
+        <BadgeArt design={design} title={title || tt("Badge", "เหรียญตรา")} label={counting ? `Q${count} ${new Date().getFullYear()}` : undefined} size={PREVIEW} />
         </div>
         <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-muted">
           <input type="checkbox" checked={counting} onChange={(e) => setCounting(e.target.checked)} className="accent-[var(--color-brand)]" />
-          {tt("Show the cycle", "แสดงรอบประเมิน")}
+          {tt("Show the cycle", "แสดงรอบการประเมิน")}
         </label>
       </div>
 
@@ -132,7 +132,7 @@ export function BadgeDesigner({
           <button
             type="button"
             onClick={() => onChange(randomDesign(ICON_NAMES, [...taken, design]))}
-            title={tt("Shuffle: a look no other badge has", "สุ่มแบบที่ไม่ซ้ำกับเหรียญอื่น")}
+            title={tt("Shuffle: a look no other badge has", "สุ่มแบบที่ไม่ซ้ำกับเหรียญตราอื่น")}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line px-2.5 text-xs font-bold text-ink transition-transform hover:bg-surface active:scale-95"
           >
             <Dices size={15} />
@@ -208,11 +208,11 @@ export function BadgeDesigner({
 
         {/* its place: dragged on the preview, for all but the base */}
         <div className="mt-3 flex min-h-8 items-center gap-2 text-xs text-muted">
-          <span>{tt("Press a part of the badge to pick it, drag it to move it up or down.", "กดส่วนไหนบนเหรียญเพื่อเลือก แล้วลากขึ้นลงเพื่อย้าย")}</span>
+          <span>{tt("Press a part of the badge to pick it, drag it to move it up or down.", "กดส่วนไหนบนเหรียญตราเพื่อเลือก แล้วลากขึ้นลงเพื่อย้าย")}</span>
           {part !== "base" && design.y[part] !== 0 ? (
             <button type="button" onClick={() => set({ y: { ...design.y, [part]: 0 } })} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 font-bold hover:bg-surface hover:text-ink">
               <RotateCcw size={13} />
-              {tt("Reset", "ตั้งค่าเดิม")}
+              {tt("Reset", "คืนค่าเดิม")}
             </button>
           ) : null}
         </div>

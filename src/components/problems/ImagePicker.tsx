@@ -57,7 +57,7 @@ export function ImagePicker({
         const url = await uploadMedia(f, "image", folder, undefined, f.name || "screenshot.png");
         onChange([...latest.current, url]);
       } catch {
-        setError(tt("An image could not be uploaded. Try again.", "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่"));
+        setError(tt("An image could not be uploaded. Try again.", "อัปโหลดรูปไม่สำเร็จ ลองใหม่"));
       } finally {
         setPending((n) => n - 1);
       }

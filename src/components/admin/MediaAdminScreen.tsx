@@ -211,8 +211,8 @@ const fromShort = (s: AdminShortRow): ShortDraft => ({
 });
 
 const deleted = (x: { titleEn: string; titleTh: string | null }) => ({
-  en: `"${x.titleEn}" deleted.`,
-  th: `ลบ "${x.titleTh ?? x.titleEn}" แล้ว`,
+  en: `“${x.titleEn}” deleted.`,
+  th: `ลบ “${x.titleTh ?? x.titleEn}” แล้ว`,
 });
 
 /** Upload, tag and publish the Reels-style shorts. */
@@ -266,11 +266,11 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
 
   function save(publish: boolean) {
     if (!draft.video) {
-      ed.setFormError(tt("Upload a video first.", "กรุณาอัปโหลดวิดีโอก่อน"));
+      ed.setFormError(tt("Upload a video first.", "อัปโหลดวิดีโอก่อน"));
       return;
     }
     if (!draft.courseId) {
-      ed.setFormError(tt("Choose the course this short belongs to.", "กรุณาเลือกหลักสูตรที่คลิปนี้สังกัด"));
+      ed.setFormError(tt("Choose the course this short belongs to.", "เลือกคอร์สให้คลิปนี้ก่อน"));
       return;
     }
     const payload = {
@@ -335,12 +335,12 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
         <p className="max-w-[52ch] text-sm leading-relaxed text-muted">
           {tt(
             "Vertical clips of up to 3 minutes. They play in the Shorts feed and beside this course's chapters.",
-            "คลิปแนวตั้งไม่เกิน 3 นาที แสดงในฟีด Shorts และข้างบทเรียนของคอร์สนี้",
+            "คลิปแนวตั้งไม่เกิน 3 นาที จะขึ้นในหน้า Shorts และข้างบทเรียนของคอร์สนี้",
           )}
         </p>
         <Button size="sm" onClick={() => openEditor()}>
           <Plus size={15} />
-          {tt("Upload short", "อัปโหลดคลิปสั้น")}
+          {tt("Upload short", "อัปโหลด Shorts")}
         </Button>
       </div>
 
@@ -351,7 +351,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
           <table className="w-full min-w-[640px] border-collapse xl:min-w-0">
             <thead>
               <tr className="border-y border-line/70 bg-surface/60">
-                <Th>{tt("Short", "คลิปสั้น")}</Th>
+                <Th>{tt("Short", "Shorts")}</Th>
                 <Th>{tt("Viewers", "ผู้ชม")}</Th>
                 <Th>{tt("Watched to end", "ดูจนจบ")}</Th>
                 <Th>{tt("Likes", "ถูกใจ")}</Th>
@@ -446,7 +446,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                   <Td colSpan={6} className="py-10 text-center text-muted">
                     {tt(
                           "No shorts yet. Upload a vertical video of up to 3 minutes.",
-                          "ยังไม่มีคลิปสั้น อัปโหลดวิดีโอแนวตั้งความยาวไม่เกิน 3 นาทีได้เลย",
+                          "ยังไม่มี Shorts อัปโหลดวิดีโอแนวตั้งยาวไม่เกิน 3 นาทีได้เลย",
                     )}
                   </Td>
                 </tr>
@@ -459,10 +459,10 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
       <Modal
         open={open}
         onClose={close}
-        title={draft.id ? tt("Edit short", "แก้ไขคลิปสั้น") : tt("Upload short", "อัปโหลดคลิปสั้น")}
+        title={draft.id ? tt("Edit short", "แก้ไข Shorts") : tt("Upload short", "อัปโหลด Shorts")}
         subtitle={tt(
           `A vertical (9:16) video of up to ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Shorts earn no points.`,
-          `วิดีโอแนวตั้ง (9:16) ยาวไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที คลิปสั้นไม่ได้คะแนน`,
+          `วิดีโอแนวตั้ง (9:16) ยาวไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที ดูแล้วไม่ได้คะแนน`,
         )}
         width="max-w-3xl"
         footer={
@@ -536,7 +536,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                   if (m.durationSec > MEDIA_LIMITS.shortMaxSeconds) {
                     return {
                       en: `This video is ${formatDuration(m.durationSec)} long; a short can be at most ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Add longer videos as a course chapter.`,
-                      th: `วิดีโอนี้ยาว ${formatDuration(m.durationSec)} คลิปสั้นยาวได้ไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที วิดีโอที่ยาวกว่านี้ให้เพิ่มเป็นบทเรียนในหลักสูตร`,
+                      th: `วิดีโอนี้ยาว ${formatDuration(m.durationSec)} Shorts ยาวได้ไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที วิดีโอที่ยาวกว่านี้ให้เพิ่มเป็นบทเรียนในคอร์ส`,
                     };
                   }
                   meta.current = { durationSec: m.durationSec, landscape: m.width > m.height, poster: m.poster };
@@ -568,7 +568,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
                     <span className="ml-2 text-amber">
                       {tt(
                         "· This video is landscape; it will be cropped to fill a phone screen.",
-                        "· วิดีโอนี้เป็นแนวนอน ภาพจะถูกครอปให้เต็มจอมือถือ",
+                        "· วิดีโอนี้เป็นแนวนอน ระบบจะตัดขอบให้เต็มจอมือถือ",
                       )}
                     </span>
                   ) : null}
@@ -610,7 +610,7 @@ export function ShortsAdmin({ data, course }: { data: MediaAdminData; course: Co
 
       <DeleteConfirm
         open={Boolean(confirm)}
-        title={tt("Delete short", "ลบคลิปสั้น")}
+        title={tt("Delete short", "ลบ Shorts")}
         name={confirm ? title(confirm) : ""}
         detail={tt(
           "The video file is deleted too, along with its views and likes.",
@@ -703,11 +703,11 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
 
   function save(publish: boolean) {
     if (!draft.file) {
-      ed.setFormError(tt("Upload a PDF first.", "กรุณาอัปโหลดไฟล์ PDF ก่อน"));
+      ed.setFormError(tt("Upload a PDF first.", "อัปโหลดไฟล์ PDF ก่อน"));
       return;
     }
     if (!draft.courseId) {
-      ed.setFormError(tt("Choose the course this document belongs to.", "กรุณาเลือกหลักสูตรที่เอกสารนี้สังกัด"));
+      ed.setFormError(tt("Choose the course this document belongs to.", "เลือกคอร์สให้เอกสารนี้ก่อน"));
       return;
     }
     const payload = {
@@ -768,7 +768,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
       <p className="mt-1 max-w-[65ch] text-sm leading-relaxed text-muted">
         {tt(
           "Learners still find these beside the chapters. Add new ones as chapters above.",
-          "ผู้เรียนยังเปิดอ่านได้เหมือนเดิม เอกสารใหม่ให้เพิ่มเป็นบทเรียนด้านบน",
+          "ผู้เรียนยังเปิดอ่านได้เหมือนเดิม ถ้าจะเพิ่มเอกสารใหม่ ให้เพิ่มเป็นบทเรียนด้านบน",
         )}
       </p>
 
@@ -808,7 +808,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
                           {!readOf(d)
                             ? tt("AI has not read it yet", "AI ยังไม่ได้อ่านเอกสารนี้")
                             : readOf(d)!.status === "READY"
-                              ? tt("AI has read it — used in answers and quizzes", "AI อ่านแล้ว — ใช้ตอบคำถามและออกข้อสอบ")
+                              ? tt("AI has read it. Used in answers and quizzes", "AI อ่านแล้ว ใช้ตอบคำถามและออกข้อสอบ")
                               : readOf(d)!.status === "FAILED"
                                 ? tt("AI could not read it", "AI อ่านเอกสารนี้ไม่สำเร็จ")
                                 : tt(`AI is reading… ${readOf(d)!.pagesRead}/${d.pages} pages`, `AI กำลังอ่าน… ${readOf(d)!.pagesRead}/${d.pages} หน้า`)}
@@ -946,7 +946,7 @@ export function DocumentsAdmin({ data, course }: { data: MediaAdminData; course:
                   <span className="ml-2">
                     {tt(
                       "· Replacing the file starts everyone from page 1 again.",
-                      "· หากเปลี่ยนไฟล์ ผู้อ่านทุกคนจะเริ่มจากหน้า 1 ใหม่",
+                      "· ถ้าเปลี่ยนไฟล์ ทุกคนจะเริ่มอ่านจากหน้า 1 ใหม่",
                     )}
                   </span>
                 ) : null}
@@ -1043,7 +1043,7 @@ function DeleteConfirm({
     >
       <p className="text-sm leading-relaxed text-muted">
         {tt("Delete", "ลบ")} <span className="font-medium text-ink">{name}</span>?{" "}
-        {detail} {tt("This can't be undone. To hide it for now, unpublish it instead.", "การลบย้อนกลับไม่ได้ หากต้องการซ่อนชั่วคราว ให้ยกเลิกการเผยแพร่แทน")}
+        {detail} {tt("This can't be undone. To hide it for now, unpublish it instead.", "ลบแล้วเอากลับมาไม่ได้ ถ้าแค่อยากซ่อนไว้ก่อน ให้ยกเลิกการเผยแพร่แทน")}
       </p>
     </Modal>
   );

@@ -154,7 +154,7 @@ export function ChestScene({
                   !landed && "opacity-0",
                 )}
               >
-                {tt("Carry on", "ไปต่อ")}
+                {tt("Continue", "ไปต่อ")}
               </button>
             </div>
           ) : null}

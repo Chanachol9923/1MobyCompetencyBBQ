@@ -76,7 +76,7 @@ export function LearningPath({
         {list.length > 1
           ? tt(
               "Learners take these courses one after another; each opens when the one before is done. Drag a course, or type its new number.",
-              "ผู้เรียนต้องเรียนคอร์สเหล่านี้ต่อกันตามลำดับ คอร์สถัดไปจะเปิดเมื่อเรียนคอร์สก่อนหน้าจบ ลากคอร์สหรือพิมพ์เลขลำดับใหม่ได้",
+              "ผู้เรียนต้องเรียนตามลำดับนี้ จบคอร์สหนึ่งแล้วคอร์สถัดไปจึงเปิด ลากเพื่อสลับหรือพิมพ์เลขลำดับใหม่ได้",
             )
           : tt(
               "This is the only course here so far. Courses added to this competency and level line up after it.",
@@ -130,7 +130,7 @@ export function LearningPath({
                   <span>{tt(`${chapters} chapters`, `${chapters} บท`)}</span>
                   <span aria-hidden>·</span>
                   {draft ? (
-                    <span className="font-semibold text-[#8a5a00]">{tt("Draft: skipped until published", "ฉบับร่าง: ผู้เรียนจะข้ามจนกว่าจะเผยแพร่")}</span>
+                    <span className="font-semibold text-[#8a5a00]">{tt("Draft: skipped until published", "ฉบับร่าง: ยังไม่นับจนกว่าจะเผยแพร่")}</span>
                   ) : (
                     <span>{tt("Published", "เผยแพร่แล้ว")}</span>
                   )}

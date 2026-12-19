@@ -96,7 +96,7 @@ export function ChapterFiles({
         {tt("Files to download", "ไฟล์ให้ดาวน์โหลด")} <span className="font-normal text-muted">{tt("· optional", "· ไม่บังคับ")}</span>
       </p>
       <p className="mb-3 mt-1 text-xs leading-relaxed text-muted">
-        {ownPdf ? tt("The chapter's PDF is downloadable already. ", "PDF ของบทดาวน์โหลดได้อยู่แล้ว ") : ""}
+        {ownPdf ? tt("The chapter's PDF is downloadable already. ", "ผู้เรียนดาวน์โหลด PDF ของบทนี้ได้อยู่แล้ว ") : ""}
         {tt("PDF slides also open in the learner's whiteboard.", "สไลด์ PDF จะเปิดในกระดานของผู้เรียนด้วย")}
       </p>
       <input

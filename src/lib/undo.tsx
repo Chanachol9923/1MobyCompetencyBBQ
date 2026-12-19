@@ -87,7 +87,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const lost = useCallback(() => {
     const { notify, tt } = say.current;
     notify(
-      tt("No answer from the server. Check the connection and try again.", "ติดต่อระบบไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่"),
+      tt("Could not reach the system. Check your connection and try again.", "ติดต่อระบบไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่"),
       "error",
     );
   }, []);

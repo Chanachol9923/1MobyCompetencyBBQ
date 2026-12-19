@@ -166,14 +166,14 @@ export function useQuestionBank(course: { id: string; title: string }) {
       const left = skipped.length
         ? tt(
             ` Rows ${skipped.join(", ")} were left out: each needs a question, two options and the letter of the right one.`,
-            ` ข้ามแถวที่ ${skipped.join(", ")} เพราะต้องมีคำถาม ตัวเลือกอย่างน้อยสองตัวเลือก และตัวอักษรของข้อที่ถูก`,
+            ` ข้ามแถวที่ ${skipped.join(", ")} เพราะข้อมูลไม่ครบ แต่ละแถวต้องมีคำถาม ตัวเลือกอย่างน้อย 2 ตัว และตัวอักษรของข้อที่ถูก`,
           )
         : "";
       if (!taken.length) {
         setError(
           tt(
             "No questions were found in that file. Download the sheet here and fill it in.",
-            "ไม่พบข้อสอบในไฟล์นี้ กรุณาดาวน์โหลดแบบฟอร์มจากหน้านี้ไปกรอก",
+            "ไม่พบข้อสอบในไฟล์นี้ ลองดาวน์โหลดแบบฟอร์มจากหน้านี้ไปกรอก",
           ) + left,
         );
         return;
@@ -194,8 +194,8 @@ export function useQuestionBank(course: { id: string; title: string }) {
     p === "stem"
       ? tt("write the question", "ยังไม่มีคำถาม")
       : p === "options"
-        ? tt("it needs at least two options", "ต้องมีตัวเลือกอย่างน้อยสองตัวเลือก")
-        : tt("the option marked as right is empty", "ตัวเลือกที่เลือกเป็นข้อถูกยังว่างอยู่");
+        ? tt("it needs at least two options", "ต้องมีอย่างน้อย 2 ตัวเลือก")
+        : tt("the option marked as right is empty", "ข้อที่ตั้งเป็นคำตอบถูกยังว่างอยู่");
 
   /** Saves the bank; false when it could not, with the reason shown in the list. */
   async function save(): Promise<boolean> {
@@ -219,7 +219,7 @@ export function useQuestionBank(course: { id: string; title: string }) {
       setError(
         res
           ? tt(res.error.en, res.error.th)
-          : tt("Could not save. Please try again.", "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+          : tt("Could not save. Please try again.", "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"),
       );
       return false;
     }
@@ -326,7 +326,7 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
           }
           note={tt(
             "You can work on other pages meanwhile; you will be told when it is ready. Just keep this tab open.",
-            "ไปทำหน้าอื่นก่อนได้ เสร็จแล้วระบบจะแจ้งให้ทราบ แค่อย่าปิดแท็บนี้",
+            "ไปทำหน้าอื่นก่อนได้ เสร็จแล้วจะแจ้งให้ แค่อย่าปิดแท็บนี้",
           )}
         />
       ) : null}
@@ -342,8 +342,8 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
       ) : !available ? (
         <p className="mt-4 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
           {tt(
-            "The question bank is not set up in the database yet (migration 0015).",
-            "ฐานข้อมูลยังไม่มีคลังข้อสอบ (ต้องรัน migration 0015)",
+            "The question bank is not ready yet. Ask whoever looks after the website to update the database.",
+            "คลังข้อสอบยังไม่พร้อมใช้ ให้ผู้ดูแลเว็บไซต์อัปเดตฐานข้อมูลก่อน",
           )}
         </p>
       ) : null}
@@ -357,10 +357,10 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
               <b className="text-ink">{tt(`${count} questions`, `${count} ข้อ`)}</b>
               {" · "}
               {count === 0
-                ? tt("for now the test is made from the chapters", "ตอนนี้ระบบสร้างข้อสอบจากหัวข้อในบทเรียนให้")
+                ? tt("for now the test is made from the chapters", "ระหว่างนี้ระบบจะออกข้อสอบจากบทเรียนให้")
                 : count < PAPER_SIZE
                   ? tt(`a full test has ${PAPER_SIZE}`, `ข้อสอบเต็มชุดมี ${PAPER_SIZE} ข้อ`)
-                  : tt("enough for a full test", "ครบข้อสอบหนึ่งชุดแล้ว")}
+                  : tt("enough for a full test", "พอสำหรับหนึ่งชุดแล้ว")}
             </>
           )}
         </p>
@@ -410,7 +410,7 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
                     <Pill tone="danger">{tt("Incomplete", "ยังไม่ครบ")}</Pill>
                   ) : untranslated(q, lang) ? (
                     <Pill tone="warn">
-                      {lang === "th" ? tt("No Thai yet", "ยังไม่มีไทย") : tt("No English yet", "ยังไม่มีอังกฤษ")}
+                      {lang === "th" ? tt("No Thai yet", "ยังไม่มีภาษาไทย") : tt("No English yet", "ยังไม่มีภาษาอังกฤษ")}
                     </Pill>
                   ) : null}
                   <ChevronDown
@@ -518,8 +518,8 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
                     </fieldset>
 
                     <Field
-                      label={tt("Why it is right", "เหตุผลที่ข้อนี้ถูก")}
-                      hint={tt("Learners read this after they pass.", "ผู้เรียนจะเห็นหลังสอบผ่านแล้ว")}
+                      label={tt("Why it is right", "ทำไมข้อนี้ถูก")}
+                      hint={tt("Learners read this after they pass.", "ผู้เรียนจะเห็นเมื่อสอบผ่านแล้ว")}
                     >
                       <Textarea
                         rows={2}
@@ -556,7 +556,7 @@ export function QuestionBankPanel({ bank }: { bank: QuestionBank }) {
         <p className="mt-3 rounded-xl bg-surface px-4 py-10 text-center text-sm text-muted">
           {tt(
             "No questions yet. Write one, let the AI draft a set, or bring in an Excel file.",
-            "ยังไม่มีข้อสอบ เริ่มจากเขียนเอง ให้ AI ร่าง หรือนำเข้าไฟล์ Excel ได้เลย",
+            "ยังไม่มีข้อสอบ จะเขียนเอง ให้ AI ร่าง หรือนำเข้าจาก Excel ก็ได้",
           )}
         </p>
       ) : null}

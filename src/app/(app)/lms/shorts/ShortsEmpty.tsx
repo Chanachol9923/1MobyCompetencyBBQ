@@ -11,7 +11,7 @@ export function ShortsEmpty() {
       <PageHeading title="Shorts" />
       <Card>
         <EmptyState
-          title={tt("No shorts yet", "ยังไม่มีคลิปสั้น")}
+          title={tt("No shorts yet", "ยังไม่มี Shorts")}
           hint={tt(
             "Short learning videos appear here once the learning team publishes them.",
             "คลิปการเรียนรู้สั้น ๆ จะแสดงที่นี่เมื่อทีมดูแลการเรียนรู้เผยแพร่",

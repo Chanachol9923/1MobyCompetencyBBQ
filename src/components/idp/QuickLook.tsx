@@ -175,7 +175,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
             {k.tasks ? (
               <li className="flex items-center gap-2 text-sm">
                 <Users size={15} className="shrink-0 text-muted" />
-                {tt(`${k.tasks} set by your supervisor`, `งานจากหัวหน้า ${k.tasks} รายการ`)}
+                {tt(`${k.tasks} from your manager`, `หัวหน้ามอบหมาย ${k.tasks} รายการ`)}
               </li>
             ) : null}
           </ol>
@@ -199,7 +199,7 @@ export function QuickLook({ keep: k, box, says }: { keep: Keep; box: DOMRect; sa
               </span>
             ) : null}
             <span className="ml-auto flex items-center gap-1.5 font-bold" style={{ color: biome.main }}>
-              <Footprints size={13} /> {k.state === "cleared" ? tt("Click to visit", "คลิกเพื่อเข้าชม") : tt("Click to go in", "คลิกเพื่อเข้าไป")}
+              <Footprints size={13} /> {k.state === "cleared" ? tt("Click to visit", "กดเพื่อเข้าไปดู") : tt("Click to go in", "กดเพื่อเข้าไป")}
             </span>
           </div>
         </>

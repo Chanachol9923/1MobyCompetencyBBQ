@@ -57,11 +57,11 @@ export function seededRandom(s: string) {
 const GENERIC_WRONG: Bilingual[] = [
   {
     en: "Waits for someone else to raise the risk in the meeting.",
-    th: "รอให้คนอื่นเป็นคนหยิบยกความเสี่ยงขึ้นมาในที่ประชุม",
+    th: "รอให้คนอื่นพูดเรื่องความเสี่ยงในที่ประชุมเอง",
   },
   {
     en: "Skips the retrospective whenever the sprint went well.",
-    th: "ข้ามการทบทวนงานทุกครั้งที่รอบการทำงานผ่านไปได้ด้วยดี",
+    th: "ไม่ทบทวนงานเลยถ้ารอบนั้นผ่านไปด้วยดี",
   },
   {
     en: "Keeps the decision in one person's head so it stays flexible.",
@@ -69,26 +69,26 @@ const GENERIC_WRONG: Bilingual[] = [
   },
   {
     en: "Adds the same buffer to every estimate regardless of uncertainty.",
-    th: "บวกเวลาสำรองเท่ากันทุกงานโดยไม่สนใจระดับความไม่แน่นอน",
+    th: "บวกเวลาสำรองเท่ากันทุกงานโดยไม่ดูว่างานไหนเสี่ยงแค่ไหน",
   },
   {
     en: "Announces the change and moves on without checking it landed.",
-    th: "ประกาศการเปลี่ยนแปลงแล้วเดินหน้าต่อโดยไม่ตรวจว่าสื่อสารถึงจริงหรือไม่",
+    th: "แจ้งการเปลี่ยนแปลงแล้วทำต่อเลยโดยไม่เช็กว่าทุกคนรับรู้จริงไหม",
   },
   {
     en: "Documents the process only after someone complains about it.",
-    th: "เขียนเอกสารกระบวนการก็ต่อเมื่อมีคนบ่นถึงมันแล้วเท่านั้น",
+    th: "เขียนขั้นตอนการทำงานไว้ก็ต่อเมื่อมีคนบ่นแล้ว",
   },
 ];
 
 const STEMS: Record<TestVariant, (chapter: string) => Bilingual> = {
   pre: (chapter) => ({
-    en: `Before you start — which behaviour does “${chapter}” ask for?`,
-    th: `ก่อนเริ่มเรียน — บทเรียน “${chapter}” ต้องการพฤติกรรมแบบใด`,
+    en: `Before you start: which behaviour does “${chapter}” ask for?`,
+    th: `ก่อนเริ่มเรียน บทเรียน “${chapter}” สอนให้ทำแบบไหน`,
   }),
   post: (chapter) => ({
     en: `Which behaviour does “${chapter}” ask for?`,
-    th: `บทเรียน “${chapter}” ต้องการพฤติกรรมแบบใด`,
+    th: `บทเรียน “${chapter}” สอนให้ทำแบบไหน`,
   }),
 };
 

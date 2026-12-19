@@ -76,18 +76,18 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
         )}
       >
         <LifeBuoy size={14} />
-        {tt("Report a problem", "รายงานปัญหา")}
+        {tt("Report a problem", "แจ้งปัญหา")}
       </button>
 
       <Modal
         open={open}
         onClose={close}
-        title={tt("Report a problem", "รายงานปัญหา")}
+        title={tt("Report a problem", "แจ้งปัญหา")}
         subtitle={
           sent === null
             ? tt(
-                "Tell the admin team what went wrong. Everyone who handles reports is notified.",
-                "แจ้งทีมผู้ดูแลระบบว่าเกิดอะไรขึ้น ผู้ดูแลทุกคนจะได้รับการแจ้งเตือน",
+                "Tell the admin team what went wrong.",
+                "เล่าให้ทีมผู้ดูแลระบบฟังว่าเกิดอะไรขึ้น",
               )
             : undefined
         }
@@ -100,19 +100,19 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
                 onClick={close}
                 className="mr-auto self-center text-xs font-medium text-brand hover:underline"
               >
-                {tt("My reports", "รายงานของฉัน")}
+                {tt("My reports", "เรื่องที่ฉันแจ้ง")}
               </Link>
               <Button variant="outline" onClick={close}>
                 {tt("Cancel", "ยกเลิก")}
               </Button>
               <Button onClick={send} disabled={busy || uploading}>
-                {uploading ? tt("Uploading…", "กำลังอัปโหลด…") : tt("Send report", "ส่งรายงาน")}
+                {uploading ? tt("Uploading…", "กำลังอัปโหลด…") : tt("Send report", "ส่ง")}
               </Button>
             </>
           ) : (
             <>
               <Link href="/problems" onClick={() => setOpen(false)}>
-                <Button variant="outline">{tt("See my reports", "ดูรายงานของฉัน")}</Button>
+                <Button variant="outline">{tt("See my reports", "ดูเรื่องที่ฉันแจ้ง")}</Button>
               </Link>
               <Button onClick={() => setOpen(false)}>{tt("Done", "เสร็จสิ้น")}</Button>
             </>
@@ -125,12 +125,12 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
               <CheckCircle2 size={28} />
             </span>
             <p className="mt-3 text-lg font-bold text-ink">
-              {tt(`Report #${sent} sent`, `ส่งรายงาน #${sent} แล้ว`)}
+              {tt(`Report #${sent} sent`, `แจ้งเรื่อง #${sent} แล้ว`)}
             </p>
             <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
               {tt(
                 "The admin team has been notified. You'll get a notification when someone picks it up and when it's fixed.",
-                "ทีมผู้ดูแลระบบได้รับแจ้งแล้ว คุณจะได้รับการแจ้งเตือนเมื่อมีผู้รับเรื่องและเมื่อแก้ไขเสร็จ",
+                "ทีมผู้ดูแลระบบได้รับเรื่องแล้ว มีคนรับไปดูแลหรือแก้เสร็จเมื่อไร จะแจ้งเตือนคุณ",
               )}
             </p>
           </div>
@@ -143,7 +143,7 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
             ) : null}
 
             <div>
-              <p className="mb-1.5 text-sm font-medium text-ink">{tt("What kind of problem?", "ปัญหาประเภทใด")}</p>
+              <p className="mb-1.5 text-sm font-medium text-ink">{tt("What kind of problem?", "เป็นปัญหาแบบไหน")}</p>
               <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
                 {PROBLEM_CATEGORIES.map((c) => {
                   const l = CATEGORY_LABEL[c];
@@ -185,7 +185,7 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
                 maxLength={4000}
                 placeholder={tt(
                   "What you did, what you expected, and what happened instead.",
-                  "คุณทำอะไร คาดว่าจะเกิดอะไร และสิ่งที่เกิดขึ้นจริง",
+                  "คุณทำอะไรอยู่ คิดว่าจะเกิดอะไร แล้วเกิดอะไรขึ้นแทน",
                 )}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -203,7 +203,7 @@ export function ReportProblemButton({ drawer, onOpen }: { drawer?: boolean; onOp
             </div>
 
             <p className="rounded-lg bg-surface px-3 py-2 text-[11px] text-muted">
-              {tt("Sent along automatically: the page you were on", "ระบบแนบให้อัตโนมัติ: หน้าที่คุณเปิดอยู่")}{" "}
+              {tt("Sent along automatically: the page you were on", "ระบบจะแนบให้เอง: หน้าที่คุณเปิดอยู่")}{" "}
               <span className="font-medium text-ink">{page || "/"}</span>{" "}
               {tt("and your browser version.", "และเวอร์ชันเบราว์เซอร์ของคุณ")}
             </p>

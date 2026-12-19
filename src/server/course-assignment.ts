@@ -166,9 +166,9 @@ export async function syncCourseAssignments(employeeIds?: string[]): Promise<{ a
         kind: "LMS" as const,
         channel: "IN_APP" as const,
         titleEn: "New courses assigned to you",
-        titleTh: "มีคอร์สที่ได้รับมอบหมายใหม่",
-        bodyEn: `${n.count} course(s) from your assessment result, to close the gap to your position's expected level. Please finish within ${ASSIGNMENT_DUE_DAYS} days.`,
-        bodyTh: `${n.count} คอร์สจากผลการประเมินของคุณ เพื่อปิดช่องว่างให้ถึงระดับที่ตำแหน่งของคุณคาดหวัง กรุณาเรียนให้จบภายใน ${ASSIGNMENT_DUE_DAYS} วัน`,
+        titleTh: "คุณได้รับคอร์สใหม่",
+        bodyEn: `${n.count} course(s) from your assessment result, to help you reach the level your position expects. Please finish within ${ASSIGNMENT_DUE_DAYS} days.`,
+        bodyTh: `${n.count} คอร์สจากผลการประเมินของคุณ เพื่อให้ถึงระดับที่ตำแหน่งคาดหวัง เรียนให้จบภายใน ${ASSIGNMENT_DUE_DAYS} วัน`,
         href: n.href,
       })),
     });

@@ -197,7 +197,7 @@ export function SkyMap({
               key={g}
               type="button"
               onClick={() => pickIsland(g)}
-              aria-label={`${t(categoryDictKey(g))}, ${tt(`${done} of ${all.length} done`, `ผ่านแล้ว ${done} จาก ${all.length}`)}`}
+              aria-label={`${t(categoryDictKey(g))}, ${tt(`${done} of ${all.length} done`, `เรียนจบ ${done} จาก ${all.length}`)}`}
               className="group absolute rounded-[40%] outline-offset-4 focus-visible:outline-4 focus-visible:outline-white max-md:pointer-events-none"
               style={{ ...box(x, y, w), zIndex: Math.round(y / 10) }}
             >
@@ -239,7 +239,7 @@ export function SkyMap({
                 <span>
                   <span className="block text-sm font-bold leading-tight">{t(categoryDictKey(g))}</span>
                 </span>
-                <Tally done={done} total={all.length} label={tt("done", "ผ่านแล้ว")} className="bg-surface ring-0" />
+                <Tally done={done} total={all.length} label={tt("done", "เรียนจบ")} className="bg-surface ring-0" />
                 <ArrowRight size={15} className="text-muted transition-transform group-hover:translate-x-0.5" />
                 <i className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-white" />
               </span>
@@ -250,7 +250,7 @@ export function SkyMap({
         {isles ? (
           <>
             <Isle nudge ship at={FROM_BOSS} tone="meadow" courses={isles.fromManager} hidden={Boolean(down)} title={tt("From your manager", "หัวหน้ามอบหมาย")} icon={<UserCheck size={16} />} empty={tt("Nothing assigned yet", "ยังไม่มีคอร์สที่มอบหมาย")} />
-            <Isle at={OWN} tone="garden" courses={isles.ownChoice} hidden={Boolean(down)} title={tt("Your own picks", "คอร์สที่เลือกเรียนเอง")} icon={<Compass size={16} />} empty={tt("Pick any course in Learning", "เลือกคอร์สใดก็ได้ในหน้าเรียนรู้")} emptyHref="/lms" />
+            <Isle at={OWN} tone="garden" courses={isles.ownChoice} hidden={Boolean(down)} title={tt("Your own picks", "คอร์สที่เลือกเรียนเอง")} icon={<Compass size={16} />} empty={tt("Pick any course in Learning", "เลือกคอร์สที่อยากเรียนได้ในหน้าการเรียนรู้")} emptyHref="/lms" />
           </>
         ) : null}
 
@@ -285,7 +285,7 @@ export function SkyMap({
               <span className="min-w-0 flex-1">
                 <span className="block font-bold leading-tight">{t(categoryDictKey(g))}</span>
               </span>
-              <Tally done={done} total={all.length} label={tt("done", "ผ่านแล้ว")} className="bg-surface ring-0" />
+              <Tally done={done} total={all.length} label={tt("done", "เรียนจบ")} className="bg-surface ring-0" />
               <ArrowRight size={16} className="text-muted" />
             </button>
           );

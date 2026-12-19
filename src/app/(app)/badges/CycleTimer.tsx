@@ -65,7 +65,7 @@ export function CycleTimer({ cycle, className }: { cycle: RankingCycle; classNam
       </svg>
       <div>
         <p className="text-xs leading-tight text-muted">
-          {left > 0 ? tt("Ranking resets in", "อันดับจะรีเซ็ตใน") : tt("This cycle has ended", "จบรอบนี้แล้ว")}
+          {left > 0 ? tt("Ranking resets in", "อันดับเริ่มนับใหม่ใน") : tt("This cycle has ended", "จบรอบนี้แล้ว")}
         </p>
         <p className={cn("whitespace-nowrap text-sm font-bold tabular-nums leading-tight", soon ? "text-accent" : "text-ink")}>
           {left === 0

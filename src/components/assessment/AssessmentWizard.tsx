@@ -102,7 +102,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
     ],
     already_submitted: [
       "This assessment has already been submitted. Re-open it to make changes.",
-      "แบบประเมินนี้ถูกส่งไปแล้ว หากต้องการแก้ไขให้เปิดรอบใหม่",
+      "แบบประเมินนี้ถูกส่งไปแล้ว ถ้าต้องการแก้ไขให้เปิดรอบใหม่",
     ],
     not_submitted: [
       "This assessment has not been submitted yet.",
@@ -110,7 +110,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
     ],
     incomplete: [
       "Rate every competency before submitting.",
-      "ให้คะแนนสมรรถนะให้ครบทุกข้อก่อนส่ง",
+      "ให้คะแนนให้ครบทุกข้อก่อนส่ง",
     ],
   };
 
@@ -215,17 +215,17 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
             </span>
           </span>
           <h2 className="text-3xl font-bold text-ink lg:text-4xl">
-            {tt("Assessment complete", "ประเมินเสร็จสมบูรณ์")}
+            {tt("Assessment complete", "ประเมินเสร็จแล้ว")}
           </h2>
           <p className="max-w-xl break-words text-sm leading-relaxed text-muted">
             {mode === "self"
               ? tt(
-                  "Your self assessment has been recorded. Your supervisor will complete their review before the cycle closes.",
-                  "บันทึกผลการประเมินตนเองเรียบร้อยแล้ว หัวหน้าของคุณจะประเมินให้เสร็จก่อนปิดรอบ",
+                  "Your self assessment has been recorded. Your manager will complete their review before the cycle closes.",
+                  "บันทึกแบบประเมินตนเองแล้ว หัวหน้าจะประเมินให้คุณก่อนปิดรอบ",
                 )
               : tt(
                   `${subject.name} has been notified that the review is in.`,
-                  `ระบบได้แจ้ง ${subject.name} ว่าผลการประเมินถูกส่งแล้ว`,
+                  `แจ้ง ${subject.name} แล้วว่าผลการประเมินพร้อมดู`,
                 )}
           </p>
           {newBadges.map((b) => (
@@ -235,7 +235,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
             >
               <BadgeMedal badge={b} size={44} />
               <span>
-                <span className="block text-xs text-muted">{tt("New badge", "ได้รับเหรียญใหม่")}</span>
+                <span className="block text-xs text-muted">{tt("New badge", "ได้รับเหรียญตราใหม่")}</span>
                 <span className="block text-base font-bold text-ink">
                   {b.nameEn}
                   {b.points ? (
@@ -290,7 +290,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
               {tt("Submitted", "ส่งเมื่อ")} {formatDateTime(submittedAt, lang)} ·{" "}
               {tt(
                 "This is the record for the cycle and is read-only.",
-                "นี่คือผลของรอบนี้ และไม่สามารถแก้ไขได้",
+                "นี่คือผลของรอบนี้ แก้ไขไม่ได้แล้ว",
               )}
             </p>
           </div>
@@ -309,7 +309,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
         <Modal
           open={confirmReopen}
           onClose={() => setConfirmReopen(false)}
-          title={tt("Re-open this assessment?", "เปิดแบบประเมินนี้อีกครั้ง?")}
+          title={tt("Re-open this assessment?", "เปิดแบบประเมินนี้อีกครั้งไหม?")}
           subtitle={pick(lang, cycle.nameEn, cycle.nameTh)}
           footer={
             <>
@@ -325,12 +325,12 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
           <p className="break-words text-sm leading-relaxed text-muted">
             {mode === "self"
               ? tt(
-                  "Your answers are kept as the starting point — nothing is erased. The assessment goes back to in progress until you submit it again, and the points you already earned are not paid twice.",
-                  "คำตอบเดิมจะถูกเก็บไว้เป็นจุดเริ่มต้น ไม่มีการลบข้อมูล แบบประเมินจะกลับไปเป็นสถานะกำลังดำเนินการจนกว่าคุณจะส่งใหม่ และคะแนนที่ได้รับแล้วจะไม่ถูกให้ซ้ำ",
+                  "Your answers are all kept, so you can carry on from them. The assessment counts as not submitted until you send it again, and the points are not paid twice.",
+                  "คำตอบเดิมยังอยู่ครบ แก้ต่อได้เลย แบบประเมินจะถือว่ายังไม่ส่งจนกว่าคุณจะส่งใหม่ และจะไม่ได้คะแนนสะสมซ้ำ",
                 )
               : tt(
-                  `Your scores are kept as the starting point — nothing is erased. Until you submit again, ${subject.name} will not see this review as their result.`,
-                  `คะแนนเดิมจะถูกเก็บไว้เป็นจุดเริ่มต้น ไม่มีการลบข้อมูล และจนกว่าคุณจะส่งใหม่ ${subject.name} จะยังไม่เห็นผลการประเมินนี้`,
+                  `Your scores are all kept, so you can carry on from them. Until you submit again, ${subject.name} will not see this review as their result.`,
+                  `คะแนนเดิมยังอยู่ครบ แก้ต่อได้เลย จนกว่าคุณจะส่งใหม่ ${subject.name} จะยังไม่เห็นผลการประเมินนี้`,
                 )}
           </p>
         </Modal>
@@ -389,7 +389,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
                 ? undefined
                 : tt(
                     "Rate every competency before submitting",
-                    "ให้คะแนนสมรรถนะให้ครบทุกข้อก่อนส่ง",
+                    "ให้คะแนนให้ครบทุกข้อก่อนส่ง",
                   )
             }
           >
@@ -410,7 +410,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
                 ? undefined
                 : tt(
                     "Rate everything on this step first",
-                    "ให้คะแนนในขั้นตอนนี้ให้ครบก่อน",
+                    "ให้คะแนนขั้นนี้ให้ครบก่อน",
                   )
             }
           >
@@ -424,7 +424,7 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
         <p className="mt-3 break-words text-right text-xs text-muted">
           {tt(
             `Rate all ${groupCount} competencies to continue.`,
-            `ให้คะแนนสมรรถนะทั้ง ${groupCount} ข้อเพื่อไปต่อ`,
+            `ให้คะแนนให้ครบ ${groupCount} ข้อเพื่อไปต่อ`,
           )}
         </p>
       ) : null}
@@ -432,16 +432,16 @@ export function AssessmentWizard({ data }: { data: WizardData }) {
       {isComplete && !allDone ? (
         <p className="mt-3 break-words text-right text-xs text-accent">
           {tt(
-            "Some steps are still incomplete — go back and finish them before submitting.",
-            "ยังมีขั้นตอนที่ทำไม่ครบ กรุณาย้อนกลับไปให้คะแนนให้ครบก่อนส่ง",
+            "Some steps are still incomplete. Go back and finish them before submitting.",
+            "ยังมีขั้นที่ทำไม่ครบ ย้อนกลับไปให้คะแนนให้ครบก่อนส่ง",
           )}
         </p>
       ) : null}
 
       <p className="mt-6 break-words text-xs leading-relaxed text-muted">
         {tt(
-          "Every rating is saved as you make it — you can close this page and pick it up later.",
-          "ทุกคะแนนจะถูกบันทึกทันทีที่ให้ คุณสามารถปิดหน้านี้แล้วกลับมาทำต่อได้",
+          "Every rating is saved as you make it. You can close this page and pick it up later.",
+          "ระบบบันทึกให้ทุกครั้งที่ให้คะแนน ปิดหน้านี้แล้วค่อยกลับมาทำต่อก็ได้",
         )}
       </p>
     </div>
@@ -475,7 +475,7 @@ function GroupStep({
           "เลือกระดับที่ตรงกับตัวคุณตอนนี้มากที่สุด ถ้าไม่แน่ใจ กด “เกณฑ์แต่ละระดับ”",
         )
       : tt(`Pick the level that best describes ${subjectName} today. This review is the official record.`,
-          `เลือกระดับที่ตรงกับ ${subjectName} ตอนนี้มากที่สุด ผลนี้คือผลอย่างเป็นทางการ`,
+          `เลือกระดับที่ตรงกับ ${subjectName} ตอนนี้มากที่สุด คะแนนนี้ใช้เป็นผลอย่างเป็นทางการ`,
         );
 
   return (

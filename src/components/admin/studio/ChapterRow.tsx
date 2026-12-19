@@ -289,7 +289,7 @@ export function ChapterRow({
                 twin={twin(ch.summaryTh, ch.summaryEn, "en", "chapter summary", (v) => onPatch({ summaryEn: v }))}
                 label={tt("Summary (English)", "สรุปเนื้อหา (อังกฤษ)")}
               >
-                <Textarea value={ch.summaryEn} placeholder={tt("What this chapter covers", "บทนี้ครอบคลุมเรื่องอะไร")} onChange={(e) => onPatch({ summaryEn: e.target.value })} />
+                <Textarea value={ch.summaryEn} placeholder={tt("What this chapter covers", "บทนี้สอนเรื่องอะไร")} onChange={(e) => onPatch({ summaryEn: e.target.value })} />
               </Field>
               <Field twin={twin(ch.summaryEn, ch.summaryTh, "th", "chapter summary", (v) => onPatch({ summaryTh: v }))} label={tt("Summary (Thai)", "สรุปเนื้อหา (ไทย)")}>
                 <Textarea value={ch.summaryTh} placeholder={tt("Optional", "ไม่บังคับ")} onChange={(e) => onPatch({ summaryTh: e.target.value })} />

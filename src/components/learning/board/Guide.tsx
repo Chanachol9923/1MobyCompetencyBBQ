@@ -33,8 +33,8 @@ export function Guide({ doc }: { doc?: boolean }) {
   };
 
   const undo: Tip[] = [
-    [["Ctrl", "Z"], tt("Undo", "ย้อนกลับ")],
-    [["Ctrl", "Y"], tt("Redo", "ไปข้างหน้า")],
+    [["Ctrl", "Z"], tt("Undo", "เลิกทำ")],
+    [["Ctrl", "Y"], tt("Redo", "ทำอีกครั้ง")],
   ];
   const tips: Tip[] = doc
     ? [
@@ -48,10 +48,10 @@ export function Guide({ doc }: { doc?: boolean }) {
     : touch
       ? [
           [[tt("2 fingers", "2 นิ้ว")], tt("Move and zoom", "เลื่อนและซูม")],
-          [[tt("2 fingers, tap twice", "2 นิ้ว แตะสองที")], tt("Undo", "ย้อนกลับ")],
-          [[tt("3 fingers, tap twice", "3 นิ้ว แตะสองที")], tt("Redo", "ไปข้างหน้า")],
-          [[tt("Hold at the end of a line", "ค้างไว้ตอนจบเส้น")], tt("Neat shape", "เส้นตรงหรือรูปทรง")],
-          [[tt("Pen", "ปากกา")], tt("Fingers then only move the paper", "ใช้แล้วนิ้วจะเลื่อนกระดาษอย่างเดียว")],
+          [[tt("2 fingers, tap twice", "2 นิ้ว แตะสองที")], tt("Undo", "เลิกทำ")],
+          [[tt("3 fingers, tap twice", "3 นิ้ว แตะสองที")], tt("Redo", "ทำอีกครั้ง")],
+          [[tt("Hold at the end of a line", "ค้างไว้ตอนจบเส้น")], tt("Neat shape", "เส้นจะเรียบเป็นรูปทรง")],
+          [[tt("Pen", "ปากกา")], tt("Fingers then only move the paper", "พอใช้ปากกาแล้ว นิ้วจะใช้เลื่อนกระดาษอย่างเดียว")],
         ]
       : [
           ...undo,
@@ -62,10 +62,10 @@ export function Guide({ doc }: { doc?: boolean }) {
           [["P"], tt("Pen", "ปากกา")],
           [["H"], tt("Highlighter", "ไฮไลต์")],
           [["E"], tt("Eraser", "ยางลบ")],
-          [["T"], tt("Text", "พิมพ์ข้อความ")],
+          [["T"], tt("Text", "ข้อความ")],
           [["V"], tt("Select and move", "เลือกและย้าย")],
           [["Delete"], tt("Remove what is selected", "ลบที่เลือก")],
-          [[tt("Hold at the end of a line", "ค้างไว้ตอนจบเส้น")], tt("Neat shape", "เส้นตรงหรือรูปทรง")],
+          [[tt("Hold at the end of a line", "ค้างไว้ตอนจบเส้น")], tt("Neat shape", "เส้นจะเรียบเป็นรูปทรง")],
         ];
   return (
     <div
@@ -82,7 +82,7 @@ export function Guide({ doc }: { doc?: boolean }) {
       <button
         type="button"
         aria-expanded={open}
-        aria-label={tt("Controls", "วิธีควบคุม")}
+        aria-label={tt("Controls", "วิธีใช้")}
         onClick={() => {
           clearTimeout(wait.current);
           setOpen((o) => (touch ? !o : true));

@@ -48,7 +48,7 @@ export function DraftWatcher() {
                 <p className="truncate text-xs text-muted">{d.title}</p>
                 {d.status === "running" ? null : (
                   <Link href={href} className="mt-1.5 inline-flex min-h-8 items-center font-medium text-brand hover:underline">
-                    {d.status === "done" ? tt("Check the questions", "ไปตรวจข้อสอบ") : tt("Try again", "ลองใหม่")}
+                    {d.status === "done" ? tt("Check the questions", "ไปตรวจข้อสอบ") : tt("Try again", "ลองอีกครั้ง")}
                   </Link>
                 )}
               </div>

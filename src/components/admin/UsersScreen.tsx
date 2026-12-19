@@ -143,8 +143,8 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
   }
 
   const intro = tt(
-    `One company account per person, name.sur@${loginDomain}, for every module. You assign the ID and the role; the person sets their own password.`,
-    `หนึ่งคนหนึ่งบัญชี name.sur@${loginDomain} ใช้ได้ทุกโมดูล ผู้ดูแลกำหนดไอดีและบทบาท ส่วนรหัสผ่านเจ้าของบัญชีตั้งเอง`,
+    `One company account per person, name.sur@${loginDomain}, for the whole system. You assign the ID and the role; the person sets their own password.`,
+    `หนึ่งคนมีหนึ่งบัญชี name.sur@${loginDomain} ใช้ได้ทั้งระบบ ผู้ดูแลตั้งไอดีและบทบาทให้ ส่วนรหัสผ่านเจ้าของบัญชีตั้งเอง`,
   );
   const createButton = (
     <Button onClick={() => setCreating(true)}>
@@ -217,8 +217,8 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
             value={query}
             onChange={setQuery}
             placeholder={tt(
-              "Search login ID, name or employee ID...",
-              "ค้นหาไอดี ชื่อ หรือรหัสพนักงาน...",
+              "Search login ID, name or employee ID…",
+              "ค้นหาไอดี ชื่อ หรือรหัสพนักงาน…",
             )}
             className="ml-auto w-full sm:w-72"
           />
@@ -313,7 +313,7 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
                         >
                           {u.hasPassword ? <KeyRound size={14} /> : <Mail size={14} />}
                           {u.hasPassword
-                            ? tt("Reset password", "รีเซ็ตรหัสผ่าน")
+                            ? tt("Reset password", "ตั้งรหัสผ่านใหม่")
                             : tt("Activation link", "ลิงก์เปิดใช้งาน")}
                         </Button>
                       ) : null}
@@ -344,7 +344,7 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
                           disabled={busyId === u.id || u.isSelf}
                           title={
                             u.isSelf
-                              ? tt("You cannot suspend yourself", "ระงับบัญชีตนเองไม่ได้")
+                              ? tt("You cannot suspend yourself", "ระงับบัญชีตัวเองไม่ได้")
                               : tt("Suspend", "ระงับ")
                           }
                           aria-label={tt(`Suspend ${u.email}`, `ระงับ ${u.email}`)}
@@ -392,7 +392,7 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
             <span className="text-xs text-muted">
               {tt(
                 "Passwords are never shown to administrators. Five wrong passwords lock an account for 15 minutes. You cannot suspend yourself or move yourself to a role that cannot manage accounts.",
-                "ผู้ดูแลระบบไม่เห็นรหัสผ่านของใคร ใส่รหัสผิด 5 ครั้งบัญชีจะถูกล็อก 15 นาที และคุณไม่สามารถระงับบัญชีตนเอง หรือย้ายตนเองไปบทบาทที่จัดการบัญชีไม่ได้",
+                "ผู้ดูแลระบบไม่เห็นรหัสผ่านของใคร ใส่รหัสผิด 5 ครั้งบัญชีจะล็อก 15 นาที คุณระงับบัญชีตัวเองหรือเปลี่ยนตัวเองไปเป็นบทบาทที่จัดการบัญชีไม่ได้ไม่ได้",
               )}
             </span>
           </div>
@@ -481,7 +481,7 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
         <Modal
           open
           onClose={() => setBulk(null)}
-          title={tt("Create accounts for all?", "สร้างบัญชีให้ทุกคน?")}
+          title={tt("Create accounts for all?", "สร้างบัญชีให้ทุกคนไหม?")}
           width="max-w-md"
           footer={
             <>
@@ -514,7 +514,7 @@ export function UsersScreen({ data }: { data: UsersScreenData }) {
         >
           <p className="text-sm leading-relaxed text-muted">
             {tt(`Each person gets a login ID from the naming rule (name.sur@${loginDomain}) and the Manager role if they have direct reports, otherwise Employee. You get a list of activation links to send out, valid for 72 hours. IDs and roles can be changed afterwards.`,
-              `แต่ละคนจะได้ไอดีตามกฎการตั้งชื่อ (name.sur@${loginDomain}) และบทบาทหัวหน้างานหากมีลูกทีม หรือพนักงานหากไม่มี คุณจะได้รายการลิงก์เปิดใช้งานเพื่อส่งต่อ ใช้ได้ 72 ชั่วโมง และแก้ไขไอดีหรือบทบาทได้ภายหลัง`,
+              `แต่ละคนจะได้ไอดีแบบ (name.sur@${loginDomain}) คนที่มีลูกทีมจะได้บทบาทหัวหน้างาน นอกนั้นเป็นพนักงาน คุณจะได้ลิงก์เปิดใช้งานไปส่งให้แต่ละคน ใช้ได้ 72 ชั่วโมง ไอดีและบทบาทแก้ทีหลังได้`,
             )}
           </p>
         </Modal>
@@ -545,7 +545,7 @@ function StatusDetail({ row }: { row: AdminUserRow }) {
     text = !row.openLink
       ? tt("No link issued yet", "ยังไม่ได้ออกลิงก์")
       : row.openLink.expired
-        ? tt("Link expired — issue a new one", "ลิงก์หมดอายุแล้ว กรุณาออกลิงก์ใหม่")
+        ? tt("Link expired. Issue a new one", "ลิงก์หมดอายุแล้ว ออกลิงก์ใหม่ให้ด้วย")
         : tt(
             `Link valid until ${formatDateTime(row.openLink.expiresAt)}`,
             `ลิงก์ใช้ได้ถึง ${formatDateTime(row.openLink.expiresAt)}`,
@@ -613,11 +613,11 @@ function EmployeePicker({
       <SearchInput
         value={query}
         onChange={setQuery}
-        placeholder={tt("Search name, email or employee ID...", "ค้นหาชื่อ อีเมล หรือรหัสพนักงาน...")}
+        placeholder={tt("Search name, email or employee ID…", "ค้นหาชื่อ อีเมล หรือรหัสพนักงาน…")}
       />
       <div className="scroll-thin mt-3 max-h-[34vh] space-y-2 overflow-y-auto pr-1">
         {loading && !picker ? (
-          <p className="py-8 text-center text-sm text-muted">{tt("Searching...", "กำลังค้นหา...")}</p>
+          <p className="py-8 text-center text-sm text-muted">{tt("Searching…", "กำลังค้นหา…")}</p>
         ) : options.length === 0 ? (
           <EmptyState
             title={tt("Everyone matching already has an account", "ทุกคนที่ตรงกับคำค้นหามีบัญชีแล้ว")}
@@ -658,7 +658,7 @@ function EmployeePicker({
         )}
         {picker?.truncated ? (
           <p className="pt-1 text-center text-[11px] text-muted">
-            {tt("More people match — narrow the search.", "ยังมีรายชื่ออีก กรุณาค้นหาให้แคบลง")}
+            {tt("More people match. Narrow the search.", "ยังมีอีกหลายคน พิมพ์เพิ่มเพื่อค้นหาให้แคบลง")}
           </p>
         ) : null}
       </div>
@@ -696,8 +696,8 @@ function LoginIdField({
           ? tt(`Use admin.team@${loginDomain}, e.g. admin.hrod@${loginDomain}.`, `ใช้รูปแบบ admin.ทีม@${loginDomain} เช่น admin.hrod@${loginDomain}`)
           : value && !ok
           ? tt(
-              `Use name.sur@${loginDomain} — lower-case English letters, one dot, optionally a number before the @.`,
-              `ใช้รูปแบบ name.sur@${loginDomain} ตัวอักษรภาษาอังกฤษพิมพ์เล็ก จุดหนึ่งตัว และตัวเลขก่อน @ ได้`,
+              `Use name.sur@${loginDomain}. Lower-case English letters, one dot, optionally a number before the @.`,
+              `ใช้รูปแบบ name.sur@${loginDomain} ใช้ตัวพิมพ์เล็กภาษาอังกฤษ มีจุดหนึ่งตัว จะเติมตัวเลขก่อน @ ก็ได้`,
             )
           : hint
       }
@@ -789,7 +789,7 @@ function CreateAccountModal({
       title={tt("Create account", "สร้างบัญชี")}
       subtitle={tt(
         "The person gets a one-time link to set their own password.",
-        "เจ้าของบัญชีจะได้รับลิงก์ใช้ครั้งเดียวเพื่อตั้งรหัสผ่านเอง",
+        "เจ้าของบัญชีจะได้ลิงก์ไปตั้งรหัสผ่านเอง ใช้ได้ครั้งเดียว",
       )}
       width="max-w-2xl"
       fixedHeight
@@ -830,8 +830,8 @@ function CreateAccountModal({
           <Field
             label={tt("Display name", "ชื่อที่แสดง")}
             hint={tt(
-              "For people who run the system but are not assessed in it, such as HROD administrators.",
-              "สำหรับผู้ดูแลระบบที่ไม่ได้อยู่ในรายชื่อผู้ถูกประเมิน เช่น เจ้าหน้าที่ HROD",
+              "For people who run the system but are not assessed in it, such as HR administrators.",
+              "สำหรับคนที่ดูแลระบบแต่ไม่ต้องประเมิน เช่น เจ้าหน้าที่ HR",
             )}
           >
             <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
@@ -849,7 +849,7 @@ function CreateAccountModal({
               kind === "standalone"
                 ? tt(
                     "An ID for the job, not for a person, so it can be handed over: admin. and the team, e.g. admin.hrod.",
-                    "ไอดีของหน้าที่ ไม่ใช่ของคนใดคนหนึ่ง ส่งต่อกันในองค์กรได้ ใช้ admin. ตามด้วยชื่อทีม เช่น admin.hrod",
+                    "ไอดีนี้เป็นของตำแหน่งงาน ไม่ใช่ของคนใดคนหนึ่ง จึงส่งต่อกันได้ ใช้ admin. ตามด้วยชื่อทีม เช่น admin.hrod",
                   )
                 : locked
                 ? tt("Pick a staff member first", "เลือกพนักงานก่อน")
@@ -857,7 +857,7 @@ function CreateAccountModal({
                 ? tt("Working out the ID…", "กำลังสร้างไอดี…")
                 : tt(
                     "First name, a dot, the first three letters of the surname. Add a digit if two people clash.",
-                    "ชื่อ จุด และอักษร 3 ตัวแรกของนามสกุล หากซ้ำให้เติมตัวเลข",
+                    "ใช้ชื่อ จุด แล้วตามด้วยอักษร 3 ตัวแรกของนามสกุล ถ้าซ้ำให้เติมตัวเลข",
                   )
             }
           />
@@ -925,14 +925,14 @@ function IssuedLinkModal({ link, onClose }: { link: IssuedLink; onClose: () => v
             <Copy size={15} />
             {copied === "message" ? tt("Copied", "คัดลอกแล้ว") : tt("Copy message", "คัดลอกข้อความ")}
           </Button>
-          <Button onClick={onClose}>{tt("Done", "เสร็จสิ้น")}</Button>
+          <Button onClick={onClose}>{tt("Done", "เสร็จแล้ว")}</Button>
         </>
       }
     >
       <p className="text-sm text-muted">
         {tt(
           "Send this to the person through company email or chat. It works once, and only until it expires.",
-          "ส่งลิงก์นี้ให้เจ้าของบัญชีทางอีเมลหรือแชตของบริษัท ใช้ได้ครั้งเดียวและภายในเวลาที่กำหนด",
+          "ส่งลิงก์นี้ให้เจ้าของบัญชีทางอีเมลหรือแชตของบริษัท ใช้ได้ครั้งเดียวก่อนหมดอายุ",
         )}
       </p>
       <div className="mt-4 flex gap-2">
@@ -951,8 +951,8 @@ function IssuedLinkModal({ link, onClose }: { link: IssuedLink; onClose: () => v
       </pre>
       <p className="mt-3 text-[11px] text-muted">
         {tt(
-          "For security the link is shown only once. If it gets lost, issue a new one — the old one stops working.",
-          "เพื่อความปลอดภัย ลิงก์จะแสดงเพียงครั้งเดียว หากลิงก์หาย ให้ออกลิงก์ใหม่ ลิงก์เดิมจะใช้ไม่ได้ทันที",
+          "For security the link is shown only once. If it gets lost, issue a new one. The old one stops working.",
+          "เพื่อความปลอดภัย ลิงก์จะแสดงแค่ครั้งเดียว ถ้าทำหายให้ออกลิงก์ใหม่ แล้วลิงก์เดิมจะใช้ไม่ได้",
         )}
       </p>
     </Modal>
@@ -983,14 +983,14 @@ function BulkLinksModal({ links, onClose }: { links: IssuedLink[]; onClose: () =
             <Download size={15} />
             {tt("Download CSV", "ดาวน์โหลด CSV")}
           </Button>
-          <Button onClick={onClose}>{tt("Done", "เสร็จสิ้น")}</Button>
+          <Button onClick={onClose}>{tt("Done", "เสร็จแล้ว")}</Button>
         </>
       }
     >
       <p className="text-sm text-muted">
         {tt(
-          "Download the list now and send each person their own link — the links cannot be shown again. A lost link is replaced from the person's row.",
-          "ดาวน์โหลดรายการตอนนี้แล้วส่งลิงก์ให้แต่ละคน ลิงก์จะแสดงซ้ำไม่ได้ หากลิงก์หายให้ออกใหม่จากแถวของบัญชีนั้น",
+          "Download the list now and send each person their own link. The links cannot be shown again. A lost link is replaced from the person's row.",
+          "ดาวน์โหลดเก็บไว้ตอนนี้แล้วส่งลิงก์ให้แต่ละคน เพราะจะดูลิงก์อีกไม่ได้ ถ้าลิงก์ใครหาย ให้ออกใหม่ที่แถวของคนนั้น",
         )}
       </p>
       <ul className="scroll-thin mt-4 max-h-[46vh] divide-y divide-line overflow-y-auto rounded-lg border border-line">
@@ -1098,7 +1098,7 @@ function ManageModal({
           loginDomain={loginDomain}
           hint={tt(
             "Changing it also changes the linked staff record's email. The person keeps their password.",
-            "การเปลี่ยนไอดีจะเปลี่ยนอีเมลในข้อมูลพนักงานที่ผูกไว้ด้วย รหัสผ่านเดิมยังใช้ได้",
+            "ถ้าเปลี่ยนไอดี อีเมลในข้อมูลพนักงานจะเปลี่ยนตามด้วย รหัสผ่านยังใช้อันเดิม",
           )}
         />
         <div className="mt-2 flex justify-end">
@@ -1147,8 +1147,8 @@ function ManageModal({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-line p-3">
             <span className="text-xs text-muted">
               {tt(
-                "Not linked. Without a staff record the account only reaches what its role grants — no assessment, IDP or learning of its own.",
-                "ยังไม่ได้เชื่อม บัญชีที่ไม่มีข้อมูลพนักงานเข้าได้เฉพาะส่วนที่บทบาทอนุญาต ไม่มีแบบประเมิน แผนพัฒนา หรือการเรียนของตนเอง",
+                "Not linked to a staff record, so this account has no assessment, IDP or learning of its own.",
+                "ยังไม่ได้เชื่อมกับข้อมูลพนักงาน บัญชีนี้จึงไม่มีแบบประเมิน แผนพัฒนา หรือการเรียนของตัวเอง",
               )}
             </span>
             <Button size="sm" variant="outline" disabled={busy} onClick={onPickEmployee}>
@@ -1209,7 +1209,7 @@ function LinkEmployeeModal({
       <p className="mb-3 text-sm text-muted">
         {tt(
           "Only staff without an account of their own are listed.",
-          "แสดงเฉพาะพนักงานที่ยังไม่มีบัญชีของตนเอง",
+          "แสดงเฉพาะพนักงานที่ยังไม่มีบัญชี",
         )}
       </p>
       <EmployeePicker userId={user.id} picked={picked} onPick={(id) => setPicked(id)} />
@@ -1245,7 +1245,7 @@ function ResetModal({
     <Modal
       open
       onClose={onClose}
-      title={tt("Reset password", "รีเซ็ตรหัสผ่าน")}
+      title={tt("Reset password", "ตั้งรหัสผ่านใหม่")}
       subtitle={`${name} · ${user.email}`}
       width="max-w-lg"
       footer={
@@ -1272,8 +1272,8 @@ function ResetModal({
             <span className="mt-1 block text-xs leading-relaxed text-muted">
               {canNotify
                 ? tt(
-                    `${name} sees it in the bell and as a banner until they press Start, which opens the screen to choose a new password. Nothing for you to pass on.`,
-                    `${name} จะเห็นในการแจ้งเตือนและแถบด้านบนจนกว่าจะกดเริ่ม แล้วตั้งรหัสผ่านใหม่ได้ทันที คุณไม่ต้องส่งอะไรต่อ`,
+                    `${name} gets a notification and a banner. They press Start and choose a new password. You do not need to send anything.`,
+                    `${name} จะเห็นการแจ้งเตือนและแถบด้านบน กด “เริ่ม” แล้วตั้งรหัสผ่านใหม่ได้เลย คุณไม่ต้องส่งอะไรให้`,
                   )
                 : tt(
                     "Not available: this account has no staff record, so it has no notifications.",
@@ -1298,8 +1298,8 @@ function ResetModal({
             </span>
             <span className="mt-1 block text-xs leading-relaxed text-muted">
               {tt(
-                "For someone who cannot sign in on any device — they forgot the password everywhere. Send it by company chat or email. Valid 24 hours.",
-                "สำหรับคนที่เข้าสู่ระบบไม่ได้เลยจากทุกอุปกรณ์ เช่น ลืมรหัสผ่าน ส่งให้ทางแชตหรืออีเมลบริษัท ใช้ได้ 24 ชั่วโมง",
+                "For someone who cannot sign in at all, for example after forgetting the password. Send it by company chat or email. Valid 24 hours.",
+                "สำหรับคนที่เข้าสู่ระบบไม่ได้เลย เช่น ลืมรหัสผ่าน ส่งให้ทางแชตหรืออีเมลบริษัท ใช้ได้ 24 ชั่วโมง",
               )}
             </span>
           </span>
@@ -1308,7 +1308,7 @@ function ResetModal({
       <p className="mt-4 text-[11px] leading-relaxed text-muted">
         {tt(
           "Their current password keeps working until they set the new one. Either way, only the newest request works.",
-          "รหัสผ่านเดิมยังใช้ได้จนกว่าจะตั้งรหัสใหม่ ไม่ว่าทางไหน คำขอล่าสุดเท่านั้นที่ใช้ได้",
+          "ระหว่างที่ยังไม่ได้ตั้งรหัสใหม่ รหัสเดิมยังใช้ได้ ถ้าขอหลายครั้ง ใช้ได้เฉพาะครั้งล่าสุด",
         )}
       </p>
     </Modal>
@@ -1334,24 +1334,24 @@ function ConfirmModal({
 
   const copy = {
     suspend: {
-      title: tt("Suspend this account?", "ระงับบัญชีนี้?"),
+      title: tt("Suspend this account?", "ระงับบัญชีนี้ไหม?"),
       body: tt(
         "They are signed out everywhere and cannot sign in until an administrator reactivates them. Their staff record and history stay as they are.",
-        "ผู้ใช้จะถูกออกจากระบบทุกอุปกรณ์และเข้าสู่ระบบไม่ได้จนกว่าผู้ดูแลระบบจะเปิดใช้งานอีกครั้ง ข้อมูลพนักงานและประวัติยังอยู่ครบ",
+        "เจ้าของบัญชีจะหลุดจากระบบทุกเครื่อง และเข้าไม่ได้จนกว่าผู้ดูแลระบบจะเปิดใช้งานให้อีกครั้ง ข้อมูลพนักงานและประวัติยังอยู่ครบ",
       ),
       confirm: tt("Suspend", "ระงับ"),
       danger: true,
     },
     reactivate: {
-      title: tt("Reactivate this account?", "เปิดใช้งานบัญชีนี้อีกครั้ง?"),
+      title: tt("Reactivate this account?", "เปิดใช้งานบัญชีนี้อีกครั้งไหม?"),
       body: user.hasPassword
         ? tt(
-            "They can sign in again with their existing password and the role shown on the row.",
-            "ผู้ใช้จะเข้าสู่ระบบได้อีกครั้งด้วยรหัสผ่านเดิมและบทบาทที่แสดงในแถวนี้",
+            "They can sign in again with the same password and role as before.",
+            "เจ้าของบัญชีจะเข้าสู่ระบบได้อีกครั้งด้วยรหัสผ่านเดิมและบทบาทเดิม",
           )
         : tt(
-            "The account never set a password, so it goes back to awaiting activation — send a new link afterwards.",
-            "บัญชีนี้ยังไม่เคยตั้งรหัสผ่าน จึงจะกลับไปเป็นสถานะรอเปิดใช้งาน กรุณาส่งลิงก์ใหม่หลังจากนี้",
+            "The account never set a password, so it goes back to awaiting activation. Send a new link afterwards.",
+            "บัญชีนี้ยังไม่เคยตั้งรหัสผ่าน จึงจะกลับไปรอเปิดใช้งาน อย่าลืมส่งลิงก์ใหม่ให้ด้วย",
           ),
       confirm: tt("Reactivate", "เปิดใช้งาน"),
       danger: false,

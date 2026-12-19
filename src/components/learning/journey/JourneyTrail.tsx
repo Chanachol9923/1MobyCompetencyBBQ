@@ -457,7 +457,7 @@ function ChestStop({
             {chest.state === "opened"
               ? tt(`You got ${chest.points} points here.`, `ได้รับ ${chest.points} คะแนนจากหีบนี้แล้ว`)
               : step.state === "complete" && !chest.beforeTest
-                ? tt("Pass the post-test of this course to open it.", "ผ่านแบบทดสอบหลังเรียนของคอร์สนี้ก่อน แล้วเปิดได้เลย")
+                ? tt("Pass the post-test of this course to open it.", "สอบหลังเรียนของคอร์สนี้ให้ผ่านแล้วจะเปิดได้")
                 : chest.beforeTest
                   ? tt("Finish every chapter of this course to open it.", "เรียนครบทุกบทของคอร์สนี้ แล้วเปิดได้เลย")
                   : tt("Finish everything up to here to open it.", "เรียนให้ครบทุกจุดก่อนถึงหีบนี้ แล้วเปิดได้เลย")}

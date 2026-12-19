@@ -36,7 +36,7 @@ export function HistoryView({ items }: { items: HistoryItem[] }) {
           title={tt("Nothing studied yet", "ยังไม่มีประวัติการเรียน")}
           hint={tt(
             "Finish a chapter or watch a short to the end and it is kept here.",
-            "เมื่อเรียนจบบทแรกหรือดู Shorts จนจบ รายการจะแสดงที่นี่",
+            "เรียนจบสักบทหรือดู Shorts จนจบ แล้วจะเห็นที่นี่",
           )}
         />
       </Card>
@@ -58,7 +58,7 @@ export function HistoryView({ items }: { items: HistoryItem[] }) {
         }}
         options={[
           { value: "all" as const, label: `${tt("All", "ทั้งหมด")} (${items.length})` },
-          { value: "course" as const, label: `${tt("Courses", "หลักสูตร")} (${count("course")})` },
+          { value: "course" as const, label: `${tt("Courses", "คอร์ส")} (${count("course")})` },
           { value: "short" as const, label: `Shorts (${count("short")})` },
         ]}
       />
@@ -66,7 +66,7 @@ export function HistoryView({ items }: { items: HistoryItem[] }) {
       {matching.length ? (
         <Card className="overflow-hidden">
           <div className={cn("border-b border-line bg-surface/60 px-5 py-3 text-xs font-semibold text-muted max-xl:hidden", COLUMNS)}>
-            <span>{tt("What you studied", "รายการที่เรียน")}</span>
+            <span>{tt("What you studied", "สิ่งที่เรียน")}</span>
             <span>{tt("Progress", "ความคืบหน้า")}</span>
             <span>Pre-test</span>
             <span>Post-test</span>
@@ -103,7 +103,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
   const title = pick(lang, item.titleEn, item.titleTh);
   const date = (iso: string | null) => (iso ? formatDateLocale(iso, lang === "th" ? "th-TH" : "en-GB") : null);
   const typeLabel =
-    item.type === "course" ? tt("Course", "หลักสูตร") : item.type === "short" ? "Shorts" : tt("Learning path", "เส้นทางการเรียนรู้");
+    item.type === "course" ? tt("Course", "คอร์ส") : item.type === "short" ? "Shorts" : tt("Learning path", "เส้นทางการเรียนรู้");
   const finished = item.completedAt !== null;
 
   return (

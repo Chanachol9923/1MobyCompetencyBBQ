@@ -52,7 +52,7 @@ export function WhereTo({
           title={tt("One new chapter", "บทใหม่ 1 บท")}
           text={
             n === 1
-              ? tt(`It becomes chapter ${next}. More can be added to it later.`, `กลายเป็นบทที่ ${next} เพิ่มเนื้อหาในบทนี้ทีหลังได้`)
+              ? tt(`It becomes chapter ${next}. More can be added to it later.`, `จะเป็นบทที่ ${next} เพิ่มเนื้อหาในบทนี้ทีหลังได้`)
               : tt(`All of them inside chapter ${next}, as ${next}.1 to ${next}.${n}.`, `อยู่ในบทที่ ${next} ทั้งหมด เป็น ${next}.1 ถึง ${next}.${n}`)
           }
           onPress={() => onNew(true)}

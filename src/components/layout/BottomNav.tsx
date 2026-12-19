@@ -82,17 +82,17 @@ export function BottomNav() {
         return tt("People", "พนักงาน");
       case "/reward":
       case "/admin/reward":
-        return tt("Reward", "รางวัล");
+        return tt("Reward", "ของรางวัล");
       case "/admin/announcement":
-        return tt("News", "ประกาศ");
+        return tt("Announcements", "ประกาศ");
       case "/badges":
-        return tt("Awards", "ความสำเร็จ");
+        return tt("Badges", "ความสำเร็จ");
       case "/reports":
         return tt("Reports", "รายงาน");
       case "/admin/users":
         return tt("Accounts", "บัญชี");
       case "/admin/audit":
-        return tt("Log", "บันทึก");
+        return tt("Activity", "ประวัติ");
       default:
         // a destination without a short label is a bug, but printing a raw
         // path on a phone tab is worse than printing nothing readable

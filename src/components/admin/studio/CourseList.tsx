@@ -268,7 +268,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
             <thead>
               <tr className="border-b border-line/70 bg-surface/60">
                 <Th>{t("label.course")}</Th>
-                <Th>{tt("Who can see it", "การมองเห็น")}</Th>
+                <Th>{tt("Who can see it", "ใครเห็น")}</Th>
                 <Th>{tt("What is in it", "เนื้อหาในคอร์ส")}</Th>
                 <Th>{tt("Learners", "ผู้เรียน")}</Th>
                 <Th className="text-right">{t("label.actions")}</Th>
@@ -287,7 +287,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                     <tr className="border-b border-line/60 bg-surface/70">
                       <td colSpan={5} className="px-4 py-2 text-xs font-bold text-ink">
                         {c.competencyName
-                          ? tt(`${pick(c.competencyName, c.competencyNameTh)} · learning path`, `${pick(c.competencyName, c.competencyNameTh)} · เส้นทางการเรียน`)
+                          ? tt(`${pick(c.competencyName, c.competencyNameTh)} · learning path`, `${pick(c.competencyName, c.competencyNameTh)} · เส้นทางการเรียนรู้`)
                           : tt("No competency yet", "ยังไม่ระบุสมรรถนะ")}
                       </td>
                     </tr>
@@ -332,13 +332,13 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                     </Td>
                     <Td>
                       <Pill tone={live ? "success" : c.status === "DRAFT" ? "warn" : "neutral"} className="whitespace-nowrap">
-                        {live ? t("status.published") : c.status === "DRAFT" ? t("status.draft") : tt("Archived", "เก็บเข้าคลัง")}
+                        {live ? t("status.published") : c.status === "DRAFT" ? t("status.draft") : tt("Archived", "อยู่ในคลัง")}
                       </Pill>
                     </Td>
                     <Td>
                       <div className="-ml-2 flex">
                         <Part id={c.id} section="chapters" icon={ListVideo} n={c.chapters.length} needed
-                          label={tt(`${c.chapters.length} chapters`, `บทเรียน ${c.chapters.length} บท`)} course={name} />
+                          label={tt(`${c.chapters.length} chapters`, `${c.chapters.length} บท`)} course={name} />
                         <Part id={c.id} section="test" icon={ClipboardCheck} n={c.questionCount} needed
                           label={tt(`${c.questionCount} test questions`, `ข้อสอบ ${c.questionCount} ข้อ`)} course={name} />
                         <Part id={c.id} section="shorts" icon={Clapperboard} n={files.shorts}
@@ -346,7 +346,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                       </div>
                     </Td>
                     <Td className="whitespace-nowrap tabular-nums text-muted">
-                      {tt(`${c.enrolledCount} enrolled`, `${c.enrolledCount} คน`)}
+                      {tt(`${c.enrolledCount} learners`, `${c.enrolledCount} คน`)}
                       {c.completedCount ? (
                         <span className="block text-xs">{tt(`${c.completedCount} finished`, `เรียนจบ ${c.completedCount} คน`)}</span>
                       ) : null}
@@ -364,7 +364,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                         <IconAction
                           disabled={busy || c.status === "ARCHIVED"}
                           aria-label={tt(`Archive ${name}`, `เก็บ ${name} เข้าคลัง`)}
-                          title={tt("Archive", "เก็บเข้าคลัง")}
+                          title={tt("Archive", "อยู่ในคลัง")}
                           onClick={() => setStatus(c, "ARCHIVED")}
                         >
                           <Archive size={14} />
@@ -390,7 +390,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                       ? t("admin.noMatch")
                       : level === "all"
                         ? tt("No courses here.", "ไม่มีคอร์สในส่วนนี้")
-                        : tt(`No level ${level} courses yet. Create the first one above.`, `ยังไม่มีคอร์สระดับ ${level} กดสร้างคอร์สด้านบนเพื่อเริ่ม`)}
+                        : tt(`No level ${level} courses yet. Create the first one above.`, `ยังไม่มีคอร์สระดับ ${level} กดสร้างคอร์สด้านบนได้เลย`)}
                   </Td>
                 </tr>
               ) : null}
@@ -408,7 +408,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
         title={
           confirm && kept(confirm)
             ? tt("This course cannot be deleted", "ลบคอร์สนี้ไม่ได้")
-            : tt("Delete this course?", "ลบคอร์สนี้ใช่ไหม")
+            : tt("Delete this course?", "ลบคอร์สนี้ไหม?")
         }
         width="max-w-md"
         footer={
@@ -438,8 +438,8 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                     hold({
                       id: target.id,
                       saying: {
-                        en: `"${target.titleEn}" deleted.`,
-                        th: `ลบ "${target.titleTh ?? target.titleEn}" แล้ว`,
+                        en: `“${target.titleEn}” deleted.`,
+                        th: `ลบ “${target.titleTh ?? target.titleEn}” แล้ว`,
                       },
                       commit: () => deleteCourse({ courseId: target.id }),
                     });
@@ -456,11 +456,11 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           {confirm && kept(confirm)
             ? tt(
                 "has learners, certificates, a learning path, Shorts or documents. Archiving hides it from new learners and keeps all of that.",
-                "มีผู้เรียน ใบประกาศ เส้นทางการเรียน Shorts หรือเอกสารอยู่ การเก็บเข้าคลังจะซ่อนจากผู้เรียนใหม่ โดยข้อมูลเหล่านี้ยังอยู่ครบ",
+                "มีผู้เรียน ใบรับรอง เส้นทางการเรียนรู้ Shorts หรือเอกสารอยู่ ถ้าเก็บเข้าคลัง ผู้เรียนใหม่จะไม่เห็น แต่ข้อมูลทั้งหมดยังอยู่ครบ",
               )
             : tt(
                 `is deleted for good, with its ${confirm?.chapters.length ?? 0} chapters and ${confirm?.questionCount ?? 0} test questions.`,
-                `จะถูกลบถาวร พร้อมบทเรียน ${confirm?.chapters.length ?? 0} บท และข้อสอบ ${confirm?.questionCount ?? 0} ข้อ`,
+                `จะถูกลบถาวร พร้อม${confirm?.chapters.length ?? 0} บท และข้อสอบ ${confirm?.questionCount ?? 0} ข้อ`,
               )}
         </p>
       </Modal>
@@ -546,7 +546,7 @@ function Homeless({
             <span className="min-w-0 flex-1 basis-48 text-sm">
               <span className="block font-medium text-ink">{pick(titleEn, titleTh)}</span>
               <span className="text-xs text-muted">
-                {kind === "document" ? tt("Document (PDF)", "เอกสาร (PDF)") : tt("Short video", "วิดีโอสั้น (Short)")}
+                {kind === "document" ? tt("Document (PDF)", "เอกสาร (PDF)") : tt("Short video", "วิดีโอ Shorts")}
               </span>
             </span>
             <Button
@@ -601,7 +601,7 @@ function Homeless({
         />
         {missing ? (
           <p role="alert" className="mt-3 text-sm text-accent">
-            {tt("Finish all three steps first.", "กรุณาเลือกให้ครบทั้ง 3 ขั้น")}
+            {tt("Finish all three steps first.", "เลือกให้ครบทั้ง 3 ขั้นก่อน")}
           </p>
         ) : null}
       </Modal>

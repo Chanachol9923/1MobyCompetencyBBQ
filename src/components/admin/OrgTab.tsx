@@ -170,7 +170,7 @@ export function OrgTab({
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder={tt(`Search ${noun.en.toLowerCase()}...`, `ค้นหา${noun.th}...`)}
+          placeholder={tt(`Search ${noun.en.toLowerCase()}…`, `ค้นหา${noun.th}…`)}
           className="w-full sm:w-64"
         />
         {hasParent ? (
@@ -224,7 +224,7 @@ export function OrgTab({
                   {hasParent ? (r.parentName ?? "—") : r.childCount}
                 </Td>
                 {entity === "position" ? (
-                  <Td className="text-muted">{roleName(r.jobRoleId) ?? tt("Any", "ใดก็ได้")}</Td>
+                  <Td className="text-muted">{roleName(r.jobRoleId) ?? tt("Any", "บทบาทไหนก็ได้")}</Td>
                 ) : null}
                 <Td className="text-muted">{r.employeeCount}</Td>
                 {showFunctional && functional ? (
@@ -283,8 +283,8 @@ export function OrgTab({
             {visible.length === 0 ? (
               <tr>
                 <Td colSpan={showFunctional ? 5 : 4} className="py-10 text-center text-muted">
-                  {tt(`Nothing here yet — use "New ${noun.en.toLowerCase()}".`,
-                    `ยังไม่มีข้อมูล — กด "${noun.th}ใหม่" เพื่อเพิ่ม`,
+                  {tt(`Nothing here yet. Use “New ${noun.en.toLowerCase()}”.`,
+                    `ยังไม่มีข้อมูล กด “${noun.th}ใหม่” เพื่อเพิ่ม`,
                   )}
                 </Td>
               </tr>
@@ -338,8 +338,8 @@ export function OrgTab({
               hint={
                 entity === "division"
                   ? tt(
-                      "A division always belongs to a department.",
-                      "แผนกต้องสังกัดฝ่ายเสมอ",
+                      "A division has to belong to a department.",
+                      "แผนกต้องอยู่ในฝ่ายใดฝ่ายหนึ่ง",
                     )
                   : undefined
               }
@@ -360,12 +360,12 @@ export function OrgTab({
             <Field
               label={tt("Career role", "บทบาทสายอาชีพ")}
               hint={tt(
-                "Everyone in this position is on this role; the employee form fills it in.",
-                "พนักงานในตำแหน่งนี้ใช้บทบาทนี้ทุกคน ฟอร์มพนักงานจะเลือกให้อัตโนมัติ",
+                "Everyone in this position has this role. It is filled in for you when you add an employee.",
+                "ทุกคนในตำแหน่งนี้ใช้บทบาทนี้ ตอนเพิ่มพนักงานระบบจะเลือกให้เอง",
               )}
             >
               <Select value={jobRoleId} onChange={(e) => setJobRoleId(e.target.value)}>
-                <option value="">{tt("Not set (any role)", "ยังไม่กำหนด (บทบาทใดก็ได้)")}</option>
+                <option value="">{tt("Not set (any role)", "ยังไม่กำหนด (บทบาทไหนก็ได้)")}</option>
                 {sortedRoles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} · {r.level}
@@ -406,7 +406,7 @@ export function OrgTab({
                 if (target)
                   hold({
                     id: target.id,
-                    saying: { en: `"${target.name}" deleted.`, th: `ลบ "${target.name}" แล้ว` },
+                    saying: { en: `“${target.name}” deleted.`, th: `ลบ “${target.name}” แล้ว` },
                     commit: () => deleteOrgUnit({ entity, id: target.id }),
                   });
               }}
@@ -421,10 +421,10 @@ export function OrgTab({
           <span className="font-medium text-ink">{confirm?.name}</span>?{" "}
           {confirm && confirm.employeeCount > 0
             ? tt(`${confirm.employeeCount} people are assigned to it, so it can't be deleted until they are moved.`,
-                `มีพนักงาน ${confirm.employeeCount} คนอยู่ในรายการนี้ จึงลบไม่ได้จนกว่าจะย้ายออกก่อน`,
+                `มีพนักงาน ${confirm.employeeCount} คนอยู่ที่นี่ ต้องย้ายออกก่อนจึงจะลบได้`,
               )
-            : tt("Nobody is assigned to it, so it is safe to delete.",
-                "ไม่มีใครอยู่ในรายการนี้ จึงลบได้อย่างปลอดภัย",
+            : tt("Nobody is in it, so you can delete it.",
+                "ไม่มีใครอยู่ที่นี่ ลบได้เลย",
               )}
         </p>
       </Modal>

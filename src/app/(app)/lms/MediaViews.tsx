@@ -74,10 +74,10 @@ export function ShortsGrid({ shorts }: { shorts: ShortCard[] }) {
     return (
       <Card>
         <EmptyState
-          title={tt("No shorts yet", "ยังไม่มีคลิปสั้น")}
+          title={tt("No shorts yet", "ยังไม่มี Shorts")}
           hint={tt(
-            "Short learning videos appear here once the learning team publishes them.",
-            "คลิปการเรียนรู้สั้น ๆ จะแสดงที่นี่เมื่อทีมดูแลการเรียนรู้เผยแพร่",
+            "New clips will appear here.",
+            "เมื่อมีคลิปใหม่จะขึ้นที่นี่",
           )}
         />
       </Card>
@@ -102,8 +102,8 @@ export function ShortsGrid({ shorts }: { shorts: ShortCard[] }) {
           <p className="text-lg font-bold">{tt("Learn in a minute", "เรียนรู้ใน 1 นาที")}</p>
           <p className="mt-1 text-sm text-white/75">
             {tt(
-              `Short vertical videos — scroll for the next one.`,
-              `วิดีโอแนวตั้งสั้น ๆ เลื่อนขึ้นเพื่อดูคลิปถัดไป`,
+              `Short vertical videos. Scroll for the next one.`,
+              `วิดีโอแนวตั้งสั้น ๆ ปัดขึ้นเพื่อดูคลิปถัดไป`,
             )}
           </p>
           <div className="mt-3 flex max-w-xs items-center gap-2 text-xs text-white/75">
@@ -141,7 +141,7 @@ export function ShortsGrid({ shorts }: { shorts: ShortCard[] }) {
                   {pick(lang, course.titleEn, course.titleTh)}
                 </Link>
               ) : (
-                tt("Other shorts", "คลิปอื่น ๆ")
+                tt("Other shorts", "Shorts อื่น ๆ")
               )}
             </h3>
             {items.map((s) => (

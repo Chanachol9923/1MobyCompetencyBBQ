@@ -187,7 +187,7 @@ export async function redeemReward(
 
   const parsed = redeemSchema.safeParse(input);
   if (!parsed.success) {
-    return fail("Pick a reward to redeem.", "กรุณาเลือกของรางวัลที่ต้องการแลก");
+    return fail("Pick a reward to redeem.", "เลือกของรางวัลที่ต้องการแลก");
   }
   const employeeId = viewer.employeeId;
 
@@ -260,8 +260,8 @@ export async function redeemReward(
     // Nothing was committed, so the honest answer is "try that again".
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
       return fail(
-        "Someone redeemed at the same moment. Nothing was deducted — please try again.",
-        "มีการแลกของรางวัลพร้อมกันพอดี ยังไม่มีการหักคะแนน กรุณาลองใหม่อีกครั้ง",
+        "Someone redeemed at the same moment. Nothing was deducted. Please try again.",
+        "มีคนแลกพร้อมกันพอดี คะแนนของคุณยังไม่ถูกหัก ลองใหม่อีกครั้ง",
       );
     }
     throw err;
@@ -269,21 +269,21 @@ export async function redeemReward(
 
   if (verdict.kind === "missing") {
     return fail(
-      "That reward is no longer in the catalogue.",
-      "ของรางวัลนี้ไม่มีอยู่ในรายการแล้ว",
+      "That reward is no longer available.",
+      "ของรางวัลนี้ไม่มีให้แลกแล้ว",
     );
   }
   if (verdict.kind === "insufficient") {
     const short = verdict.price - verdict.balance;
     return fail(
-      `"${verdict.nameEn}" costs ${verdict.price} points and you have ${verdict.balance}. You need ${short} more.`,
-      `"${verdict.nameTh ?? verdict.nameEn}" ใช้ ${verdict.price} คะแนน แต่คุณมี ${verdict.balance} คะแนน ยังขาดอีก ${short} คะแนน`,
+      `“${verdict.nameEn}” costs ${verdict.price} points and you have ${verdict.balance}. You need ${short} more.`,
+      `“${verdict.nameTh ?? verdict.nameEn}” ใช้ ${verdict.price} คะแนน แต่คุณมี ${verdict.balance} คะแนน ยังขาดอีก ${short} คะแนน`,
     );
   }
   if (verdict.kind === "out-of-stock") {
     return fail(
-      `"${verdict.nameEn}" is out of stock. No points were deducted.`,
-      `"${verdict.nameTh ?? verdict.nameEn}" หมดแล้ว ระบบไม่ได้หักคะแนนของคุณ`,
+      `“${verdict.nameEn}” is out of stock. No points were deducted.`,
+      `“${verdict.nameTh ?? verdict.nameEn}” หมดแล้ว คะแนนของคุณยังอยู่ครบ`,
     );
   }
 
@@ -302,8 +302,8 @@ export async function redeemReward(
   return {
     ok: true,
     message: msg(
-      `Redeemed "${verdict.nameEn}" for ${verdict.price} points. ${verdict.balanceAfter} left.`,
-      `แลก "${verdict.nameTh ?? verdict.nameEn}" ด้วย ${verdict.price} คะแนนแล้ว คงเหลือ ${verdict.balanceAfter} คะแนน`,
+      `Redeemed “${verdict.nameEn}” for ${verdict.price} points. ${verdict.balanceAfter} left.`,
+      `แลก “${verdict.nameTh ?? verdict.nameEn}” ด้วย ${verdict.price} คะแนนแล้ว คงเหลือ ${verdict.balanceAfter} คะแนน`,
     ),
     outcome: {
       rewardNameEn: verdict.nameEn,
@@ -451,16 +451,16 @@ export async function setBadgePins(
   if (viewer.roleKey === ADMIN_ROLE) {
     return fail(
       "Administrators do not pin badges.",
-      "ผู้ดูแลระบบไม่ใช้การแปะเหรียญตรา",
+      "บัญชีผู้ดูแลระบบแปะเหรียญตราไม่ได้",
     );
   }
 
   const parsed = pinSchema.safeParse(input);
-  if (!parsed.success) return fail("Pick a badge to pin.", "กรุณาเลือกเหรียญตรา");
+  if (!parsed.success) return fail("Pick a badge to pin.", "เลือกเหรียญตรา");
   const { badgeIds } = parsed.data;
   const wanted = badgeIds.filter((id) => id !== null);
   if (new Set(wanted).size !== wanted.length) {
-    return fail("A badge can only be pinned once.", "แปะเหรียญเดียวกันซ้ำไม่ได้");
+    return fail("A badge can only be pinned once.", "แปะเหรียญตราเดียวกันซ้ำไม่ได้");
   }
 
   if (wanted.length) {

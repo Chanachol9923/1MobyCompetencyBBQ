@@ -128,7 +128,7 @@ export function Whiteboard({
   const { tt } = useT();
   const { key, open, find, pair, onPair } = useBoardKey(boardKey, memory, asked);
   return (
-    <PanelWindow store={PLACE} label={tt("Whiteboard", "กระดานโน้ต")} start={start} onClose={onClose} onEdge={onEdge}>
+    <PanelWindow store={PLACE} label={tt("Whiteboard", "กระดาน")} start={start} onClose={onClose} onEdge={onEdge}>
       {(frame, close) =>
         key.startsWith("doc:") ? (
           <DocBoard key={key} boardKey={key} lesson={lesson} pair={pair} onPair={onPair} frame={frame} onOpen={open} onClose={close} onSaved={onSaved} />
@@ -462,7 +462,7 @@ function Board({
       paper: s.file ? null : (papers[section] ?? "dots"),
       ground: (there && draws.current.get(placed.id)) ?? null,
       title: board!.book && page === 1 && !s.extra ? chapterName(s, lang, tt) : null,
-      lock: s.locked ? tt(`Finish chapter ${s.chapter! - 1} and these slides open by themselves.`, `เรียนบทที่ ${s.chapter! - 1} จบแล้ว สไลด์บทนี้จะเปิดให้เอง`) : undefined,
+      lock: s.locked ? tt(`Finish chapter ${s.chapter! - 1} and these slides open by themselves.`, `เรียนบทที่ ${s.chapter! - 1} ให้จบ แล้วสไลด์บทนี้จะเปิดให้เอง`) : undefined,
       state: s.locked ? "locked" : there ? "ready" : l === "failed" ? "failed" : "loading",
     };
   });
@@ -806,15 +806,15 @@ function Status({ state, words }: { state: Saving; words?: boolean }) {
     </>
   ) : state === "offline" ? (
     <span className="inline-flex items-center gap-1 text-accent">
-      <CloudOff size={12} /> {tt("Kept on this device, will send again", "เก็บไว้ในเครื่องนี้ก่อน จะส่งใหม่ให้เอง")}
+      <CloudOff size={12} /> {tt("Kept on this device, will save again soon", "เก็บไว้ในเครื่องนี้ก่อน เดี๋ยวบันทึกให้เอง")}
     </span>
   ) : state === "full" ? (
     <span className="text-accent">
-      {words ? tt("This document is too long to save.", "เอกสารยาวเกินกว่าจะบันทึกได้") : tt("This page is full. Go on with a new one.", "หน้านี้เต็มแล้ว ใช้หน้าใหม่ได้เลย")}
+      {words ? tt("This document is too long to save.", "เอกสารยาวเกินไป บันทึกไม่ได้") : tt("This page is full. Go on with a new one.", "หน้านี้เต็มแล้ว ใช้หน้าใหม่ได้เลย")}
     </span>
   ) : (
     <>
-      <Check size={12} className="text-success" /> {tt("Saved. Only you can see it.", "บันทึกแล้ว เห็นคนเดียว")}
+      <Check size={12} className="text-success" /> {tt("Saved. Only you can see it.", "บันทึกแล้ว มีแค่คุณที่เห็น")}
     </>
   );
 }
@@ -846,8 +846,8 @@ function Head({
   const sides = pair
     ? (
         [
-          ["slides", Presentation, pair.notes ? tt("Slides", "สไลด์") : tt("Board", "กระดาน")],
-          ["notes", NotebookPen, tt("Notebook", "สมุดเปล่า")],
+          ["slides", Presentation, pair.notes ? tt("Slides", "สไลด์") : tt("Whiteboard", "กระดาน")],
+          ["notes", NotebookPen, tt("Notebook", "สมุดจด")],
           ["doc", FileText, tt("Doc", "เอกสาร")],
         ] as const
       ).filter(([to]) => pair[to])
@@ -859,7 +859,7 @@ function Head({
     >
       {pair ? (
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <div className="flex shrink-0 rounded-lg bg-surface p-0.5" role="group" aria-label={tt("What to write on", "เขียนบนอะไร")}>
+          <div className="flex shrink-0 rounded-lg bg-surface p-0.5" role="group" aria-label={tt("What to write on", "เลือกว่าจะเขียนบนอะไร")}>
             {sides.map(([to, Icon, label]) => (
               <button
                 key={to}
@@ -885,7 +885,7 @@ function Head({
         </div>
       ) : (
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold leading-tight">{name || tt("Whiteboard", "กระดานโน้ต")}</p>
+        <p className="truncate text-sm font-bold leading-tight">{name || tt("Whiteboard", "กระดาน")}</p>
         <p className="flex items-center gap-1 truncate text-xs text-muted" aria-live="polite">
           {status ?? tt("Opening…", "กำลังเปิด…")}
         </p>
@@ -1156,7 +1156,7 @@ function BoardList({ current, onOpen }: { current: string; onOpen: (key: string)
           ))}
         </ul>
       ) : (
-        <p className="px-2.5 pb-2 text-sm text-muted">{tt("Nothing yet. Draw something and it is kept here.", "ยังไม่มี เริ่มเขียนแล้วจะเก็บไว้ให้ที่นี่")}</p>
+        <p className="px-2.5 pb-2 text-sm text-muted">{tt("Nothing yet. Draw something and it is kept here.", "ยังไม่มีอะไร ลองเขียนดู แล้วจะเก็บไว้ให้ที่นี่")}</p>
       )}
     </>
   );
@@ -1213,7 +1213,7 @@ function Take({
       setNote(null);
       close();
     } catch {
-      setNote(tt("It could not be made. Please try again.", "สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง"));
+      setNote(tt("It could not be made. Please try again.", "สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง"));
     } finally {
       setWork(null);
     }
@@ -1226,18 +1226,18 @@ function Take({
           <button type="button" className={row} disabled={!!work} onClick={() => void out("part", close)}>
             <FileText size={17} className="shrink-0 text-muted" />
             {whole
-              ? tt(`This chapter as a PDF`, `บทนี้ เป็น PDF`)
+              ? tt(`This chapter as a PDF`, `บทนี้เป็น PDF`)
               : (count ?? 1) > 1
-                ? tt(`All ${count} pages as a PDF`, `ทั้ง ${count} หน้า เป็น PDF`)
+                ? tt(`All ${count} pages as a PDF`, `ทั้ง ${count} หน้าเป็น PDF`)
                 : tt("As a PDF", "เป็น PDF")}
           </button>
           {whole ? (
             <button type="button" className={row} disabled={!!work} onClick={() => void out("course", close)}>
-              <FileText size={17} className="shrink-0 text-muted" /> {tt("Every open chapter as a PDF", "ทุกบทที่เปิดแล้ว เป็น PDF")}
+              <FileText size={17} className="shrink-0 text-muted" /> {tt("Every open chapter as a PDF", "ทุกบทที่เปิดแล้วเป็น PDF")}
             </button>
           ) : null}
           <button type="button" className={row} disabled={!!work} onClick={() => void out("page", close)}>
-            <ImageDown size={17} className="shrink-0 text-muted" /> {tt("This page as a picture", "หน้านี้ เป็นรูปภาพ")}
+            <ImageDown size={17} className="shrink-0 text-muted" /> {tt("This page as a picture", "หน้านี้เป็นรูปภาพ")}
           </button>
           {note ? <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted" aria-live="polite">{note}</p> : null}
         </>

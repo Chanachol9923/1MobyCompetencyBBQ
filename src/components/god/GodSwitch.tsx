@@ -82,10 +82,10 @@ export function GodSwitch({ as, onGo }: { as: string | null; onGo: () => void })
           <>
             <div className="flex gap-1.5">
               <button type="button" disabled={busy || !as} onClick={() => void move(-1)} className={small}>
-                <Undo2 size={15} /> {tt("Undo", "ย้อน")}
+                <Undo2 size={15} /> {tt("Undo", "เลิกทำ")}
               </button>
               <button type="button" disabled={busy || !as} onClick={() => void move(1)} className={small}>
-                <Redo2 size={15} /> {tt("Redo", "ทำซ้ำ")}
+                <Redo2 size={15} /> {tt("Redo", "ทำอีกครั้ง")}
               </button>
               <button
                 type="button"

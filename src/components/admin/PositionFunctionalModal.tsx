@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  *
  * Two steps, like a matrix cell: choose, then see what it does — how many
  * people, what they gain and lose, how many scores stop counting — and only
- * then save. The brief asks for five per position; any other number is
+ * then save. We suggest five per position; any other number is
  * allowed but called out.
  */
 export function PositionFunctionalModal({
@@ -114,10 +114,10 @@ export function PositionFunctionalModal({
       open={Boolean(position)}
       onClose={onClose}
       width="max-w-xl"
-      title={tt(`Functional competencies — ${position?.name ?? ""}`, `สมรรถนะด้านสายงาน — ${position?.name ?? ""}`)}
+      title={tt(`Functional competencies: ${position?.name ?? ""}`, `สมรรถนะด้านสายงาน ${position?.name ?? ""}`)}
       subtitle={tt(
         "Core and managerial competencies follow the career role. Functional ones follow the position; the expected level still comes from the career role.",
-        "สมรรถนะด้านหลักและด้านการบริหารขึ้นกับบทบาทสายอาชีพ ส่วนด้านสายงานขึ้นกับตำแหน่ง โดยระดับที่คาดหวังยังมาจากบทบาทสายอาชีพ",
+        "ด้านหลักและด้านการบริหารดูจากบทบาทสายอาชีพ ส่วนด้านสายงานดูจากตำแหน่ง แต่ระดับที่คาดหวังทุกด้านมาจากบทบาทสายอาชีพ",
       )}
       footer={
         <>
@@ -130,7 +130,7 @@ export function PositionFunctionalModal({
             </Button>
           ) : (
             <Button onClick={preview} disabled={!editable || busy || (!useDefault && chosen.size === 0)}>
-              {tt("Review the impact", "ดูผลกระทบ")}
+              {tt("See who this affects", "ดูว่ากระทบใครบ้าง")}
             </Button>
           )}
         </>
@@ -140,8 +140,8 @@ export function PositionFunctionalModal({
         <div className="mb-4">
           <Note>
             {tt(
-              "Choosing functional competencies per position needs database migration 0017, which has not been applied yet. Everyone uses the default set until then.",
-              "การเลือกสมรรถนะด้านสายงานตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูลซึ่งยังไม่ได้รัน ระหว่างนี้ทุกคนใช้ชุดเริ่มต้น",
+              "Choosing competencies for each position is not ready yet. Ask whoever looks after the website to update the database. Everyone uses the default set until then.",
+              "ยังเลือกสมรรถนะตามตำแหน่งไม่ได้ ให้ผู้ดูแลเว็บไซต์อัปเดตฐานข้อมูลก่อน ระหว่างนี้ทุกคนใช้ชุดเริ่มต้น",
             )}
           </Note>
         </div>
@@ -149,8 +149,8 @@ export function PositionFunctionalModal({
         <div className="mb-4">
           <Note>
             {tt(
-              "You can see this set but not change it — that needs “Manage competency framework”.",
-              "คุณดูชุดนี้ได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
+              "You can see this set but not change it. That needs “Manage competency framework”.",
+              "คุณดูได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
             )}
           </Note>
         </div>
@@ -228,8 +228,8 @@ export function PositionFunctionalModal({
       >
         {size !== functional.briefSetSize
           ? tt(
-              `${size} selected. The brief asks for ${functional.briefSetSize} per position — you can still save.`,
-              `เลือก ${size} รายการ brief กำหนด ${functional.briefSetSize} รายการต่อตำแหน่ง แต่ยังบันทึกได้`,
+              `${size} selected. We suggest ${functional.briefSetSize} per position, but you can still save.`,
+              `เลือก ${size} รายการ แนะนำ ${functional.briefSetSize} รายการต่อตำแหน่ง แต่ยังบันทึกได้`,
             )
           : tt(`${size} selected.`, `เลือก ${size} รายการ`)}
       </p>
@@ -241,14 +241,14 @@ export function PositionFunctionalModal({
             <p>
               {tt(
                 `${impact.people} active ${impact.people === 1 ? "person holds" : "people hold"} this position; ${impact.peopleChanged} of them will be assessed on something different. Their gap report, assessment progress and assigned courses are recalculated.`,
-                `มีพนักงาน ${impact.people} คนในตำแหน่งนี้ ${impact.peopleChanged} คนจะถูกประเมินต่างจากเดิม รายงานส่วนต่าง ความคืบหน้าการประเมิน และคอร์สที่ได้รับมอบหมายจะถูกคำนวณใหม่`,
+                `มีพนักงาน ${impact.people} คนในตำแหน่งนี้ ${impact.peopleChanged} คนจะถูกประเมินต่างจากเดิม ระบบจะคิดผลการประเมิน ความคืบหน้า และคอร์สที่ต้องเรียนให้ใหม่`,
               )}
             </p>
             {impact.added.length ? (
               <p>
                 {tt("Added: ", "เพิ่ม: ")}
                 <span className="font-medium">{names(impact.added)}</span>
-                {tt(" — counts as unscored until somebody rates it.", " — นับว่ายังไม่มีคะแนนจนกว่าจะมีผู้ให้คะแนน")}
+                {tt(". Counts as unscored until somebody rates it.", " ถือว่ายังไม่มีคะแนนจนกว่าหัวหน้าจะประเมิน")}
               </p>
             ) : null}
             {impact.removed.length ? (
@@ -258,13 +258,13 @@ export function PositionFunctionalModal({
                 {impact.scoresOrphaned
                   ? tt(
                       ` — ${impact.scoresOrphaned} existing score(s) this cycle are kept but stop being counted.`,
-                      ` — คะแนนเดิมในรอบนี้ ${impact.scoresOrphaned} รายการยังถูกเก็บไว้แต่จะไม่ถูกนำมาคิด`,
+                      ` คะแนนเดิมในรอบนี้ ${impact.scoresOrphaned} รายการยังเก็บไว้แต่ไม่นำมาคิด`,
                     )
-                  : tt(" — nobody has been scored on them yet.", " — ยังไม่มีใครได้รับคะแนนในรายการนี้")}
+                  : tt(". Nobody has been scored on them yet.", " ข้อนี้ยังไม่มีใครได้คะแนน")}
               </p>
             ) : null}
             {!impact.added.length && !impact.removed.length ? (
-              <p>{tt("Nobody's assessment changes.", "ไม่มีการเปลี่ยนแปลงการประเมินของใคร")}</p>
+              <p>{tt("Nobody's assessment changes.", "ไม่กระทบการประเมินของใคร")}</p>
             ) : null}
           </div>
         </div>

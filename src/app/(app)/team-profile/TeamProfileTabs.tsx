@@ -28,7 +28,7 @@ export function TeamProfileTabs() {
         title={t("nav.teamProfile")}
         subtitle={tt(
           "The people who report to you, and how far they are from what is expected",
-          "ผู้ใต้บังคับบัญชาโดยตรงของคุณ และระยะห่างจากระดับที่คาดหวัง",
+          "ลูกทีมของคุณ และแต่ละคนยังห่างจากระดับที่คาดหวังแค่ไหน",
         )}
       />
       <Tabs

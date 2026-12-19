@@ -330,9 +330,9 @@ export async function completeItemAction(
             kind: "IDP" as const,
             channel: "BOTH" as const,
             titleEn: `Development goal complete — ${g.competency.nameEn}`,
-            titleTh: `เป้าหมายพัฒนาเสร็จสิ้น — ${g.competency.nameTh ?? g.competency.nameEn}`,
+            titleTh: `ทำเป้าหมายพัฒนาสำเร็จ: ${g.competency.nameTh ?? g.competency.nameEn}`,
             bodyEn: `You finished ${course.titleEn}, so ${g.competency.nameEn} (level ${g.fromLevel} → ${g.toLevel}) now shows as complete in your development plan.`,
-            bodyTh: `คุณเรียนจบ ${course.titleTh ?? course.titleEn} แล้ว เป้าหมาย ${g.competency.nameTh ?? g.competency.nameEn} (ระดับ ${g.fromLevel} → ${g.toLevel}) จึงแสดงว่าเสร็จสิ้นในแผนพัฒนาของคุณ`,
+            bodyTh: `คุณเรียนจบ ${course.titleTh ?? course.titleEn} แล้ว เป้าหมาย ${g.competency.nameTh ?? g.competency.nameEn} (ระดับ ${g.fromLevel} → ${g.toLevel}) ในแผนพัฒนาของคุณจึงเสร็จแล้วด้วย`,
             href: `/idp?goal=${g.id}`,
           })),
         });
@@ -600,9 +600,9 @@ export async function recordTestAction(
           kind: "LMS",
           channel: "BOTH",
           titleEn: `Certificate issued — ${course.titleEn}`,
-          titleTh: `ออกใบรับรองแล้ว — ${course.titleTh ?? course.titleEn}`,
+          titleTh: `ได้รับใบรับรองแล้ว: ${course.titleTh ?? course.titleEn}`,
           bodyEn: `You passed the post-test with ${score}%. Certificate ${created.code} is on your Achievements page and can be attached to a development goal as evidence.`,
-          bodyTh: `คุณผ่านแบบทดสอบหลังเรียนด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าความสำเร็จ และสามารถแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
+          bodyTh: `คุณสอบหลังเรียนผ่านด้วยคะแนน ${score}% ใบรับรองเลขที่ ${created.code} อยู่ในหน้าความสำเร็จ และแนบเป็นหลักฐานของเป้าหมายพัฒนาได้`,
           href: `/badges?certificate=${created.id}#certificates`,
         },
       });

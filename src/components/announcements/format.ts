@@ -55,7 +55,7 @@ const AUDIENCE_COPY: Record<Audience, { en: string; th: string }> = {
   ALL: { en: "All employees", th: "พนักงานทั้งหมด" },
   DEPARTMENT: { en: "Department", th: "ฝ่าย" },
   DIVISION: { en: "Division", th: "แผนก" },
-  JOB_ROLE: { en: "Career role", th: "ระดับตำแหน่ง" },
+  JOB_ROLE: { en: "Career role", th: "บทบาทสายอาชีพ" },
   PERSON: { en: "Person", th: "รายบุคคล" },
 };
 
@@ -86,7 +86,7 @@ export const channelLabel = (channel: Channel, lang: Lang) =>
 const STATUS_COPY: Record<AnnouncementStatus, { en: string; th: string }> = {
   DRAFT: { en: "Draft", th: "ฉบับร่าง" },
   PUBLISHED: { en: "Published", th: "เผยแพร่แล้ว" },
-  ARCHIVED: { en: "Archived", th: "จัดเก็บแล้ว" },
+  ARCHIVED: { en: "Archived", th: "อยู่ในคลัง" },
 };
 
 /** A draft with a future publishAt reads as "Scheduled", not "Draft". */

@@ -291,7 +291,7 @@ export function EmployeesTab({
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => void downloadTemplate(data)}>
             <FileDown size={14} className="text-muted" />
-            {tt("Template", "แม่แบบ")}
+            {tt("Template", "แบบฟอร์ม")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
             <Upload size={14} className="text-brand" />
@@ -446,7 +446,7 @@ export function EmployeesTab({
         <p className="text-xs text-muted">
           {tt(
             `Showing ${visible.length} of ${counts.active} active employees · ${counts.withLogin} have a login account. Business unit and remarks are in each person's details and the Excel export.`,
-            `แสดง ${visible.length} จาก ${counts.active} คนที่ทำงานอยู่ · มีบัญชีเข้าสู่ระบบ ${counts.withLogin} คน หน่วยธุรกิจและหมายเหตุ ดูได้ในรายละเอียดของแต่ละคนและไฟล์ Excel`,
+            `แสดง ${visible.length} จาก ${counts.active} คนที่ทำงานอยู่ · มีบัญชีเข้าสู่ระบบ ${counts.withLogin} คน ดูหน่วยธุรกิจและหมายเหตุได้ในรายละเอียดของแต่ละคนหรือในไฟล์ Excel`,
           )}
         </p>
       </div>
@@ -462,7 +462,7 @@ export function EmployeesTab({
         }
         subtitle={tt(
           "Fields marked * are required.",
-          "ช่องที่มีเครื่องหมาย * จำเป็นต้องกรอก",
+          "ช่องที่มี * ต้องกรอก",
         )}
         width="max-w-3xl"
         fixedHeight
@@ -510,7 +510,7 @@ export function EmployeesTab({
             hint={
               editing?.hasLogin
                 ? tt(
-                    "This is their login ID — change it under Accounts.",
+                    "This is their login ID. Change it under Accounts.",
                     "อีเมลนี้คือไอดีเข้าสู่ระบบ เปลี่ยนได้ที่หน้าบัญชีผู้ใช้",
                   )
                 : tt(
@@ -533,7 +533,7 @@ export function EmployeesTab({
           title={tt("Job", "งาน")}
           hint={tt(
             "Four steps, top to bottom. A grey box opens once the step above it is done.",
-            "กรอก 4 ขั้นจากบนลงล่าง ช่องสีเทาจะเปิดให้เลือกเมื่อทำขั้นก่อนหน้าเสร็จ",
+            "กรอก 4 ขั้นจากบนลงล่าง ทำขั้นก่อนหน้าเสร็จแล้วช่องสีเทาจะเปิดให้เลือก",
           )}
           className="mt-6"
           single
@@ -577,7 +577,7 @@ export function EmployeesTab({
               draft.departmentId && draftDivisions.length
                 ? tt(
                     "Pick every division they work in, at least one.",
-                    "เลือกทุกแผนกที่ทำงานอยู่ได้หลายแผนก อย่างน้อย 1 แผนก",
+                    "เลือกทุกแผนกที่ทำงานอยู่ อย่างน้อย 1 แผนก",
                   )
                 : undefined
             }
@@ -587,7 +587,7 @@ export function EmployeesTab({
             ) : !draftDivisions.length ? (
               <Locked
                 text={tt(
-                  "This department has no divisions yet — add one in the Divisions tab.",
+                  "This department has no divisions yet. Add one in the Divisions tab.",
                   "ฝ่ายนี้ยังไม่มีแผนก เพิ่มได้ที่แท็บแผนก",
                 )}
               />
@@ -665,8 +665,8 @@ export function EmployeesTab({
                 {editing && editing.jobRoleId !== draft.jobRoleId ? (
                   <span className="mt-1 block font-medium text-accent">
                     {tt(
-                      `⚠ Saved as ${editing.jobRoleName} — saving changes it to ${draftRole.name} to match the position.`,
-                      `⚠ เดิมบันทึกเป็น ${editing.jobRoleName} — เมื่อบันทึกจะเปลี่ยนเป็น ${draftRole.name} ให้ตรงกับตำแหน่ง`,
+                      `⚠ Saved as ${editing.jobRoleName}. Saving changes it to ${draftRole.name} to match the position.`,
+                      `⚠ เดิมบันทึกเป็น ${editing.jobRoleName} เมื่อบันทึกจะเปลี่ยนเป็น ${draftRole.name} ให้ตรงกับตำแหน่ง`,
                     )}
                   </span>
                 ) : null}
@@ -679,7 +679,7 @@ export function EmployeesTab({
             done={Boolean(draft.managerId)}
             optional
             label={t("label.reportTo")}
-            hint={draftRole ? tt("Only people on a higher career level are listed.", "แสดงเฉพาะคนที่อยู่ระดับสายอาชีพสูงกว่า") : undefined}
+            hint={draftRole ? tt("Only people on a higher career level are listed.", "แสดงเฉพาะคนที่ระดับสูงกว่า") : undefined}
           >
             <Select
               value={draft.managerId}
@@ -691,7 +691,7 @@ export function EmployeesTab({
               {draft.managerId && !managerGroups.some(([, people]) => people.some((p) => p.id === draft.managerId)) && (
                 <option value={draft.managerId}>
                   {(employees.find((p) => p.id === draft.managerId)?.name ?? "—") +
-                    tt(" — not on a higher level, pick another", " — ไม่ได้อยู่ระดับสูงกว่า กรุณาเลือกใหม่")}
+                    tt(" (not on a higher level, pick another)", " ไม่ได้อยู่ระดับสูงกว่า เลือกใหม่")}
                 </option>
               )}
               {managerGroups.map(([dept, people]) => (
@@ -711,8 +711,8 @@ export function EmployeesTab({
               rows={2}
               value={draft.remark}
               placeholder={tt(
-                "Anything HR should know (secondment, probation, ...)",
-                "ข้อมูลเพิ่มเติมสำหรับฝ่ายบุคคล (การยืมตัว ทดลองงาน ฯลฯ)",
+                "Anything HR should know (secondment, probation, …)",
+                "เรื่องที่ฝ่าย HR ควรรู้ (เช่น ยืมตัวมา ทดลองงาน)",
               )}
               onChange={(e) => set("remark", e.target.value)}
             />
@@ -756,8 +756,8 @@ export function EmployeesTab({
           {tt("Deactivate", "ปิดใช้งาน")}{" "}
           <span className="font-medium text-ink">{confirm?.name}</span>?{" "}
           {tt(
-            "They drop out of the roster, the leaderboard and the cycle counts. Nothing is deleted — their scores, certificates and points all stay, and their login is suspended. Reactivating brings the record straight back.",
-            "พนักงานจะหายจากรายชื่อ ตารางอันดับ และการนับในรอบประเมิน แต่ไม่มีข้อมูลใดถูกลบ คะแนน ใบรับรอง และแต้มสะสมยังอยู่ครบ และบัญชีเข้าสู่ระบบจะถูกระงับ เปิดใช้งานข้อมูลใหม่ได้ทันที",
+            "They drop out of the roster, the leaderboard and the cycle counts. They cannot sign in either. Nothing is deleted: their scores, certificates and points all stay, and reactivating brings everything back.",
+            "คนนี้จะไม่อยู่ในรายชื่อ ตารางอันดับ และรอบการประเมิน และเข้าสู่ระบบไม่ได้ แต่ไม่มีอะไรถูกลบ ผลประเมิน ใบรับรอง และคะแนนสะสมยังอยู่ครบ เปิดใช้งานอีกครั้งเมื่อไรก็กลับมาเหมือนเดิม",
           )}
         </p>
       </Modal>

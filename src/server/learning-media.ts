@@ -464,14 +464,14 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
     if (!parsed.success) {
       const tooLong = parsed.error.issues.some((i) => i.path[0] === "durationSec");
       if (parsed.error.issues.every((i) => i.path[0] === "courseId")) {
-        return fail("Choose the course this short belongs to.", "กรุณาเลือกหลักสูตรที่คลิปนี้สังกัด");
+        return fail("Choose the course this short belongs to.", "เลือกคอร์สที่คลิปนี้สังกัด");
       }
       return tooLong
         ? fail(
             `A short can be at most ${MEDIA_LIMITS.shortMaxSeconds / 60} minutes. Put longer videos in a course chapter.`,
-            `วิดีโอสั้นยาวได้ไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที วิดีโอที่ยาวกว่านี้ให้ใส่เป็นบทเรียนในหลักสูตร`,
+            `Shorts ยาวได้ไม่เกิน ${MEDIA_LIMITS.shortMaxSeconds / 60} นาที วิดีโอที่ยาวกว่านี้ให้ใส่เป็นบทเรียนในคอร์ส`,
           )
-        : fail("Add a title and a video.", "กรุณาใส่ชื่อและวิดีโอ");
+        : fail("Add a title and a video.", "ใส่ชื่อและวิดีโอ");
     }
     const d = parsed.data;
     const existing = d.id
@@ -480,10 +480,10 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
           select: { id: true, status: true, publishedAt: true, videoUrl: true, posterUrl: true },
         })
       : null;
-    if (d.id && !existing) return fail("That short no longer exists.", "ไม่พบวิดีโอสั้นนี้แล้ว");
+    if (d.id && !existing) return fail("That short no longer exists.", "ไม่พบ Shorts นี้แล้ว");
 
     const course = await db.course.findUnique({ where: { id: d.courseId }, select: { id: true } });
-    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+    if (!course) return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
 
     const data = {
       titleEn: d.titleEn,
@@ -524,8 +524,8 @@ export async function saveShort(input: z.input<typeof shortSchema>): Promise<Med
     });
     revalidateMedia();
     return d.publish
-      ? done(`"${d.titleEn}" is live in Shorts.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ใน Shorts แล้ว`, row.id)
-      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`, row.id);
+      ? done(`“${d.titleEn}” is live in Shorts.`, `เผยแพร่ “${d.titleTh ?? d.titleEn}” ใน Shorts แล้ว`, row.id)
+      : done(`“${d.titleEn}” saved as a draft.`, `บันทึก “${d.titleTh ?? d.titleEn}” เป็นฉบับร่างแล้ว`, row.id);
   });
 }
 
@@ -534,12 +534,12 @@ const statusSchema = z.object({ id: z.string().min(1).max(64), publish: z.boolea
 export async function setShortPublished(input: z.input<typeof statusSchema>): Promise<MediaResult> {
   return guarded(async (viewer) => {
     const parsed = statusSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown short.", "ไม่พบวิดีโอสั้นที่ระบุ");
+    if (!parsed.success) return fail("Unknown short.", "ไม่พบ Shorts นี้");
     const row = await db.shortVideo.findUnique({
       where: { id: parsed.data.id },
       select: { id: true, titleEn: true, titleTh: true, publishedAt: true },
     });
-    if (!row) return fail("That short no longer exists.", "ไม่พบวิดีโอสั้นนี้แล้ว");
+    if (!row) return fail("That short no longer exists.", "ไม่พบ Shorts นี้แล้ว");
     const publish = parsed.data.publish;
     await db.shortVideo.update({
       where: { id: row.id },
@@ -557,8 +557,8 @@ export async function setShortPublished(input: z.input<typeof statusSchema>): Pr
     });
     revalidateMedia();
     return publish
-      ? done(`"${row.titleEn}" is live in Shorts.`, `เผยแพร่ "${row.titleTh ?? row.titleEn}" แล้ว`)
-      : done(`"${row.titleEn}" is hidden from Shorts.`, `ซ่อน "${row.titleTh ?? row.titleEn}" จาก Shorts แล้ว`);
+      ? done(`“${row.titleEn}” is live in Shorts.`, `เผยแพร่ “${row.titleTh ?? row.titleEn}” แล้ว`)
+      : done(`“${row.titleEn}” is hidden from Shorts.`, `ซ่อน “${row.titleTh ?? row.titleEn}” จาก Shorts แล้ว`);
   });
 }
 
@@ -567,12 +567,12 @@ const idSchema = z.object({ id: z.string().min(1).max(64) });
 export async function deleteShort(input: z.input<typeof idSchema>): Promise<MediaResult> {
   return guarded(async (viewer) => {
     const parsed = idSchema.safeParse(input);
-    if (!parsed.success) return fail("Unknown short.", "ไม่พบวิดีโอสั้นที่ระบุ");
+    if (!parsed.success) return fail("Unknown short.", "ไม่พบ Shorts นี้");
     const row = await db.shortVideo.findUnique({
       where: { id: parsed.data.id },
       select: { id: true, titleEn: true, titleTh: true, videoUrl: true, posterUrl: true },
     });
-    if (!row) return fail("That short no longer exists.", "ไม่พบวิดีโอสั้นนี้แล้ว");
+    if (!row) return fail("That short no longer exists.", "ไม่พบ Shorts นี้แล้ว");
     await db.shortVideo.delete({ where: { id: row.id } });
     await removeBlobs([row.videoUrl, row.posterUrl]);
     await recordActivity({
@@ -583,7 +583,7 @@ export async function deleteShort(input: z.input<typeof idSchema>): Promise<Medi
       targetLabel: row.titleEn,
     });
     revalidateMedia();
-    return done(`"${row.titleEn}" deleted.`, `ลบ "${row.titleTh ?? row.titleEn}" แล้ว`);
+    return done(`“${row.titleEn}” deleted.`, `ลบ “${row.titleTh ?? row.titleEn}” แล้ว`);
   });
 }
 
@@ -606,8 +606,8 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
     const parsed = documentSchema.safeParse(input);
     if (!parsed.success) {
       return parsed.error.issues.every((i) => i.path[0] === "courseId")
-        ? fail("Choose the course this document belongs to.", "กรุณาเลือกหลักสูตรที่เอกสารนี้สังกัด")
-        : fail("Add a title and a PDF.", "กรุณาใส่ชื่อและไฟล์ PDF");
+        ? fail("Choose the course this document belongs to.", "เลือกคอร์สที่เอกสารนี้สังกัด")
+        : fail("Add a title and a PDF.", "ใส่ชื่อและไฟล์ PDF");
     }
     const d = parsed.data;
     const existing = d.id
@@ -619,7 +619,7 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
     if (d.id && !existing) return fail("That document no longer exists.", "ไม่พบเอกสารนี้แล้ว");
 
     const course = await db.course.findUnique({ where: { id: d.courseId }, select: { id: true } });
-    if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+    if (!course) return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
 
     const data = {
       titleEn: d.titleEn,
@@ -656,8 +656,8 @@ export async function saveDocument(input: z.input<typeof documentSchema>): Promi
     });
     revalidateMedia();
     return d.publish
-      ? done(`"${d.titleEn}" is live in its course.`, `เผยแพร่ "${d.titleTh ?? d.titleEn}" ในหลักสูตรแล้ว`, row.id)
-      : done(`"${d.titleEn}" saved as a draft.`, `บันทึก "${d.titleTh ?? d.titleEn}" เป็นฉบับร่างแล้ว`, row.id);
+      ? done(`“${d.titleEn}” is live in its course.`, `เผยแพร่ “${d.titleTh ?? d.titleEn}” ในคอร์สแล้ว`, row.id)
+      : done(`“${d.titleEn}” saved as a draft.`, `บันทึก “${d.titleTh ?? d.titleEn}” เป็นฉบับร่างแล้ว`, row.id);
   });
 }
 
@@ -674,7 +674,7 @@ export async function setDocumentPublished(input: z.input<typeof statusSchema>):
     if (publish && !row.courseId) {
       return fail(
         "Edit it and choose the course it belongs to first.",
-        "กรุณากดแก้ไขแล้วเลือกหลักสูตรที่เอกสารนี้สังกัดก่อน",
+        "กดแก้ไขแล้วเลือกคอร์สให้เอกสารนี้ก่อน",
       );
     }
     await db.learningDocument.update({
@@ -693,8 +693,8 @@ export async function setDocumentPublished(input: z.input<typeof statusSchema>):
     });
     revalidateMedia();
     return publish
-      ? done(`"${row.titleEn}" is live in its course.`, `เผยแพร่ "${row.titleTh ?? row.titleEn}" แล้ว`)
-      : done(`"${row.titleEn}" is hidden from its course.`, `ซ่อน "${row.titleTh ?? row.titleEn}" จากหลักสูตรแล้ว`);
+      ? done(`“${row.titleEn}” is live in its course.`, `เผยแพร่ “${row.titleTh ?? row.titleEn}” แล้ว`)
+      : done(`“${row.titleEn}” is hidden from its course.`, `ซ่อน “${row.titleTh ?? row.titleEn}” จากคอร์สแล้ว`);
   });
 }
 
@@ -717,7 +717,7 @@ export async function deleteDocument(input: z.input<typeof idSchema>): Promise<M
       targetLabel: row.titleEn,
     });
     revalidateMedia();
-    return done(`"${row.titleEn}" deleted.`, `ลบ "${row.titleTh ?? row.titleEn}" แล้ว`);
+    return done(`“${row.titleEn}” deleted.`, `ลบ “${row.titleTh ?? row.titleEn}” แล้ว`);
   });
 }
 
@@ -735,7 +735,7 @@ export async function moveToCourse(input: z.input<typeof moveSchema>): Promise<M
     ? await db.course.findUnique({ where: { id: parsed.data.courseId }, select: { titleEn: true, titleTh: true } })
     : null;
   if (!parsed.success || !course) {
-    return { ok: false, error: { en: "That course no longer exists.", th: "ไม่พบหลักสูตรนี้แล้ว" } };
+    return { ok: false, error: { en: "That course no longer exists.", th: "ไม่พบคอร์สนี้แล้ว" } };
   }
   const { kind, id, courseId } = parsed.data;
   const moved =

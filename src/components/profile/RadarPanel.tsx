@@ -41,8 +41,8 @@ export function RadarPanel({
       >
         <p className="max-w-[220px] text-xs text-muted">
           {tt(
-            "Not assessed on this competency group.",
-            "ไม่ได้ถูกประเมินในกลุ่มสมรรถนะนี้",
+            "Not assessed in this category.",
+            "ไม่ต้องประเมินด้านนี้",
           )}
         </p>
       </div>

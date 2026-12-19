@@ -83,21 +83,21 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
     {
       href: "/admin/employee/accounts",
       label: t("nav.accounts"),
-      hint: tt("Logins, activation links, roles", "บัญชีเข้าใช้ ลิงก์เปิดใช้งาน บทบาท"),
+      hint: tt("Logins, activation links, roles", "บัญชีผู้ใช้ ลิงก์เปิดใช้งาน บทบาท"),
       icon: UserCog,
       requires: PERMISSIONS.MANAGE_USERS,
     },
     {
       href: "/admin/assessment",
       label: t("nav.assessment"),
-      hint: tt("Cycles, expected levels", "รอบประเมิน ระดับที่คาดหวัง"),
+      hint: tt("Cycles, expected levels", "รอบการประเมิน ระดับที่คาดหวัง"),
       icon: ClipboardList,
       requires: PERMISSIONS.MANAGE_CYCLE,
     },
     {
       href: "/admin/lms",
       label: t("nav.lms"),
-      hint: tt("Courses and chapters", "หลักสูตรและบทเรียน"),
+      hint: tt("Courses and chapters", "คอร์สและบทเรียน"),
       icon: BookOpen,
       requires: PERMISSIONS.MANAGE_LMS,
     },
@@ -118,7 +118,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
     {
       href: "/admin/audit",
       label: t("nav.auditLog"),
-      hint: tt("Every change, who and when", "ทุกการเปลี่ยนแปลง ใครทำ เมื่อไร"),
+      hint: tt("Who changed what, and when", "ใครแก้อะไร เมื่อไร"),
       icon: ScrollText,
       requires: PERMISSIONS.VIEW_AUDIT_LOG,
     },
@@ -197,7 +197,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
         title={tt("Admin overview", "ภาพรวมผู้ดูแลระบบ")}
         subtitle={tt(
           "How the assessment cycle is going, and where everyone stands.",
-          "ความคืบหน้าของรอบประเมิน และสถานะของพนักงานทุกคน",
+          "รอบการประเมินไปถึงไหนแล้ว และพนักงานแต่ละคนเป็นอย่างไร",
         )}
       />
 
@@ -215,8 +215,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 <h3 className="text-base font-bold tracking-tight text-ink">
                   {cycle
                     ? tt(
-                        `${cycle.nameEn} — assessment cycle monitoring`,
-                        `การติดตามรอบการประเมิน ${cycle.nameTh}`,
+                        `${cycle.nameEn}: how it is going`,
+                        `ความคืบหน้ารอบ ${cycle.nameTh}`,
                       )
                     : tt("No assessment cycle yet", "ยังไม่มีรอบการประเมิน")}
                 </h3>
@@ -225,7 +225,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     ? `${formatDate(cycle.startsAt)} → ${formatDate(cycle.endsAt)}`
                     : tt(
                         "Create one on the Assessment screen.",
-                        "สร้างได้ที่หน้าจัดการการประเมิน",
+                        "สร้างได้ที่หน้าจัดการประเมิน",
                       )}
                 </p>
               </div>
@@ -259,17 +259,17 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
           <div className="mt-7 grid gap-4 sm:grid-cols-3">
             {[
               {
-                label: tt("Self assessments in", "ประเมินตนเองที่ส่งแล้ว"),
+                label: tt("Self assessments in", "ส่งประเมินตนเองแล้ว"),
                 value: `${counts.selfSubmitted} / ${counts.assessable}`,
                 tone: "text-brand",
               },
               {
-                label: tt("Supervisor reviews in", "หัวหน้าประเมินที่ส่งแล้ว"),
+                label: tt("Manager reviews in", "หัวหน้าส่งผลแล้ว"),
                 value: `${counts.supervisorSubmitted} / ${counts.assessable}`,
                 tone: "text-amber",
               },
               {
-                label: tt("LMS certificates issued", "ใบรับรองที่ออกแล้ว"),
+                label: tt("Certificates issued", "ใบรับรองที่ออกแล้ว"),
                 value: formatNumber(counts.certificates),
                 tone: "text-success",
               },
@@ -287,7 +287,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
 
         <Card className="p-5">
           <h3 className="text-center text-base font-bold text-ink">
-            {tt("Organization structure", "โครงสร้างองค์กร")}
+            {tt("Organisation structure", "โครงสร้างองค์กร")}
           </h3>
           <div className="mt-3 grid place-items-center">
             <Donut
@@ -313,12 +313,12 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
           }}
         >
           <h3 className="text-base font-bold text-white">
-            {tt("Management center", "ศูนย์จัดการระบบ")}
+            {tt("Management centre", "ศูนย์จัดการระบบ")}
           </h3>
           <p className="mt-1 text-xs text-white/80">
             {tt(
-              "Only the sections your role can actually administer are shown.",
-              "แสดงเฉพาะส่วนที่บทบาทของคุณมีสิทธิ์จัดการเท่านั้น",
+              "Only the sections you can manage are shown.",
+              "แสดงเฉพาะส่วนที่คุณจัดการได้",
             )}
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -374,8 +374,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     <InfoTip
                       align="left"
                       text={tt(
-                        "How much of this person's supervisor review is done in the current cycle: the share of the competencies they are assessed on that the supervisor has scored. Self-assessment scores are not counted here.",
-                        "หัวหน้าประเมินคนนี้ในรอบปัจจุบันไปแล้วกี่เปอร์เซ็นต์ คิดจากสมรรถนะที่ต้องประเมินทั้งหมด ว่าหัวหน้าให้คะแนนแล้วกี่ข้อ ไม่นับคะแนนประเมินตนเอง",
+                        "How much of this person's manager review is done in the current cycle: the share of the competencies they are assessed on that the manager has scored. Self-assessment scores are not counted here.",
+                        "รอบนี้หัวหน้าประเมินคนนี้ไปแล้วกี่เปอร์เซ็นต์ ดูจากจำนวนข้อที่ให้คะแนนแล้วเทียบกับข้อที่ต้องประเมินทั้งหมด ไม่รวมคะแนนประเมินตนเอง",
                       )}
                     />
                   </Th>
@@ -383,8 +383,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     {tt("On target", "ถึงเป้า")}
                     <InfoTip
                       text={tt(
-                        "How many competencies the supervisor scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a category shows — until the supervisor has scored it.",
-                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกเป็นด้านหลัก ด้านสายงาน และด้านการบริหาร ไม่นับคะแนนประเมินตนเอง ด้านที่หัวหน้ายังไม่ประเมินจะแสดง —",
+                        "How many competencies the manager scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a category shows. Until the manager has scored it.",
+                        "มีกี่ข้อที่หัวหน้าให้คะแนนถึงระดับที่คาดหวัง นับแยกด้านหลัก ด้านสายงาน และด้านการบริหาร ไม่รวมคะแนนประเมินตนเอง ด้านที่ยังไม่ประเมินจะแสดง —",
                       )}
                     />
                   </Th>
@@ -432,8 +432,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                           p.selfSubmitted ? (
                             // nothing to remind: say so instead of a dead button
                             <span
-                              title={tt("Self assessment already submitted", "ส่งการประเมินตนเองแล้ว")}
-                              aria-label={`${p.name}: ${tt("self assessment already submitted", "ส่งการประเมินตนเองแล้ว")}`}
+                              title={tt("Self assessment already submitted", "ส่งแบบประเมินตนเองแล้ว")}
+                              aria-label={`${p.name}: ${tt("self assessment already submitted", "ส่งแบบประเมินตนเองแล้ว")}`}
                               className="grid size-8 place-items-center rounded-lg text-success max-lg:size-11"
                             >
                               <Check size={16} strokeWidth={2.5} />
@@ -444,8 +444,8 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                               disabled={busy}
                               title={
                                 reminded.has(p.id)
-                                  ? tt("Reminder sent. Press to send again", "ส่งการเตือนแล้ว กดเพื่อส่งอีกครั้ง")
-                                  : tt("Remind them to do their self assessment (in the app's bell)", "เตือนให้ทำการประเมินตนเอง (ส่งเข้ากระดิ่งในระบบ)")
+                                  ? tt("Reminder sent. Press to send again", "เตือนไปแล้ว กดเพื่อเตือนอีกครั้ง")
+                                  : tt("Remind them to do their self assessment (a notification in the app)", "เตือนให้ทำแบบประเมินตนเอง (แจ้งเตือนในระบบ)")
                               }
                               aria-label={`${t("action.sendReminder")}: ${p.name}`}
                               onClick={() => remind(p)}
@@ -504,7 +504,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                   <span className="absolute size-2.5 animate-ping rounded-full bg-brand/40" />
                   <span className="relative size-2 rounded-full bg-brand" />
                 </span>
-                <h3 className="text-base font-bold text-ink">{tt("Live activity", "กิจกรรมล่าสุด")}</h3>
+                <h3 className="text-base font-bold text-ink">{tt("Live activity", "ความเคลื่อนไหวล่าสุด")}</h3>
               </span>
               <Link
                 href="/admin/audit"
@@ -544,7 +544,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 );
               })}
               {activity.length === 0 ? (
-                <li className="py-6 text-center text-xs text-muted">{tt("No activity yet", "ยังไม่มีกิจกรรม")}</li>
+                <li className="py-6 text-center text-xs text-muted">{tt("No activity yet", "ยังไม่มีความเคลื่อนไหว")}</li>
               ) : null}
             </ol>
           </Card>
@@ -561,7 +561,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
           }
           subtitle={tt(
             "“Assessed” counts people whose whole competency set has a score this cycle.",
-            "“ประเมินแล้ว” นับพนักงานที่มีคะแนนครบทุกสมรรถนะในรอบนี้",
+            "“ประเมินแล้ว” คือคนที่มีคะแนนครบทุกข้อในรอบนี้",
           )}
         />
         <TableWrap>
@@ -610,7 +610,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
               {departments.length === 0 ? (
                 <tr>
                   <Td colSpan={5} className="py-8 text-center text-muted">
-                    {tt("No departments yet.", "ยังไม่มีฝ่ายในระบบ")}
+                    {tt("No departments yet.", "ยังไม่มีฝ่าย")}
                   </Td>
                 </tr>
               ) : null}
@@ -656,7 +656,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 ],
                 [t("label.points"), formatNumber(detail.points)],
                 [
-                  tt("Submitted", "การส่ง"),
+                  tt("Submitted", "ส่งแล้ว"),
                   [
                     detail.selfSubmitted ? t("mode.self") : null,
                     detail.supervisorSubmitted ? t("mode.supervisor") : null,
@@ -713,9 +713,9 @@ function timeAgo(iso: string, lang: string) {
 }
 
 const GROUP_SHORT: Record<GroupTally["group"], { en: string; th: string }> = {
-  CORE: { en: "Core", th: "หลัก" },
-  FUNCTIONAL: { en: "Functional", th: "สายงาน" },
-  MANAGERIAL: { en: "Managerial", th: "บริหาร" },
+  CORE: { en: "Core", th: "ด้านหลัก" },
+  FUNCTIONAL: { en: "Functional", th: "ด้านสายงาน" },
+  MANAGERIAL: { en: "Managerial", th: "ด้านการบริหาร" },
 };
 
 /** On-target counts, one line per competency group. */

@@ -142,8 +142,8 @@ function buildQuiz(course: Course, chapter: Chapter, lang: Lang): QuizQuestion[]
   const stems =
     lang === "th"
       ? [
-          `บทเรียน "${titleOf(chapter, lang)}" ต้องการพฤติกรรมแบบใด`,
-          `สรุปของบทนี้คือ "${summaryOf(chapter, lang)}" — ข้อใดคือแนวปฏิบัติที่ตามมา`,
+          `บทเรียน “${titleOf(chapter, lang)}” ต้องการพฤติกรรมแบบใด`,
+          `สรุปของบทนี้คือ “${summaryOf(chapter, lang)}” ข้อใดคือแนวปฏิบัติที่ตามมา`,
           `เลือกข้อความที่เป็นของบทเรียนนี้`,
         ]
       : [
@@ -244,7 +244,7 @@ export function AiStudyPanel({
   const chBullets = bulletsOf(chapter, lang);
   const labels = {
     quiz: say("Quick quiz", "แบบทดสอบสั้น"),
-    summarize: say("Summarize", "สรุปเนื้อหา"),
+    summarize: say("Summarise", "สรุปเนื้อหา"),
   };
 
   const push = (...msgs: AiMessage[]) => {
@@ -262,7 +262,7 @@ export function AiStudyPanel({
     const id = nextId();
     const intro = say(
       `Three questions on chapter ${chapterNo} — ${chTitle}. Pick an answer to check it.`,
-      `คำถามสามข้อจากบทที่ ${chapterNo} — ${chTitle} เลือกคำตอบเพื่อตรวจได้ทันที`,
+      `คำถามสามข้อจากบทที่ ${chapterNo} ${chTitle} เลือกคำตอบแล้วรู้ผลเลย`,
     );
     push(
       { id: nextId(), role: "user", kind: "text", text: labels.quiz },
@@ -276,7 +276,7 @@ export function AiStudyPanel({
             ? m
             : patch
               ? ({ ...m, ...patch, loading: false } as AiMessage)
-              : { id, role: "ai", kind: "text", text: error ?? say("Something went wrong.", "เกิดข้อผิดพลาด") },
+              : { id, role: "ai", kind: "text", text: error ?? say("Something went wrong.", "มีบางอย่างผิดพลาด") },
         ),
       );
     try {
@@ -305,7 +305,7 @@ export function AiStudyPanel({
       if (typeof data.remaining === "number") setRemaining(data.remaining);
       settle({ questions: data.questions });
     } catch {
-      settle(null, say("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง"));
+      settle(null, say("Moby cannot answer right now. Try again.", "โมบี้ตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้ง"));
     } finally {
       setQuizBusy(false);
     }
@@ -319,8 +319,8 @@ export function AiStudyPanel({
       // nothing written ahead of time: the assistant reads it now
       void ask(
         openDoc
-          ? say("Summarize this document", "สรุปเอกสารนี้ให้หน่อย")
-          : say("Summarize this chapter", "สรุปบทนี้ให้หน่อย"),
+          ? say("Summarise this document", "สรุปเอกสารนี้ให้หน่อย")
+          : say("Summarise this chapter", "สรุปบทนี้ให้หน่อย"),
       );
       return;
     }
@@ -369,7 +369,7 @@ export function AiStudyPanel({
       }
       if (!res.ok || !res.body) {
         const msg = await res.text().catch(() => "");
-        instead(msg || say("Something went wrong.", "เกิดข้อผิดพลาด"));
+        instead(msg || say("Something went wrong.", "มีบางอย่างผิดพลาด"));
         return true;
       }
       const reader = res.body.getReader();
@@ -406,7 +406,7 @@ export function AiStudyPanel({
       update(id, { streaming: false });
       return true;
     } catch {
-      instead(say("The assistant could not be reached. Try again.", "ติดต่อผู้ช่วยไม่ได้ ลองใหม่อีกครั้ง"));
+      instead(say("Moby cannot answer right now. Try again.", "โมบี้ตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้ง"));
       return true;
     } finally {
       setBusy(false);
@@ -415,7 +415,7 @@ export function AiStudyPanel({
 
   /** questions about this chapter, offered when a question falls outside the course */
   const followUps = chBullets.slice(0, 2).map((b) =>
-    say(`What does "${b.replace(/[.。]$/, "")}" mean in practice?`, `"${b.replace(/[.。]$/, "")}" ในทางปฏิบัติคืออะไร`),
+    say(`What does “${b.replace(/[.。]$/, "")}” mean in practice?`, `“${b.replace(/[.。]$/, "")}” ใช้จริงในงานยังไง`),
   );
 
   const send = () => {
@@ -438,8 +438,8 @@ export function AiStudyPanel({
       role: "ai",
       kind: "bullets",
       text: hit
-        ? say(`Chapter ${chapterNo} covers that directly:`, `บทที่ ${chapterNo} พูดถึงเรื่องนี้โดยตรง`)
-        : say(`That isn't in this chapter. Here is what it covers: ${chSummary}`, `เรื่องนี้ไม่อยู่ในบทนี้ สิ่งที่บทนี้พูดถึงคือ ${chSummary}`),
+        ? say(`Chapter ${chapterNo} covers that directly:`, `บทที่ ${chapterNo} พูดเรื่องนี้ไว้ตรง ๆ`)
+        : say(`That isn't in this chapter. Here is what it covers: ${chSummary}`, `บทนี้ไม่ได้พูดเรื่องนี้ ที่พูดถึงคือ ${chSummary}`),
       bullets: hit ? [hit] : chBullets,
     });
   };
@@ -481,7 +481,7 @@ export function AiStudyPanel({
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   {tt(
                     "Moby is an AI helper. It answers from this course's videos and documents, with a link to the exact spot, and it can make mistakes.",
-                    "โมบี้เป็นผู้ช่วย AI ตอบจากวิดีโอและเอกสารของคอร์สนี้ พร้อมลิงก์ไปยังจุดที่พูดถึง และอาจผิดพลาดได้",
+                    "โมบี้เป็นผู้ช่วย AI ตอบจากวิดีโอและเอกสารของคอร์สนี้ พร้อมลิงก์ไปตรงที่พูดถึง บางครั้งอาจตอบผิดได้",
                   )}
                 </p>
                 <div className="mt-4 space-y-2">
@@ -531,7 +531,7 @@ export function AiStudyPanel({
       <div className="shrink-0 border-t border-line p-3">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={summarize} disabled={busy} className={quick}>
-            <ScrollText size={15} className="text-amber" /> {tt("Summarize", "สรุปเนื้อหา")}
+            <ScrollText size={15} className="text-amber" /> {tt("Summarise", "สรุปเนื้อหา")}
           </button>
           <button type="button" onClick={() => void quickQuiz()} disabled={quizBusy} className={quick}>
             <ListChecks size={15} className="text-accent" /> {tt("Quick quiz", "แบบทดสอบสั้น")}
@@ -560,7 +560,7 @@ export function AiStudyPanel({
               }
             }}
             placeholder={tt("Ask Moby…", "ถามโมบี้…")}
-            aria-label={tt("Ask the study assistant", "ถามผู้ช่วยการเรียนรู้")}
+            aria-label={tt("Ask Moby", "ถามโมบี้")}
             className="scroll-thin min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-base leading-6 text-ink outline-none placeholder:text-muted-2"
           />
           <button
@@ -667,7 +667,7 @@ function Writing() {
   return (
     <div className="mt-3 space-y-2.5">
       <p className="flex items-center gap-2 text-sm text-muted">
-        <Dots className="text-accent" /> {tt("Writing questions from this chapter", "กำลังออกข้อสอบจากเนื้อหาบทนี้")}
+        <Dots className="text-accent" /> {tt("Writing questions from this chapter", "กำลังคิดคำถามจากบทนี้")}
       </p>
       <div aria-hidden className="space-y-2 rounded-xl border border-line p-3">
         <div className="skeleton h-4 w-4/5 rounded" />
@@ -719,7 +719,7 @@ function Thinking({ sources, lang }: { sources: AnswerSource[]; lang: ChatLang }
             <span className="grid size-5 shrink-0 place-items-center text-brand">
               <PenLine size={14} />
             </span>
-            {say("Writing the answer", "กำลังเรียบเรียงคำตอบ")} <Dots className="text-brand" />
+            {say("Writing the answer", "กำลังเขียนคำตอบ")} <Dots className="text-brand" />
           </p>
         </>
       ) : null}
@@ -789,7 +789,7 @@ function Quiz({
         <p className={cn("min-w-0 flex-1 text-sm", done ? "font-bold text-ink" : "text-muted")}>
           {done
             ? score === questions.length
-              ? tt(`All ${score} right — well done!`, `ถูกครบ ${score} ข้อ เยี่ยมมาก!`)
+              ? tt(`All ${score} right. Well done!`, `ถูกครบ ${score} ข้อ เยี่ยมมาก!`)
               : tt(`${score} of ${questions.length} right`, `ถูก ${score} จาก ${questions.length} ข้อ`)
             : tt(`${answered} of ${questions.length} answered`, `ตอบแล้ว ${answered} จาก ${questions.length} ข้อ`)}
         </p>
@@ -863,8 +863,8 @@ function QuizItem({
             {right
               ? tt("Correct!", "ถูกต้อง!")
               : tt(
-                  `Not quite — the answer is ${String.fromCharCode(65 + question.answerIndex)}.`,
-                  `ยังไม่ถูก — คำตอบคือข้อ ${String.fromCharCode(65 + question.answerIndex)}`,
+                  `Not quite. The answer is ${String.fromCharCode(65 + question.answerIndex)}.`,
+                  `ยังไม่ถูก คำตอบคือข้อ ${String.fromCharCode(65 + question.answerIndex)}`,
                 )}
           </p>
           {question.explain ? <p className="mt-0.5 text-muted">{question.explain}</p> : null}
@@ -943,7 +943,7 @@ function AnswerText({
       {outside ? (
         <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber/10 px-3 py-2 text-sm text-ink">
           <Info size={15} className="mt-0.5 shrink-0 text-amber" />
-          {say("This isn't in the course material.", "เรื่องนี้ไม่อยู่ในเนื้อหาคอร์สนี้")}
+          {say("This isn't in the course material.", "คอร์สนี้ไม่ได้สอนเรื่องนี้")}
         </p>
       ) : null}
       <div className="whitespace-pre-wrap text-[15px] leading-[1.75] text-ink">
@@ -1081,7 +1081,7 @@ function Citation({
       className="mx-0.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-brand-tint px-2 align-baseline text-xs font-bold leading-5 text-brand transition-colors hover:bg-brand hover:text-white"
     >
       <Icon size={12} className="shrink-0" />
-      {at || say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)}
+      {at || say(`Chapter ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)}
     </ToSource>
   );
 }
@@ -1122,7 +1122,7 @@ function SourceCard({
               ? s.title
               : s.file
                 ? bare(s.file.name)
-                : `${say(`Ch ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)} ${s.title}`}
+                : `${say(`Chapter ${s.chapterNo}`, `บทที่ ${s.chapterNo}`)} ${s.title}`}
         </span>
         <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">“{s.quote}”</span>
       </span>

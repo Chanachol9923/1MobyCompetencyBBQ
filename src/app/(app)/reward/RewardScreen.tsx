@@ -114,7 +114,7 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
           value={tab}
           onChange={setTab}
           options={[
-            { value: "stock", label: tt("Rewards", "รายการของรางวัล") },
+            { value: "stock", label: tt("Rewards", "ของรางวัล") },
             { value: "history", label: tt("History", "ประวัติการแลก") },
           ]}
         />
@@ -165,10 +165,10 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
             {rewards.length === 0 ? (
               <Card className="sm:col-span-2 lg:col-span-3">
                 <EmptyState
-                  title={tt("The catalogue is empty", "ยังไม่มีของรางวัลในรายการ")}
+                  title={tt("No rewards yet", "ยังไม่มีของรางวัล")}
                   hint={tt(
-                    "An administrator has not published any rewards yet.",
-                    "ผู้ดูแลระบบยังไม่ได้เพิ่มของรางวัล",
+                    "Rewards will appear here once an administrator adds them.",
+                    "เมื่อผู้ดูแลระบบเพิ่มของรางวัลแล้วจะขึ้นที่นี่",
                   )}
                 />
               </Card>
@@ -236,7 +236,7 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
                             {row.status === "DELIVERED"
                               ? t("status.delivered")
                               : row.status === "CANCELLED"
-                                ? tt("Cancelled — refunded", "ยกเลิก — คืนคะแนนแล้ว")
+                                ? tt("Cancelled, points refunded", "ยกเลิกแล้ว คืนคะแนนให้แล้ว")
                                 : t("status.preparing")}
                           </Pill>
                         </td>
@@ -249,7 +249,7 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
               <EmptyState
                 title={tt("No redemptions yet", "ยังไม่มีการแลกของรางวัล")}
                 hint={tt("Redeem something from the Rewards tab and it will show up here.",
-                  "เลือกแลกของรางวัลจากแท็บรายการของรางวัล แล้วรายการจะแสดงที่นี่",
+                  "ลองแลกของรางวัลสักชิ้น แล้วรายการจะขึ้นที่นี่",
                 )}
               />
             )}
@@ -267,8 +267,8 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
         onClose={() => setPending(null)}
         title={tt("Confirm redemption", "ยืนยันการแลกของรางวัล")}
         subtitle={tt(
-          "The points are deducted as soon as you confirm. HROD will arrange delivery.",
-          "คะแนนจะถูกหักทันทีที่ยืนยัน และฝ่าย HROD จะดำเนินการส่งของรางวัลให้",
+          "The points are deducted as soon as you confirm. HR will arrange delivery.",
+          "คะแนนจะหักทันทีที่ยืนยัน แล้วฝ่าย HR จะจัดส่งของให้",
         )}
         footer={
           <>
@@ -287,21 +287,21 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
               {tt("Redeem", "แลก")}{" "}
               <span className="font-bold">{name(pending)}</span> {tt("for", "ด้วย")}{" "}
               <span className="font-bold">{points(pending.points)}</span>
-              {tt("?", " ใช่หรือไม่?")}
+              {tt("?", " ใช่ไหม?")}
             </p>
             <div className="rounded-lg bg-surface px-4 py-3 text-muted">
               <div className="flex justify-between gap-3">
-                <span>{tt("Current balance", "คะแนนคงเหลือปัจจุบัน")}</span>
+                <span>{tt("Current balance", "คะแนนที่มีตอนนี้")}</span>
                 <span className="font-medium text-ink">{formatNumber(balance)}</span>
               </div>
               <div className="mt-1 flex justify-between gap-3">
-                <span>{tt("Balance after", "คงเหลือหลังแลก")}</span>
+                <span>{tt("Balance after", "เหลือหลังแลก")}</span>
                 <span className="font-medium text-brand">
                   {formatNumber(balance - pending.points)}
                 </span>
               </div>
               <div className="mt-1 flex justify-between gap-3">
-                <span>{tt("Stock left after", "คงเหลือในสต๊อกหลังแลก")}</span>
+                <span>{tt("Stock left after", "ของเหลือหลังแลก")}</span>
                 <span className="font-medium text-ink">
                   {Math.max(0, pending.stock - 1)}
                 </span>

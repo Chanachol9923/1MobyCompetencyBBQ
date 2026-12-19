@@ -11,33 +11,33 @@ export const PROBLEM_CATEGORIES: ProblemCategoryValue[] = ["BUG", "DATA", "ACCES
 export const CATEGORY_LABEL: Record<ProblemCategoryValue, { en: string; th: string; hintEn: string; hintTh: string }> = {
   BUG: {
     en: "Something is broken",
-    th: "ระบบทำงานผิดพลาด",
+    th: "มีบางอย่างใช้ไม่ได้",
     hintEn: "An error, a button that does nothing, a page that won't load",
-    hintTh: "มีข้อผิดพลาด ปุ่มกดไม่ได้ หรือหน้าโหลดไม่ขึ้น",
+    hintTh: "ขึ้นข้อผิดพลาด กดปุ่มไม่ได้ หรือหน้าโหลดไม่ขึ้น",
   },
   DATA: {
     en: "Information is wrong",
     th: "ข้อมูลไม่ถูกต้อง",
     hintEn: "A score, a name, points or a course that isn't right",
-    hintTh: "คะแนน ชื่อ แต้ม หรือหลักสูตรที่ไม่ถูกต้อง",
+    hintTh: "เช่น ผลประเมิน ชื่อ คะแนนสะสม หรือคอร์สผิด",
   },
   ACCESS: {
     en: "I can't get to something",
-    th: "เข้าถึงไม่ได้",
+    th: "เข้าบางหน้าไม่ได้",
     hintEn: "A page or feature you should be able to use",
-    hintTh: "หน้าหรือฟังก์ชันที่ควรใช้ได้แต่ใช้ไม่ได้",
+    hintTh: "หน้าหรือปุ่มที่คุณควรใช้ได้แต่ใช้ไม่ได้",
   },
   SUGGESTION: {
     en: "Suggestion",
     th: "ข้อเสนอแนะ",
     hintEn: "Something that would make the system better",
-    hintTh: "สิ่งที่จะทำให้ระบบดีขึ้น",
+    hintTh: "อยากให้ระบบดีขึ้นตรงไหน",
   },
   OTHER: { en: "Other", th: "อื่น ๆ", hintEn: "Anything else", hintTh: "เรื่องอื่น ๆ" },
 };
 
 export const STATUS_LABEL: Record<ProblemStatusValue, { en: string; th: string }> = {
-  OPEN: { en: "Unclaimed", th: "ยังไม่มีผู้รับเรื่อง" },
+  OPEN: { en: "Unclaimed", th: "ยังไม่มีคนรับเรื่อง" },
   IN_PROGRESS: { en: "In progress", th: "กำลังดำเนินการ" },
   FIXED: { en: "Fixed", th: "แก้ไขแล้ว" },
 };

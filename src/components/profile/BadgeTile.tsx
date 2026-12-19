@@ -41,8 +41,8 @@ export function BadgeTile({ badge }: { badge: EarnedBadge }) {
         {badge.nameEn}
       </p>
       {badge.points > 0 ? (
-        <p className="text-xs font-light text-muted">
-          {tt(`+${badge.points} points`, `+${badge.points} แต้ม`)}
+        <p className="text-xs text-muted">
+          {tt(`+${badge.points} points`, `+${badge.points} คะแนน`)}
         </p>
       ) : null}
     </div>

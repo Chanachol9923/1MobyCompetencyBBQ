@@ -194,7 +194,7 @@ function OverviewSheet({
             <h2 id="overview-title" className="text-xl font-bold tracking-tight text-ink">
               {tt("Learning overview", "ภาพรวมการเรียนรู้")}
             </h2>
-            <p className="mt-0.5 text-sm text-muted">{tt("Your competencies and their courses. Press one to open it.", "สมรรถนะและคอร์สของคุณ กดรายการเพื่อเปิดดู")}</p>
+            <p className="mt-0.5 text-sm text-muted">{tt("Your competencies and their courses. Press one to open it.", "สมรรถนะและคอร์สของคุณ กดที่รายการไหนเพื่อเปิดดู")}</p>
           </div>
           <ul className="flex items-center gap-4 self-center text-xs text-muted max-sm:order-last max-sm:w-full">
             {(
@@ -234,7 +234,7 @@ function OverviewSheet({
                     {t(categoryDictKey(g))}
                   </h3>
                   <span className="shrink-0 text-xs text-muted tabular-nums">
-                    {tt(`${done} of ${mine.length} done`, `ผ่าน ${done} จาก ${mine.length}`)}
+                    {tt(`${done} of ${mine.length} done`, `เรียนจบ ${done} จาก ${mine.length}`)}
                   </span>
                 </div>
                 <span className="mb-3 block h-1 overflow-hidden rounded-full bg-surface">

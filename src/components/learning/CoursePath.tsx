@@ -147,7 +147,7 @@ export function CoursePath({
     kind: "PRE",
     kicker: tt("Test", "แบบทดสอบ"),
     title: tt("Pre-test", "แบบทดสอบก่อนเรียน"),
-    note: tt("Where you start from", "วัดจุดเริ่มต้น"),
+    note: tt("See what you already know", "ดูว่ารู้แค่ไหนแล้ว"),
     done: begun,
     active: !begun || lookingBack,
     locked: false,
@@ -224,7 +224,7 @@ export function CoursePath({
     kind: "POST",
     kicker: tt("Test", "แบบทดสอบ"),
     title: tt("Post-test", "แบบทดสอบหลังเรียน"),
-    note: passed ? tt("Certificate earned", "ได้ใบรับรองแล้ว") : allDone ? tt("Ready to take", "พร้อมทำแล้ว") : tt("After every chapter", "เปิดเมื่อเรียนครบทุกบท"),
+    note: passed ? tt("Certificate earned", "ได้ใบรับรองแล้ว") : allDone ? tt("Ready to take", "ทำได้แล้ว") : tt("After every chapter", "เปิดเมื่อเรียนครบทุกบท"),
     done: passed,
     active: begun && allDone && open.kind === "test" && !lookingBack,
     locked: !allDone || !begun,
@@ -258,7 +258,7 @@ export function CoursePath({
 
   return (
     <nav
-      aria-label={tt("Course content", "เนื้อหาคอร์ส")}
+      aria-label={tt("Course content", "เนื้อหาในคอร์ส")}
       className="keep-light relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
       style={{ background: mapOf(biome.id).ground }}
     >
@@ -471,7 +471,7 @@ function StopRow({
   const says = {
     clear: tt("Cleared", "เคลียร์แล้ว"),
     here: tt("You are here", "กำลังเรียน"),
-    todo: tt("To clear", "ต้องเคลียร์"),
+    todo: tt("To do", "ยังไม่ได้เรียน"),
     locked: tt("Locked", "ยังล็อก"),
   }[standing];
   const small = done && !active;
@@ -861,10 +861,10 @@ function Gate({
           <span className="mt-1 flex items-center gap-1 text-xs font-medium" style={passed ? { color: biome.main } : undefined}>
             {passed ? (
               <>
-                {tt("Go on", "ไปต่อ")} <ArrowRight size={13} />
+                {tt("Continue", "ไปต่อ")} <ArrowRight size={13} />
               </>
             ) : (
-              <span className="text-muted">{tt("Opens after the post-test", "เปิดเมื่อผ่านแบบทดสอบหลังเรียน")}</span>
+              <span className="text-muted">{tt("Opens after the post-test", "เปิดเมื่อสอบหลังเรียนผ่าน")}</span>
             )}
           </span>
         </span>
@@ -914,7 +914,7 @@ function Gate({
           <ClipboardList size={24} />
         </span>
       )}
-      <span className="text-sm font-bold leading-snug">{passed ? tt("Course cleared", "เคลียร์คอร์สนี้แล้ว") : tt("Pass the post-test to clear this course", "ผ่านแบบทดสอบหลังเรียนเพื่อเคลียร์คอร์สนี้")}</span>
+      <span className="text-sm font-bold leading-snug">{passed ? tt("Course completed", "เรียนจบคอร์สนี้แล้ว") : tt("Pass the post-test to complete this course", "สอบหลังเรียนให้ผ่านเพื่อจบคอร์สนี้")}</span>
     </div>
   );
 }

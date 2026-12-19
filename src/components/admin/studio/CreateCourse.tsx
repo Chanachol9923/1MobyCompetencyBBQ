@@ -31,7 +31,7 @@ export function CreateCourse({
   function create() {
     if (busy) return;
     const title = name.trim();
-    if (!title) return setError(tt("Give the course a name first.", "กรุณาตั้งชื่อคอร์สก่อน"));
+    if (!title) return setError(tt("Give the course a name first.", "ตั้งชื่อคอร์สก่อน"));
     setError(null);
     startTransition(async () => {
       const res = await saveCourse({
@@ -48,7 +48,7 @@ export function CreateCourse({
         setError(
           res
             ? tt(res.error.en, res.error.th)
-            : tt("Could not create it. Please try again.", "สร้างไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+            : tt("Could not create it. Please try again.", "สร้างไม่สำเร็จ ลองใหม่อีกครั้ง"),
         );
         return;
       }
@@ -62,7 +62,7 @@ export function CreateCourse({
       onClose={onClose}
       title={tt("Create course", "สร้างคอร์ส")}
       subtitle={tt(
-        "It starts as a draft. Staff see nothing until you publish.",
+        "It starts as a draft. Employees see nothing until you publish.",
         "เริ่มเป็นฉบับร่าง พนักงานจะยังไม่เห็นจนกว่าจะเผยแพร่",
       )}
       width="max-w-lg"

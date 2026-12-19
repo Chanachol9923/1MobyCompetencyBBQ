@@ -40,10 +40,10 @@ export function ChangePasswordModal({
         const text: Record<string, string> = {
           wrong_current: tt("Your current password is not correct.", "รหัสผ่านปัจจุบันไม่ถูกต้อง"),
           mismatch: tt("The two new passwords do not match.", "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน"),
-          same: tt("Choose a password different from the current one.", "กรุณาตั้งรหัสผ่านใหม่ที่ไม่ซ้ำกับรหัสเดิม"),
+          same: tt("Choose a password different from the current one.", "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม"),
           not_allowed: tt(
-            "This account signs in through the company identity provider — change the password there.",
-            "บัญชีนี้เข้าสู่ระบบผ่านระบบยืนยันตัวตนของบริษัท กรุณาเปลี่ยนรหัสผ่านที่นั่น",
+            "This account signs in through the company's own system. Change the password there.",
+            "บัญชีนี้เข้าสู่ระบบผ่านระบบของบริษัท ให้เปลี่ยนรหัสผ่านที่นั่น",
           ),
         };
         setError(res.reason === "weak" ? describeProblems(res.problems, tt) : text[res.reason]!);
@@ -102,7 +102,7 @@ export function ChangePasswordModal({
           <PasswordChecklist password={password} />
         </div>
         <PasswordInput
-          label={tt("Type the new password again", "ยืนยันรหัสผ่านใหม่")}
+          label={tt("Type the new password again", "พิมพ์รหัสผ่านใหม่อีกครั้ง")}
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
@@ -110,7 +110,7 @@ export function ChangePasswordModal({
         <p className="text-xs text-muted">
           {tt(
             "Other devices signed in to this account will be signed out.",
-            "อุปกรณ์อื่นที่เข้าสู่ระบบด้วยบัญชีนี้อยู่จะถูกออกจากระบบ",
+            "เครื่องอื่นที่ใช้บัญชีนี้อยู่จะออกจากระบบ",
           )}
         </p>
         {error ? (

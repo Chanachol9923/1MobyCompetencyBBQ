@@ -90,7 +90,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
     const res = await openPlanChestAction({ key: q.key, courseId: null }).catch(() => null);
     if (!res?.ok) {
       setChest("shut");
-      notify(tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), "error");
+      notify(tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ ลองใหม่อีกครั้ง"), "error");
       return;
     }
     setChest("open");
@@ -120,7 +120,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
       : null
     : q.nextKeep
       ? {
-          label: tt(`Next: ${q.nextKeep.nameEn}`, `จุดต่อไป: ${q.nextKeep.nameTh ?? q.nextKeep.nameEn}`),
+          label: tt(`Next: ${q.nextKeep.nameEn}`, `ต่อไป: ${q.nextKeep.nameTh ?? q.nextKeep.nameEn}`),
           color: biome,
           href: `/idp/${q.nextKeep.key}`,
         }
@@ -233,7 +233,7 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
               <Emblem id={on.color.id} size={22} /> {on.label} <ArrowRight size={19} />
             </button>
           ) : (
-            <p className="text-base font-bold">{tt("Everything open to you is done. Well walked.", "ผ่านครบทุกที่ที่เปิดให้แล้ว เยี่ยมมาก")}</p>
+            <p className="text-base font-bold">{tt("Everything open to you is done. Well done.", "เรียนครบทุกอย่างที่เปิดให้แล้ว เก่งมาก")}</p>
           )}
           <button type="button" onClick={() => go(`/idp?land=${here}`)} className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl px-5 text-sm font-medium text-white hover:bg-white/15">
             <MapIcon size={17} /> {tt("Back to the map", "กลับไปที่แผนที่")}

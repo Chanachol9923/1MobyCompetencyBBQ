@@ -158,7 +158,7 @@ export function CatalogueView({
           {
             value: "courses" as const,
             label: (
-              <TabLabel icon={BookOpen}>{tt("Courses", "หลักสูตร")}</TabLabel>
+              <TabLabel icon={BookOpen}>{tt("Courses", "คอร์ส")}</TabLabel>
             ),
           },
           {
@@ -193,9 +193,9 @@ export function CatalogueView({
                 <Input
                   value={draftQuery}
                   onChange={(e) => go({ q: e.target.value })}
-                  placeholder={tt("Search courses", "ค้นหาหลักสูตร")}
+                  placeholder={tt("Search courses", "ค้นหาคอร์ส")}
                   className="pl-9"
-                  aria-label={tt("Search courses", "ค้นหาหลักสูตร")}
+                  aria-label={tt("Search courses", "ค้นหาคอร์ส")}
                 />
               </div>
               <Tabs
@@ -240,14 +240,14 @@ export function CatalogueView({
                   <Pill tone="danger">{assigned.length}</Pill>
                   {overdueCount ? (
                     <Pill tone="danger">
-                      {tt(`${overdueCount} overdue`, `เลยกำหนด ${overdueCount}`)}
+                      {tt(`${overdueCount} overdue`, `เลยกำหนด ${overdueCount} คอร์ส`)}
                     </Pill>
                   ) : null}
                 </h2>
                 <p className="mb-4 mt-1 text-xs text-muted">
                   {tt(
-                    "From your latest assessment: where your supervisor's score is below what your position expects, the courses at the levels in between. Each is due 30 days after it was assigned.",
-                    "จากผลประเมินล่าสุด: สมรรถนะที่หัวหน้าให้คะแนนต่ำกว่าระดับที่ตำแหน่งของคุณคาดหวัง ระบบมอบหมายคอร์สในระดับที่อยู่ระหว่างนั้นให้ แต่ละคอร์สครบกำหนด 30 วันหลังได้รับมอบหมาย",
+                    "These come from your latest assessment, where your score is still below what your position expects. You have 30 days for each, from the day it was assigned.",
+                    "คอร์สเหล่านี้มาจากผลประเมินล่าสุด เป็นเรื่องที่คะแนนของคุณยังไม่ถึงระดับที่ตำแหน่งคาดหวัง มีเวลาเรียนคอร์สละ 30 วันนับจากวันที่ได้รับ",
                   )}
                 </p>
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -262,11 +262,11 @@ export function CatalogueView({
               <>
                 {assigned.length ? (
                   <>
-                    <h2 className="text-lg font-bold text-ink">{tt("All courses", "หลักสูตรทั้งหมด")}</h2>
+                    <h2 className="text-lg font-bold text-ink">{tt("All courses", "คอร์สทั้งหมด")}</h2>
                     <p className="mb-4 mt-1 text-xs text-muted">
                       {tt(
                         "Courses you have started and those for your position come first.",
-                        "เรียงคอร์สที่กำลังเรียนและคอร์สที่ตรงกับตำแหน่งของคุณขึ้นก่อน",
+                        "คอร์สที่เรียนค้างไว้และคอร์สที่ตรงกับตำแหน่งของคุณจะขึ้นก่อน",
                       )}
                     </p>
                   </>
@@ -282,7 +282,7 @@ export function CatalogueView({
                 <EmptyState
                   title={tt(
                     "No courses match your filters",
-                    "ไม่พบหลักสูตรที่ตรงกับตัวกรอง",
+                    "ไม่มีคอร์สที่ตรงกับที่ค้นหา",
                   )}
                   hint={tt(
                     "Try a different search term, category or content type.",

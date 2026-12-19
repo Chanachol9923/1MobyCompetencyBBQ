@@ -82,7 +82,7 @@ export function DownloadCertificate({
         try {
           await downloadCertificate(data);
         } catch {
-          notify(tt("The certificate could not be made. Please try again.", "สร้างไฟล์ใบรับรองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), "error");
+          notify(tt("The certificate could not be made. Please try again.", "สร้างไฟล์ใบรับรองไม่สำเร็จ ลองใหม่อีกครั้ง"), "error");
         }
         setBusy(false);
       }}

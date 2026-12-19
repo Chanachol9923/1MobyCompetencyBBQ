@@ -50,8 +50,8 @@ export function CareerPathCard({ jobRoles, people = [] }: { jobRoles: JobRoleRow
             {t("label.careerPath")}
           </span>
         }
-        subtitle={tt("Career levels at 1Moby — roles and current headcount.",
-          "ระดับอาชีพของ 1Moby — บทบาท รหัสเกรด และจำนวนพนักงานปัจจุบัน",
+        subtitle={tt("Career levels at 1Moby, and how many people are on each.",
+          "ระดับอาชีพของ 1Moby และจำนวนพนักงานในแต่ละระดับ",
         )}
       />
       {/* a pyramid, the top of the company at its peak and the widest step at
@@ -128,7 +128,7 @@ export function CareerPathCard({ jobRoles, people = [] }: { jobRoles: JobRoleRow
       <div className="p-5 pt-4">
         <Note>
           {tt("A promotion moves the employee up one step, which changes the levels they are expected to reach.",
-            "การเลื่อนระดับจะทำให้พนักงานขยับขึ้นหนึ่งขั้น และเปลี่ยนระดับสมรรถนะที่คาดหวังจากเขา",
+            "เมื่อเลื่อนระดับ พนักงานจะขยับขึ้นหนึ่งขั้น และระดับสมรรถนะที่คาดหวังจะเปลี่ยนตาม",
           )}
         </Note>
       </div>
@@ -218,7 +218,7 @@ function PeopleLook({
                 <span className="block truncate text-sm font-semibold leading-tight">{p.name}</span>
                 <span className="block truncate text-xs text-muted">
                   {p.positionName ?? p.jobRoleName}
-                  {p.active ? "" : ` · ${tt("Inactive", "ไม่ใช้งาน")}`}
+                  {p.active ? "" : ` · ${tt("Inactive", "ปิดใช้งาน")}`}
                 </span>
               </span>
             </li>

@@ -79,8 +79,8 @@ export function AssessmentHubView({
     <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
       <PageHeading
         title={t("nav.assessment")}
-        subtitle={tt("180° assessment — by yourself and your supervisor, scored on competencies.",
-          "การประเมินแบบ 180 องศา — ประเมินตนเองและประเมินโดยหัวหน้า คิดคะแนนจากสมรรถนะ",
+        subtitle={tt("You and your manager each score your competencies (180° assessment).",
+          "ประเมินแบบ 180 องศา คือประเมินตัวเองและให้หัวหน้าประเมิน ให้คะแนนทีละสมรรถนะ",
         )}
       />
 
@@ -97,10 +97,10 @@ export function AssessmentHubView({
             {groupsLabel
               ? tt(
                   `Closes ${closes}. ${viewerName} is assessed as ${jobRoleName ?? ""} on ${groupsLabel}.`,
-                  `ปิดรอบ ${closes} — ${viewerName} ถูกประเมินในฐานะ ${jobRoleName ?? ""} ในกลุ่ม ${groupsLabel}`,
+                  `ปิดรอบ ${closes} ${viewerName} ประเมินในบทบาท ${jobRoleName ?? ""} · ${groupsLabel}`,
                 )
               : tt(`Closes ${closes}. ${jobRoleName ?? "This career role"} is not assessed on any competency, so there is no self assessment to do.`,
-                  `ปิดรอบ ${closes} — ${jobRoleName ?? "บทบาทสายอาชีพนี้"} ไม่ได้ถูกประเมินสมรรถนะใด จึงไม่มีแบบประเมินตนเองให้ทำ`,
+                  `ปิดรอบ ${closes} ${jobRoleName ?? "บทบาทสายอาชีพนี้"} ไม่มีสมรรถนะที่ต้องประเมิน จึงไม่ต้องทำแบบประเมินตนเอง`,
                 )}
           </p>
         </div>
@@ -123,7 +123,7 @@ export function AssessmentHubView({
               </span>
             }
             subtitle={tt("Rate yourself against the expected level for your career role.",
-              "ให้คะแนนตนเองเทียบกับระดับที่คาดหวังของบทบาทสายอาชีพของคุณ",
+              "ให้คะแนนตัวเองเทียบกับระดับที่บทบาทของคุณคาดหวัง",
             )}
             right={<StatusPill status={self.status} />}
           />
@@ -167,11 +167,11 @@ export function AssessmentHubView({
             title={
               <span className="flex items-center gap-2">
                 <ShieldCheck size={18} className="text-brand" />
-                {tt("Supervisor review", "ประเมินโดยหัวหน้า")}
+                {tt("Manager review", "ประเมินโดยหัวหน้า")}
               </span>
             }
             subtitle={tt("Your direct reports. This review is the official result and is used for the gap analysis.",
-              "ผู้ใต้บังคับบัญชาโดยตรงของคุณ ผลนี้คือผลอย่างเป็นทางการและใช้วิเคราะห์ส่วนต่าง",
+              "ลูกทีมของคุณ คะแนนที่คุณให้คือผลอย่างเป็นทางการ และใช้ดูว่าแต่ละคนยังต้องพัฒนาเรื่องไหน",
             )}
             right={
               <Pill tone={doneReviews === reviewable.length ? "success" : "neutral"}>
@@ -197,8 +197,8 @@ export function AssessmentHubView({
             </span>
           }
           subtitle={tt(
-            "Your score in each competency from the supervisor review — the official record.",
-            "คะแนนของแต่ละสมรรถนะจากการประเมินโดยหัวหน้า ซึ่งเป็นผลอย่างเป็นทางการ",
+            "Your score in each competency from your manager's review. This is the official result.",
+            "คะแนนแต่ละสมรรถนะที่หัวหน้าให้ ถือเป็นผลอย่างเป็นทางการ",
           )}
           right={
             result ? (
@@ -216,7 +216,7 @@ export function AssessmentHubView({
               {focus.length ? (
                 <div className="mt-5">
                   <p className="text-xs font-medium text-ink">
-                    {tt("Focus next", "ควรพัฒนาต่อไป")}
+                    {tt("Focus next", "เรื่องที่ควรพัฒนาต่อ")}
                   </p>
                   <ul className="mt-2 space-y-2">
                     {focus.map((r) => (
@@ -258,21 +258,21 @@ export function AssessmentHubView({
             </>
           ) : self.competencyCount === 0 ? (
             <EmptyState
-              title={tt("Not assessed", "ไม่ถูกประเมิน")}
+              title={tt("Not assessed", "ไม่ต้องประเมิน")}
               hint={tt(
                 "Your career role is not assessed on any competency, so there is no result to show.",
-                "บทบาทสายอาชีพของคุณไม่ได้ถูกประเมินสมรรถนะใด จึงไม่มีผลการประเมินให้แสดง",
+                "บทบาทของคุณไม่มีสมรรถนะที่ต้องประเมิน จึงไม่มีผลให้ดู",
               )}
             />
           ) : (
             <EmptyState
               title={tt(
-                "No supervisor review yet",
+                "No manager review yet",
                 "ยังไม่มีผลการประเมินจากหัวหน้า",
               )}
               hint={tt(
-                "Your score in each competency appears here once your supervisor submits their review.",
-                "คะแนนของแต่ละสมรรถนะจะแสดงที่นี่เมื่อหัวหน้าส่งผลการประเมินแล้ว",
+                "Your score in each competency appears here once your manager submits their review.",
+                "เมื่อหัวหน้าส่งผลแล้ว คะแนนแต่ละสมรรถนะจะขึ้นที่นี่",
               )}
             />
           )}
@@ -317,7 +317,7 @@ function ReportRow({ report }: { report: HubReport }) {
         </p>
       </div>
       {report.required === 0 ? (
-        <Pill tone="neutral">{tt("Not assessed", "ไม่ถูกประเมิน")}</Pill>
+        <Pill tone="neutral">{tt("Not assessed", "ไม่ต้องประเมิน")}</Pill>
       ) : (
         <>
           <span className="text-xs text-muted">

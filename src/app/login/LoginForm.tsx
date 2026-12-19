@@ -26,24 +26,24 @@ const ERRORS: Record<string, Bi> = {
     th: "ไอดีเข้าสู่ระบบหรือรหัสผ่านไม่ถูกต้อง",
   },
   locked: {
-    en: "Too many wrong passwords. The account is locked for 15 minutes — try again later, or ask HROD to unlock it.",
-    th: "ใส่รหัสผ่านผิดหลายครั้งเกินไป บัญชีถูกล็อก 15 นาที กรุณาลองใหม่ภายหลัง หรือติดต่อฝ่าย HROD เพื่อปลดล็อก",
+    en: "Too many wrong passwords. The account is locked for 15 minutes. Try again later, or ask HR to unlock it.",
+    th: "ใส่รหัสผ่านผิดหลายครั้ง บัญชีถูกล็อก 15 นาที ไว้ค่อยลองใหม่ หรือให้ฝ่าย HR ปลดล็อกให้",
   },
   suspended: {
-    en: "This account has been suspended. Contact HROD.",
-    th: "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อฝ่าย HROD",
+    en: "This account has been suspended. Contact HR.",
+    th: "บัญชีนี้ถูกระงับการใช้งาน ติดต่อฝ่าย HR",
   },
   not_activated: {
-    en: "This account has not been activated yet. Open the activation link HROD sent you to set your password.",
-    th: "บัญชีนี้ยังไม่ได้เปิดใช้งาน กรุณาเปิดลิงก์เปิดใช้งานที่ฝ่าย HROD ส่งให้เพื่อตั้งรหัสผ่าน",
+    en: "This account has not been activated yet. Open the activation link HR sent you to set your password.",
+    th: "บัญชีนี้ยังไม่ได้เปิดใช้งาน กดลิงก์ที่ฝ่าย HR ส่งให้เพื่อตั้งรหัสผ่าน",
   },
   not_provisioned: {
-    en: "Your company sign-in worked, but no account has been set up for you in this system. Ask HROD to create one.",
-    th: "ยืนยันตัวตนกับระบบบริษัทสำเร็จ แต่ยังไม่มีบัญชีของคุณในระบบนี้ กรุณาติดต่อฝ่าย HROD เพื่อสร้างบัญชี",
+    en: "Your company sign-in worked, but no account has been set up for you in this system. Ask HR to create one.",
+    th: "เข้าระบบของบริษัทได้แล้ว แต่ยังไม่มีบัญชีของคุณในระบบนี้ ติดต่อฝ่าย HR ให้สร้างบัญชีให้",
   },
   default: {
     en: "Could not sign you in. Please try again.",
-    th: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+    th: "เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง",
   },
 };
 
@@ -142,7 +142,7 @@ export function LoginForm({
     if (!id || !password) {
       setMessage({
         en: "Enter your login ID and password.",
-        th: "กรุณากรอกไอดีเข้าสู่ระบบและรหัสผ่าน",
+        th: "กรอกไอดีเข้าสู่ระบบและรหัสผ่าน",
       });
       return;
     }
@@ -171,8 +171,8 @@ export function LoginForm({
       </h1>
       <p className="mt-2 text-center text-sm text-muted">
         {tt(
-          "One company account for every module of the system.",
-          "บัญชีบริษัทเดียว ใช้ได้กับทุกโมดูลของระบบ",
+          "One company account for the whole system.",
+          "ใช้บัญชีบริษัทบัญชีเดียวเข้าได้ทุกส่วนของระบบ",
         )}
       </p>
 
@@ -187,7 +187,7 @@ export function LoginForm({
         <AuthNotice tone="success">
           {tt(
             "Password changed. Sign in again with the new one.",
-            "เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้งด้วยรหัสผ่านใหม่",
+            "เปลี่ยนรหัสผ่านแล้ว เข้าสู่ระบบอีกครั้งด้วยรหัสผ่านใหม่",
           )}
         </AuthNotice>
       ) : null}
@@ -195,8 +195,8 @@ export function LoginForm({
       {unavailable ? (
         <AuthNotice>
           {tt(
-            "The system cannot reach its database right now, so signing in will not work. Please try again in a few minutes, or let HROD know.",
-            "ขณะนี้ระบบเชื่อมต่อฐานข้อมูลไม่ได้ จึงยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ในอีกสักครู่ หรือแจ้งฝ่าย HROD",
+            "The system is having a problem, so you cannot sign in right now. Try again in a few minutes, or let HR know.",
+            "ตอนนี้ระบบมีปัญหา เลยยังเข้าใช้ไม่ได้ รออีกสักครู่แล้วลองใหม่ หรือแจ้งฝ่าย HR",
           )}
         </AuthNotice>
       ) : null}
@@ -239,7 +239,7 @@ export function LoginForm({
             <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-white shadow-[0_12px_32px_rgba(16,24,40,.16)]">
               <p className="flex items-center gap-1.5 border-b border-line bg-surface/70 px-3 py-1.5 text-[11px] font-medium text-muted">
                 <FlaskConical size={12} className="text-brand" />
-                {tt("Test accounts — pick one, then Sign in", "บัญชีทดสอบ — เลือกแล้วกดเข้าสู่ระบบ")}
+                {tt("Test accounts. Pick one, then Sign in", "บัญชีทดสอบ เลือกแล้วกดเข้าสู่ระบบ")}
               </p>
               <ul id="demo-accounts" role="listbox">
                 {suggestions.map((a, i) => (
@@ -309,8 +309,8 @@ export function LoginForm({
         <KeyRound size={14} className="mt-0.5 shrink-0" />
         <span>
           {tt(
-            "Forgot your password or never received an activation link? HROD can send you a new link.",
-            "ลืมรหัสผ่านหรือยังไม่ได้รับลิงก์เปิดใช้งาน? ติดต่อฝ่าย HROD เพื่อขอลิงก์ใหม่",
+            "Forgot your password or never received an activation link? HR can send you a new link.",
+            "ลืมรหัสผ่านหรือยังไม่ได้รับลิงก์เปิดใช้งาน? ขอลิงก์ใหม่ได้ที่ฝ่าย HR",
           )}
         </span>
       </p>
@@ -339,7 +339,7 @@ export function LoginForm({
           <span>
             {tt(
               `Test mode: click the Login ID field and pick one of ${demoAccounts.length} test accounts. It signs in even after that account's password was changed. Type a password yourself to test the real sign-in.`,
-              `โหมดทดสอบ: คลิกช่องไอดีแล้วเลือกบัญชีทดสอบ ${demoAccounts.length} บัญชี เข้าได้แม้รหัสผ่านของบัญชีนั้นถูกเปลี่ยนไปแล้ว หากต้องการทดสอบการเข้าสู่ระบบจริง ให้พิมพ์รหัสผ่านเอง`,
+              `โหมดทดสอบ: กดช่องไอดีแล้วเลือกบัญชีทดสอบได้  ${demoAccounts.length} บัญชี เข้าได้แม้รหัสผ่านของบัญชีนั้นถูกเปลี่ยนไปแล้ว ถ้าอยากลองเข้าสู่ระบบแบบจริง ให้พิมพ์รหัสผ่านเอง`,
             )}
           </span>
         </p>

@@ -131,7 +131,7 @@ export function TranslateOffer({
         >
           <Sparkles size={13} className="shrink-0 text-amber" />
           <span className="min-w-0 truncate" title={suggest.map((x) => x.text).join(" / ")}>
-            <span className="text-muted">{tt("Suggestion: ", "คำแนะนำ: ")}</span>
+            <span className="text-muted">{tt("Suggestion: ", "คำแปลที่แนะนำ: ")}</span>
             {suggest.map((x) => x.text).join(" / ")}
           </span>
           <button
@@ -187,7 +187,7 @@ export function TranslateOffer({
             </>
           ) : state === "done" ? (
             <>
-              <Check size={14} /> {tt("Translated. Please check it.", "แปลให้แล้ว ตรวจอีกครั้งนะ")}
+              <Check size={14} /> {tt("Translated. Please check it.", "แปลให้แล้ว ลองอ่านตรวจอีกครั้งนะ")}
             </>
           ) : state === "failed" ? (
             <>

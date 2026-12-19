@@ -47,7 +47,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             src="/login-brand.webp"
             alt={tt(
               "1Moby — Comprehensive Assessment System",
-              "1Moby — ระบบประเมินสมรรถนะแบบครบวงจร",
+              "1Moby ระบบประเมินสมรรถนะพนักงาน",
             )}
             fill
             priority

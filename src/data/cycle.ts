@@ -109,10 +109,10 @@ export function cycleMilestones(c: Cycle) {
   const monthStart = (offset: number) =>
     new Date(c.year, (c.quarter - 1) * 3 + offset, 1);
   return [
-    { key: "launch", date: monthStart(0), en: "Launch", th: "เปิดรอบ" },
+    { key: "launch", date: monthStart(0), en: "Opens", th: "เปิดรอบ" },
     { key: "mid", date: monthStart(1), en: "Mid-cycle", th: "กลางรอบ" },
     { key: "review", date: monthStart(2), en: "Manager review", th: "หัวหน้าประเมิน" },
-    { key: "deadline", date: c.end, en: "Deadline", th: "ปิดรอบ" },
+    { key: "deadline", date: c.end, en: "Closes", th: "ปิดรอบ" },
   ].map((m) => ({
     ...m,
     passed: m.date.getTime() <= Date.now(),

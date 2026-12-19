@@ -92,7 +92,7 @@ export function DocumentReaderView({ doc, points }: { doc: DocumentCard; /** pai
             {doc.competency ? (
               <div className="mt-4">
                 <p className="mb-1 text-[11px] font-medium text-muted">
-                  {tt("Builds the competency", "พัฒนาสมรรถนะ")}
+                  {tt("Builds the competency", "ช่วยพัฒนาสมรรถนะ")}
                 </p>
                 <Pill tone="brand">{pick(lang, doc.competency.nameEn, doc.competency.nameTh)}</Pill>
               </div>
@@ -103,7 +103,7 @@ export function DocumentReaderView({ doc, points }: { doc: DocumentCard; /** pai
             <Link href={`/lms/${doc.course.slug}`} className="block">
               <Card className="group p-4 transition hover:border-brand/40">
                 <p className="text-[11px] font-medium text-muted">
-                  {tt("Go deeper in the course", "เรียนต่อในหลักสูตร")}
+                  {tt("Go deeper in the course", "อยากรู้ลึกขึ้น เรียนต่อในคอร์ส")}
                 </p>
                 <p className="mt-1 flex items-center gap-2 text-sm font-bold text-ink group-hover:text-brand">
                   <span className="min-w-0 flex-1">{pick(lang, doc.course.titleEn, doc.course.titleTh)}</span>

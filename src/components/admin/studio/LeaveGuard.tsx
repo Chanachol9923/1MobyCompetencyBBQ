@@ -52,7 +52,7 @@ export function LeaveGuard({
     <Modal
       open={to !== null}
       onClose={() => setTo(null)}
-      title={save ? tt("You have unsaved changes", "มีการแก้ไขที่ยังไม่ได้บันทึก") : tt("Leave without saving?", "ออกโดยไม่บันทึกใช่ไหม")}
+      title={save ? tt("You have unsaved changes", "มีการแก้ไขที่ยังไม่ได้บันทึก") : tt("Leave without saving?", "ออกโดยไม่บันทึกไหม?")}
       width="max-w-md"
       footer={
         <>

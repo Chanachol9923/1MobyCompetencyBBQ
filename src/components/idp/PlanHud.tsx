@@ -57,14 +57,14 @@ export function PlanHud({
           : tt("Every chapter done. Take the post-test or review.", "เรียนครบทุกบทแล้ว เหลือทำแบบทดสอบหรือทบทวน"),
         percent: resume.progress,
         count: tt(`${resume.doneCount} of ${resume.chapterCount} chapters · ${resume.hours}h`, `${resume.doneCount} จาก ${resume.chapterCount} บท · ${resume.hours} ชม.`),
-        go: resume.complete ? tt("Review course", "ทบทวนหลักสูตร") : t("action.continue"),
+        go: resume.complete ? tt("Review course", "ทบทวนคอร์ส") : t("action.continue"),
       }
     : next
       ? {
           href: `/idp/${next.key}`,
           over: tt("Moby suggests", "โมบี้แนะนำ"),
           title: pick(lang, next.nameEn, next.nameTh),
-          under: tt("This one is due first. Shall we start here?", "ที่นี่ครบกำหนดก่อนเพื่อน เริ่มจากตรงนี้กันไหม"),
+          under: tt("This one is due first. Shall we start here?", "คอร์สนี้ครบกำหนดก่อน เริ่มจากตรงนี้กันไหม"),
           percent: null,
           count: null,
           go: tt("Open", "เปิดดู"),
@@ -142,11 +142,11 @@ export function PlanHud({
             <button
               type="button"
               onClick={onTimeline}
-              title={tt("Timeline", "ไทม์ไลน์")}
+              title={tt("Timeline", "ช่วงเวลา")}
               className="grid size-10 shrink-0 place-items-center rounded-xl text-ink transition-colors hover:bg-ink/5"
             >
               <CalendarRange size={17} />
-              <span className="sr-only">{tt("Timeline", "ไทม์ไลน์")}</span>
+              <span className="sr-only">{tt("Timeline", "ช่วงเวลา")}</span>
             </button>
           ) : null}
         </div>

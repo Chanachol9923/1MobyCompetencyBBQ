@@ -8,7 +8,7 @@ export function badgeNotice(
   if (!badges?.length) return "";
   const paid = (n: number, unit: string) => (n ? ` (+${n} ${unit})` : "");
   return tt(
-    ` — new badge: ${badges.map((b) => b.nameEn + paid(b.points, "points")).join(", ")}`,
-    ` ได้เหรียญ${badges.map((b) => (b.nameTh ?? b.nameEn) + paid(b.points, "คะแนน")).join(", ")}`,
+    `. New badge: ${badges.map((b) => b.nameEn + paid(b.points, "points")).join(", ")}`,
+    ` ได้เหรียญตรา${badges.map((b) => (b.nameTh ?? b.nameEn) + paid(b.points, "คะแนน")).join(", ")}`,
   );
 }

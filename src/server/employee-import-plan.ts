@@ -290,15 +290,15 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
     if (!reportTo || p.action === "error") continue;
     const m = findManager(reportTo);
     if (m === "ambiguous") {
-      p.warnings.push(msg(`Report to "${reportTo}" matches several people — not set; use their Employee_ID.`, `Report to "${reportTo}" ตรงกับหลายคน — ไม่ได้กำหนดหัวหน้า ให้ใช้ Employee_ID แทน`));
+      p.warnings.push(msg(`Report to "${reportTo}" matches several people, so no manager was set. Use their Employee_ID.`, `Report to "${reportTo}" ตรงกับหลายคน จึงยังไม่ได้ตั้งหัวหน้า ให้ใช้ Employee_ID แทน`));
       continue;
     }
     if (!m) {
-      p.warnings.push(msg(`"${reportTo}" is not in the system or the file — supervisor not set.`, `ไม่พบ "${reportTo}" ในระบบหรือในไฟล์ — ไม่ได้กำหนดหัวหน้า`));
+      p.warnings.push(msg(`"${reportTo}" is not in the system or the file, so no manager was set.`, `ไม่พบ "${reportTo}" ในระบบหรือในไฟล์ จึงยังไม่ได้ตั้งหัวหน้า`));
       continue;
     }
     if (ci(m.code) === ci(p.code)) {
-      p.warnings.push(msg("Report to is the person themselves — supervisor not set.", "Report to เป็นตัวเอง — ไม่ได้กำหนดหัวหน้า"));
+      p.warnings.push(msg("Report to is the person themselves, so no manager was set.", "Report to เป็นตัวเอง จึงยังไม่ได้ตั้งหัวหน้า"));
       continue;
     }
     const currentManagerCode = p.employeeId ? idCode.get(managerOf.get(p.employeeId) ?? "") : undefined;
@@ -316,14 +316,14 @@ export async function buildPlan(cells: string[][]): Promise<{ plan: ImportPlan; 
       cursor = planNext ? ci(planNext) : id ? idCode.get(managerOf.get(id) ?? "") : undefined;
     }
     if (loops) {
-      p.warnings.push(msg(`Report to ${m.code} would loop the reporting line back — not set.`, `Report to ${m.code} ทำให้สายบังคับบัญชาวนกลับมาที่ตัวเอง — ไม่ได้กำหนดหัวหน้า`));
+      p.warnings.push(msg(`Report to ${m.code} would make a loop, so no manager was set.`, `Report to ${m.code} ทำให้หัวหน้าวนกลับมาที่ตัวเอง จึงยังไม่ได้ตั้งหัวหน้า`));
       continue;
     }
     // a supervisor sits on a higher career level (src/lib/org-rules.ts)
     const mine = roleAfter(p.code);
     const theirs = roleAfter(m.code);
     if (mine && theirs && !canSupervise(theirs, mine)) {
-      p.warnings.push(msg(`Report to ${m.code} is a ${theirs.name}, not above a ${mine.name} — supervisor not set.`, `Report to ${m.code} เป็น ${theirs.name} ซึ่งไม่ได้อยู่สูงกว่า ${mine.name} — ไม่ได้กำหนดหัวหน้า`));
+      p.warnings.push(msg(`Report to ${m.code} is a ${theirs.name}, not above a ${mine.name}, so no manager was set.`, `Report to ${m.code} เป็น ${theirs.name} ซึ่งไม่ได้อยู่สูงกว่า ${mine.name} จึงยังไม่ได้ตั้งหัวหน้า`));
       continue;
     }
     p.managerCode = m.code;

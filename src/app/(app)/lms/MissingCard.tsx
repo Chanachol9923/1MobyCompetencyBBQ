@@ -20,12 +20,12 @@ export function MissingCard({ kind }: { kind: "course" | "document" }) {
           title={
             kind === "document"
               ? tt("Document not found", "ไม่พบเอกสารนี้")
-              : tt("Course not found", "ไม่พบหลักสูตรนี้")
+              : tt("Course not found", "ไม่พบคอร์สนี้")
           }
           hint={
             kind === "document"
-              ? tt("It may have been unpublished or removed.", "เอกสารนี้อาจถูกซ่อนหรือลบไปแล้ว")
-              : tt("It may have been removed from the course list.", "หลักสูตรนี้อาจถูกนำออกจากรายการแล้ว")
+              ? tt("It may have been unpublished or removed.", "อาจถูกซ่อนหรือลบไปแล้ว")
+              : tt("It may have been removed from the course list.", "อาจถูกนำออกจากรายการไปแล้ว")
           }
         />
         <div className="grid place-items-center pb-8">

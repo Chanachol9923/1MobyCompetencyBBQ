@@ -19,8 +19,8 @@ export function NoCycleNotice({ showLink = true }: { showLink?: boolean }) {
         </h2>
         <p className="max-w-lg break-words text-sm leading-relaxed text-muted">
           {tt(
-            "There is nothing to assess until an administrator opens a cycle.",
-            "ยังไม่มีแบบประเมินให้ทำ จนกว่าผู้ดูแลระบบจะเปิดรอบการประเมิน",
+            "Your assessment appears here once an administrator opens a cycle.",
+            "เมื่อผู้ดูแลระบบเปิดรอบใหม่ แบบประเมินจะขึ้นที่นี่",
           )}
         </p>
         {showLink ? (
@@ -42,12 +42,12 @@ export function NotAssessedNotice({ name }: { name: string }) {
       <PageHeading title={t("nav.assessment")} />
       <Card className="grid place-items-center gap-3 px-6 py-16 text-center">
         <h2 className="text-xl font-bold text-ink">
-          {tt("Nothing to assess", "ไม่มีสมรรถนะให้ประเมิน")}
+          {tt("Nothing to assess", "ไม่ต้องประเมิน")}
         </h2>
         <p className="max-w-lg break-words text-sm leading-relaxed text-muted">
           {tt(
             `${name}'s career role is not assessed on any competency.`,
-            `บทบาทสายอาชีพของ ${name} ไม่ได้ถูกประเมินสมรรถนะใด`,
+            `บทบาทสายอาชีพของ ${name} ไม่มีสมรรถนะที่ต้องประเมิน`,
           )}
         </p>
         <BackButton href="/assessment" className="mt-2" />

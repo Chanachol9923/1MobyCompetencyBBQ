@@ -186,7 +186,7 @@ export function CourseEditor({
         setError(
           res
             ? tt(res.error.en, res.error.th)
-            : tt("Could not save. Check the connection and try again.", "บันทึกไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"),
+            : tt("Could not save. Check the connection and try again.", "บันทึกไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง"),
         );
         return false;
       }
@@ -277,7 +277,7 @@ export function CourseEditor({
       setError(
         res
           ? tt(res.error.en, res.error.th)
-          : tt("Could not change it. Please try again.", "เปลี่ยนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"),
+          : tt("Could not change it. Please try again.", "เปลี่ยนไม่สำเร็จ ลองใหม่อีกครั้ง"),
       );
       return;
     }
@@ -322,14 +322,14 @@ export function CourseEditor({
     {
       key: "target",
       done: Boolean(draft.competencyId && draft.level),
-      text: tt("A competency and a level, so it gets assigned", "ระบุสมรรถนะและระดับ เพื่อให้ระบบมอบหมายได้"),
+      text: tt("A competency and a level, so it gets assigned", "เลือกสมรรถนะและระดับแล้ว ระบบจะได้มอบหมายให้"),
       section: "details",
     },
     {
       key: "chapters",
       done: chapters.length > 0,
       text: chapters.length
-        ? tt(`${chapters.length} chapters`, `มีบทเรียน ${chapters.length} บท`)
+        ? tt(`${chapters.length} chapters`, `มี ${chapters.length} บท`)
         : tt("At least one chapter", "มีบทเรียนอย่างน้อย 1 บท"),
       section: "chapters",
     },
@@ -363,7 +363,7 @@ export function CourseEditor({
 
   const nav: { key: CourseSection; label: string; icon: LucideIcon; count?: number }[] = [
     { key: "details", label: tt("Details", "รายละเอียด"), icon: Info },
-    { key: "chapters", label: tt("Chapters", "บทเรียน"), icon: ListVideo, count: chapters.length },
+    { key: "chapters", label: tt("Chapters", "บท"), icon: ListVideo, count: chapters.length },
     { key: "test", label: tt("Test questions", "คลังข้อสอบ"), icon: ClipboardCheck, count: questions },
     { key: "shorts", label: "Shorts", icon: Clapperboard, count: shorts },
   ];
@@ -376,7 +376,7 @@ export function CourseEditor({
       ? t("status.published")
       : isDraft
         ? t("status.draft")
-        : tt("Archived", "เก็บเข้าคลัง");
+        : tt("Archived", "อยู่ในคลัง");
 
   return (
     <div className="mx-auto max-w-[1280px]">
@@ -401,7 +401,7 @@ export function CourseEditor({
                 : busy === "save" || busy === "publish"
                   ? tt("Saving…", "กำลังบันทึก…")
                   : dirty
-                    ? tt("Not saved yet", "มีการแก้ไขที่ยังไม่ได้บันทึก")
+                    ? tt("Not saved yet", "ยังไม่ได้บันทึก")
                     : tt("All changes saved", "บันทึกครบแล้ว")}
             </p>
           </div>
@@ -409,7 +409,7 @@ export function CourseEditor({
             {(
               [
                 [Undo2, tt("Undo", "เลิกทำ"), "Ctrl+Z", history.canUndo, history.undo],
-                [Redo2, tt("Redo", "ทำซ้ำ"), "Ctrl+Shift+Z", history.canRedo, history.redo],
+                [Redo2, tt("Redo", "ทำอีกครั้ง"), "Ctrl+Shift+Z", history.canRedo, history.redo],
               ] as const
             ).map(([Icon, name, key, can, run]) => (
               <button
@@ -517,7 +517,7 @@ export function CourseEditor({
                 <div className="space-y-5 xl:sticky xl:top-[148px]">
                   <Card className="p-4">
                     <label htmlFor="course-visibility" className="text-sm font-bold text-ink">
-                      {tt("Who can see it", "การมองเห็น")}
+                      {tt("Who can see it", "ใครเห็นคอร์สนี้")}
                     </label>
                     <Select
                       id="course-visibility"
@@ -527,12 +527,12 @@ export function CourseEditor({
                       onChange={(e) => void setStatus(e.target.value as AdminCourseRow["status"])}
                     >
                       <option value="DRAFT">{tt("Draft, administrators only", "ฉบับร่าง เห็นเฉพาะผู้ดูแล")}</option>
-                      <option value="PUBLISHED">{tt("Published to staff", "เผยแพร่ให้พนักงาน")}</option>
-                      <option value="ARCHIVED">{tt("Archived, no new learners", "เก็บเข้าคลัง ไม่รับผู้เรียนใหม่")}</option>
+                      <option value="PUBLISHED">{tt("Published, employees can see it", "เผยแพร่แล้ว พนักงานเห็นได้")}</option>
+                      <option value="ARCHIVED">{tt("Archived, no new learners", "อยู่ในคลัง ไม่รับผู้เรียนใหม่")}</option>
                     </Select>
                     <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line/70 pt-3 text-sm">
                       <div>
-                        <dt className="text-xs text-muted">{tt("Enrolled", "ผู้ลงทะเบียน")}</dt>
+                        <dt className="text-xs text-muted">{tt("Learners", "ผู้เรียน")}</dt>
                         <dd className="font-bold tabular-nums text-ink">{course.enrolledCount}</dd>
                       </div>
                       <div>
@@ -587,7 +587,7 @@ export function CourseEditor({
                 <p className="-mt-2 mb-4 max-w-[60ch] text-sm leading-relaxed text-muted">
                   {tt(
                     `The pre-test and the post-test each draw up to ${PAPER_SIZE} questions from here, in a different order.`,
-                    `แบบทดสอบก่อนและหลังเรียนสุ่มจากคลังนี้ครั้งละไม่เกิน ${PAPER_SIZE} ข้อ และสลับลำดับต่างกัน`,
+                    `แบบทดสอบก่อนเรียนและหลังเรียนจะสุ่มจากคลังนี้ ครั้งละไม่เกิน ${PAPER_SIZE} ข้อ และสลับลำดับต่างกัน`,
                   )}
                 </p>
                 <QuestionBankPanel bank={bank} />
@@ -612,7 +612,7 @@ export function CourseEditor({
             : {
                 label:
                   course.status === "DRAFT"
-                    ? tt("Save as draft", "บันทึกเป็นฉบับร่าง")
+                    ? tt("Save as draft", "บันทึกฉบับร่าง")
                     : tt("Save and leave", "บันทึกแล้วออก"),
                 run: saveAll,
               }

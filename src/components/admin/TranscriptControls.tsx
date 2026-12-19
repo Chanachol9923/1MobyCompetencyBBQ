@@ -89,7 +89,7 @@ export function AiWork({
   ];
   const percent = Math.round((shares.reduce((a, b) => a + b, 0) / count) * 100);
   const what = [
-    videos.length ? tt(`subtitles for ${videos.length} videos`, `ทำซับไตเติล ${videos.length} คลิป`) : "",
+    videos.length ? tt(`subtitles for ${videos.length} videos`, `ทำคำบรรยาย ${videos.length} คลิป`) : "",
     files.length ? tt(`reading ${files.length} documents`, `อ่านเอกสาร ${files.length} ไฟล์`) : "",
   ]
     .filter(Boolean)
@@ -140,14 +140,14 @@ export function TranscriptBadge({
       ? state.corrected
         ? tt(
             `Subtitles · ${state.cues} lines · AI fixed ${state.corrected}`,
-            `คำบรรยาย · ${state.cues} ท่อน · AI แก้คำ ${state.corrected}`,
+            `คำบรรยาย · ${state.cues} บรรทัด · AI แก้คำ ${state.corrected}`,
           )
-        : tt(`Subtitles · ${state.cues} lines`, `คำบรรยาย · ${state.cues} ท่อน`)
+        : tt(`Subtitles · ${state.cues} lines`, `คำบรรยาย · ${state.cues} บรรทัด`)
       : state.status === "FAILED"
         ? tt("Subtitles failed", "สร้างคำบรรยายไม่สำเร็จ")
         : state.stage === "listen"
-          ? tt(`Making subtitles ${state.percent}%`, `กำลังถอดเสียง ${state.percent}%`)
-          : tt("Queued for subtitles", "รอคิวถอดเสียง");
+          ? tt(`Making subtitles ${state.percent}%`, `กำลังทำคำบรรยาย ${state.percent}%`)
+          : tt("Queued for subtitles", "รอคิวทำคำบรรยาย");
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -186,11 +186,11 @@ export function TranscriptBadge({
           onClick={() => void start(Boolean(state))}
           className="inline-flex items-center gap-0.5 rounded px-1 text-[11px] font-medium text-muted hover:text-ink disabled:opacity-40"
         >
-          <RefreshCw size={10} /> {state ? tt("Redo", "ถอดใหม่") : tt("Make", "สร้าง")}
+          <RefreshCw size={10} /> {state ? tt("Redo", "ทำใหม่") : tt("Make", "สร้าง")}
         </button>
       ) : null}
       {state && !state.enabled ? (
-        <span className="text-[10px] text-amber">{tt("(AI key not set)", "(ยังไม่ได้ตั้งค่า AI key)")}</span>
+        <span className="text-[10px] text-amber">{tt("(the AI is not switched on)", "(ยังไม่ได้เปิดใช้ AI)")}</span>
       ) : null}
       {editing ? <TranscriptEditor url={url} onClose={() => setEditing(false)} onSaved={onChanged} /> : null}
     </span>
@@ -240,10 +240,10 @@ function TranscriptEditor({ url, onClose, onSaved }: { url: string; onClose: () 
     <Modal
       open
       onClose={onClose}
-      title={tt("Subtitles", "คำบรรยาย (Transcript)")}
+      title={tt("Subtitles", "คำบรรยาย")}
       subtitle={tt(
         "Correct what was misheard. Lines the AI already fixed show what was heard underneath. Your corrections are kept even if the video is transcribed again; empty a line to remove it.",
-        "แก้คำที่ถอดผิด บรรทัดที่ AI แก้ให้แล้วจะแสดงคำที่ได้ยินจริงไว้ด้านล่าง บรรทัดที่คุณแก้จะไม่ถูกเขียนทับเมื่อถอดเสียงใหม่ ลบข้อความทั้งบรรทัดเพื่อเอาท่อนนั้นออก",
+        "แก้คำที่ฟังผิดได้ที่นี่ บรรทัดที่ AI แก้ให้แล้วจะบอกไว้ข้างล่างว่าเดิมได้ยินว่าอะไร บรรทัดที่คุณแก้จะอยู่เหมือนเดิมแม้สร้างคำบรรยายใหม่ ถ้าจะเอาบรรทัดไหนออก ให้ลบข้อความทั้งบรรทัด",
       )}
       width="max-w-2xl"
       footer={

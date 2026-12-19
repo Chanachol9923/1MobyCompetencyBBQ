@@ -95,7 +95,7 @@ function PlayerFallback() {
   const { tt } = useT();
   return (
     <div className="p-6 text-sm text-muted lg:p-10">
-      {tt("Loading course…", "กำลังโหลดหลักสูตร…")}
+      {tt("Loading course…", "กำลังโหลดคอร์ส…")}
     </div>
   );
 }
@@ -295,7 +295,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   const askAbout = (text: string) => {
     setSide("ai");
-    ai.current?.ask(tt(`Explain this part: "${text}"`, `อธิบายตรงนี้ให้หน่อย "${text}"`));
+    ai.current?.ask(tt(`Explain this part: “${text}”`, `อธิบายตรงนี้ให้หน่อย “${text}”`));
   };
 
   const chapterIndex = chapter
@@ -332,40 +332,40 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     ({
       not_authorised: tt(
         "Sign in again to record your progress.",
-        "กรุณาเข้าสู่ระบบอีกครั้งเพื่อบันทึกความคืบหน้า",
+        "เข้าสู่ระบบอีกครั้งเพื่อบันทึกความคืบหน้า",
       ),
-      invalid: tt("That could not be recorded.", "ไม่สามารถบันทึกรายการนี้ได้"),
+      invalid: tt("Could not save that.", "บันทึกไม่สำเร็จ"),
       not_found: tt(
-        "This course is no longer published.",
-        "หลักสูตรนี้ไม่ได้เผยแพร่แล้ว",
+        "This course is no longer available.",
+        "คอร์สนี้ปิดไปแล้ว",
       ),
       not_complete: tt(
         "Finish every chapter before taking the post-test.",
-        "กรุณาเรียนให้ครบทุกบทก่อนทำแบบทดสอบหลังเรียน",
+        "เรียนให้ครบทุกบทก่อน แล้วค่อยทำแบบทดสอบหลังเรียน",
       ),
       pretest_required: tt(
-        "Take the pre-test first — the chapters open once it is done.",
-        "กรุณาทำแบบทดสอบก่อนเรียนก่อน บทเรียนจะเปิดเมื่อทำเสร็จ",
+        "Take the pre-test first. The chapters open once it is done.",
+        "ทำแบบทดสอบก่อนเรียนก่อน เสร็จแล้วบทเรียนจะเปิดให้",
       ),
       pretest_taken: tt(
-        "The pre-test has already been taken — it counts once, as your starting point.",
-        "ทำแบบทดสอบก่อนเรียนไปแล้ว ระบบนับครั้งแรกเป็นคะแนนตั้งต้นเพียงครั้งเดียว",
+        "You have already taken the pre-test. It can be taken only once.",
+        "คุณทำแบบทดสอบก่อนเรียนไปแล้ว ทำได้ครั้งเดียว",
       ),
       paper_changed: tt(
-        "The test was updated while you had it open — open it again to get the current questions.",
-        "แบบทดสอบถูกแก้ไขระหว่างที่คุณเปิดอยู่ กรุณาเปิดใหม่อีกครั้งเพื่อรับชุดคำถามล่าสุด",
+        "The test was updated while you had it open. Open it again to get the current questions.",
+        "มีการแก้ไขแบบทดสอบระหว่างที่คุณเปิดอยู่ เปิดใหม่อีกครั้งเพื่อดูคำถามล่าสุด",
       ),
       prerequisites: tt(
-        "Complete the courses this one builds on first.",
-        "กรุณาเรียนคอร์สที่ต้องเรียนก่อนให้จบก่อน",
+        "There are courses to finish before this one.",
+        "มีคอร์สที่ต้องเรียนให้จบก่อนคอร์สนี้",
       ),
       chapter_locked: tt(
         "Finish the chapters before this one first.",
-        "กรุณาเรียนบทก่อนหน้าให้จบก่อน",
+        "เรียนบทก่อนหน้าให้จบก่อน",
       ),
       not_watched: tt(
         "The end of this video was not recorded yet. Play its last part again.",
-        "ระบบยังไม่ได้บันทึกว่าดูวิดีโอนี้จบ ลองเล่นช่วงท้ายอีกครั้ง",
+        "ยังไม่ได้บันทึกว่าดูวิดีโอนี้จบ ลองเล่นช่วงท้ายอีกครั้ง",
       ),
     })[code];
 
@@ -398,19 +398,19 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           setMessage(
             (goal
               ? tt(
-                  `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — your development goal “${goal.nameEn}” is now done`,
-                  `เรียนจบหลักสูตร${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} เป้าหมายพัฒนา “${goal.nameTh ?? goal.nameEn}” เสร็จสิ้นแล้ว`,
+                  `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""}. Your development goal “${goal.nameEn}” is now done`,
+                  `เรียนจบคอร์ส${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} และเป้าหมายพัฒนา “${goal.nameTh ?? goal.nameEn}” ก็เสร็จแล้วด้วย`,
                 )
               : tt(
-                  `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — take the post-test to earn your certificate`,
-                  `เรียนจบหลักสูตร${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} ทำแบบทดสอบหลังเรียนเพื่อรับใบรับรอง`,
+                  `Course complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""}. Take the post-test to earn your certificate`,
+                  `เรียนจบคอร์ส${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} ทำแบบทดสอบหลังเรียนต่อเพื่อรับใบรับรอง`,
                 )) + badgeNotice(data.badges, tt),
           );
         } else {
           setMessage(
             tt(
               `Chapter complete${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""} — ${data.progress}% of ${courseTitle}`,
-              `เรียนจบบทเรียน${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} — ${data.progress}% ของ ${courseTitle}`,
+              `เรียนจบบทเรียน${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""} ${data.progress}% ของ ${courseTitle}`,
             ),
           );
         }
@@ -594,15 +594,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       setMessage(
         tt(
           `Pre-test recorded — ${score}%${data.pointsAwarded ? ` +${data.pointsAwarded} points` : ""}`,
-          `บันทึกคะแนนก่อนเรียนแล้ว — ${score}%${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""}`,
+          `บันทึกคะแนนก่อนเรียนแล้ว ${score}%${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""}`,
         ),
       );
     } else if (!data.passed) {
       keepNotes(review);
       setMessage(
         tt(
-          `Post-test ${score}% — pass mark is ${PASS_MARK}%. Review and retake.`,
-          `คะแนนหลังเรียน ${score}% เกณฑ์ผ่านคือ ${PASS_MARK}% กรุณาทบทวนแล้วทำใหม่`,
+          `Post-test ${score}%. Pass mark is ${PASS_MARK}%. Go over the chapters and try again.`,
+          `คะแนนหลังเรียน ${score}% เกณฑ์ผ่านคือ ${PASS_MARK}% ทบทวนแล้วลองทำใหม่`,
         ),
       );
     } else if (data.certificateIssued) {
@@ -614,15 +614,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       );
       setMessage(
         tt(
-          `Passed ${score}% — certificate ${data.certificateCode} issued${data.pointsAwarded ? `, +${data.pointsAwarded} points` : ""}`,
+          `Passed ${score}%. Certificate ${data.certificateCode} issued${data.pointsAwarded ? `, +${data.pointsAwarded} points` : ""}`,
           `ผ่าน ${score}% ระบบออกใบรับรองเลขที่ ${data.certificateCode} ให้แล้ว${data.pointsAwarded ? ` +${data.pointsAwarded} คะแนน` : ""}`,
         ) + badgeNotice(data.badges, tt),
       );
     } else {
       setMessage(
         tt(
-          `Post-test passed — ${score}%. Your certificate was already issued.`,
-          `ผ่านแบบทดสอบหลังเรียนแล้ว — ${score}% ระบบเคยออกใบรับรองให้คุณไปแล้ว`,
+          `Post-test passed with ${score}%. You already have this certificate.`,
+          `ผ่านแบบทดสอบหลังเรียนแล้ว ${score}% คุณได้ใบรับรองของคอร์สนี้ไปแล้ว`,
         ),
       );
     }
@@ -678,8 +678,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         <PageHeading title={courseTitle} />
         <Card className="p-8 text-center text-sm text-muted">
           {chapters.length
-            ? tt("This chapter has nothing in it yet. Please come back later.", "บทนี้ยังไม่มีเนื้อหา กรุณากลับมาใหม่ภายหลัง")
-            : tt("This course has no chapters yet", "หลักสูตรนี้ยังไม่มีบทเรียน")}
+            ? tt("This chapter has nothing in it yet. Please come back later.", "บทนี้ยังไม่มีเนื้อหา ไว้กลับมาดูใหม่นะ")
+            : tt("This course has no chapters yet", "คอร์สนี้ยังไม่มีบทเรียน")}
         </Card>
       </div>
     );
@@ -703,10 +703,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               <Lock size={24} />
             </span>
             <h2 className="mt-4 text-2xl font-medium tracking-tight text-ink">{courseTitle}</h2>
-            <p className="mt-2 max-w-[62ch] text-sm font-light text-muted">
+            <p className="mt-2 max-w-[62ch] text-sm text-muted">
               {tt(
                 "Levels are taken one at a time. This course opens once you have completed the courses below, from top to bottom.",
-                "เรียนไปทีละระดับ ข้ามไม่ได้ คอร์สนี้จะเปิดเมื่อคุณเรียนคอร์สด้านล่างจบ โดยเรียนจากบนลงล่าง",
+                "ต้องเรียนไปทีละระดับ เรียนคอร์สด้านล่างให้จบก่อน ไล่จากบนลงล่าง แล้วคอร์สนี้จะเปิดให้",
               )}
             </p>
             <ul className="mt-5 space-y-2">
@@ -968,15 +968,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                     <div className="min-w-0 flex-1 basis-52">
                       <p className="text-lg font-bold leading-snug">
                         {quest.state === "cleared"
-                          ? tt(`${quest.nameEn} is yours`, `พิชิต ${quest.nameTh ?? quest.nameEn} แล้ว`)
-                          : tt("This course is cleared", "เคลียร์คอร์สนี้แล้ว")}
+                          ? tt(`${quest.nameEn} is yours`, `จบ ${quest.nameTh ?? quest.nameEn} แล้ว`)
+                          : tt("You have finished this course", "เรียนจบคอร์สนี้แล้ว")}
                       </p>
                       <p className="mt-0.5 text-sm text-white/90">
                         {quest.next
                           ? `${tt("Next", "ต่อไป")}: ${pick(lang, quest.next.titleEn, quest.next.titleTh)}`
                           : quest.state === "cleared"
-                            ? tt("Every stop in this stronghold is done.", "เคลียร์ครบทุกด่านในป้อมนี้แล้ว")
-                            : tt(`${quest.total - quest.done} left in this stronghold`, `เหลืออีก ${quest.total - quest.done} ในป้อมนี้`)}
+                            ? tt("Every course on this trail is done.", "เรียนครบทุกคอร์สในเส้นทางนี้แล้ว")
+                            : tt(`${quest.total - quest.done} left on this trail`, `เหลืออีก ${quest.total - quest.done} ในเส้นทางนี้`)}
                       </p>
                     </div>
                     {quest.next || quest.state === "cleared" ? (
@@ -985,7 +985,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                         onClick={() => (quest.next ? travel(`/lms/${quest.next.slug}`, biome.id) : setConquest(true))}
                         className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#ffb81f] px-5 text-base font-bold text-[#4a2c00] shadow-[0_4px_0_#c98500] transition-transform active:translate-y-0.5"
                       >
-                        {quest.next ? tt("Go on to the next course", "เรียนคอร์สถัดไป") : tt("See what is next", "ดูว่าไปไหนต่อ")} <ArrowRight size={18} />
+                        {quest.next ? tt("Go on to the next course", "เรียนคอร์สถัดไป") : tt("See what is next", "ดูว่าเรียนอะไรต่อดี")} <ArrowRight size={18} />
                       </button>
                     ) : null}
                   </div>
@@ -1118,7 +1118,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                         {several ? (
                           <Button
                             variant="outline"
-                            aria-label={tt("Next", "ถัดไป")}
+                            aria-label={tt("Next", "ต่อไป")}
                             disabled={!parts[partIndex + 1]}
                             onClick={() => pickItem({ kind: "chapter", id: chapter.id, item: parts[partIndex + 1]!.id })}
                           >
@@ -1265,7 +1265,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             <div inert={side !== "ai"} className={cn("absolute inset-0 flex flex-col gap-1.5 transition-opacity duration-200", side !== "ai" && "opacity-0")}>
               {mobyOut ? (
                 <div className="grid flex-1 place-content-center justify-items-center gap-3 rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
-                  {mobyOut === "float" ? tt("Moby is floating over the page.", "โมบี้ลอยอยู่เหนือหน้า") : tt("Moby is open large.", "โมบี้เปิดอยู่แบบใหญ่")}
+                  {mobyOut === "float" ? tt("Moby is floating over the page.", "โมบี้ลอยอยู่บนหน้านี้") : tt("Moby is open large.", "เปิดโมบี้แบบใหญ่อยู่")}
                   <Button variant="outline" size="sm" onClick={() => setMobyOut(false)}>
                     {tt("Bring it back here", "ย่อกลับมาตรงนี้")}
                   </Button>
@@ -1298,7 +1298,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               </div>
             ) : side === "note" ? (
               <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
-                {tt("Your note is open large.", "โน้ตเปิดอยู่แบบใหญ่")}
+                {tt("Your note is open large.", "เปิดโน้ตแบบใหญ่อยู่")}
                 <Button variant="outline" size="sm" onClick={() => setBoard(null)}>
                   {tt("Bring it back here", "ย่อกลับมาตรงนี้")}
                 </Button>
@@ -1316,7 +1316,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           open={async () => {
             const res = await openPlanChestAction({ key: quest.key, courseId: view.courseId }).catch(() => null);
             if (!res?.ok) {
-              notify(tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), "error");
+              notify(tt("Could not open it. Please try again.", "เปิดไม่สำเร็จ ลองใหม่อีกครั้ง"), "error");
               return null;
             }
             router.refresh();
@@ -1404,7 +1404,7 @@ function WatchedSoFar({ percent, saving }: { percent: number; saving: boolean })
       )}
       <span>
         <b className="font-bold tabular-nums text-ink">{tt(`${percent}% watched`, `ดูแล้ว ${percent}%`)}</b>
-        <span className="ml-1.5">{tt("Watch to the end to go on", "ดูให้จบเพื่อไปต่อ")}</span>
+        <span className="ml-1.5">{tt("Watch to the end to go on", "ดูให้จบก่อนไปต่อ")}</span>
       </span>
     </span>
   );

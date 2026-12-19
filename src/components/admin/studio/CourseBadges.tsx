@@ -103,7 +103,7 @@ export function CourseBadges({
   function save() {
     const usable = readRule(rule);
     if (!name.trim() || !usable) {
-      setError(tt("Give the badge a name and a condition.", "ตั้งชื่อเหรียญและเงื่อนไขก่อน"));
+      setError(tt("Give the badge a name and a condition.", "ตั้งชื่อเหรียญตราและเงื่อนไขก่อน"));
       return;
     }
     const was = editing;
@@ -179,7 +179,7 @@ export function CourseBadges({
                   onClick={() =>
                     hold({
                       id: b.id,
-                      saying: { en: `"${b.nameEn}" deleted.`, th: `ลบ "${b.nameEn}" แล้ว` },
+                      saying: { en: `“${b.nameEn}” deleted.`, th: `ลบ “${b.nameEn}” แล้ว` },
                       commit: async () => {
                         const res = await deleteBadge({ badgeId: b.id });
                         router.refresh();
@@ -200,14 +200,14 @@ export function CourseBadges({
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="outline" onClick={openNew}>
           <Plus size={15} />
-          {tt("Create a badge for this course", "สร้างเหรียญของคอร์สนี้")}
+          {tt("Create a badge for this course", "สร้างเหรียญตราของคอร์สนี้")}
         </Button>
       </div>
 
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={editing ? tt("Edit badge", "แก้ไขเหรียญ") : tt("New badge for this course", "เหรียญใหม่ของคอร์สนี้")}
+        title={editing ? tt("Edit badge", "แก้ไขเหรียญตรา") : tt("New badge for this course", "เหรียญตราใหม่ของคอร์สนี้")}
         width="max-w-2xl"
         footer={
           <>
@@ -217,7 +217,7 @@ export function CourseBadges({
             <Button onClick={save} disabled={busy}>
               {editing
                 ? busy ? tt("Saving…", "กำลังบันทึก…") : tt("Save changes", "บันทึก")
-                : busy ? tt("Creating…", "กำลังสร้าง…") : tt("Create badge", "สร้างเหรียญ")}
+                : busy ? tt("Creating…", "กำลังสร้าง…") : tt("Create badge", "สร้างเหรียญตรา")}
             </Button>
           </>
         }
@@ -243,13 +243,13 @@ export function CourseBadges({
           </p>
           <label className="mt-3 flex flex-wrap items-center gap-2 text-ink">
             <input type="checkbox" checked={minScore !== null} onChange={(e) => setMinScore(e.target.checked ? 80 : null)} className="size-4 accent-[var(--color-brand)]" />
-            {tt("and scores at least", "และได้คะแนน post-test อย่างน้อย")}
+            {tt("and scores at least", "และสอบหลังเรียนได้อย่างน้อย")}
             <input
               type="number"
               min={1}
               max={100}
               disabled={minScore === null}
-              aria-label={tt("Lowest post-test score", "คะแนน post-test ขั้นต่ำ")}
+              aria-label={tt("Lowest post-test score", "คะแนนสอบหลังเรียนขั้นต่ำ")}
               value={minScore ?? 80}
               onChange={(e) => setMinScore(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
               className="h-8 w-16 rounded-lg border border-line bg-[var(--color-card)] px-2 tabular-nums disabled:opacity-50"
@@ -258,17 +258,17 @@ export function CourseBadges({
           </label>
           <label className="mt-2 flex items-center gap-2 text-ink">
             <input type="checkbox" checked={firstTry} onChange={(e) => setFirstTry(e.target.checked)} className="size-4 accent-[var(--color-brand)]" />
-            {tt("and passes its post-test on the first try", "และผ่าน post-test ในครั้งแรก")}
+            {tt("and passes its post-test on the first try", "และสอบหลังเรียนผ่านตั้งแต่ครั้งแรก")}
           </label>
         </div>
         <p className="mt-2 text-xs text-muted">
           {kept.same.length || kept.ways.length
-            ? `${tt("Also kept, set under Rewards → Badges: ", "เงื่อนไขอื่นที่ตั้งไว้ใน Rewards → Badges ยังอยู่ครบ: ")}${sayRule({ any: [...(kept.same.length ? [kept.same] : []), ...kept.ways] }, lang === "th", badgeName, courseName)}`
-            : tt("Other conditions are set under Rewards → Badges.", "เงื่อนไขแบบอื่นตั้งได้ที่ Rewards → Badges")}
+            ? `${tt("Also kept, set under Rewards → Badges: ", "เงื่อนไขอื่นที่ตั้งไว้ในหน้าของรางวัล → เหรียญตรา ยังอยู่ครบ: ")}${sayRule({ any: [...(kept.same.length ? [kept.same] : []), ...kept.ways] }, lang === "th", badgeName, courseName)}`
+            : tt("Other conditions are set under Rewards → Badges.", "ตั้งเงื่อนไขแบบอื่นได้ที่หน้าของรางวัล → เหรียญตรา")}
         </p>
         {design ? (
           <>
-            <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
+            <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญตรา")}</p>
             <BadgeDesigner design={design} title={name} taken={taken} onChange={setDesign} />
           </>
         ) : null}

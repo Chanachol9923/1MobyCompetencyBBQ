@@ -132,8 +132,8 @@ export function AuditScreen({
       <PageHeading
         title={t("nav.auditLog")}
         subtitle={tt(
-          "Every change made in the system — who, what and when — newest first.",
-          "ทุกการเปลี่ยนแปลงในระบบ ใครทำ ทำอะไร เมื่อไร เรียงจากใหม่ไปเก่า",
+          "Who changed what, and when. Newest first.",
+          "ดูได้ว่าใครแก้อะไรในระบบ เมื่อไร เรียงจากใหม่ไปเก่า",
         )}
         right={
           <Button variant="outline" onClick={download} disabled={exporting || !data.total}>
@@ -148,18 +148,18 @@ export function AuditScreen({
       <div className="grid gap-4 sm:grid-cols-3">
         <CountTile
           value={data.totalUnfiltered}
-          label={tt("Recorded events", "เหตุการณ์ที่บันทึกไว้")}
+          label={tt("Recorded events", "รายการที่บันทึกไว้")}
           icon={<History size={20} />}
         />
         <CountTile
           value={data.actors.length}
-          label={tt("People involved", "จำนวนผู้ดำเนินการ")}
+          label={tt("People involved", "จำนวนคนที่ทำรายการ")}
           tone="amber"
           icon={<User size={20} />}
         />
         <CountTile
           value={data.actions.length}
-          label={tt("Action types", "ประเภทการกระทำ")}
+          label={tt("Action types", "ประเภทรายการ")}
           tone="success"
           icon={<ShieldCheck size={20} />}
         />
@@ -175,8 +175,8 @@ export function AuditScreen({
             <SearchInput
               value={query}
               onChange={setQuery}
-              placeholder={tt("Search activity, item or detail...",
-                "ค้นหารายการ สิ่งที่เปลี่ยน หรือรายละเอียด...",
+              placeholder={tt("Search activity, item or detail…",
+                "ค้นหารายการ สิ่งที่เปลี่ยน หรือรายละเอียด…",
               )}
             />
           </div>
@@ -185,7 +185,7 @@ export function AuditScreen({
               value={filters.actorId}
               onChange={(e) => apply({ actorId: e.target.value })}
             >
-              <option value="">{tt("All actors", "ผู้ดำเนินการทั้งหมด")}</option>
+              <option value="">{tt("Everyone", "ทุกคน")}</option>
               {data.actors.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.id === "system" ? tt("System", "ระบบ") : a.label}
@@ -198,7 +198,7 @@ export function AuditScreen({
               value={filters.action}
               onChange={(e) => apply({ action: e.target.value })}
             >
-              <option value="">{tt("All actions", "ทุกรายการ")}</option>
+              <option value="">{tt("All actions", "ทุกประเภท")}</option>
               {data.actions.map((a) => (
                 <option key={a} value={a}>
                   {actionLabel(a, lang)}
@@ -225,7 +225,7 @@ export function AuditScreen({
           <p className="text-xs text-muted">
             {tt(
               `Showing ${first}–${last} of ${data.total} matching events (${data.totalUnfiltered} in total)`,
-              `แสดง ${first}–${last} จาก ${data.total} เหตุการณ์ที่ตรงกับตัวกรอง (ทั้งหมด ${data.totalUnfiltered} รายการ)`,
+              `แสดง ${first}–${last} จาก ${data.total} รายการที่ตรงกับตัวกรอง (ทั้งหมด ${data.totalUnfiltered} รายการ)`,
             )}
           </p>
           <Button
@@ -284,14 +284,14 @@ export function AuditScreen({
                     <EmptyState
                       title={
                         data.totalUnfiltered === 0
-                          ? tt("No activity recorded yet", "ยังไม่มีการบันทึกกิจกรรม")
+                          ? tt("No activity recorded yet", "ยังไม่มีรายการ")
                           : t("admin.noMatch")
                       }
                       hint={
                         data.totalUnfiltered === 0
                           ? tt(
                               "Changes appear here as soon as someone makes them.",
-                              "การเปลี่ยนแปลงจะปรากฏที่นี่ทันทีที่มีคนดำเนินการ",
+                              "มีใครแก้อะไรเมื่อไร จะขึ้นที่นี่ทันที",
                             )
                           : tt(
                               "Clear a filter or widen the date range.",
@@ -330,7 +330,7 @@ export function AuditScreen({
               disabled={data.page >= data.pageCount || navigating}
               onClick={() => apply({ page: data.page + 1 })}
             >
-              {tt("Next", "ถัดไป")}
+              {tt("Next", "หน้าถัดไป")}
               <ChevronRight size={14} />
             </Button>
           </div>
@@ -339,8 +339,8 @@ export function AuditScreen({
         <div className="border-t border-line/70 p-5">
           <Note>
             {tt(
-              "Entries can never be edited or deleted, so the history cannot be rewritten. The export includes up to 5,000 entries matching the filters.",
-              "รายการในบันทึกแก้ไขหรือลบไม่ได้ ประวัติจึงถูกแก้ย้อนหลังไม่ได้ การส่งออกรองรับสูงสุด 5,000 รายการตามตัวกรอง",
+              "Nothing here can be edited or deleted, so the history can be trusted. An export holds up to 5,000 entries that match the filters.",
+              "รายการในนี้แก้หรือลบไม่ได้ ประวัติจึงเชื่อถือได้ ส่งออกได้ครั้งละไม่เกิน 5,000 รายการตามตัวกรอง",
             )}
           </Note>
         </div>

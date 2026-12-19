@@ -39,8 +39,8 @@ const fail = (en: string, th: string) => ({ ok: false as const, error: msg(en, t
 
 const NO_TABLE = () =>
   fail(
-    "The question bank is not set up in the database yet (migration 0015).",
-    "ฐานข้อมูลยังไม่มีคลังข้อสอบ (ต้องรัน migration 0015 ก่อน)",
+    "The question bank is not ready yet. Ask whoever looks after the website to update the database.",
+    "คลังข้อสอบยังไม่พร้อมใช้ ให้ผู้ดูแลเว็บไซต์อัปเดตฐานข้อมูลก่อน",
   );
 
 function isMissingTable(err: unknown) {
@@ -61,7 +61,7 @@ async function guard() {
 }
 
 const DENIED = () =>
-  fail("You do not have permission to edit courses.", "คุณไม่มีสิทธิ์แก้ไขหลักสูตร");
+  fail("You do not have permission to edit courses.", "คุณไม่มีสิทธิ์แก้ไขคอร์ส");
 
 const courseIdSchema = z.object({ courseId: z.string().min(1).max(64) });
 
@@ -72,7 +72,7 @@ export async function getCourseQuestionBank(
 ): Promise<BankResult<{ available: boolean; aiAvailable: boolean; questions: BankQuestion[] }>> {
   if (!(await guard())) return DENIED();
   const parsed = courseIdSchema.safeParse(input);
-  if (!parsed.success) return fail("Unknown course.", "ไม่พบหลักสูตร");
+  if (!parsed.success) return fail("Unknown course.", "ไม่พบคอร์สนี้");
 
   const aiAvailable = typhoonConfigured();
   try {
@@ -136,7 +136,7 @@ export async function saveCourseQuestionBank(
   if (!parsed.success) {
     return fail(
       "Every question needs its text, at least two options and a correct answer.",
-      "ทุกข้อต้องมีคำถาม ตัวเลือกอย่างน้อยสองตัวเลือก และข้อที่ถูกหนึ่งข้อ",
+      "ทุกข้อต้องมีคำถาม อย่างน้อย 2 ตัวเลือก และคำตอบที่ถูก 1 ข้อ",
     );
   }
   const { courseId, questions } = parsed.data;
@@ -145,7 +145,7 @@ export async function saveCourseQuestionBank(
     where: { id: courseId },
     select: { id: true, slug: true, titleEn: true },
   });
-  if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+  if (!course) return fail("That course no longer exists.", "ไม่พบคอร์สนี้แล้ว");
 
   try {
     await db.$transaction([
