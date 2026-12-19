@@ -5,12 +5,12 @@ import type { Biome } from "./biomes";
  * The world seen from above, a flat travel poster (owner, 2026-12-18). The
  * islands, the ship, the beach, the islet, the floe, the turtle and the boat
  * are pictures drawn by nano banana (Gemini) after the owner's reference and
- * cut out of a magenta background (`public/idp/*.webp`); the sea, the sky, the
+ * cut out of a magenta background (`public/idp/*.webp`); the sea, the
  * waves and the glow round each island are drawn here. A land fills a
  * 1200 x 760 box, the same box its landmarks are placed in (`places.ts`).
  */
 
-export const DEEP = { sea: "#2259c9", far: "#123a94", wave: "#5b8fe8", glow: "#3d74d8", sky: "#7cbcf0", skyHigh: "#4f9de6" };
+export const DEEP = { sea: "#2259c9", far: "#123a94", wave: "#5b8fe8", glow: "#3d74d8" };
 
 /** A small seeded random, so every island is drawn the same every time. */
 function seeded(seed: number) {

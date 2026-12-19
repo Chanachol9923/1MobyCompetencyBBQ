@@ -38,6 +38,15 @@ const TWO: [number, number, number][] = [
 const SMALL = 380 / 600;
 const FROM_BOSS: [number, number, number] = [30, 190, 360];
 const OWN: [number, number, number] = [1190, 770, 340];
+/**
+ * Where pressing opens their boards: the outline of each picture
+ * (public/idp/ship.webp, beach.webp) and a little around it, so the bow, the
+ * sails and the palms count and the open sea beside them does not.
+ */
+const SHIP_SHAPE =
+  "polygon(16% 0%, 14% 6%, 14% 11%, 6% 20%, 3% 25%, 3% 44%, 5% 53%, 8% 63%, 17% 72%, 32% 82%, 49% 91%, 71% 100%, 86% 100%, 89% 91%, 94% 82%, 97% 77%, 97% 67%, 94% 58%, 84% 53%, 78% 48%, 76% 34%, 63% 25%, 60% 15%, 44% 11%, 42% 6%, 28% 0%)";
+const BEACH_SHAPE =
+  "polygon(38% 0%, 29% 1%, 26% 11%, 7% 20%, 6% 34%, 10% 42%, 5% 56%, 4% 67%, 8% 82%, 15% 91%, 31% 100%, 68% 100%, 85% 91%, 94% 77%, 95% 58%, 89% 48%, 90% 39%, 93% 34%, 93% 20%, 74% 11%, 71% 1%, 61% 0%)";
 /** where the courses stand on a small island, in percent of its box: no path, just places on the grass */
 const PINS: [number, number][] = [[30, 48], [52, 38], [72, 52], [40, 68], [62, 72], [50, 55]];
 /** ...and on the ship's deck, in a row along it */
@@ -116,22 +125,16 @@ export function SkyMap({
         style={down ? zoom(down) : undefined}
       >
         <svg viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
-          {/* a sky over a far horizon, then the sea darkening towards the front, as in the owner's picture (2026-12-18) */}
+          {/* open sea from edge to edge, no sky and no horizon (owner, 2026-12-19); it starts in the colour of the page above it, so no seam shows */}
           <defs>
-            <linearGradient id="skymap-sky" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="0" y2="180">
-              <stop offset="0" stopColor={DEEP.skyHigh} />
-              <stop offset="1" stopColor={DEEP.sky} />
-            </linearGradient>
-            <linearGradient id="skymap-sea" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="1000">
-              <stop offset="0" stopColor="#2f6ad6" />
+            <linearGradient id="skymap-sea" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000">
+              <stop offset="0" stopColor={DEEP.sea} />
               <stop offset="1" stopColor="#1f4fbf" />
             </linearGradient>
           </defs>
-          <rect x="-2000" y="178" width="5600" height="2400" fill="url(#skymap-sea)" />
-          <rect x="-2000" y="-1600" width="5600" height="1780" fill="url(#skymap-sky)" />
-          <rect x="-2000" y="178" width="5600" height="10" fill="#5d93e6" opacity=".55" />
+          <rect x="-2000" y="-1600" width="5600" height="4200" fill="url(#skymap-sea)" />
           <g stroke={DEEP.wave} strokeWidth="4" strokeLinecap="round" fill="none" opacity=".75">
-            {[[120, 330], [380, 240], [1460, 300], [760, 440], [60, 700], [1420, 840], [700, 980], [1150, 250], [300, 450], [990, 860], [1540, 560], [40, 960], [860, 260], [1560, 180 + 80]].map(([x, y], i) => (
+            {[[90, 60], [420, 110], [700, 30], [1010, 90], [1380, 50], [1240, -60], [240, -50], [120, 330], [380, 240], [1460, 300], [760, 440], [60, 700], [1420, 840], [700, 980], [1150, 250], [300, 450], [990, 860], [1540, 560], [40, 960], [860, 260], [1560, 260]].map(([x, y], i) => (
               <path key={`${x}-${y}`} className="sea-swell" style={{ "--d": `${-(i % 5) * 0.9}s` } as CSSProperties} d={`M${x} ${y} q10 -9 20 0 q10 9 20 0 q10 -9 20 0`} />
             ))}
           </g>
@@ -237,25 +240,6 @@ export function SkyMap({
           </>
         ) : null}
 
-        {/* flat clouds drifting slowly across the sky, behind every island (owner, 2026-12-18) */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1]">
-          {[
-            [1, 130, 140, -10],
-            [7, 90, 170, -70],
-            [3, 110, 150, -120],
-            [9, 80, 190, -30],
-          ].map(([top, w, t, d]) => (
-            <svg
-              key={top}
-              viewBox="0 0 120 50"
-              className="sky-drift absolute left-0 opacity-95"
-              style={{ top: `${top}%`, width: `${w / 6}%`, "--t": `${t}s`, "--d": `${d}s` } as CSSProperties}
-            >
-              <path d="M14 44 C2 44 2 28 16 28 C16 14 36 10 44 22 C50 6 78 6 82 24 C96 18 112 28 104 44 Z" fill="#fff" />
-              <path d="M14 44 H104" stroke="#d6e6f7" strokeWidth="5" strokeLinecap="round" />
-            </svg>
-          ))}
-        </div>
         {/* a fine grain over the whole picture, like a printed poster */}
         <div aria-hidden className="map-grain pointer-events-none absolute inset-0 z-[56]" />
       </div>
@@ -359,7 +343,8 @@ function Isle({
           tabIndex={-1}
           aria-hidden
           onClick={() => setOpen(true)}
-          className="absolute inset-x-[12%] inset-y-[18%] cursor-pointer rounded-full max-md:hidden"
+          style={{ clipPath: ship ? SHIP_SHAPE : BEACH_SHAPE }}
+          className="absolute inset-0 cursor-pointer max-md:hidden"
         />
       ) : null}
       <button
