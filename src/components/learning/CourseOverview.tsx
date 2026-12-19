@@ -25,6 +25,7 @@ export function CourseOverview({
   goal,
   ai,
   onStart,
+  started,
 }: {
   /** Core, Functional or Managerial */
   side: string;
@@ -38,11 +39,23 @@ export function CourseOverview({
   /** Moby can be asked in this course */
   ai: boolean;
   onStart: () => void;
+  /** after the pre-test, when its stop is pressed to look back (owner, 2026-12-19):
+   *  the same overview, with where the person stands and the way on */
+  started?: {
+    preScore: number | null;
+    cleared: number;
+    isDone: (chapterId: string) => boolean;
+    isLocked: (chapterId: string) => boolean;
+    onContinue: () => void;
+    onOpen: (chapterId: string, itemId: string) => void;
+  };
 }) {
   const { tt, lang } = useT();
   const steps = chapters.length + 2;
   const minutes = chapters.reduce((a, c) => a + c.minutes, 0);
   const files = chapters.some((c) => c.files.length);
+  const cleared = started?.cleared ?? 0;
+  const percent = Math.round((cleared / steps) * 100);
   let n = 0;
 
   return (
@@ -59,10 +72,12 @@ export function CourseOverview({
           {description ? <p className="mt-3 max-w-[56ch] text-[15px] leading-relaxed text-ink/75">{description}</p> : null}
           <div className="mt-6 max-w-[440px] rounded-2xl bg-white/85 px-4 py-3 shadow-[0_1px_3px_rgb(16_24_40/.08)]">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-ink/80">{tt(`Course progress: 0 / ${steps} steps`, `ความคืบหน้า: 0 / ${steps} ขั้น`)}</span>
-              <span className="whitespace-nowrap font-semibold text-ink">{tt("Not started", "ยังไม่เริ่ม")}</span>
+              <span className="text-ink/80">{tt(`Course progress: ${cleared} / ${steps} steps`, `ความคืบหน้า: ${cleared} / ${steps} ขั้น`)}</span>
+              <span className="whitespace-nowrap font-semibold text-ink">{started ? tt(`${percent}% complete`, `${percent}%`) : tt("Not started", "ยังไม่เริ่ม")}</span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-ink/10" />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink/10">
+              <div className="h-full rounded-full" style={{ width: `${percent}%`, background: biome.main }} />
+            </div>
           </div>
         </div>
       </header>
@@ -77,7 +92,7 @@ export function CourseOverview({
             {[
               tt(`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`, `${chapters.length} บท`),
               minutes ? (minutes >= 60 ? tt(`${Math.floor(minutes / 60)} h ${minutes % 60} min`, `${Math.floor(minutes / 60)} ชม. ${minutes % 60} นาที`) : tt(`${minutes} min`, `${minutes} นาที`)) : null,
-              tt("opens after the pre-test", "เปิดหลังทำแบบทดสอบก่อนเรียน"),
+              started ? null : tt("opens after the pre-test", "เปิดหลังทำแบบทดสอบก่อนเรียน"),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -91,13 +106,22 @@ export function CourseOverview({
                     {tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)}: {pick(lang, c.titleEn, c.titleTh)}
                   </h3>
                   <span className="shrink-0 whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
-                    {tt(`${c.items.length} ${c.items.length === 1 ? "item" : "items"}`, `${c.items.length} ชิ้น`)} · {i === 0 ? tt("First", "บทแรก") : tt("Locked", "ยังล็อก")}
+                    {tt(`${c.items.length} ${c.items.length === 1 ? "item" : "items"}`, `${c.items.length} ชิ้น`)} · {started
+                      ? started.isDone(c.id)
+                        ? tt("Completed", "เรียนจบแล้ว")
+                        : started.isLocked(c.id)
+                          ? tt("Locked", "ยังล็อก")
+                          : tt("Open", "เปิดแล้ว")
+                      : i === 0
+                        ? tt("First", "บทแรก")
+                        : tt("Locked", "ยังล็อก")}
                   </span>
                 </div>
                 <ol className="mt-3 space-y-2.5">
                   {c.items.map((it) => {
                     n += 1;
                     const video = it.kind === "VIDEO";
+                    const open = started && !started.isLocked(c.id);
                     const length = it.minutes ? tt(`${it.minutes} min`, `${it.minutes} นาที`) : it.pages ? tt(`${it.pages} pages`, `${it.pages} หน้า`) : null;
                     return (
                       <li key={it.id} className="relative flex items-stretch gap-3">
@@ -106,7 +130,12 @@ export function CourseOverview({
                           <span className="absolute -bottom-2.5 -top-2.5 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-ink/20" />
                           <span className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-card" style={{ borderColor: it.done ? biome.main : "#c3ccd6" }} />
                         </span>
-                        <div className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-[0_1px_2px_rgb(16_24_40/.04)]">
+                        <button
+                          type="button"
+                          disabled={!open}
+                          onClick={() => open && started.onOpen(c.id, it.id)}
+                          className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl border border-line bg-card px-4 py-3.5 text-left shadow-[0_1px_2px_rgb(16_24_40/.04)] transition-[box-shadow,transform] duration-150 enabled:hover:shadow-[0_4px_14px_rgb(16_24_40/.1)] enabled:active:scale-[.99] disabled:cursor-default"
+                        >
                           <span className="w-9 shrink-0 text-2xl font-bold tabular-nums leading-none" style={{ color: biome.main }}>
                             {String(n).padStart(2, "0")}
                           </span>
@@ -118,9 +147,9 @@ export function CourseOverview({
                             </p>
                           </div>
                           <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted">
-                            {it.done ? <Check size={16} strokeWidth={3} style={{ color: biome.main }} /> : <Lock size={15} />}
+                            {it.done ? <Check size={16} strokeWidth={3} style={{ color: biome.main }} /> : open ? <PlayCircle size={17} style={{ color: biome.main }} /> : <Lock size={15} />}
                           </span>
-                        </div>
+                        </button>
                       </li>
                     );
                   })}
@@ -133,21 +162,28 @@ export function CourseOverview({
         {/* the next step */}
         <aside className="max-xl:order-1 xl:sticky xl:top-[88px]">
           <div className="rounded-3xl border border-line bg-card p-5 shadow-[0_8px_28px_rgb(16_24_40/.08)]">
-            <p className="text-[15px] font-bold text-ink">{tt("Start here · Step 1", "เริ่มที่นี่ · ขั้นที่ 1")}</p>
+            <p className="text-[15px] font-bold text-ink">{started ? tt("Your pre-test · Step 1", "แบบทดสอบก่อนเรียนของคุณ · ขั้นที่ 1") : tt("Start here · Step 1", "เริ่มที่นี่ · ขั้นที่ 1")}</p>
             <div className="mt-4 grid aspect-[16/9] place-items-center overflow-hidden rounded-2xl max-xl:hidden" style={{ background: `linear-gradient(135deg, ${biome.bright}, ${biome.main})` }}>
               <span className="grid size-16 place-items-center rounded-full bg-white/90 shadow-lg" style={{ color: biome.main }}>
                 <ClipboardCheck size={30} />
               </span>
             </div>
             <p className="mt-4 text-base font-semibold text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</p>
-            <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
+            {started ? (
+              <p className="mt-1 flex items-baseline gap-2 text-sm text-muted">
+                {tt("Your score", "คะแนนของคุณ")}
+                <b className="text-2xl tabular-nums text-ink">{started.preScore ?? 0}%</b>
+              </p>
+            ) : (
+              <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
+            )}
             <button
               type="button"
-              onClick={onStart}
+              onClick={started ? started.onContinue : onStart}
               className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
               style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
             >
-              {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
+              {started ? tt("Continue learning", "เรียนต่อ") : tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
             </button>
             <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-ink/80">
               <Meta icon={<Award size={16} />} text={tt(`Certificate at ${passMark}% in the post-test`, `ได้ใบรับรองเมื่อทำแบบทดสอบหลังเรียนได้ ${passMark}%`)} />

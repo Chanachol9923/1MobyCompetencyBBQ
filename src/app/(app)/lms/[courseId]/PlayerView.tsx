@@ -774,7 +774,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     />
   );
   const bar = <QuestBar biome={biome} quest={quest} title={courseTitle} hits={hits} struck={justDone.length} quiet={quiet} />;
-  if (!settled || testOpen === "pre") {
+  // the overview: before the pre-test, and when its stop is pressed afterwards
+  if (!settled || testOpen === "pre" || (item.kind === "test" && item.pre)) {
     return (
       <Ground biome={biome}>
         {bar}
@@ -790,6 +791,18 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             biome={biome}
             goal={view.goals[0] ? `${pick(lang, view.goals[0].competencyNameEn, view.goals[0].competencyNameTh)}, ${tt(`level ${view.goals[0].fromLevel} to ${view.goals[0].toLevel}`, `ระดับ ${view.goals[0].fromLevel} ถึง ${view.goals[0].toLevel}`)}` : null}
             onStart={() => setTestOpen("pre")}
+            started={
+              settled
+                ? {
+                    preScore: view.preScore,
+                    cleared: doneCount + 1 + Number(passedNow),
+                    isDone,
+                    isLocked,
+                    onContinue: () => (allDone ? pickItem({ kind: "test" }) : pickItem({ kind: "chapter", id: (chapters.find((c) => !isDone(c.id)) ?? chapters[0]!).id })),
+                    onOpen: (id, it) => pickItem({ kind: "chapter", id, item: it }),
+                  }
+                : undefined
+            }
           />
         </div>
 
