@@ -26,7 +26,7 @@ export function SeaMist() {
               top: `${y}%`,
               width: `${w}%`,
               height: `${h}%`,
-              background: "radial-gradient(closest-side, rgb(255 255 255 / .16), rgb(255 255 255 / .07) 55%, transparent)",
+              background: "radial-gradient(closest-side, rgb(255 255 255 / .32), rgb(255 255 255 / .15) 55%, transparent)",
               "--dur": `${dur}s`,
               animationDelay: `${d}s`,
             } as CSSProperties
