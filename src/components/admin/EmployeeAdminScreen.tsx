@@ -143,7 +143,7 @@ export function EmployeeAdminScreen({
 
       {tab === "role" || tab === "employees" ? (
         <div className="mt-5">
-          <CareerPathCard jobRoles={jobRoles} />
+          <CareerPathCard jobRoles={jobRoles} people={data.employees} />
         </div>
       ) : null}
     </div>

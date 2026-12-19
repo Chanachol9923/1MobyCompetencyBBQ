@@ -1416,3 +1416,9 @@ html[data-lite] :is(
 ) {
   animation-play-state: paused !important;
 }
+
+/* the list of who is on a career step comes in softly (CareerPathCard) */
+@media (prefers-reduced-motion: no-preference) {
+  .people-look { animation: people-look-in 160ms cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes people-look-in { from { opacity: 0; transform: scale(.97); } }
