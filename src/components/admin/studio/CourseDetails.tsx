@@ -30,7 +30,10 @@ export function CourseDetails({
   selfId,
   clips,
   remember,
+  badges,
 }: {
+  /** the badges this course earns, and a way to add one */
+  badges?: ReactNode;
   draft: CourseDraft;
   onChange: (patch: Partial<CourseDraft>) => void;
   data: LmsAdminData;
@@ -167,6 +170,16 @@ export function CourseDetails({
           )}
         </Step>
       </Group>
+
+      {/* badges earned by finishing this course, linked both ways with the badge triggers (owner, 2026-12-19) */}
+      {badges ? (
+        <Group
+          title={tt("Badges", "เหรียญ")}
+          hint={tt("Badges a learner earns by completing this course.", "เหรียญที่ผู้เรียนได้เมื่อเรียนจบคอร์สนี้")}
+        >
+          {badges}
+        </Group>
+      ) : null}
 
       {/* an administrator can switch Moby off for a course (owner, 2026-12-19) */}
       <Group

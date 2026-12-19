@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission } from "@/server/session";
-import { getLmsAdminData } from "@/server/admin-content";
+import { getBadgeLinkData, getLmsAdminData } from "@/server/admin-content";
 import { getMediaAdminData } from "@/server/learning-media";
 import { CourseEditor } from "@/components/admin/studio/CourseEditor";
 import { SECTIONS } from "@/components/admin/studio/sections";
@@ -21,7 +21,7 @@ export default async function EditCoursePage({
 }) {
   await requirePermission(PERMISSIONS.MANAGE_LMS);
   const [{ courseId }, { section }] = await Promise.all([params, searchParams]);
-  const [data, media] = await Promise.all([getLmsAdminData(), getMediaAdminData()]);
+  const [data, media, badgeLinks] = await Promise.all([getLmsAdminData(), getMediaAdminData(), getBadgeLinkData()]);
   const course = data.courses.find((c) => c.id === courseId);
   // deleted meanwhile: the list is the useful place to land
   if (!course) redirect("/admin/lms");
@@ -31,6 +31,7 @@ export default async function EditCoursePage({
       course={course}
       data={data}
       media={media}
+      badgeLinks={badgeLinks}
       // documents had a section of their own once
       section={section === "documents" ? "chapters" : (SECTIONS.find((s) => s === section) ?? "details")}
     />

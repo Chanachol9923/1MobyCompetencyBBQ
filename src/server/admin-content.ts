@@ -824,7 +824,6 @@ export async function getBadgeAdminData(): Promise<BadgeAdminData> {
   });
 
   const courses = await db.course.findMany({
-    where: { status: "PUBLISHED" },
     orderBy: [{ category: "asc" }, { titleEn: "asc" }],
     select: { id: true, titleEn: true, category: true },
   });
@@ -1059,6 +1058,24 @@ export async function deleteBadge(
     );
   });
 }
+
+/** Badges and courses, for linking a badge to a course in the course editor. */
+export async function getBadgeLinkData() {
+  await assertPermission(PERMISSIONS.MANAGE_LMS);
+  const [badges, courses] = await Promise.all([
+    db.badge.findMany({
+      orderBy: { nameEn: "asc" },
+      select: { id: true, key: true, nameEn: true, design: true, rule: true, source: true, target: true, active: true },
+    }),
+    // drafts too: a badge can be set up before its course goes live
+    db.course.findMany({
+      orderBy: [{ category: "asc" }, { titleEn: "asc" }],
+      select: { id: true, titleEn: true, category: true },
+    }),
+  ]);
+  return { badges, courses };
+}
+export type BadgeLinkData = Awaited<ReturnType<typeof getBadgeLinkData>>;
 
 /** How many people a rule would give the badge to today; nothing is written. */
 export async function previewBadgeRule(input: { rule: unknown; perCycle: boolean }): Promise<number> {

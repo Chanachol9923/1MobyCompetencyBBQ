@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { Award, Plus } from "lucide-react";
+import { Button, Field, Input, Modal } from "@/components/ui";
+import { BadgeArt } from "@/components/profile/BadgeArt";
+import { BadgeDesigner } from "@/components/admin/BadgeDesigner";
+import { RuleBuilder } from "@/components/admin/RuleBuilder";
+import { BADGE_ICONS } from "@/components/profile/BadgeMedal";
+import { randomDesign, readDesign, type BadgeDesign } from "@/lib/badge-design";
+import { legacyOf, readRule, ruleOf, sayRule, type BadgeRule } from "@/lib/badge-rule";
+import { createBadge, type BadgeLinkData } from "@/server/admin-content";
+import { useT } from "@/lib/i18n";
+import { useUi } from "@/lib/ui-state";
+
+/**
+ * The badges this course earns, in the course editor (owner, 2026-12-19): the
+ * ones whose trigger names this course, and one button to make a new one with
+ * that trigger already set. The same rule shows under Rewards → Badges.
+ */
+export function CourseBadges({
+  courseId,
+  courseTitle,
+  links,
+}: {
+  courseId: string;
+  courseTitle: string;
+  links: BadgeLinkData;
+}) {
+  const { tt, lang } = useT();
+  const { notify } = useUi();
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const linked = useMemo(
+    () => links.badges.filter((b) => ruleOf(b)?.any.some((w) => w.some((c) => c.m === "course" && c.course === courseId))),
+    [links.badges, courseId],
+  );
+  const taken = useMemo(() => links.badges.map((b) => readDesign(b.design)).filter((x): x is BadgeDesign => !!x), [links.badges]);
+  const badgeName = (key: string) => links.badges.find((b) => b.key === key)?.nameEn ?? key;
+  const courseName = (id: string) => links.courses.find((c) => c.id === id)?.titleEn ?? courseTitle;
+
+  const [name, setName] = useState("");
+  const [points, setPoints] = useState("50");
+  const [design, setDesign] = useState<BadgeDesign | null>(null);
+  const [rule, setRule] = useState<BadgeRule>({ any: [] });
+
+  function openNew() {
+    setName(courseTitle ? `${courseTitle} Graduate`.slice(0, 80) : "");
+    setPoints("50");
+    setDesign(randomDesign(Object.keys(BADGE_ICONS), taken));
+    setRule({ any: [[{ m: "course", n: 1, course: courseId }]] });
+    setError(null);
+    setOpen(true);
+  }
+
+  function save() {
+    const usable = readRule(rule);
+    if (!name.trim() || !usable) {
+      setError(tt("Give the badge a name and a trigger.", "ตั้งชื่อเหรียญและ trigger ก่อน"));
+      return;
+    }
+    start(async () => {
+      const res = await createBadge({
+        nameEn: name.trim(),
+        nameTh: "",
+        requirementEn: `Complete ${courseTitle}`.slice(0, 200),
+        requirementTh: "",
+        points: points,
+        tone: "",
+        icon: "",
+        design,
+        rule: usable,
+        ...legacyOf(usable),
+        perCycle: false,
+      });
+      if (!res.ok) return setError(tt(res.error.en, res.error.th));
+      setOpen(false);
+      notify(tt("Badge created", "สร้างเหรียญแล้ว"));
+      router.refresh();
+    });
+  }
+
+  return (
+    <div>
+      {linked.length ? (
+        <ul className="mb-3 divide-y divide-line/60 rounded-xl border border-line/70">
+          {linked.map((b) => {
+            const d = readDesign(b.design);
+            return (
+              <li key={b.id} className="flex items-center gap-3 px-3 py-2.5">
+                {d ? <BadgeArt design={d} title={b.nameEn} size={40} className="shrink-0" /> : <Award size={22} className="shrink-0 text-muted" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-ink">
+                    {b.nameEn}
+                    {!b.active ? <span className="ml-2 text-xs font-medium text-muted">{tt("(off)", "(ปิดอยู่)")}</span> : null}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{sayRule(ruleOf(b), lang === "th", badgeName, courseName)}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="outline" onClick={openNew}>
+          <Plus size={15} />
+          {tt("Create a badge for this course", "สร้างเหรียญของคอร์สนี้")}
+        </Button>
+        <Link href="/admin/reward?tab=badges" className="text-xs font-semibold text-muted hover:text-brand">
+          {tt("All badges", "เหรียญทั้งหมด")}
+        </Link>
+      </div>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={tt("New badge for this course", "เหรียญใหม่ของคอร์สนี้")}
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              {tt("Cancel", "ยกเลิก")}
+            </Button>
+            <Button onClick={save} disabled={busy}>
+              {busy ? tt("Creating…", "กำลังสร้าง…") : tt("Create badge", "สร้างเหรียญ")}
+            </Button>
+          </>
+        }
+      >
+        {error ? (
+          <p role="alert" className="mb-4 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-ink">
+            {error}
+          </p>
+        ) : null}
+        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+          <Field label={`${tt("Title", "ชื่อ")} *`}>
+            <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label={tt("Points", "คะแนน")}>
+            <Input type="number" min={0} value={points} onChange={(e) => setPoints(e.target.value)} />
+          </Field>
+        </div>
+        <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Earn it when", "ได้รับเมื่อ")}</p>
+        <RuleBuilder rule={rule} perCycle={false} badges={links.badges} courses={links.courses} onChange={setRule} />
+        {design ? (
+          <>
+            <p className="mb-2 mt-5 text-sm font-medium text-ink">{tt("Look", "หน้าตาเหรียญ")}</p>
+            <BadgeDesigner design={design} title={name} taken={taken} onChange={setDesign} />
+          </>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}

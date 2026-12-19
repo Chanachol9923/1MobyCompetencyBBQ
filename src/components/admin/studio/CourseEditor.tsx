@@ -34,6 +34,8 @@ import { useCourseHistory } from "@/components/admin/studio/useCourseHistory";
 import { isUndoKey, undoable, useUndo } from "@/lib/undo";
 import { useT } from "@/lib/i18n";
 import { useUi } from "@/lib/ui-state";
+import type { BadgeLinkData } from "@/server/admin-content";
+import { CourseBadges } from "@/components/admin/studio/CourseBadges";
 import { cn } from "@/lib/utils";
 
 type Readiness = { key: string; done: boolean; text: string; section: CourseSection };
@@ -52,10 +54,12 @@ export function CourseEditor({
   data,
   media,
   section: asked,
+  badgeLinks,
 }: {
   course: AdminCourseRow;
   data: LmsAdminData;
   media: MediaAdminData;
+  badgeLinks: BadgeLinkData;
   section: CourseSection;
 }) {
   const { t, tt, lang } = useT();
@@ -488,6 +492,7 @@ export function CourseEditor({
                   selfId={course.id}
                   clips={clips}
                   remember={(url) => fresh.current.add(url)}
+                  badges={<CourseBadges courseId={course.id} courseTitle={course.titleEn} links={badgeLinks} />}
                 />
                 <div className="space-y-5 xl:sticky xl:top-[148px]">
                   <Card className="p-4">
