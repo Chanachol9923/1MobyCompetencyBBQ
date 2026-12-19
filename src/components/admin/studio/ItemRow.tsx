@@ -7,15 +7,22 @@ import { IconAction } from "@/components/admin/shared";
 import { checkFile } from "@/components/admin/media-upload";
 import { MAX_CHAPTER_ITEMS, MEDIA_LIMITS } from "@/components/learning/model";
 import { formatBytes } from "@/components/learning/media-types";
-import { isEmptyItem, type ChapterDraft, type ChapterUploader, type ItemDraft } from "@/components/admin/studio/chapter-draft";
+import { Drop } from "@/components/admin/studio/Drop";
+import { chapterName, isEmptyItem, type ChapterDraft, type ChapterUploader, type ItemDraft } from "@/components/admin/studio/chapter-draft";
 import { twin } from "@/components/ui/TranslateOffer";
 import { useT } from "@/lib/i18n";
+import { numberedChapter } from "@/lib/chapter-name";
 import { cn } from "@/lib/utils";
 
 export const GRIP =
   "grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink active:cursor-grabbing disabled:invisible max-lg:w-10";
 
-/** One video or document of a chapter: a row to put in order, opening for its name, length and file. */
+/**
+ * One video or document of a chapter, on the chapter's line as in the learner's
+ * course overview. While its chapter is closed it is one plain line to read;
+ * once the chapter is open it is a card with its tools, opening for its name,
+ * length and file.
+ */
 export function ItemRow({
   item,
   number,
@@ -26,6 +33,7 @@ export function ItemRow({
   lifted,
   grip,
   open,
+  editing,
   chapter,
   chapters,
   uploader,
@@ -45,6 +53,8 @@ export function ItemRow({
   lifted: boolean;
   grip: HTMLAttributes<HTMLButtonElement>;
   open: boolean;
+  /** its chapter is open */
+  editing: boolean;
   chapter: ChapterDraft;
   chapters: ChapterDraft[];
   uploader: ChapterUploader;
@@ -59,10 +69,28 @@ export function ItemRow({
   const pdf = item.kind === "PDF";
   const Icon = pdf ? FileText : Video;
   const title = (lang === "th" ? item.titleTh || item.titleEn : item.titleEn || item.titleTh) || "";
-  const nameOf = (c: ChapterDraft) => (lang === "th" ? c.titleTh || c.titleEn : c.titleEn || c.titleTh) || tt("Untitled chapter", "บทที่ยังไม่มีชื่อ");
 
   return (
-    <li ref={rowRef} style={style} className={cn("bg-white", lifted && "relative z-10 shadow-[0_10px_26px_rgb(16_24_40/.18)]")}>
+    <li ref={rowRef} style={style} className="relative flex items-stretch gap-2.5 max-sm:gap-1.5">
+      {/* the line it is on, from the chapter's number down */}
+      <span aria-hidden className={cn("relative w-8 shrink-0 transition-opacity max-sm:w-4", lifted && "opacity-0")}>
+        <span className={cn("absolute -top-2 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-ink/25", position === of && !editing ? "bottom-auto h-6" : "-bottom-2")} />
+        <span
+          className={cn(
+            "absolute left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 transition-[top,background-color,border-color] duration-250 ease-out",
+            editing ? "top-[26px]" : "top-[13px] max-sm:top-[17px]",
+            isEmptyItem(item) && !item.upload ? "border-line-2" : "border-brand",
+            open ? "bg-brand" : "bg-card",
+          )}
+        />
+      </span>
+      <div
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden rounded-xl border bg-white transition-[border-color,background-color] duration-200",
+          !editing ? "border-transparent hover:bg-surface/70" : open ? "border-brand/40" : "border-line hover:border-line-2",
+          lifted && "shadow-[0_10px_26px_rgb(16_24_40/.18)]",
+        )}
+      >
       <input
         ref={input}
         type="file"
@@ -77,64 +105,78 @@ export function ItemRow({
           else uploader.start(item.uid, f);
         }}
       />
-      <div className="flex items-center gap-2 py-1.5 pl-1 pr-2">
-        <button
-          type="button"
-          data-handle
-          {...grip}
-          disabled={of < 2}
-          aria-label={tt(
-            `Move ${title || number}, ${position} of ${of}. Use the up and down arrows.`,
-            `ย้าย ${title || number} ลำดับที่ ${position} จาก ${of} ใช้ลูกศรขึ้นลง`,
-          )}
-          title={tt("Drag to reorder", "ลากเพื่อสลับลำดับ")}
-          className={GRIP}
-        >
-          <GripVertical size={16} />
-        </button>
-        <span className="w-8 shrink-0 text-sm font-bold tabular-nums text-muted">{number}</span>
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg max-sm:hidden", pdf ? "bg-brand-tint text-brand" : "bg-accent/10 text-accent")}>
-          <Icon size={16} />
-        </span>
-        <button type="button" onClick={onToggle} aria-expanded={open} className="min-h-11 min-w-0 flex-1 text-left">
-          <span className={cn("line-clamp-2 break-words text-sm font-medium leading-snug", title ? "text-ink" : "text-muted")}>
-            {title || tt("Untitled", "ยังไม่มีชื่อ")}
+      <div className={cn("flex items-center gap-2.5 transition-[min-height] duration-250 ease-out", editing ? "min-h-15 pr-2" : "min-h-9 pr-3", editing && of > 1 ? "pl-1" : "pl-3")}>
+        {editing && of > 1 ? (
+          <button
+            type="button"
+            data-handle
+            {...grip}
+            aria-label={tt(
+              `Move ${title || number}, ${position} of ${of}. Use the up and down arrows.`,
+              `ย้าย ${title || number} ลำดับที่ ${position} จาก ${of} ใช้ลูกศรขึ้นลง`,
+            )}
+            title={tt("Drag to reorder", "ลากเพื่อสลับลำดับ")}
+            className={cn(GRIP, "animate-tools")}
+          >
+            <GripVertical size={16} />
+          </button>
+        ) : null}
+        <span className="min-w-7 shrink-0 text-sm font-bold tabular-nums text-brand">{number}</span>
+        <Icon size={16} className={cn("shrink-0", editing && "max-sm:hidden", pdf ? "text-brand" : "text-accent")} />
+        <button type="button" onClick={onToggle} aria-expanded={open} className={cn("min-w-0 flex-1 text-left", editing ? "min-h-11" : "flex min-h-9 items-center justify-between gap-4 max-sm:min-h-11")}>
+          <span className={cn("break-words text-sm leading-snug", editing ? "line-clamp-2 font-semibold" : "line-clamp-1", title ? "text-ink" : "text-muted")}>
+            {title || (pdf ? tt("Document", "เอกสาร") : tt("Video", "วิดีโอ"))}
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-            <span>
-              {pdf
-                ? item.media || item.upload
-                  ? tt(`PDF · ${item.pages || "?"} pages`, `PDF · ${item.pages || "?"} หน้า`)
-                  : tt(`Document · ${item.minutes || 0} min read`, `เอกสาร · อ่าน ${item.minutes || 0} นาที`)
-                : tt(`Video · ${item.minutes || 0} min`, `วิดีโอ · ${item.minutes || 0} นาที`)}
+          <span className={cn("flex items-center gap-x-3 text-xs text-muted", editing ? "mt-0.5 flex-wrap" : "shrink-0")}>
+            <span className={cn(!editing && (isEmptyItem(item) || item.upload || item.uploadError) && "hidden")}>
+              {!editing
+                ? // the icon says what it is
+                  pdf && Number(item.pages)
+                  ? tt(`${item.pages} pages`, `${item.pages} หน้า`)
+                  : Number(item.minutes)
+                    ? tt(`${item.minutes} min`, `${item.minutes} นาที`)
+                    : null
+                : pdf
+                  ? item.media || item.upload
+                    ? tt(`PDF · ${item.pages || "?"} pages`, `PDF · ${item.pages || "?"} หน้า`)
+                    : tt(`Document · ${item.minutes || 0} min read`, `เอกสาร · อ่าน ${item.minutes || 0} นาที`)
+                  : tt(`Video · ${item.minutes || 0} min`, `วิดีโอ · ${item.minutes || 0} นาที`)}
             </span>
             {item.upload ? (
               <span className="tabular-nums text-brand">
                 {tt("Uploading", "กำลังอัปโหลด")} {item.upload.progress}%
               </span>
             ) : item.uploadError ? (
-              <span className="text-accent">{tt(item.uploadError.en, item.uploadError.th)}</span>
+              <span className="text-accent">{editing ? tt(item.uploadError.en, item.uploadError.th) : tt("Not uploaded", "อัปโหลดไม่สำเร็จ")}</span>
             ) : isEmptyItem(item) ? (
               <span className="text-amber">{tt("No file yet", "ยังไม่มีไฟล์")}</span>
             ) : null}
           </span>
         </button>
-        {item.upload ? null : item.uploadError && uploader.canRetry(item.uid) ? (
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => uploader.retry(item.uid)}>
-            <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
-          </Button>
-        ) : isEmptyItem(item) ? (
-          <Button size="sm" variant="outline" className="shrink-0" onClick={() => input.current?.click()}>
-            <UploadCloud size={14} />
-            <span className="max-sm:sr-only">{pdf ? tt("Upload PDF", "อัปโหลด PDF") : tt("Upload video", "อัปโหลดวิดีโอ")}</span>
-          </Button>
+        {editing ? (
+          <span className="animate-tools flex shrink-0 items-center gap-1.5">
+            {item.upload ? null : item.uploadError && uploader.canRetry(item.uid) ? (
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => uploader.retry(item.uid)}>
+                <RefreshCw size={14} /> {tt("Try again", "ลองอีกครั้ง")}
+              </Button>
+            ) : isEmptyItem(item) ? (
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => input.current?.click()}>
+                <UploadCloud size={14} />
+                <span className="max-sm:sr-only">{pdf ? tt("Upload PDF", "อัปโหลด PDF") : tt("Upload video", "อัปโหลดวิดีโอ")}</span>
+              </Button>
+            ) : null}
+            <IconAction tone="brand" aria-label={open ? tt(`Close ${number}`, `ปิด ${number}`) : tt(`Edit ${number}`, `แก้ไข ${number}`)} onClick={onToggle}>
+              <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
+            </IconAction>
+            <IconAction
+              tone="danger"
+              aria-label={tt(`Remove ${number}`, `นำ ${number} ออก`)}
+              onClick={onRemove}
+            >
+              <X size={15} />
+            </IconAction>
+          </span>
         ) : null}
-        <IconAction tone="brand" aria-label={open ? tt(`Close ${number}`, `ปิด ${number}`) : tt(`Edit ${number}`, `แก้ไข ${number}`)} onClick={onToggle}>
-          <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
-        </IconAction>
-        <IconAction tone="danger" aria-label={tt(`Remove ${number}`, `นำ ${number} ออก`)} onClick={onRemove}>
-          <X size={15} />
-        </IconAction>
       </div>
 
       {item.upload ? (
@@ -143,8 +185,8 @@ export function ItemRow({
         </div>
       ) : null}
 
-      {open ? (
-        <div className="grid gap-3 border-t border-line/60 bg-surface/40 p-4 sm:grid-cols-2">
+      <Drop open={open}>
+        <div className="grid grid-cols-1 gap-3 border-t border-line/60 bg-surface/40 p-4 max-sm:p-3 sm:grid-cols-2">
           <Field twin={twin(item.titleTh, item.titleEn, "en", "lesson title", (v) => onPatch({ titleEn: v }))} label={tt("Name (English)", "ชื่อเนื้อหา (อังกฤษ)")}>
             <Input value={item.titleEn} maxLength={160} onChange={(e) => onPatch({ titleEn: e.target.value })} />
           </Field>
@@ -166,7 +208,7 @@ export function ItemRow({
               <Select value={chapter.uid} onChange={(e) => e.target.value !== chapter.uid && onMove(e.target.value)}>
                 {chapters.map((c, i) => (
                   <option key={c.uid} value={c.uid} disabled={c.uid !== chapter.uid && c.items.length >= MAX_CHAPTER_ITEMS}>
-                    {i + 1}. {nameOf(c)}
+                    {numberedChapter(`${i + 1}`, chapterName(c, i + 1, lang), ". ")}
                   </option>
                 ))}
               </Select>
@@ -217,7 +259,8 @@ export function ItemRow({
             </>
           ) : null}
         </div>
-      ) : null}
+      </Drop>
+      </div>
     </li>
   );
 }

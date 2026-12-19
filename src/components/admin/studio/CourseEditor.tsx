@@ -181,13 +181,6 @@ export function CourseEditor({
         return refuse("details", tt("The course needs an English name.", "คอร์สต้องมีชื่อภาษาอังกฤษ"));
       }
       const kept = sent.chapters.filter((ch) => !isBlankChapter(ch));
-      const untitled = sent.chapters.findIndex((ch) => !isBlankChapter(ch) && !ch.titleEn.trim());
-      if (untitled >= 0) {
-        return refuse(
-          "chapters",
-          tt(`Chapter ${untitled + 1} needs an English title.`, `บทที่ ${untitled + 1} ต้องมีชื่อภาษาอังกฤษ`),
-        );
-      }
       const res = await saveCourse(payloadOf(course.id, sent)).catch(() => null);
       if (!res?.ok) {
         setError(

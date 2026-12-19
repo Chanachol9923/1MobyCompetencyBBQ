@@ -5,6 +5,7 @@ import { readVideo, uploadMedia, type PickedFile } from "@/components/admin/medi
 import { countPdfPages } from "@/components/learning/PdfReader";
 import type { FileDraft } from "@/components/admin/studio/ChapterFiles";
 import type { AdminChapterRow, Bilingual, ChapterKindValue } from "@/components/admin/content-types";
+import { chapterNameAt, isPlainChapterName } from "@/lib/chapter-name";
 import { discardUpload } from "@/server/learning-media";
 
 /* ------------------------------------------------------------------ model */
@@ -92,19 +93,26 @@ export function itemFromFile(f: File): ItemDraft {
   };
 }
 
+/** "Chapter 3" is no name of its own: left empty here, it follows the order. */
+const ownName = (name: string | null) => (isPlainChapterName(name) ? "" : (name ?? ""));
+
+/** What a chapter is called, by its number while it has no name. */
+export const chapterName = (ch: ChapterDraft, n: number, lang: string) =>
+  (lang === "th" ? ch.titleTh.trim() || ch.titleEn.trim() : ch.titleEn.trim() || ch.titleTh.trim()) || chapterNameAt(n)[lang === "th" ? "th" : "en"];
+
 export const chapterFromRow = (ch: AdminChapterRow): ChapterDraft => ({
   id: ch.id,
   uid: ch.id,
-  titleEn: ch.titleEn,
-  titleTh: ch.titleTh ?? "",
+  titleEn: ownName(ch.titleEn),
+  titleTh: ownName(ch.titleTh),
   summaryEn: ch.summaryEn ?? "",
   summaryTh: ch.summaryTh ?? "",
   items: ch.items.map((i) => ({
     id: i.id,
     uid: i.id,
     kind: i.kind,
-    titleEn: i.titleEn,
-    titleTh: i.titleTh ?? "",
+    titleEn: ownName(i.titleEn),
+    titleTh: ownName(i.titleTh),
     bodyEn: i.bodyEn ?? "",
     bodyTh: i.bodyTh ?? "",
     minutes: String(i.minutes),
@@ -118,19 +126,23 @@ export const chapterFromRow = (ch: AdminChapterRow): ChapterDraft => ({
   files: ch.files.map((f) => ({ ...f, key: f.url, progress: null, error: null })),
 });
 
-/** What `saveCourse` takes for one chapter. */
-export const chapterPayload = (ch: ChapterDraft) => ({
+/** English is always written; Thai only when there is a name, or neither has one. */
+const named = (d: { titleEn: string; titleTh: string }, or: { en: string; th: string }) => ({
+  titleEn: d.titleEn.trim() || or.en,
+  titleTh: d.titleTh.trim() || (d.titleEn.trim() ? "" : or.th),
+});
+
+/** What `saveCourse` takes for one chapter, the `n`th of its course. */
+export const chapterPayload = (ch: ChapterDraft, n: number) => ({
   id: ch.id,
-  titleEn: ch.titleEn,
-  titleTh: ch.titleTh,
+  ...named(ch, chapterNameAt(n)),
   summaryEn: ch.summaryEn,
   summaryTh: ch.summaryTh,
   items: ch.items.map((i) => ({
     id: i.id,
     kind: i.kind,
     // a name left empty falls back on one that is there
-    titleEn: i.titleEn.trim() || i.titleTh.trim() || ch.titleEn,
-    titleTh: i.titleTh,
+    ...named(i, i.titleTh.trim() ? { en: i.titleTh.trim(), th: "" } : { en: ch.titleEn.trim() || chapterNameAt(n).en, th: ch.titleTh.trim() || chapterNameAt(n).th }),
     bodyEn: i.bodyEn,
     bodyTh: i.bodyTh,
     minutes: i.minutes,
@@ -148,9 +160,9 @@ export const filesOnTheWay = (ch: ChapterDraft) =>
 /** Nothing to watch or read in it yet. */
 export const isEmptyItem = (i: ItemDraft) => !i.media && !(i.kind === "PDF" && (i.bodyEn.trim() || i.bodyTh.trim()));
 
-/** A chapter with nothing in it at all — safe to drop on save. */
+/** A new chapter with nothing in it at all — safe to drop on save. */
 export const isBlankChapter = (ch: ChapterDraft) =>
-  !ch.titleEn.trim() && !ch.titleTh.trim() && !ch.summaryEn.trim() && !ch.summaryTh.trim() && !ch.items.length && !ch.files.length;
+  !ch.id && !ch.titleEn.trim() && !ch.titleTh.trim() && !ch.summaryEn.trim() && !ch.summaryTh.trim() && !ch.items.length && !ch.files.length;
 
 /* ---------------------------------------------------------------- uploads */
 

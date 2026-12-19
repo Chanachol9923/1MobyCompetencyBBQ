@@ -45,7 +45,9 @@ function sortOut(list: File[], tt: (en: string, th: string) => string) {
  * a box with any number of videos and PDFs, numbered 1.1, 1.2, ... Files dropped
  * on a chapter go into it. Dropped anywhere else, it is asked where they belong,
  * so a batch is never turned into chapters without a word. Chapters and content
- * are put in order by their handles and open for the details.
+ * are put in order by their handles. What each chapter holds is always in sight;
+ * pressed, a chapter drops down to be edited, and the one open before it closes
+ * (owner, 2026-12-20).
  */
 export function ChapterEditor({
   chapters,
@@ -62,7 +64,9 @@ export function ChapterEditor({
   const { tt } = useT();
   const { notify } = useUi();
   const bulkInput = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  /** the chapter being edited; a course of only one has it open */
+  const [open, setOpen] = useState<string | null>(() => (chapters.length === 1 ? chapters[0]!.uid : null));
+  const rows = useRef(new Map<string, HTMLElement>());
   const [over, setOver] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
   /** files waiting for an answer to "where do they go?" */
@@ -72,13 +76,34 @@ export function ChapterEditor({
 
   const patch = (uid: string, p: ChapterPatch) =>
     update((chs) => chs.map((c) => (c.uid === uid ? { ...c, ...(typeof p === "function" ? p(c) : p) } : c)));
-  const toggle = (uid: string, force?: boolean) =>
-    setOpen((s) => {
-      const next = new Set(s);
-      if (force ?? !next.has(uid)) next.add(uid);
-      else next.delete(uid);
-      return next;
-    });
+
+  // The chapter above closes while this one opens, which would pull the pressed
+  // row away from under the pointer: the page is held so that it stays put.
+  const held = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(held.current), []);
+  function toggle(uid: string) {
+    const opening = open !== uid;
+    setOpen(opening ? uid : null);
+    const row = rows.current.get(uid);
+    if (!row) return;
+    cancelAnimationFrame(held.current);
+    const top = row.getBoundingClientRect().top;
+    const from = performance.now();
+    // clear of the bars that stay at the top, which are taller on a phone
+    const clear = window.innerWidth < 640 ? 196 : 150;
+    const stop = () => cancelAnimationFrame(held.current);
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("touchmove", stop, { once: true, passive: true });
+    const hold = () => {
+      const box = row.getBoundingClientRect();
+      if (Math.abs(box.top - top) >= 1) window.scrollBy({ top: box.top - top, behavior: "instant" });
+      if (performance.now() - from < 360) held.current = requestAnimationFrame(hold);
+      // opened low on the page: what dropped down is brought into view
+      else if (opening && box.bottom > window.innerHeight)
+        window.scrollBy({ top: Math.min(box.bottom - window.innerHeight + 24, Math.max(0, top - clear)), behavior: "smooth" });
+    };
+    held.current = requestAnimationFrame(hold);
+  }
   const send = (items: ItemDraft[], files: File[]) => items.forEach((it, i) => uploader.start(it.uid, files[i]!));
 
   /** Into a chapter that is there already. */
@@ -96,7 +121,6 @@ export function ChapterEditor({
     // a chapter without a name yet takes that of its only content
     const name = !ch.items.length && items.length === 1 && !ch.titleEn.trim() && !ch.titleTh.trim() ? items[0]! : null;
     patch(uid, (c) => ({ items: [...c.items, ...items], ...(name ? { titleEn: name.titleEn, titleTh: name.titleTh } : {}) }));
-    toggle(uid, true);
     send(items, fit);
   }
 
@@ -116,7 +140,7 @@ export function ChapterEditor({
 
   /** Opens a new chapter with the cursor in its name. */
   function begin(uid: string) {
-    toggle(uid, true);
+    setOpen(uid);
     setFresh(uid);
   }
 
@@ -170,7 +194,6 @@ export function ChapterEditor({
         c.uid === from.uid ? { ...c, items: c.items.filter((i) => i.uid !== it.uid) } : c.uid === to ? { ...c, items: [...c.items, it] } : c,
       );
     });
-    toggle(to, true);
     const n = chapters.findIndex((c) => c.uid === to) + 1;
     notify(tt(`Moved to chapter ${n}. Ctrl+Z brings it back.`, `ย้ายไปบทที่ ${n} แล้ว กด Ctrl+Z เพื่อเอากลับมา`));
   }
@@ -233,11 +256,15 @@ export function ChapterEditor({
             ch={ch}
             index={i}
             chapters={chapters}
-            rowRef={itemRef(i)}
+            rowRef={(el) => {
+              itemRef(i)(el);
+              if (el) rows.current.set(ch.uid, el);
+              else rows.current.delete(ch.uid);
+            }}
             style={style(i)}
             lifted={dragging === i}
             grip={handle(i)}
-            open={open.has(ch.uid)}
+            open={open === ch.uid}
             fresh={fresh === ch.uid}
             uploader={uploader}
             onToggle={() => toggle(ch.uid)}

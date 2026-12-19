@@ -17,8 +17,8 @@ type Step = Snap & { section: CourseSection };
 /** What a person can change. Ids, progress and which row is open are not it. */
 const contentOf = ({ draft, rows }: Snap) =>
   JSON.stringify([
-    { ...draft, chapters: draft.chapters.map((ch) => ({
-        ...chapterPayload(ch),
+    { ...draft, chapters: draft.chapters.map((ch, n) => ({
+        ...chapterPayload(ch, n + 1),
         id: ch.uid,
         items: ch.items.map((i) => ({
           ...i,

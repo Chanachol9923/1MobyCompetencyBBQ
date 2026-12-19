@@ -476,6 +476,13 @@ video::cue {
   background-color: rgb(0 0 0 / 0.6);
 }
 
+/* The chapters in the course editor: they come in one after another, and the
+   tools of one that is opened fade in (src/components/admin/studio) */
+.chapter-in { animation: fade-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes tools-in { from { opacity: 0; transform: scale(0.9); } }
+.animate-tools { animation: tools-in 0.22s ease-out 0.06s backwards; }
+@media (prefers-reduced-motion: reduce) { .chapter-in, .animate-tools { animation: none; } }
+
 /* ---------------------------------------------------------------
    The lesson's video player (src/components/learning/VideoPlayer.tsx).
    --at and --reach are shares of the video, set on every frame.

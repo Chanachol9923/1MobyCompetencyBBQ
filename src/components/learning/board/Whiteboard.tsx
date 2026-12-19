@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useT } from "@/lib/i18n";
+import { numberedChapter } from "@/lib/chapter-name";
 import { cn } from "@/lib/utils";
 import { formatDateLocale } from "@/lib/datetime";
 import { listBoards, openBoard, readBoard, saveBoardPage, type Ahead, type BoardRow, type OpenedBoard, type Section } from "@/server/whiteboard";
@@ -1015,7 +1016,7 @@ const NO_ITEMS: Item[] = [];
 const NO_SECTIONS: Section[] = [];
 type Say = (en: string, th: string) => string;
 const chapterName = (s: Section, lang: string, tt: Say) =>
-  `${tt(`Chapter ${s.chapter}`, `บทที่ ${s.chapter}`)} · ${(lang === "th" && s.titleTh) || s.titleEn}`;
+  numberedChapter(tt(`Chapter ${s.chapter}`, `บทที่ ${s.chapter}`), (lang === "th" && s.titleTh) || s.titleEn, " · ");
 
 /** The chapters in the slides of a course, to go straight to one. */
 function Contents({ sections, ahead, at, onGo }: { sections: Section[]; ahead: Ahead[]; at: number; onGo: (section: number) => void }) {

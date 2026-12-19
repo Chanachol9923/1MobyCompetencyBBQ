@@ -58,7 +58,7 @@ export const payloadOf = (courseId: string, d: CourseDraft) => ({
   aiEnabled: d.aiEnabled,
   level: d.level,
   ...(d.path.length ? { path: d.path } : {}),
-  chapters: d.chapters.filter((ch) => !isBlankChapter(ch)).map(chapterPayload),
+  chapters: d.chapters.filter((ch) => !isBlankChapter(ch)).map((ch, i) => chapterPayload(ch, i + 1)),
 });
 
 export const hasThai = (s: string) => /[฀-๿]/.test(s);

@@ -6,6 +6,7 @@ import { Button, IconSwap, Modal, Pill, Progress, Skeleton } from "@/components/
 import { useT } from "@/lib/i18n";
 import { godStore } from "@/components/god/god-store";
 import { godAnswers } from "@/server/god-actions";
+import { numberedChapter } from "@/lib/chapter-name";
 import { cn } from "@/lib/utils";
 import { PASS_MARK } from "./model";
 import { type ReviewNote } from "./ReviewList";
@@ -339,7 +340,7 @@ export function CourseTestModal({
                 {rewatch.map((r) => (
                   <li key={r.key} className="flex gap-2">
                     <span aria-hidden>•</span>
-                    {r.documentId ? tt(`Document: ${r.name}`, `เอกสาร ${r.name}`) : tt(`Chapter ${r.no}: ${r.name}`, `บทที่ ${r.no} ${r.name}`)}
+                    {r.documentId ? tt(`Document: ${r.name}`, `เอกสาร ${r.name}`) : numberedChapter(tt(`Chapter ${r.no}`, `บทที่ ${r.no}`), r.name, tt(": ", " "))}
                   </li>
                 ))}
               </ul>

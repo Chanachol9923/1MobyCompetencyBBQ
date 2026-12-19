@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Layers, ListPlus } from "lucide-react";
 import { Modal } from "@/components/ui";
-import type { ChapterDraft } from "@/components/admin/studio/chapter-draft";
+import { chapterName, type ChapterDraft } from "@/components/admin/studio/chapter-draft";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,7 @@ export function WhereTo({
                   >
                     <b className="w-5 shrink-0 text-center tabular-nums text-muted">{numberOf(c.uid)}</b>
                     <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                      {(lang === "th" ? c.titleTh || c.titleEn : c.titleEn || c.titleTh) || tt("Untitled chapter", "บทที่ยังไม่มีชื่อ")}
+                      {chapterName(c, numberOf(c.uid), lang)}
                     </span>
                     <span className="shrink-0 text-xs text-muted">{tt(`holds ${c.items.length}`, `มี ${c.items.length} ชิ้น`)}</span>
                   </button>

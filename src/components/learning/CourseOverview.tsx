@@ -2,6 +2,7 @@
 
 import { Award, Check, ClipboardCheck, FileText, Lock, MessageCircle, PlayCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { numberedChapter } from "@/lib/chapter-name";
 import { cn } from "@/lib/utils";
 import { pick } from "./model";
 import { TrailScene } from "./TrailScene";
@@ -105,7 +106,7 @@ export function CourseOverview({
               <div key={c.id}>
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="min-w-0 text-[13px] font-bold uppercase tracking-wide text-ink">
-                    {tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)}: {pick(lang, c.titleEn, c.titleTh)}
+                    {numberedChapter(tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`), pick(lang, c.titleEn, c.titleTh))}
                   </h3>
                   <span className="shrink-0 whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
                     {tt(`${c.items.length} ${c.items.length === 1 ? "item" : "items"}`, `${c.items.length} ชิ้น`)} · {started
