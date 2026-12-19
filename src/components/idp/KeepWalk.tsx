@@ -195,7 +195,12 @@ export function KeepWalk({
         const close = thing.to - at;
         let show = close < -300 || far > SIGHT ? 0 : Math.min(1, (SIGHT - far) / 500);
         // what is walked past melts away instead of filling the view
-        if (thing.spot && far < 130) show = Math.max(0, far / 130);
+        // before it gets close enough to fill the view: walking back, a stop behind
+        // the camera would otherwise come in huge and half see-through
+        if (thing.spot && far < 260) {
+          const k = Math.max(0, Math.min(1, (far - 150) / 110));
+          show = k * k * (3 - 2 * k);
+        }
         if (thing.sign && far < SIGN_FULL) {
           const k = Math.max(0, (far - SIGN_GONE) / (SIGN_FULL - SIGN_GONE));
           show = k * k * (3 - 2 * k);
