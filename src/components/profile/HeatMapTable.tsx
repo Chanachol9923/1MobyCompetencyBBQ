@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { heatColor } from "@/components/charts";
+import { heatColor, heatInk } from "@/components/charts";
 import { useT } from "@/lib/i18n";
 import { cn, initials } from "@/lib/utils";
 import { definitionOf, nameOf } from "./gap";
@@ -235,8 +235,8 @@ export function HeatMapTable({
                     <span
                       key={c.id}
                       role="cell"
-                      className="heat-cell grid h-9 place-items-center rounded-md text-[13px] font-medium text-ink"
-                      style={{ ...wave, background: heatColor(score) }}
+                      className="heat-cell grid h-9 place-items-center rounded-md text-[13px] font-semibold"
+                      style={{ ...wave, background: heatColor(score), color: heatInk(score) }}
                       title={
                         expected != null
                           ? `${m.name} · ${name} — ${score} / ${t("label.expected")} ${expected}`

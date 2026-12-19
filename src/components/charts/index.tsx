@@ -102,12 +102,16 @@ export function DonutLegend({
   );
 }
 
-/** Pastel cell colours used in the Team Competency heat map. */
-/** The tokens, so the cells turn dark with the dark theme and their numbers stay readable. */
+/** One colour per rating level, 1 to 4: the team donut and the heat map share them. */
+export const RATING_COLORS = ["#f05123", "#fb8500", "#ffc914", "#00b916"] as const;
+
+/** A heat map cell's colour; its number is white, but dark on the yellow of 3 (`heatInk`). */
 export function heatColor(score: number) {
-  if (score >= 4) return "var(--color-heat-good)";
-  if (score === 3) return "var(--color-heat-mid)";
-  if (score === 2) return "var(--color-heat-low)";
-  return "var(--color-heat-bad)";
+  return RATING_COLORS[Math.min(4, Math.max(1, score)) - 1];
+}
+
+/** The colour of the number written on a heat map cell. */
+export function heatInk(score: number) {
+  return score === 3 ? "#3d2e00" : "#ffffff";
 }
 

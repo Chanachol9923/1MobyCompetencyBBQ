@@ -21,7 +21,7 @@ import {
   Tabs,
   Textarea,
 } from "@/components/ui";
-import { Donut, DonutLegend, type DonutSlice } from "@/components/charts";
+import { Donut, DonutLegend, RATING_COLORS, type DonutSlice } from "@/components/charts";
 import { SweepDonut } from "@/components/charts/SweepDonut";
 import {
   ACTIVITY_LABEL,
@@ -210,11 +210,10 @@ export function TeamProfileView({
     for (const m of members)
       for (const r of rowsByMember[m.id] ?? [])
         if (r.group === activeGroup && r.score !== null) counts[r.score - 1]! += 1;
-    const colors = ["#f05123", "#faa21b", "#006bff", "#00b916"];
     return RATING_LEVELS.map((l, i) => ({
       name: `${i + 1} ${tt(l.en, l.th)}`,
       value: counts[i]!,
-      color: colors[i]!,
+      color: RATING_COLORS[i]!,
     })).reverse();
   }, [members, rowsByMember, activeGroup, tt]);
 
