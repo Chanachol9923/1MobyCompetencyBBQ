@@ -35,6 +35,48 @@ const BASE_PATH: Record<BaseShape, string> = {
   square: "M36 12 H84 Q102 12 102 30 V78 Q102 96 84 96 H36 Q18 96 18 78 V30 Q18 12 36 12 Z",
 };
 
+/** Half the width of a base at height y (inside its outline). */
+function halfWidth(base: BaseShape, y: number): number {
+  if (base === "square") return y < 12 || y > 96 ? 0 : 42;
+  if (base === "shield") {
+    if (y < 19 || y > 100) return y < 19 ? 30 : 0;
+    if (y <= 52) return 39;
+    // the curve from (99,52) down to the tip (60,103)
+    const t = (y - 52) / 51;
+    return 39 * Math.sqrt(Math.max(0, 1 - t * t * 0.95)) * (1 - t * 0.35);
+  }
+  // the rest are closed outlines of points: find the widest crossing at y
+  const pts = [...BASE_PATH[base].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  let half = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i]!;
+    const [x2, y2] = pts[(i + 1) % pts.length]!;
+    if ((y1 - y) * (y2 - y) > 0 || y1 === y2) continue;
+    const x = x1 + ((y - y1) / (y2 - y1)) * (x2 - x1);
+    half = Math.max(half, Math.abs(x - CX));
+  }
+  return half;
+}
+
+/** Rough width of uppercase bold text, wide enough to be safe. */
+const textWidth = (s: string, size: number, spacing: number) =>
+  [...s].reduce((w, ch) => w + (ch === " " ? 0.32 : /[MW]/.test(ch) ? 0.9 : /[I1]/.test(ch) ? 0.34 : 0.7) * size + spacing, 0);
+
+/**
+ * How to draw a line so it stays inside the base: its size, and a squeeze
+ * when it is still a little too long. Measured at the top and the foot of the
+ * letters, inside the rim.
+ */
+function fit(base: BaseShape, text: string, y: number, size: number, spacing: number) {
+  const room = 2 * Math.min(halfWidth(base, y - size * 0.75), halfWidth(base, y + 1)) * 0.84 - 6;
+  const want = textWidth(text, size, spacing);
+  if (want <= room) return { size, length: undefined };
+  // shrink first, down to 70%, then squeeze what is left
+  const scaled = Math.max(size * 0.7, size * (room / want));
+  const after = textWidth(text, scaled, spacing);
+  return { size: scaled, length: after > room ? Math.max(10, room) : undefined };
+}
+
 /** Where the count sits on each ribbon, from the ribbon's own line. */
 const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, wide: 0, arc: 4, frown: -4, chevron: 12, double: 0, tails: 0 };
 
@@ -113,13 +155,14 @@ export function BadgeArt({
   const Icon = BADGE_ICONS[design.icon] ?? Trophy;
   const ry = 84 + design.y.ribbon;
   // a second line lifts the icon and the text a little, clear of the ribbon
-  const two = size >= 64 && !!design.t2;
+  const two = size >= 36 && !!design.t2;
   const iconY = (two ? 28 : 31) + design.y.icon;
   const textY = (two ? 60 : 66) + design.y.text;
   // two lines: the first is the title unless changed, the second only when written
-  const words = size >= 64 ? (design.t1 ?? title ?? "").toUpperCase() : "";
-  const second = size >= 64 ? (design.t2 ?? "").toUpperCase() : "";
-  const long = words.length * 5.9 > 70;
+  const words = size >= 36 ? (design.t1 ?? title ?? "").toUpperCase() : "";
+  const second = size >= 36 ? (design.t2 ?? "").toUpperCase() : "";
+  const line1 = fit(design.base, words, textY, 9, 0.6);
+  const line2 = fit(design.base, second, textY + (words ? 10 : 0), 7, 0.5);
   const showCount = !!label;
   const countY = design.ribbon === "none" ? 102 : ry + COUNT_AT[design.ribbon];
   const shape = BASE_PATH[design.base];
@@ -165,7 +208,7 @@ export function BadgeArt({
       {words || second ? (
         <g data-part="text" fill={tone.text(design.c.text)} fontWeight={800} textAnchor="middle">
           {words ? (
-            <text x={CX} y={textY} fontSize={9} letterSpacing={0.6} {...(long ? { textLength: 70, lengthAdjust: "spacingAndGlyphs" } : {})}>
+            <text x={CX} y={textY} fontSize={line1.size} letterSpacing={0.6} {...(line1.length ? { textLength: line1.length, lengthAdjust: "spacingAndGlyphs" } : {})}>
               {words}
             </text>
           ) : null}
@@ -173,10 +216,10 @@ export function BadgeArt({
             <text
               x={CX}
               y={textY + (words ? 10 : 0)}
-              fontSize={7}
+              fontSize={line2.size}
               letterSpacing={0.5}
               opacity={0.85}
-              {...(second.length * 4.6 > 64 ? { textLength: 64, lengthAdjust: "spacingAndGlyphs" } : {})}
+              {...(line2.length ? { textLength: line2.length, lengthAdjust: "spacingAndGlyphs" } : {})}
             >
               {second}
             </text>
@@ -199,6 +242,7 @@ export function BadgeArt({
             fontSize={13}
             fontWeight={900}
             letterSpacing={0.3}
+            {...(textWidth(label!, 13, 0.3) > 62 ? { textLength: 62, lengthAdjust: "spacingAndGlyphs" } : {})}
             fill={tone.ribbon(design.c.ribbon).ink}
           >
             {label}
