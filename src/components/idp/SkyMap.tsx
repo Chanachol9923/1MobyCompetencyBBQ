@@ -21,14 +21,14 @@ import { BeachIsland, DEEP, Islet, Ship, SmallIsland, Turtle, ZoneIsland } from 
 const gateOf = (c: IsleCourse) => BIOMES[c.category].id;
 
 /** The world is drawn in a 1600 x 1000 box; each zone's island in it: x, y, width (its height follows the 1200 x 760 island box). */
-/** the clouds: left %, top %, width %, delay s; placed where no name tag stands */
+/** the clouds: left %, top %, width %, delay s; placed where no name tag, and not the turtle, is;
+ *  never clipped, so one drifting past an edge is not cut (owner, 2026-12-20) */
 const CLOUDS: [number, number, number, number][] = [
   [4, 4, 16, 0],
   [62, 2, 14, -20],
   [86, 30, 12, -8],
   [-3, 50, 15, -34],
-  [40, 84, 17, -12],
-  [72, 90, 11, -40],
+  [22, 80, 13, -12],
 ];
 const WORLD_W = 1600;
 const WORLD_H = 1000;
@@ -252,11 +252,19 @@ export function SkyMap({
 
         {/* big see-through clouds drifting over the sea and the islands (owner, 2026-12-20: bring them back,
             more life); under the name tags so no name is covered, and never in the way of a press */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
           {CLOUDS.map(([x, y, w, d], i) => (
-            <svg key={i} viewBox="0 0 220 90" className="sky-cloud absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, "--d": `${d}s`, "--dur": `${60 + i * 9}s` } as CSSProperties}>
-              <path d="M30 78 a26 26 0 0 1 8 -50 a36 36 0 0 1 64 -14 a30 30 0 0 1 54 10 a26 26 0 0 1 36 54 Z" fill="#fff" opacity=".55" />
-              <path d="M44 78 a20 20 0 0 1 10 -36 a28 28 0 0 1 50 -8 a22 22 0 0 1 40 10 a18 18 0 0 1 26 34 Z" fill="#fff" opacity=".5" />
+            <svg key={i} viewBox="0 0 220 90" overflow="visible" className="sky-cloud absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, "--d": `${d}s`, "--dur": `${60 + i * 9}s` } as CSSProperties}>
+              {/* soft edges and a sea-blue tint, so it melts into the water (owner, 2026-12-20) */}
+              <defs>
+                <filter id={`cloud-soft-${i}`} x="-20%" y="-40%" width="140%" height="180%">
+                  <feGaussianBlur stdDeviation="5" />
+                </filter>
+              </defs>
+              <g filter={`url(#cloud-soft-${i})`}>
+                <path d="M30 78 a26 26 0 0 1 8 -50 a36 36 0 0 1 64 -14 a30 30 0 0 1 54 10 a26 26 0 0 1 36 54 Z" fill="#dce9ff" opacity=".32" />
+                <path d="M44 78 a20 20 0 0 1 10 -36 a28 28 0 0 1 50 -8 a22 22 0 0 1 40 10 a18 18 0 0 1 26 34 Z" fill="#f2f7ff" opacity=".3" />
+              </g>
             </svg>
           ))}
         </div>
