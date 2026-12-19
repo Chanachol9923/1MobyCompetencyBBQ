@@ -36,7 +36,7 @@ const BASE_PATH: Record<BaseShape, string> = {
 };
 
 /** Where the count sits on each ribbon, from the ribbon's own line. */
-const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, arc: 4, chevron: 12, tails: 0 };
+const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, wide: 0, arc: 4, frown: -4, chevron: 12, double: 0, tails: 0 };
 
 function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; color: number; behind: boolean }) {
   const t = tone.ribbon(color);
@@ -54,8 +54,8 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
   }
   if (behind) {
     // folded ends behind the band
-    if (shape === "chevron") return null;
-    const dy = shape === "arc" ? -6 : 4;
+    if (shape === "chevron" || shape === "wide" || shape === "double") return null;
+    const dy = shape === "arc" ? -6 : shape === "frown" ? 10 : 4;
     return (
       <g fill={t.shade}>
         <path d={`M1 ${y + dy - 9} H22 V${y + dy + 11} H1 L8 ${y + dy + 1} Z`} />
@@ -63,6 +63,18 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
       </g>
     );
   }
+  if (shape === "wide")
+    // one long banner past the base, its ends cut in a V
+    return <path d={`M-2 ${y - 11} H122 L114 ${y} L122 ${y + 11} H-2 L6 ${y} Z`} fill={t.fill} />;
+  if (shape === "frown")
+    return <path d={`M12 ${y + 2} Q60 ${y - 16} 108 ${y + 2} V${y + 22} Q60 ${y + 4} 12 ${y + 22} Z`} transform="translate(0 -8)" fill={t.fill} />;
+  if (shape === "double")
+    return (
+      <g fill={t.fill}>
+        <rect x={10} y={y - 12} width={100} height={7} rx={2} />
+        <rect x={10} y={y + 5} width={100} height={7} rx={2} />
+      </g>
+    );
   if (shape === "band") return <rect x={12} y={y - 11} width={96} height={22} rx={2} fill={t.fill} />;
   if (shape === "arc")
     return <path d={`M12 ${y - 14} Q60 ${y + 4} 108 ${y - 14} V${y + 6} Q60 ${y + 24} 12 ${y + 6} Z`} fill={t.fill} />;
@@ -76,20 +88,21 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
 
 /**
  * A badge drawn from its design. `title` is written on it when there is room;
- * `count` (earned more than once) sits in the middle of the ribbon, or in a
- * small round mark at its foot when it has none.
+ * `label` (the cycle it was earned in) sits across the middle of the ribbon,
+ * or in a small pill at its foot when it has none.
  */
 export function BadgeArt({
   design,
   title,
-  count,
+  label,
   size = 96,
   className,
   muted = false,
 }: {
   design: BadgeDesign;
   title?: string;
-  count?: number;
+  /** the cycle it was earned in ("Q2 2026"), written across the middle of the ribbon */
+  label?: string;
   size?: number;
   className?: string;
   /** greyed, for a badge not earned yet */
@@ -103,7 +116,7 @@ export function BadgeArt({
   const textY = 66 + design.y.text;
   const words = size >= 64 && title ? title.toUpperCase() : "";
   const long = words.length * 5.9 > 70;
-  const showCount = count != null && count > 1;
+  const showCount = !!label;
   const countY = design.ribbon === "none" ? 102 : ry + COUNT_AT[design.ribbon];
   const shape = BASE_PATH[design.base];
 
@@ -121,7 +134,10 @@ export function BadgeArt({
           <path d={shape} />
         </clipPath>
       </defs>
-      <Ribbon shape={design.ribbon} y={ry} color={design.c.ribbon} behind />
+      <g data-part="ribbon">
+        <Ribbon shape={design.ribbon} y={ry} color={design.c.ribbon} behind />
+      </g>
+      <g data-part="base">
       {/* a soft step under the base, then the base, then a thin rim inside it */}
       <path d={shape} fill={b.deep} transform="translate(0 3.5)" />
       <path d={shape} fill={b.fill} />
@@ -137,9 +153,14 @@ export function BadgeArt({
         vectorEffect="non-scaling-stroke"
         transform={`translate(${CX} ${CY}) scale(.84) translate(${-CX} ${-CY})`}
       />
-      <Icon x={CX - 13} y={iconY - 13} width={26} height={26} color={tone.icon(design.c.icon)} strokeWidth={2} />
+      </g>
+      <g data-part="icon">
+        <circle cx={CX} cy={iconY} r={19} fill={tone.icon(design.c.icon)} opacity={0.16} />
+        <Icon x={CX - 16} y={iconY - 16} width={32} height={32} color={tone.icon(design.c.icon)} strokeWidth={2.4} />
+      </g>
       {words ? (
         <text
+          data-part="text"
           x={CX}
           y={textY}
           textAnchor="middle"
@@ -152,15 +173,25 @@ export function BadgeArt({
           {words}
         </text>
       ) : null}
-      <Ribbon shape={design.ribbon} y={ry} color={design.c.ribbon} behind={false} />
+      <g data-part="ribbon">
+        <Ribbon shape={design.ribbon} y={ry} color={design.c.ribbon} behind={false} />
+      </g>
       {showCount ? (
-        <g key={count} className="badge-count-roll">
-          {design.ribbon === "none" ? (
-            <circle cx={CX} cy={countY} r={14} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={2} />
+        <g key={label} data-part="ribbon" className="badge-count-roll">
+          {/* a ribbon too narrow for the words carries them on a small pill */}
+          {design.ribbon === "none" || design.ribbon === "tails" || design.ribbon === "chevron" || design.ribbon === "double" ? (
+            <rect x={CX - 34} y={countY - 11} width={68} height={22} rx={11} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={2} />
           ) : null}
-          <text x={CX} y={countY + 6.4} textAnchor="middle" fontSize={18} fontWeight={900} fill={tone.ribbon(design.c.ribbon).ink}>
-            <tspan fontSize={11} dy={-1}>×</tspan>
-            <tspan dy={1}>{count}</tspan>
+          <text
+            x={CX}
+            y={countY + 5}
+            textAnchor="middle"
+            fontSize={13}
+            fontWeight={900}
+            letterSpacing={0.3}
+            fill={tone.ribbon(design.c.ribbon).ink}
+          >
+            {label}
           </text>
         </g>
       ) : null}

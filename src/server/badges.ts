@@ -196,11 +196,14 @@ export async function settleBadges(employeeId: string): Promise<{
       source === "manual" ? null : b.perCycle ? counts.now[source] : counts.ever[source];
     let mine = holdsNow(b, rows, cycle);
     let times = rows.length;
+    // the cycles an every-cycle badge was earned in, newest first
+    const cycles = rows.map((r) => r.cycleKey).filter(Boolean);
     if (!mine && current !== null && b.target !== null && current >= b.target && (cycle || !b.perCycle)) {
       const given = await awardBadge(employeeId, { ...b, points: pay(b) }, b.perCycle ? cycle!.key : "");
       if (given) awarded.push(given);
       mine = { cycleKey: b.perCycle ? cycle!.key : "", earnedAt: new Date() };
       times += 1;
+      if (b.perCycle) cycles.unshift(cycle!.key);
     }
     cards.push({
       id: b.id,
@@ -220,6 +223,7 @@ export async function settleBadges(employeeId: string): Promise<{
       earned: mine !== null,
       earnedAt: mine?.earnedAt.toISOString() ?? null,
       times,
+      cycles: [...new Set(cycles)],
       current: current === null ? null : b.target === null ? current : Math.min(current, b.target),
     });
   }

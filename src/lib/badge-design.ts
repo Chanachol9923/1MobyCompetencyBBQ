@@ -7,7 +7,7 @@
  */
 
 export const BASES = ["circle", "seal", "scallop", "hexagon", "shield", "diamond", "octagon", "square"] as const;
-export const RIBBONS = ["none", "band", "arc", "chevron", "tails"] as const;
+export const RIBBONS = ["none", "band", "wide", "arc", "frown", "chevron", "double", "tails"] as const;
 export type BaseShape = (typeof BASES)[number];
 export type RibbonShape = (typeof RIBBONS)[number];
 export type Part = "base" | "ribbon" | "icon" | "text";
@@ -120,3 +120,9 @@ export function randomDesign(icons: readonly string[], taken: readonly BadgeDesi
   }
   return d;
 }
+
+/** A cycle's key as it is written on a ribbon: "2026-Q2" → "Q2 2026". */
+export const cycleLabel = (key: string) => {
+  const m = /^(\d{4})-Q([1-4])$/.exec(key);
+  return m ? `Q${m[2]} ${m[1]}` : key;
+};

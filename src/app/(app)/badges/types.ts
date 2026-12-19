@@ -68,6 +68,8 @@ export type BadgeCard = {
   earned: boolean;
   /** how many times it was earned; a badge earned even once can be pinned */
   times: number;
+  /** for an every-cycle badge, the cycles it was earned in, newest first ("2026-Q2") */
+  cycles: string[];
 
   earnedAt: string | null;
   /** the live counter behind this badge, null when the badge is manual */

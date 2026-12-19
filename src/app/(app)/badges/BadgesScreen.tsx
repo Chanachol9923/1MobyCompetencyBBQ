@@ -1,6 +1,6 @@
 "use client";
 
-import { readDesign } from "@/lib/badge-design";
+import { cycleLabel, readDesign } from "@/lib/badge-design";
 import { BadgeArt } from "@/components/profile/BadgeArt";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -236,15 +236,23 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-5 lg:grid-cols-4">
-            {visibleBadges.map((b) => (
-              <BadgeTile
-                key={b.id}
-                badge={b}
-                pinned={pins.includes(b.key)}
-                full={!pins.includes(null)}
-                onPin={canPin ? () => togglePin(b.key) : undefined}
-              />
-            ))}
+            {visibleBadges.flatMap((b) => {
+              // an every-cycle badge stands once for each cycle it was earned in
+              // (owner, 2026-12-19), and once more while this cycle's is still to earn
+              const copies: (string | undefined)[] =
+                b.perCycle && b.cycles.length ? [...(b.earned ? [] : [undefined]), ...b.cycles] : [undefined];
+              return copies.map((cycle, i) => (
+                <BadgeTile
+                  key={`${b.id}-${cycle ?? "now"}`}
+                  badge={b}
+                  cycle={cycle}
+                  first={i === 0}
+                  pinned={pins.includes(b.key)}
+                  full={!pins.includes(null)}
+                  onPin={canPin && i === 0 ? () => togglePin(b.key) : undefined}
+                />
+              ));
+            })}
           </div>
 
           {ofKind.length > 8 ? (
@@ -341,11 +349,17 @@ export function BadgesScreen({ data }: { data: BadgesScreenData }) {
 
 function BadgeTile({
   badge: b,
+  cycle,
+  first = true,
   pinned,
   full,
   onPin,
 }: {
   badge: BadgeCard;
+  /** this copy of an every-cycle badge, earned in that cycle ("2026-Q2") */
+  cycle?: string;
+  /** the first copy carries the badge's address and its pin */
+  first?: boolean;
   pinned: boolean;
   /** all three places are taken */
   full: boolean;
@@ -354,29 +368,16 @@ function BadgeTile({
 }) {
   const { t, tt, lang } = useT();
   const Icon = badgeIcon(b);
-  const showProgress = !b.earned && b.current !== null && b.target !== null;
+  const showProgress = !cycle && !b.earned && b.current !== null && b.target !== null;
   // had in an earlier cycle: still theirs, never taken away; to earn again this time
-  const before = !b.earned && b.times > 0;
-  const have = b.times > 0;
+  const before = !cycle && !b.earned && b.times > 0;
+  const have = cycle ? true : b.perCycle ? b.earned : b.times > 0;
   const pct = showProgress ? Math.round((b.current! / b.target!) * 100) : 0;
-  // earned more than once: the tile sits on a small stack, one card per time up to three
-  const under = Math.min(b.times, 3) - 1;
-  // a put-together badge is drawn whole, its count in the ribbon
+  // a put-together badge is drawn whole, the cycle on its ribbon
   const design = readDesign(b.design);
-  const look = design ? "bg-surface" : cn("bg-gradient-to-br", badgeTone(b));
 
   return (
-    <div id={`badge-${b.key}`} className="flex flex-col">
-      {/* the stack peeks into the gap above, so the row stays level */}
-      <div className="relative">
-        {Array.from({ length: under }, (_, i) => (
-          <span
-            key={i}
-            aria-hidden
-            className={cn("absolute inset-x-0 h-24 rounded-xl", look)}
-            style={{ top: -(under - i) * 5, transform: `scale(${1 - (under - i) * 0.06})`, opacity: 0.35 + i * 0.25 }}
-          />
-        ))}
+    <div id={first ? `badge-${b.key}` : undefined} className="flex flex-col">
       <div
         className={cn(
           "relative grid h-24 place-items-center rounded-xl",
@@ -388,7 +389,7 @@ function BadgeTile({
             design={design}
             size={88}
             title={lang === "th" ? (b.nameTh ?? b.nameEn) : b.nameEn}
-            count={b.perCycle && have ? b.times : undefined}
+            label={cycle ? cycleLabel(cycle) : undefined}
             muted={!have}
           />
         ) : (
@@ -406,14 +407,6 @@ function BadgeTile({
             <Lock size={11} />
           </span>
         ) : null}
-        {b.perCycle && have && !design ? (
-          <span
-            className="absolute -right-1.5 -top-2 grid min-w-8 place-items-center rounded-full bg-ink px-2 py-0.5 text-sm font-extrabold tabular-nums text-white ring-2 ring-[var(--color-card)]"
-            aria-label={tt(`Earned ${b.times} ${b.times === 1 ? "time" : "times"}`, `ได้รับ ${b.times} ครั้ง`)}
-          >
-            ×{b.times}
-          </span>
-        ) : null}
         {b.points ? (
           <span
             className={cn(
@@ -424,7 +417,6 @@ function BadgeTile({
             +{b.points}
           </span>
         ) : null}
-      </div>
       </div>
       <p
         className={cn(
@@ -451,18 +443,16 @@ function BadgeTile({
           </div>
           <Progress value={pct} />
         </div>
-      ) : b.earned ? (
+      ) : cycle ? (
         <p className="mt-2 text-center text-[11px] font-medium text-success">
-          {b.perCycle
-            ? b.times > 1
-              ? tt(`Earned this cycle · ${b.times} in all`, `ได้รับแล้วในรอบนี้ · รวม ${b.times} ครั้ง`)
-              : tt("Earned this cycle", "ได้รับแล้วในรอบนี้")
-            : tt("Earned", "ได้รับแล้ว")}
+          {tt(`Earned in ${cycleLabel(cycle)}`, `ได้รับในรอบ ${cycleLabel(cycle)}`)}
         </p>
+      ) : b.earned ? (
+        <p className="mt-2 text-center text-[11px] font-medium text-success">{tt("Earned", "ได้รับแล้ว")}</p>
       ) : (
         <p className="mt-2 text-center text-[11px] font-medium text-muted">
           {before
-            ? tt(`Earned ${b.times} ${b.times === 1 ? "time" : "times"} · again this cycle to stack`, `ได้รับแล้ว ${b.times} ครั้ง · รับอีกในรอบนี้เพื่อสะสม`)
+            ? tt("Not earned this cycle yet", "รอบนี้ยังไม่ได้รับ")
             : tt("Not earned yet", "ยังไม่ได้รับ")}
         </p>
       )}

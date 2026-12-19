@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Dices, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Dices, RotateCcw } from "lucide-react";
 import { BadgeArt } from "@/components/profile/BadgeArt";
 import { BADGE_ICONS } from "@/components/profile/BadgeMedal";
 import {
@@ -28,8 +28,8 @@ const PARTS: { key: Part; en: string; th: string }[] = [
 /**
  * Put a badge together (owner, 2026-12-19): pick a base, a ribbon and an
  * icon, a colour for each and the text's, move all but the base up or down,
- * or shuffle for one that looks like no other badge. The preview counts up
- * as if it were earned again and again; that can be switched off.
+ * or shuffle for one that looks like no other badge. The preview walks through
+ * the cycles it could be earned in, written on its ribbon; that can be switched off.
  */
 export function BadgeDesigner({
   design,
@@ -46,15 +46,35 @@ export function BadgeDesigner({
   const { tt } = useT();
   const [part, setPart] = useState<Part>("base");
   const [counting, setCounting] = useState(true);
-  const [count, setCount] = useState(2);
+  const [count, setCount] = useState(1);
 
   useEffect(() => {
     if (!counting) return;
-    const t = setInterval(() => setCount((n) => (n >= 6 ? 2 : n + 1)), 1400);
+    const t = setInterval(() => setCount((n) => (n >= 4 ? 1 : n + 1)), 1400);
     return () => clearInterval(t);
   }, [counting]);
 
   const set = (next: Partial<BadgeDesign>) => onChange({ ...design, ...next });
+
+  // press a part on the preview to pick it, drag it up or down to move it (owner, 2026-12-19)
+  const PREVIEW = 126;
+  const drag = useRef<{ part: Exclude<Part, "base">; y0: number; from: number } | null>(null);
+  const press = (e: React.PointerEvent<HTMLDivElement>) => {
+    const hit = (e.target as Element).closest?.("[data-part]")?.getAttribute("data-part") as Part | null;
+    if (!hit) return;
+    setPart(hit);
+    if (hit === "base") return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { part: hit, y0: e.clientY, from: design.y[hit] };
+  };
+  const slide = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const units = ((e.clientY - d.y0) * 120) / PREVIEW;
+    const v = Math.max(-MOVE, Math.min(MOVE, Math.round(d.from + units)));
+    if (v !== design.y[d.part]) onChange({ ...design, y: { ...design.y, [d.part]: v } });
+  };
   const move = (by: number) => {
     if (part === "base") return;
     const v = Math.max(-MOVE, Math.min(MOVE, design.y[part] + by));
@@ -74,10 +94,18 @@ export function BadgeDesigner({
     <div className="grid gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
       {/* the preview */}
       <div className="flex flex-col items-center gap-2 rounded-2xl bg-surface p-3">
-        <BadgeArt design={design} title={title || tt("Badge", "เหรียญ")} count={counting ? count : undefined} size={126} />
+        <div
+          onPointerDown={press}
+          onPointerMove={slide}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+          className="touch-none select-none [&_[data-part=base]]:cursor-pointer [&_[data-part=icon]]:cursor-ns-resize [&_[data-part=ribbon]]:cursor-ns-resize [&_[data-part=text]]:cursor-ns-resize"
+        >
+        <BadgeArt design={design} title={title || tt("Badge", "เหรียญ")} label={counting ? `Q${count} ${new Date().getFullYear()}` : undefined} size={PREVIEW} />
+        </div>
         <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold text-muted">
           <input type="checkbox" checked={counting} onChange={(e) => setCounting(e.target.checked)} className="accent-[var(--color-brand)]" />
-          {tt("Show the count", "แสดงจำนวนครั้ง")}
+          {tt("Show the cycle", "แสดงรอบประเมิน")}
         </label>
       </div>
 
@@ -164,24 +192,16 @@ export function BadgeDesigner({
           })}
         </div>
 
-        {/* its place, for all but the base */}
-        {part !== "base" ? (
-          <div className="mt-3 flex items-center gap-1.5 text-xs font-bold text-muted">
-            <span className="mr-1">{tt("Position", "ตำแหน่ง")}</span>
-            <button type="button" aria-label={tt("Move up", "เลื่อนขึ้น")} onClick={() => move(-2)} disabled={design.y[part] <= -MOVE} className="grid size-8 place-items-center rounded-lg border border-line text-ink hover:bg-surface disabled:opacity-40">
-              <ChevronUp size={16} />
+        {/* its place: dragged on the preview, for all but the base */}
+        <div className="mt-3 flex min-h-8 items-center gap-2 text-xs text-muted">
+          <span>{tt("Press a part of the badge to pick it, drag it to move it up or down.", "กดส่วนไหนบนเหรียญเพื่อเลือก แล้วลากขึ้นลงเพื่อย้าย")}</span>
+          {part !== "base" && design.y[part] !== 0 ? (
+            <button type="button" onClick={() => set({ y: { ...design.y, [part]: 0 } })} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 font-bold hover:bg-surface hover:text-ink">
+              <RotateCcw size={13} />
+              {tt("Reset", "ตั้งค่าเดิม")}
             </button>
-            <button type="button" aria-label={tt("Move down", "เลื่อนลง")} onClick={() => move(2)} disabled={design.y[part] >= MOVE} className="grid size-8 place-items-center rounded-lg border border-line text-ink hover:bg-surface disabled:opacity-40">
-              <ChevronDown size={16} />
-            </button>
-            {design.y[part] !== 0 ? (
-              <button type="button" onClick={() => set({ y: { ...design.y, [part]: 0 } })} className="ml-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-surface hover:text-ink">
-                <RotateCcw size={13} />
-                {tt("Reset", "ตั้งค่าเดิม")}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );
