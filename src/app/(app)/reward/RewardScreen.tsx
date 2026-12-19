@@ -126,7 +126,7 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
               return (
                 <div key={r.id} className="reward-card group flex flex-col overflow-hidden rounded-[22px] border border-line bg-[var(--color-card)]">
                   {/* a real photo of the reward, edge to edge (owner, 2026-12-19) */}
-                  <div className="h-44 overflow-hidden bg-surface">
+                  <div className="aspect-[16/9] overflow-hidden bg-surface">
                     <img src={pictureOf(r.image)} alt="" aria-hidden loading="lazy" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                   </div>
                   <div className="flex flex-1 flex-col p-4">

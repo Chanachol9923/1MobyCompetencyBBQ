@@ -7,6 +7,7 @@ import { coverStyle } from "@/components/admin/shared";
 import { uploadMedia } from "@/components/admin/media-upload";
 import { MEDIA_LIMITS, isPicture } from "@/components/learning/model";
 import { COVERS } from "@/components/admin/studio/course-draft";
+import { ImageFramer } from "@/components/admin/ImageFramer";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export function CoverPicker({
   const [error, setError] = useState<string | null>(null);
   const [framing, setFraming] = useState(false);
   const [over, setOver] = useState(false);
+  const [placing, setPlacing] = useState<File | null>(null);
   /** the last picture, still there to go back to after trying a colour */
   const [picture, setPicture] = useState<string | null>(isPicture(value) ? value : null);
   useEffect(() => {
@@ -76,11 +78,15 @@ export function CoverPicker({
       setError(tt("Use a JPG, PNG or WebP picture.", "กรุณาใช้รูป JPG, PNG หรือ WebP"));
       return;
     }
+    // placed in a 16:9 frame first (owner, 2026-12-19), then uploaded
+    setPlacing(file);
+  }
+
+  async function place(picture: Blob) {
+    setPlacing(null);
     setBusy(true);
     try {
-      // made smaller first, so a photo straight from a phone is fine
-      const image = await createImageBitmap(file);
-      await keep(await jpeg(toCover(image, image.width, image.height)));
+      await keep(picture);
     } catch {
       setError(tt("That picture did not upload. Please try again.", "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"));
     } finally {
@@ -95,6 +101,11 @@ export function CoverPicker({
   return (
     <div>
       <p className="text-sm font-medium text-ink">{tt("Cover", "ภาพหน้าปก")}</p>
+      {placing ? (
+        <div className="mt-2 max-w-md">
+          <ImageFramer file={placing} aspect={16 / 9} width={WIDTH} onDone={(b) => void place(b)} onCancel={() => setPlacing(null)} />
+        </div>
+      ) : null}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -131,7 +142,7 @@ export function CoverPicker({
       </div>
       <p className="mt-2 text-xs text-muted">
         {!clips || clips.length
-          ? tt("Wide pictures (16:9) fit best. The rest is cropped from the middle.", "รูปแนวนอนสัดส่วน 16:9 พอดีที่สุด ส่วนที่เกินจะถูกตัดโดยยึดกลางภาพ")
+          ? tt("After picking a picture, drag it to choose what shows in the 16:9 cover.", "เลือกรูปแล้วลากเพื่อจัดส่วนที่จะแสดงในปกสัดส่วน 16:9")
           : tt("Add a video to this course to take a frame from it.", "เพิ่มวิดีโอในคอร์สนี้ก่อน จึงจะเลือกภาพจากคลิปได้")}
       </p>
       {error ? (

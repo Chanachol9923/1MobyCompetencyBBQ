@@ -42,6 +42,7 @@ import {
   formatDateTime,
 } from "@/components/admin/shared";
 import { checkFile, uploadMedia } from "@/components/admin/media-upload";
+import { ImageFramer } from "@/components/admin/ImageFramer";
 import { isUploadedPicture, rewardPicture } from "@/lib/reward-picture";
 import { BadgesPanel } from "@/components/admin/BadgesPanel";
 import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
@@ -174,17 +175,6 @@ function RewardNav({
   );
 }
 
-/** Shrink a photo to at most 1200 px wide, as a JPEG, before it is uploaded. */
-async function shrink(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1200 / bmp.width);
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/jpeg", 0.86));
-}
-
 /**
  * The reward's picture in the form: what the card will show, with a button to
  * upload one's own (owner, 2026-12-19) and one to go back to our photo.
@@ -193,14 +183,20 @@ function RewardPhoto({ photo, kind, onPhoto }: { photo: string; kind: PresetKey;
   const { tt } = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ en: string; th: string } | null>(null);
-  async function pick(file: File | undefined) {
+  // a picture being placed in the frame before it is uploaded
+  const [placing, setPlacing] = useState<File | null>(null);
+  function pick(file: File | undefined) {
     if (!file) return;
     const wrong = checkFile(file, "image");
     if (wrong) return setError(wrong);
     setError(null);
+    setPlacing(file);
+  }
+  async function send(picture: Blob) {
+    setPlacing(null);
     setBusy(true);
     try {
-      onPhoto(await uploadMedia(await shrink(file), "image", "pictures", undefined, "reward.jpg"));
+      onPhoto(await uploadMedia(picture, "image", "pictures", undefined, "reward.jpg"));
     } catch {
       setError({ en: "That picture did not upload. Please try again.", th: "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" });
     } finally {
@@ -210,7 +206,11 @@ function RewardPhoto({ photo, kind, onPhoto }: { photo: string; kind: PresetKey;
   return (
     <div>
       <p className="mb-1.5 text-sm font-bold text-ink">{tt("Picture", "รูปภาพ")}</p>
-      <div className="relative h-40 overflow-hidden rounded-xl bg-surface">
+      {placing ? (
+        <ImageFramer file={placing} aspect={16 / 9} width={1200} onDone={send} onCancel={() => setPlacing(null)} />
+      ) : (
+      <>
+      <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-surface">
         <img src={rewardPicture(photo || kind)} alt="" className={cn("size-full object-cover transition-opacity", busy && "opacity-50")} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -227,6 +227,8 @@ function RewardPhoto({ photo, kind, onPhoto }: { photo: string; kind: PresetKey;
           <span className="text-xs text-muted">{tt("Or keep our photo for this kind. JPG, PNG or WebP.", "หรือใช้รูปของระบบตามประเภท รองรับ JPG, PNG, WebP")}</span>
         )}
       </div>
+      </>
+      )}
       {error ? <p role="alert" className="mt-1 text-xs font-bold text-accent">{tt(error.en, error.th)}</p> : null}
     </div>
   );
