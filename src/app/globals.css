@@ -1081,11 +1081,12 @@ video::cue {
 @keyframes keep-window { 0%, 100% { opacity: 1; } 45% { opacity: .72; } 60% { opacity: .95; } 78% { opacity: .78; } }
 /* only the one to take on next moves; the rest are cut-outs that cost nothing */
 .guardian-glow, .keep-alive .keep-window { animation: keep-window 3.2s ease-in-out infinite; }
+/* a white cut line round each landmark; no shadow under it (owner, 2026-12-20) */
 .keep-cut {
-  filter: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(0 12px 10px rgb(0 0 0 / .42));
+  filter: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 -2.5px 0 #fff);
 }
 .keep-cut-grey { filter: grayscale(.9) brightness(.82) drop-shadow(2px 0 0 #ffffff99) drop-shadow(-2px 0 0 #ffffff99) drop-shadow(0 -2px 0 #ffffff99); }
-.keep-cut-mist { opacity: .85; filter: grayscale(.55) drop-shadow(0 12px 10px rgb(0 0 0 / .3)); }
+.keep-cut-mist { opacity: .85; filter: grayscale(.55); }
 /* the room inside a stronghold */
 @keyframes hall-light { 0%, 100% { opacity: .6; } 38% { opacity: 1; } 62% { opacity: .78; } }
 .hall-light { animation: hall-light 3.4s ease-in-out infinite; }
