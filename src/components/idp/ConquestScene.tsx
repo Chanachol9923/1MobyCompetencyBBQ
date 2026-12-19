@@ -15,6 +15,11 @@ import type { Quest } from "@/server/plan-world";
 import { BiomeAir, BiomeScene } from "./BiomeScene";
 import { BIOMES, Emblem } from "./biomes";
 import { KeepArt } from "./KeepArt";
+import { StatusFlag } from "./StatusFlag";
+import { DEEP } from "./WorldArt";
+
+/** The picture of each island on the map, in `public/idp/`. */
+const ISLAND_PICTURE = { forest: "forest", forge: "ice", peaks: "desert" } as const;
 
 const KEY = "1moby-conquest:";
 
@@ -134,13 +139,20 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
       aria-labelledby="conquest-title"
       tabIndex={-1}
       className="conquest fixed inset-0 z-[90] overflow-y-auto overflow-x-clip text-white outline-none"
-      style={{ background: biome.deep, "--ray": `${biome.bright}4d` } as CSSProperties}
+      style={{ background: grand ? DEEP.far : biome.deep, "--ray": `${grand ? "#ffd45c" : biome.bright}4d` } as CSSProperties}
     >
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="conquest-land absolute inset-0">
-          <BiomeScene id={biome.id} />
-        </div>
-        <div className="absolute inset-0" style={{ background: `radial-gradient(75% 65% at 50% 42%, ${biome.deep}59, ${biome.deep}e0)` }} />
+        {/* a land won is the whole island in open sea; one summit is a place on the land */}
+        {grand ? (
+          <div className="absolute inset-0" style={{ background: `radial-gradient(80% 70% at 50% 40%, ${DEEP.sea}, ${DEEP.far})` }} />
+        ) : (
+          <>
+            <div className="conquest-land absolute inset-0">
+              <BiomeScene id={biome.id} />
+            </div>
+            <div className="absolute inset-0" style={{ background: `radial-gradient(75% 65% at 50% 42%, ${biome.deep}59, ${biome.deep}e0)` }} />
+          </>
+        )}
         <span className="journey-rays absolute left-1/2 top-[34%] size-[150vmax]" />
         <span className="conquest-wave absolute left-1/2 top-[34%] size-[70vmin] rounded-full border-[10px]" style={{ borderColor: biome.bright }} />
         <span className="conquest-wave absolute left-1/2 top-[34%] size-[70vmin] rounded-full border-[5px] border-white [animation-delay:.16s]" />
@@ -170,8 +182,11 @@ export function ConquestScene({ quest: q, onClose, demo }: { quest: Quest; onClo
         {/* the prize: the building, or the land's own sign when all of it is taken */}
         <div className="relative flex items-end justify-center">
           {grand ? (
-            <span className="conquest-prize relative grid size-[170px] place-items-center rounded-full border-[8px] border-[#ffd45c] sm:size-[200px]" style={{ background: `radial-gradient(circle at 35% 28%, ${biome.bright}, ${biome.main} 62%, ${biome.edge})` }}>
-              <Emblem id={biome.id} size={104} className="text-white" />
+            // the whole island, its own picture from the map, rising out of the sea
+            // with the completed flag planted on top (owner, 2026-12-20)
+            <span className="conquest-isle relative block w-[min(86vw,560px)]">
+              <img src={`/idp/${ISLAND_PICTURE[biome.id]}.webp`} alt="" className="block w-full drop-shadow-[0_18px_30px_rgb(0_0_0/.35)]" />
+              <StatusFlag kind="cleared" biome={biome} className="conquest-flag absolute left-1/2 top-[6%] w-[22%] -translate-x-[12%]" />
             </span>
           ) : (
             <span className="conquest-prize block w-[210px] sm:w-[250px]">
