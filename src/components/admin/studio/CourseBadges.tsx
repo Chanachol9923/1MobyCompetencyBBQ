@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Award, Lock, Pencil, Plus } from "lucide-react";
+import { Award, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input, Modal } from "@/components/ui";
 import { BadgeArt } from "@/components/profile/BadgeArt";
 import { BadgeDesigner } from "@/components/admin/BadgeDesigner";
@@ -31,15 +30,15 @@ export function CourseBadges({
   links: BadgeLinkData;
 }) {
   const { tt, lang } = useT();
-  const { report } = useUndo();
+  const { report, hold, held } = useUndo();
   const router = useRouter();
   const [busy, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const linked = useMemo(
-    () => links.badges.filter((b) => ruleOf(b)?.any.some((w) => w.some((c) => c.m === "course" && c.course === courseId))),
-    [links.badges, courseId],
+    () => links.badges.filter((b) => !held.has(b.id) && ruleOf(b)?.any.some((w) => w.some((c) => c.m === "course" && c.course === courseId))),
+    [links.badges, courseId, held],
   );
   const taken = useMemo(() => links.badges.map((b) => readDesign(b.design)).filter((x): x is BadgeDesign => !!x), [links.badges]);
   const badgeName = (key: string) => links.badges.find((b) => b.key === key)?.nameEn ?? key;
@@ -174,6 +173,25 @@ export function CourseBadges({
                 >
                   <Pencil size={15} />
                 </button>
+                {/* no opposite for a delete: it waits a moment, with Undo on the toast */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    hold({
+                      id: b.id,
+                      saying: { en: `"${b.nameEn}" deleted.`, th: `ลบ "${b.nameEn}" แล้ว` },
+                      commit: async () => {
+                        const res = await deleteBadge({ badgeId: b.id });
+                        router.refresh();
+                        return res;
+                      },
+                    })
+                  }
+                  aria-label={`${tt("Delete", "ลบ")} ${b.nameEn}`}
+                  className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-accent/10 hover:text-accent"
+                >
+                  <Trash2 size={15} />
+                </button>
               </li>
             );
           })}
@@ -184,9 +202,6 @@ export function CourseBadges({
           <Plus size={15} />
           {tt("Create a badge for this course", "สร้างเหรียญของคอร์สนี้")}
         </Button>
-        <Link href="/admin/reward?tab=badges" className="text-xs font-semibold text-muted hover:text-brand">
-          {tt("All badges", "เหรียญทั้งหมด")}
-        </Link>
       </div>
 
       <Modal
