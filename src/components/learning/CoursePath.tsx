@@ -108,13 +108,13 @@ export function CoursePath({
   const resumeChapter = open.kind === "test" && !lookingBack && begun && !allDone ? chapters.find((x) => !isDone(x.id) && !isLocked(x.id)) : undefined;
   const resume = resumeChapter ? (resumeChapter.items.find((it) => !isItemDone(it.id)) ?? resumeChapter.items[0])?.id ?? null : null;
 
-  /** one video or file of a chapter: a small dot on the path up to the chapter's stop */
+  /** one video or file of a chapter: a small dot on the path after the chapter's stop */
   type Dot = { id: string; label: string; name: string; done: boolean; on: boolean; locked: boolean; single: boolean; onPress: () => void };
   type Row = {
     key: string;
     lit: boolean;
     small: boolean;
-    /** the content of the next chapter, on the way from this stop up to it */
+    /** this chapter's content, on the way from its stop up to the next one */
     dots?: Dot[];
     node: (side: "left" | "right") => ReactNode;
   };
@@ -169,20 +169,6 @@ export function CoursePath({
         : videos
           ? tt("Video", "วิดีโอ")
           : tt("Document", "เอกสาร");
-    // its videos and files lie on the path up to it, 1.1 first (owner, 2026-12-19:
-    // a big stop is a chapter, a small dot one piece of its content)
-    const below = rows[rows.length - 1];
-    if (below)
-      below.dots = c.items.map((it, k) => ({
-        id: it.id,
-        label: c.items.length > 1 ? `${i + 1}.${k + 1}` : `${i + 1}`,
-        name: pick(lang, it.titleEn, it.titleTh),
-        done: isItemDone(it.id),
-        on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : it.id === resume),
-        locked: shut,
-        single: c.items.length === 1,
-        onPress: () => begun && !shut && onOpen({ kind: "chapter", id: c.id, item: it.id }),
-      }));
     stop({
       key: c.id,
       kind: videos ? "VIDEO" : "PDF",
@@ -199,6 +185,21 @@ export function CoursePath({
       review: toReview.has(c.id),
       onPress: () => begun && onOpen({ kind: "chapter", id: c.id }),
     });
+    // its videos and files follow it on the path, 1.1 first, before the next stop
+    // (owner, 2026-12-19: a big stop is a chapter, a small dot one piece of its
+    // content; drawn before the chapter they looked like clips outside any chapter)
+    const own = rows[rows.length - 1];
+    if (own)
+      own.dots = c.items.map((it, k) => ({
+        id: it.id,
+        label: c.items.length > 1 ? `${i + 1}.${k + 1}` : `${i + 1}`,
+        name: pick(lang, it.titleEn, it.titleTh),
+        done: isItemDone(it.id),
+        on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : it.id === resume),
+        locked: shut,
+        single: c.items.length === 1,
+        onPress: () => begun && !shut && onOpen({ kind: "chapter", id: c.id, item: it.id }),
+      }));
   });
   const chest = quest?.chest;
   if (chest && chest.points) {
