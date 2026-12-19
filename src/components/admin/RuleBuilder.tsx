@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Users, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -120,7 +120,7 @@ export function RuleBuilder({
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-3 text-xs font-bold text-ink hover:border-brand hover:text-brand"
           >
             <Plus size={13} />
-            {ways.length ? tt("Or another way", "หรืออีกทางหนึ่ง") : tt("Add a trigger", "เพิ่ม trigger")}
+            {ways.length ? tt("Or another way", "หรืออีกทางหนึ่ง") : tt("Add a condition", "เพิ่มเงื่อนไข")}
           </button>
         ) : (
           <span />
@@ -189,39 +189,23 @@ function ConditionRow({
         {info.course ? (
           <label className={cn(label, "sm:col-span-full")}>
             {tt("Course", "คอร์ส")}
-            <select
+            <SearchPick
               value={c.course ?? ""}
-              onChange={(e) => onChange({ ...c, course: e.target.value })}
-              className={cn(box, "mt-1 block w-full", !c.course && "text-muted")}
-            >
-              <option value="">{tt("Pick a course…", "เลือกคอร์ส…")}</option>
-              {(Object.keys(CATEGORY_NAME) as Category[]).map((k) => (
-                <optgroup key={k} label={CATEGORY_NAME[k]}>
-                  {courses.filter((x) => x.category === k).map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.titleEn}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+              placeholder={tt("Search a course…", "ค้นหาคอร์ส…")}
+              options={courses.map((x) => ({ value: x.id, label: x.titleEn, group: CATEGORY_NAME[x.category as Category] ?? "" }))}
+              onChange={(v) => onChange({ ...c, course: v })}
+            />
           </label>
         ) : null}
         {info.badge ? (
           <label className={cn(label, "sm:col-span-full")}>
             {tt("Badge", "เหรียญ")}
-            <select
+            <SearchPick
               value={c.badge ?? ""}
-              onChange={(e) => onChange({ ...c, badge: e.target.value })}
-              className={cn(box, "mt-1 block w-full", !c.badge && "text-muted")}
-            >
-              <option value="">{tt("Pick a badge…", "เลือกเหรียญ…")}</option>
-              {badges.map((b) => (
-                <option key={b.key} value={b.key}>
-                  {b.nameEn}
-                </option>
-              ))}
-            </select>
+              placeholder={tt("Search a badge…", "ค้นหาเหรียญ…")}
+              options={badges.map((b) => ({ value: b.key, label: b.nameEn }))}
+              onChange={(v) => onChange({ ...c, badge: v })}
+            />
           </label>
         ) : null}
         {!info.badge && !info.course ? (
@@ -267,6 +251,107 @@ function ConditionRow({
           </label>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A picker that searches as you type, for long lists (courses, badges). The
+ * chosen one shows as text; typing narrows the list, grouped when it has groups.
+ */
+function SearchPick({
+  value,
+  options,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  options: { value: string; label: string; group?: string }[];
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const { tt } = useT();
+  const id = useId();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const chosen = options.find((o) => o.value === value);
+  const words = q.trim().toLowerCase();
+  const shown = options.filter((o) => !words || `${o.label} ${o.group ?? ""}`.toLowerCase().includes(words)).slice(0, 80);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  const pick = (v: string) => {
+    onChange(v);
+    setQ("");
+    setOpen(false);
+  };
+
+  return (
+    <div ref={wrap} className="relative mt-1">
+      <input
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={id}
+        value={open ? q : (chosen?.label ?? "")}
+        placeholder={chosen ? chosen.label : placeholder}
+        onFocus={() => {
+          setOpen(true);
+          setAt(0);
+        }}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+          setAt(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") (e.preventDefault(), setAt((n) => Math.min(n + 1, shown.length - 1)));
+          else if (e.key === "ArrowUp") (e.preventDefault(), setAt((n) => Math.max(n - 1, 0)));
+          else if (e.key === "Enter" && shown[at]) (e.preventDefault(), pick(shown[at]!.value));
+          else if (e.key === "Escape") setOpen(false);
+        }}
+        className={cn(box, "block w-full font-medium", !chosen && "placeholder:text-muted")}
+      />
+      {open ? (
+        <ul
+          id={id}
+          role="listbox"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border border-line bg-[var(--color-card)] py-1 text-sm shadow-lg"
+        >
+          {shown.length ? (
+            shown.map((o, i) => (
+              <li key={o.value}>
+                {o.group && o.group !== shown[i - 1]?.group ? (
+                  <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wide text-muted">{o.group}</p>
+                ) : null}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={o.value === value}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => pick(o.value)}
+                  onMouseEnter={() => setAt(i)}
+                  className={cn(
+                    "block w-full truncate px-3 py-1.5 text-left text-ink",
+                    i === at && "bg-surface",
+                    o.value === value && "font-bold text-brand",
+                  )}
+                >
+                  {o.label}
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="px-3 py-2 text-xs text-muted">{tt("Nothing matches", "ไม่พบที่ตรงกัน")}</li>
+          )}
+        </ul>
+      ) : null}
     </div>
   );
 }

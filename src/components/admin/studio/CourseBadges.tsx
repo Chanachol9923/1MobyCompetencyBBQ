@@ -61,7 +61,7 @@ export function CourseBadges({
   function save() {
     const usable = readRule(rule);
     if (!name.trim() || !usable) {
-      setError(tt("Give the badge a name and a trigger.", "ตั้งชื่อเหรียญและ trigger ก่อน"));
+      setError(tt("Give the badge a name and a condition.", "ตั้งชื่อเหรียญและเงื่อนไขก่อน"));
       return;
     }
     start(async () => {

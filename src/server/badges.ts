@@ -194,7 +194,7 @@ export async function settleBadges(employeeId: string): Promise<{
   const cards: BadgeCard[] = [];
   // a badge that asks for another badge is weighed after the others, so a
   // tier earned just now counts for the next one up
-  const asksBadge = (b: (typeof badges)[number]) => ruleOf(b)?.any.some((w) => w.some((c) => c.m === "badge")) ?? false;
+  const asksBadge = (b: (typeof badges)[number]) => ruleOf(b)?.any.some((w) => w.some((c) => c.m === "badge" || c.m === "badgeCount")) ?? false;
   const ordered = [...badges].sort((a, b) => Number(asksBadge(a)) - Number(asksBadge(b)));
   for (const b of ordered) {
     const source = asSource(b.source);

@@ -22,6 +22,17 @@ export const METRICS = [
   "streak",
   "points",
   "badge",
+  "preTests",
+  "firstTry",
+  "shorts",
+  "aboveTarget",
+  "teamReviews",
+  "goalsOnTime",
+  "evidence",
+  "activeDays",
+  "redemptions",
+  "reports",
+  "badgeCount",
 ] as const;
 export type Metric = (typeof METRICS)[number];
 export type Category = "CORE" | "FUNCTIONAL" | "MANAGERIAL";
@@ -47,10 +58,10 @@ export const MAX_CONDITIONS = 4;
 /** How each thing is said, and which extra choice it takes. */
 /** The choices in the order shown, in plain groups. */
 export const METRIC_GROUPS: { en: string; th: string; metrics: Metric[] }[] = [
-  { en: "Learning", th: "การเรียน", metrics: ["course", "courses", "chapters", "postTest", "certificates", "paths"] },
-  { en: "Assessment and IDP", th: "การประเมินและ IDP", metrics: ["assessments", "onTarget", "goals"] },
-  { en: "Activity", th: "ความต่อเนื่องและคะแนน", metrics: ["streak", "points"] },
-  { en: "Badges", th: "เหรียญ", metrics: ["badge"] },
+  { en: "Learning", th: "การเรียน", metrics: ["course", "courses", "chapters", "preTests", "postTest", "firstTry", "certificates", "paths", "shorts"] },
+  { en: "Assessment and IDP", th: "การประเมินและ IDP", metrics: ["assessments", "onTarget", "aboveTarget", "teamReviews", "goals", "goalsOnTime", "evidence"] },
+  { en: "Activity", th: "ความต่อเนื่องและคะแนน", metrics: ["streak", "activeDays", "points", "redemptions", "reports"] },
+  { en: "Badges", th: "เหรียญ", metrics: ["badge", "badgeCount"] },
 ];
 
 export const METRIC_INFO: Record<Metric, { en: string; th: string; unitEn: string; unitTh: string; cat?: boolean; score?: boolean; badge?: boolean; course?: boolean }> = {
@@ -66,6 +77,17 @@ export const METRIC_INFO: Record<Metric, { en: string; th: string; unitEn: strin
   streak: { en: "Days in a row on the learning streak", th: "วันต่อเนื่องของ learning streak", unitEn: "days", unitTh: "วัน" },
   points: { en: "Points earned", th: "คะแนนที่ได้รับ", unitEn: "points", unitTh: "คะแนน" },
   badge: { en: "Already holds the badge", th: "มีเหรียญนี้แล้ว", unitEn: "", unitTh: "", badge: true },
+  preTests: { en: "Pre-tests taken", th: "ทำ pre-test แล้ว", unitEn: "pre-tests", unitTh: "ครั้ง", cat: true },
+  firstTry: { en: "Post-tests passed on the first try", th: "ผ่าน post-test ในครั้งแรก", unitEn: "courses", unitTh: "คอร์ส", cat: true },
+  shorts: { en: "Shorts watched to the end", th: "ดู Shorts จนจบ", unitEn: "shorts", unitTh: "คลิป" },
+  aboveTarget: { en: "Competencies above target", th: "สมรรถนะที่เกินเป้า", unitEn: "competencies", unitTh: "ข้อ", cat: true },
+  teamReviews: { en: "Team reviews submitted (managers)", th: "ประเมินลูกทีมที่ส่งแล้ว (หัวหน้า)", unitEn: "reviews", unitTh: "คน" },
+  goalsOnTime: { en: "IDP goals completed on time", th: "เป้าหมาย IDP ที่สำเร็จทันกำหนด", unitEn: "goals", unitTh: "เป้าหมาย" },
+  evidence: { en: "Evidence added to IDP goals", th: "หลักฐานที่แนบในเป้าหมาย IDP", unitEn: "pieces", unitTh: "ชิ้น" },
+  activeDays: { en: "Days on the system in total", th: "จำนวนวันที่เข้าใช้ระบบทั้งหมด", unitEn: "days", unitTh: "วัน" },
+  redemptions: { en: "Rewards redeemed", th: "แลกของรางวัลแล้ว", unitEn: "rewards", unitTh: "ครั้ง" },
+  reports: { en: "Problem reports sent", th: "แจ้งปัญหาแล้ว", unitEn: "reports", unitTh: "ครั้ง" },
+  badgeCount: { en: "Badges earned", th: "จำนวนเหรียญที่ได้", unitEn: "badges", unitTh: "เหรียญ" },
 };
 
 export const CATEGORY_NAME: Record<Category, string> = { CORE: "Core", FUNCTIONAL: "Functional", MANAGERIAL: "Managerial" };
@@ -125,7 +147,7 @@ export function sayCondition(c: Condition, th: boolean, badgeName?: (key: string
 
 /** The whole rule in one short line. */
 export function sayRule(rule: BadgeRule | null, th: boolean, badgeName?: (key: string) => string, courseName?: (id: string) => string) {
-  if (!rule) return th ? "ยังไม่ได้ตั้ง trigger" : "No trigger yet";
+  if (!rule) return th ? "ยังไม่ได้ตั้งเงื่อนไข" : "No condition yet";
   return rule.any
     .map((way) => way.map((c) => sayCondition(c, th, badgeName, courseName)).join(th ? " และ " : " and "))
     .join(th ? " หรือ " : " or ");

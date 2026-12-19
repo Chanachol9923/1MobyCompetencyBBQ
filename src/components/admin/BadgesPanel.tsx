@@ -140,7 +140,7 @@ export function BadgesPanel({
     for (const b of badges) n.set(kindOf(b), (n.get(kindOf(b)) ?? 0) + 1);
     return [
       ...METRIC_GROUPS.map((g) => ({ key: g.en, en: g.en === "Badges" ? "Tiers" : g.en, th: g.en === "Badges" ? "ขั้นต่อเนื่อง" : g.th })),
-      { key: "none", en: "No trigger", th: "ยังไม่มี trigger" },
+      { key: "none", en: "No condition", th: "ยังไม่มีเงื่อนไข" },
     ]
       .map((k) => ({ ...k, count: n.get(k.key) ?? 0 }))
       .filter((k) => k.count);
@@ -228,7 +228,7 @@ export function BadgesPanel({
     if (!rule || draft.rule.any.some((w) => w.some((c) => (c.m === "badge" && !c.badge) || (c.m === "course" && !c.course)))) {
       setFormError(
         !rule
-          ? tt("Add at least one trigger: every badge is earned by itself.", "เพิ่ม trigger อย่างน้อยหนึ่งข้อ เหรียญทุกอันได้รับอัตโนมัติ")
+          ? tt("Add at least one condition: every badge is earned by itself.", "เพิ่มเงื่อนไขอย่างน้อยหนึ่งข้อ เหรียญทุกอันได้รับอัตโนมัติ")
           : tt("Pick the badge or course each condition asks for.", "เลือกเหรียญหรือคอร์สให้ครบทุกเงื่อนไข"),
       );
       return;
@@ -282,8 +282,8 @@ export function BadgesPanel({
             </h3>
             <p className="mt-0.5 text-xs text-muted">
               {tt(
-                "Every badge is earned by itself, the moment someone meets its trigger.",
-                "เหรียญทุกอันได้รับอัตโนมัติ ทันทีที่พนักงานทำได้ตาม trigger",
+                "Every badge is earned by itself, the moment someone meets its condition.",
+                "เหรียญทุกอันได้รับอัตโนมัติ ทันทีที่พนักงานทำได้ตามเงื่อนไข",
               )}
             </p>
           </div>
