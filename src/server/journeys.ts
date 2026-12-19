@@ -213,11 +213,12 @@ export function walk(rec: LearnerRecord, legs: Leg[], begunStaysOpen = false) {
 
     const stops = [
       stop(test("PRE"), began, open, worth(POINT_REF.preTest, c.id, rec.rules.preTest)),
-      ...c.chapters.map((ch) =>
+      ...c.chapters.map((ch, i) =>
         stop(
           { id: ch.id, kind: chapterKind(ch.items[0]?.kind ?? "VIDEO"), titleEn: ch.titleEn, titleTh: ch.titleTh, minutes: ch.minutes },
           finished.has(ch.id),
-          open && began,
+          // chapters open one after another
+          open && began && c.chapters.slice(0, i).every((b) => finished.has(b.id)),
           worth(POINT_REF.chapter, ch.id, rec.rules.chapter),
         ),
       ),

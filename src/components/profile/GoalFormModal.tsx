@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Lock } from "lucide-react";
 import { Button, Field, Input, Modal, Select } from "@/components/ui";
 import { Locked, Step } from "@/components/ui/steps";
 import { VerdictPill } from "./VerdictPill";
 import { formatGap, nameOf, pick, type GapRow } from "./gap";
 import { useT } from "@/lib/i18n";
+import { byPath, pathNumbers } from "@/lib/course-path";
 
 /** The three development activities named in the requirement pack. */
 export type ActivityKey = "ONLINE_COURSE" | "COACHING" | "ON_THE_JOB";
@@ -40,6 +42,8 @@ export type CourseChoice = {
   titleEn: string;
   titleTh: string | null;
   competencyId: string | null;
+  level: number | null;
+  pathOrder: number | null;
 };
 
 /** What the form hands back — the server action owns ids and the remark stamp. */
@@ -120,20 +124,34 @@ export function GoalFormModal({
 
   const row = sorted.find((r) => r.competencyId === competencyId);
 
-  /** The course written for this competency first, then everything else. */
+  const numbers = useMemo(() => pathNumbers(courses), [courses]);
+  const currentLevel = goal?.fromLevel ?? row?.score ?? 0;
+  const targetLevel =
+    toLevel ??
+    Math.min(4, Math.max(currentLevel + 1, row?.expected ?? currentLevel + 1));
+
+  /**
+   * The courses that teach it from above the level they have up to the target
+   * (or the nearest above when there is none), in the order they are taken: no
+   * level can be skipped, so the first is the one to start with. And the one the
+   * goal already has.
+   */
   const courseChoices = useMemo(
-    // the courses that teach it, and the one the goal already has
-    () => courses.filter((c) => c.competencyId === competencyId || c.id === goal?.courseId),
-    [courses, competencyId, goal?.courseId],
+    () => {
+      const above = courses
+        .filter((c) => (c.competencyId === competencyId && (c.level ?? 9) > currentLevel) || c.id === goal?.courseId)
+        .sort((a, b) => (a.level ?? 9) - (b.level ?? 9) || byPath(a, b));
+      const upTo = above.filter((c) => (c.level ?? 9) <= targetLevel || c.id === goal?.courseId);
+      return upTo.length ? upTo : above;
+    },
+    [courses, competencyId, currentLevel, targetLevel, goal?.courseId],
   );
 
   // the course picked, or the first that teaches this competency
   const picked = courseChoices.some((c) => c.id === courseId) ? courseId : (courseChoices[0]?.id ?? null);
 
-  const currentLevel = goal?.fromLevel ?? row?.score ?? 0;
-  const targetLevel =
-    toLevel ??
-    Math.min(4, Math.max(currentLevel + 1, row?.expected ?? currentLevel + 1));
+  /** what has to be finished before the one picked opens */
+  const firstOf = courseChoices.slice(0, courseChoices.findIndex((c) => c.id === picked));
 
   // a goal raises the level, so only levels above today's are offered
   const levelChoices = [1, 2, 3, 4].filter(
@@ -274,13 +292,23 @@ export function GoalFormModal({
             <Select value={picked ?? ""} onChange={(e) => setCourseId(e.target.value)}>
               {courseChoices.map((c) => (
                 <option key={c.id} value={c.id}>
+                  {numbers.has(c.id) ? `${numbers.get(c.id)} · ` : ""}
                   {pick(lang, c.titleEn, c.titleTh)}
                 </option>
               ))}
             </Select>
           ) : (
-            <Locked text={tt("No course teaches this competency yet", "ยังไม่มีคอร์สสำหรับสมรรถนะนี้")} />
+            <Locked text={tt("No course above their level teaches this yet", "ยังไม่มีคอร์สที่สูงกว่าระดับปัจจุบันของสมรรถนะนี้")} />
           )}
+          {firstOf.length ? (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+              <Lock size={13} className="mt-0.5 shrink-0" />
+              {tt(
+                `Courses are taken in order: this one opens once ${firstOf.map((c) => c.titleEn).join(", ")} ${firstOf.length > 1 ? "are" : "is"} finished.`,
+                `ต้องเรียนตามลำดับ คอร์สนี้จะเปิดเมื่อเรียนจบ ${firstOf.map((c) => c.titleTh ?? c.titleEn).join(", ")}`,
+              )}
+            </p>
+          ) : null}
         </Step>
         </div>
 

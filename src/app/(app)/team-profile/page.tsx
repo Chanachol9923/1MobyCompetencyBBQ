@@ -135,6 +135,8 @@ export default async function TeamProfilePage() {
         titleEn: c.titleEn,
         titleTh: c.titleTh,
         competencyId: c.competencyId,
+        level: c.level,
+        pathOrder: c.pathOrder,
       }))}
     />
   );

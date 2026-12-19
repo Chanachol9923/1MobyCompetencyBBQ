@@ -366,6 +366,8 @@ export type CourseOption = {
   titleEn: string;
   titleTh: string | null;
   competencyId: string | null;
+  level: number | null;
+  pathOrder: number | null;
 };
 
 /** The published catalogue, for the goal form's course picker. */
@@ -379,6 +381,8 @@ export const getCourseOptions = cache(async (): Promise<CourseOption[]> => {
       titleEn: true,
       titleTh: true,
       competencyId: true,
+      level: true,
+      pathOrder: true,
     },
   });
 });
