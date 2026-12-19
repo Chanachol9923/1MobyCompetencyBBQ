@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendDeadlineReminders } from "@/server/deadline-reminders";
-import { syncAssignedGoals } from "@/server/course-assignment";
+import { syncAssignedGoals, syncCourseAssignments } from "@/server/course-assignment";
+import { findCurrentCycle } from "@/server/current-cycle";
 
 /**
  * Keeps the Supabase project awake.
@@ -56,6 +57,17 @@ export async function GET(request: Request) {
     } catch (err) {
       result.api = { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  // a new cycle brings its own expected levels, and nobody presses anything on
+  // the day it starts: the courses they call for are assigned here
+  try {
+    const cycle = await findCurrentCycle();
+    if (cycle && started - cycle.startsAt.getTime() < 3 * 86_400_000) {
+      result.newCycle = { ok: true, ...(await syncCourseAssignments()) };
+    }
+  } catch (err) {
+    result.newCycle = { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 
   try {

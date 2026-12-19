@@ -9,12 +9,10 @@ export const metadata: Metadata = { title: "Manage Assessment" };
 export const dynamic = "force-dynamic";
 
 /**
- * `manage_cycle` gets you onto the screen; editing the expected-level matrix
- * additionally needs `manage_framework`, which `setExpectedLevel` asserts for
- * itself. The two are separate permissions because running a cycle and redefining
- * what the company measures are separate jobs.
+ * `manage_cycle` gets you onto the screen; changing a cycle's expected levels
+ * additionally needs `manage_framework`, which `saveCycle` asserts for itself.
  *
- * `?cycle=<id>` opens that cycle; `?tab=framework` opens the matrix.
+ * `?cycle=<id>` opens that cycle.
  */
 export default async function ManageAssessmentPage({
   searchParams,
@@ -22,13 +20,7 @@ export default async function ManageAssessmentPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requirePermission(PERMISSIONS.MANAGE_CYCLE);
-  const { cycle, tab } = await searchParams;
+  const { cycle } = await searchParams;
   const data = await getAssessmentAdminData(typeof cycle === "string" ? cycle : undefined);
-  return (
-    <AssessmentAdminScreen
-      key={data.cycle?.id ?? "none"}
-      data={data}
-      initialTab={tab === "framework" ? "framework" : "cycles"}
-    />
-  );
+  return <AssessmentAdminScreen key={data.cycle?.id ?? "none"} data={data} />;
 }

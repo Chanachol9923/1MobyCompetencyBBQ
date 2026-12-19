@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { db } from "@/lib/db";
+import { findCurrentCycle } from "@/server/current-cycle";
 
 /**
  * Which competencies a person is assessed on, and at what expected level.
@@ -19,12 +20,17 @@ import { db } from "@/lib/db";
  *     with rows in `PositionCompetency` is assessed on exactly those; a
  *     position without rows — and a person without a position — uses the
  *     default set (`Competency.defaultFunctional`: the five original ones).
- *     The level still comes from the career role's `ExpectedLevel`: a null
+ *     The level still comes from the career role's expected level: a null
  *     there means the role is not assessed on it even if the position lists
  *     it (C Suite is assessed on nothing). A role with no row at all for a
  *     functional competency — one created after the role — gets
  *     `DEFAULT_FUNCTIONAL_EXPECTED`, provided the role is assessed on some
  *     functional competency; the administrator can change it in the matrix.
+ *
+ * The levels belong to a cycle (owner, 2026-12-19): `CycleExpectedLevel`, set
+ * before the cycle starts and locked from its first day. Everything here is
+ * about the current cycle unless another is named; the plain `ExpectedLevel`
+ * is only what stands in when there is no cycle yet.
  *
  * Until migration 0017 has run there is no `PositionCompetency` and no
  * `defaultFunctional`: then every functional competency is in everybody's
@@ -67,14 +73,26 @@ export async function functionalSetsReady(): Promise<boolean> {
   return readySeen.ready;
 }
 
+/** A cycle's own expected levels, or the starting ones when it has none. */
+async function expectedLevelsOf(cycleId: string | undefined) {
+  const select = { jobRoleId: true, competencyId: true, level: true } as const;
+  const own = cycleId ? await db.cycleExpectedLevel.findMany({ where: { cycleId }, select }) : [];
+  return own.length ? own : db.expectedLevel.findMany({ select });
+}
+
 /**
  * The whole rule book: every competency, every role's expected levels and
  * every position's own functional set. The framework is a few dozen rows, so
  * it is read whole rather than filtered — and never cached across a request,
  * because an admin action re-reads it right after changing it.
+ *
+ * `cycleId` asks for the levels of that cycle; left out, the current one.
  */
-export async function loadAssessmentRules(): Promise<AssessmentRules> {
-  const ready = await functionalSetsReady();
+export async function loadAssessmentRules(cycleId?: string): Promise<AssessmentRules> {
+  const [ready, cycle] = await Promise.all([
+    functionalSetsReady(),
+    cycleId ? Promise.resolve({ id: cycleId }) : findCurrentCycle(),
+  ]);
   const [competencies, expected, links] = await Promise.all([
     ready
       ? db.competency.findMany({
@@ -84,7 +102,7 @@ export async function loadAssessmentRules(): Promise<AssessmentRules> {
           .findMany({ select: { id: true, group: true, sortOrder: true } })
           // before 0017 every functional competency is in everybody's set
           .then((rows) => rows.map((c) => ({ ...c, defaultFunctional: c.group === "FUNCTIONAL" }))),
-    db.expectedLevel.findMany({ select: { jobRoleId: true, competencyId: true, level: true } }),
+    expectedLevelsOf(cycle?.id),
     ready
       ? db.positionCompetency.findMany({ select: { positionId: true, competencyId: true } })
       : Promise.resolve([] as { positionId: string; competencyId: string }[]),
@@ -170,7 +188,7 @@ export async function getAssessedSets(
  * then acts on them (the matrix, position sets, course assignment) calls
  * `loadAssessmentRules` directly, never this.
  */
-const rulesForRender = cache(loadAssessmentRules);
+const rulesForRender = cache(() => loadAssessmentRules());
 
 /** One person by id; an empty set when the person does not exist. */
 export async function getAssessedSet(employeeId: string): Promise<AssessedSet> {

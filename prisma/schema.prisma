@@ -198,6 +198,7 @@ model JobRole {
   employees      Employee[]
   positions      Position[]
   expectedLevels ExpectedLevel[]
+  cycleLevels    CycleExpectedLevel[]
 }
 
 model Employee {
@@ -299,6 +300,7 @@ model Competency {
   levels         CompetencyLevel[]
   positions      PositionCompetency[]
   expectedLevels ExpectedLevel[]
+  cycleLevels    CycleExpectedLevel[]
   scores         AssessmentScore[]
   idpGoals       IdpGoal[]
   courses        Course[]
@@ -357,6 +359,24 @@ model ExpectedLevel {
   @@index([competencyId])
 }
 
+/// The expected levels of ONE assessment cycle: copied from the cycle before
+/// when it is created, changed until it starts, locked after. Read through
+/// `loadAssessmentRules`; `ExpectedLevel` is only what the first cycle starts from.
+model CycleExpectedLevel {
+  cycleId      String
+  jobRoleId    String
+  competencyId String
+  level        Int?
+
+  cycle      AssessmentCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  jobRole    JobRole         @relation(fields: [jobRoleId], references: [id], onDelete: Cascade)
+  competency Competency      @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@id([cycleId, jobRoleId, competencyId])
+  @@index([jobRoleId])
+  @@index([competencyId])
+}
+
 /* ---------------------------------------------------------------- cycles */
 
 enum CycleStatus {
@@ -377,7 +397,8 @@ model AssessmentCycle {
   endsAt    DateTime
   status    CycleStatus @default(OPEN)
 
-  assessments Assessment[]
+  assessments    Assessment[]
+  expectedLevels CycleExpectedLevel[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

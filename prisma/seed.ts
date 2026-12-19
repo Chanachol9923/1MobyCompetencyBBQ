@@ -370,6 +370,13 @@ async function seedAssessments() {
     },
   });
 
+  // the cycle's own expected levels, kept as they are once it has some
+  const levels = await db.expectedLevel.findMany({ select: { jobRoleId: true, competencyId: true, level: true } });
+  await db.cycleExpectedLevel.createMany({
+    data: levels.map((l) => ({ ...l, cycleId: dbCycle.id })),
+    skipDuplicates: true,
+  });
+
   const comps = await db.competency.findMany({ select: { id: true, key: true } });
   const compByKey = new Map(comps.map((c) => [c.key, c.id]));
   const employees = await db.employee.findMany({

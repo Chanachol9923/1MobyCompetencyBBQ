@@ -18,10 +18,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { cyclePhase } from "@/lib/cycle-phase";
 import { PERMISSIONS } from "@/lib/permissions";
 import { NotAuthorised, assertPermission, recordActivity, type Viewer } from "@/server/session";
 import { syncCourseAssignments } from "@/server/course-assignment";
-import { findCurrentCycle } from "@/server/competency";
+import { findCurrentCycle } from "@/server/current-cycle";
 import {
   DEFAULT_FUNCTIONAL_EXPECTED,
   assessedSetOf,
@@ -292,7 +293,7 @@ function slugify(value: string) {
  * assessed on it until a position chooses it. Every career role gets an
  * expected level for it at once: the default level for roles assessed on
  * functional competencies, "not assessed" for the others (C Suite) — editable
- * in the matrix like any other cell.
+ * in a cycle that has not started, like any other cell.
  */
 export async function createFunctionalCompetency(input: z.input<typeof createSchema>): Promise<ActionResult> {
   const viewer = await guard(PERMISSIONS.MANAGE_FRAMEWORK);
@@ -325,6 +326,18 @@ export async function createFunctionalCompetency(input: z.input<typeof createSch
     db.jobRole.findMany({ select: { id: true } }),
   ]);
   const functionalIds = rules.competencies.filter((c) => c.group === "FUNCTIONAL").map((c) => c.id);
+
+  // every cycle has levels of its own: one that has ended was never about this
+  // competency, the others start it at the usual level
+  const cycles = await db.assessmentCycle.findMany({ select: { id: true, startsAt: true, endsAt: true } });
+  const assesses = new Set(
+    (
+      await db.cycleExpectedLevel.findMany({
+        where: { competencyId: { in: functionalIds }, level: { not: null } },
+        select: { cycleId: true, jobRoleId: true },
+      })
+    ).map((l) => `${l.cycleId}:${l.jobRoleId}`),
+  );
 
   const created = await db.$transaction(async (tx) => {
     const c = await tx.competency.create({
@@ -361,6 +374,18 @@ export async function createFunctionalCompetency(input: z.input<typeof createSch
       }),
       skipDuplicates: true,
     });
+    await tx.cycleExpectedLevel.createMany({
+      data: cycles.flatMap((cycle) =>
+        roles.map((r) => ({
+          cycleId: cycle.id,
+          jobRoleId: r.id,
+          competencyId: c.id,
+          level:
+            cyclePhase(cycle) !== "ended" && assesses.has(`${cycle.id}:${r.id}`) ? DEFAULT_FUNCTIONAL_EXPECTED : null,
+        })),
+      ),
+      skipDuplicates: true,
+    });
     return c;
   });
 
@@ -376,8 +401,8 @@ export async function createFunctionalCompetency(input: z.input<typeof createSch
   return {
     ok: true,
     message: msg(
-      `"${created.nameEn}" created. Nobody is assessed on it until a position chooses it (Staff records → Position). Each career role expects level ${DEFAULT_FUNCTIONAL_EXPECTED}; change that in the matrix.`,
-      `สร้างสมรรถนะ "${d.nameTh || created.nameEn}" แล้ว จะยังไม่มีใครถูกประเมินจนกว่าจะเลือกให้ตำแหน่งใดตำแหน่งหนึ่ง (ข้อมูลพนักงาน → ตำแหน่ง) ทุกบทบาทคาดหวังระดับ ${DEFAULT_FUNCTIONAL_EXPECTED} แก้ไขได้ในตาราง`,
+      `"${created.nameEn}" created. Nobody is assessed on it until a position chooses it (Staff records → Position). Each career role expects level ${DEFAULT_FUNCTIONAL_EXPECTED}; change that in a cycle that has not started.`,
+      `สร้างสมรรถนะ "${d.nameTh || created.nameEn}" แล้ว จะยังไม่มีใครถูกประเมินจนกว่าจะเลือกให้ตำแหน่งใดตำแหน่งหนึ่ง (ข้อมูลพนักงาน → ตำแหน่ง) ทุกบทบาทคาดหวังระดับ ${DEFAULT_FUNCTIONAL_EXPECTED} แก้ไขได้ในรอบการประเมินที่ยังไม่เริ่ม`,
     ),
   };
 }

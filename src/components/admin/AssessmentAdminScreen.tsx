@@ -1,15 +1,18 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   CalendarDays,
+  ChevronDown,
   Download,
   Lock,
   Mail,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
 } from "lucide-react";
@@ -22,8 +25,6 @@ import {
   Modal,
   PageHeading,
   Pill,
-  Select,
-  Tabs,
 } from "@/components/ui";
 import {
   Note,
@@ -36,18 +37,12 @@ import {
 } from "@/components/admin/shared";
 import { ResultBanner } from "@/components/admin/rbac-shared";
 import { FunctionalCompetencyModal } from "@/components/admin/FunctionalCompetencyModal";
-import type {
-  ActionResult,
-  AssessmentAdminData,
-  CompetencyGroupValue,
-  CycleListItem,
-  MatrixCompetency,
-} from "@/components/admin/content-types";
+import { GROUP_KEY, LevelMatrix, cellKey, toLevels, type LevelChanges } from "@/components/admin/LevelMatrix";
+import type { ActionResult, AssessmentAdminData, CycleListItem } from "@/components/admin/content-types";
 import {
   deleteCycle,
   remindEveryonePending,
   saveCycle,
-  setExpectedLevel,
 } from "@/server/admin-content";
 import { PERMISSIONS } from "@/lib/permissions";
 import { usePermission } from "@/lib/viewer";
@@ -56,16 +51,6 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIso, type CyclePhase } from "@/lib/cycle-phase";
 import { twin } from "@/components/ui/TranslateOffer";
-
-const GROUPS: CompetencyGroupValue[] = ["CORE", "FUNCTIONAL", "MANAGERIAL"];
-const GROUP_KEY: Record<CompetencyGroupValue, string> = {
-  CORE: "group.core",
-  FUNCTIONAL: "group.functional",
-  MANAGERIAL: "group.managerial",
-};
-
-const cellKey = (jobRoleId: string, competencyId: string) =>
-  `${jobRoleId}:${competencyId}`;
 
 type CycleDraft = {
   cycleId: string;
@@ -99,42 +84,26 @@ function nextCycleDraft(latest: CycleListItem | undefined): CycleDraft {
   };
 }
 
-type PendingCell = {
-  jobRoleId: string;
-  jobRoleName: string;
-  competency: MatrixCompetency;
-  from: number | null;
-  to: number | null;
-  employeeCount: number;
-  scoredCount: number;
-};
-
 /**
  * Assessment cycles and the competency framework.
  *
- * Cycles: a list of every quarter, newest first. A cycle is set up before it
- * starts — names and dates — and from its first day it is read-only:
- * opening it shows its progress and who still has to submit. Old cycles stay
- * one click away.
- *
- * Framework: the expected-level matrix. Every cell is a row of `ExpectedLevel`,
- * and "Not assessed" is a real, saved null. Because one cell can change what a
- * whole career role is measured on, the change is described and confirmed
- * before it is written.
+ * A list of every quarter, newest first. A cycle is set up before it starts:
+ * names, dates and the levels each career role is expected to reach (owner,
+ * 2026-12-19: the levels are the cycle's own). From its first day all of it is
+ * read-only: opening it shows its progress, who still has to submit, and the
+ * levels it runs on. A new cycle starts from the latest one's levels, so only
+ * what differs needs touching, and nothing already run changes.
  */
 export function AssessmentAdminScreen({
   data,
-  initialTab,
 }: {
   data: AssessmentAdminData;
-  initialTab: "cycles" | "framework";
 }) {
   const { t, tt, lang, lv } = useT();
   const router = useRouter();
   const { can } = usePermission();
-  const { cycle, cycles, jobRoles, competencies, matrix, scored, affected, employees, counts } = data;
+  const { cycle, cycles, jobRoles, competencies, matrix, nextMatrix, employees, counts } = data;
   const [creating, setCreating] = useState(false);
-  const [tab, setTab] = useState(initialTab);
 
   const canEditFramework = can(PERMISSIONS.MANAGE_FRAMEWORK);
 
@@ -155,10 +124,12 @@ export function AssessmentAdminScreen({
         }
       : null,
   );
+  const [levels, setLevels] = useState<LevelChanges>({});
   const [newDraft, setNewDraft] = useState<CycleDraft | null>(null);
+  const [newLevels, setNewLevels] = useState<LevelChanges>({});
+  const [step, setStep] = useState<"dates" | "levels">("dates");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const [pending, setPending] = useState<PendingCell | null>(null);
   const [query, setQuery] = useState("");
 
   const competencyName = (c: { nameEn: string; nameTh: string | null }) =>
@@ -180,15 +151,13 @@ export function AssessmentAdminScreen({
     startTransition(async () => setResult(await fn()));
   }
 
-  function changeTab(next: "cycles" | "framework") {
-    setTab(next);
-    const params = new URLSearchParams(window.location.search);
-    if (next === "framework") params.set("tab", "framework");
-    else params.delete("tab");
-    window.history.replaceState(null, "", `?${params.toString()}`);
+  function startNew() {
+    setNewDraft(nextCycleDraft(cycles[0]));
+    setNewLevels({});
+    setStep("dates");
   }
 
-  function submitCycle(d: CycleDraft, onDone?: () => void) {
+  function submitCycle(d: CycleDraft, changed: LevelChanges, onDone: () => void) {
     startTransition(async () => {
       const was = cycles.find((c) => c.id === d.cycleId);
       const res = await undoable(
@@ -199,6 +168,7 @@ export function AssessmentAdminScreen({
             nameTh: d.nameTh,
             startsAt: d.startsAt,
             endsAt: d.endsAt,
+            levels: toLevels(changed),
           }),
         (cycleId) =>
           was
@@ -208,12 +178,13 @@ export function AssessmentAdminScreen({
                 nameTh: was.nameTh,
                 startsAt: was.startsAt,
                 endsAt: was.endsAt,
+                levels: toLevels(changed, matrix),
               })
             : deleteCycle({ cycleId }),
       )();
       setResult(res);
       if (res.ok) {
-        onDone?.();
+        onDone();
         router.refresh();
       }
     });
@@ -231,43 +202,9 @@ export function AssessmentAdminScreen({
     router.replace("/admin/assessment");
   }
 
-  function requestCellChange(
-    jobRoleId: string,
-    jobRoleName: string,
-    employeeCount: number,
-    competency: MatrixCompetency,
-    raw: string,
-  ) {
-    const key = cellKey(jobRoleId, competency.id);
-    const from = matrix[key] ?? null;
-    const to = raw === "none" ? null : Number(raw);
-    if (from === to) return;
-    setPending({
-      jobRoleId,
-      jobRoleName,
-      competency,
-      from,
-      to,
-      employeeCount,
-      scoredCount: scored[key] ?? 0,
-    });
-  }
-
-  function applyCellChange() {
-    const cell = pending;
-    setPending(null);
-    if (!cell) return;
-    startTransition(async () => {
-      const set = (level: number | null) =>
-        setExpectedLevel({ jobRoleId: cell.jobRoleId, competencyId: cell.competency.id, level });
-      const res = await undoable(() => set(cell.to), () => set(cell.from))();
-      setResult(res);
-    });
-  }
-
   function exportMatrix() {
     downloadCsv(
-      "1moby-expected-level-matrix.csv",
+      `1moby-expected-levels-${selected?.nameEn ?? ""}.csv`.replace(/\s+/g, "-"),
       [t("label.competency"), tt("Group", "กลุ่ม"), ...jobRoles.map((r) => r.name)],
       competencies.map((c) => [
         competencyName(c),
@@ -280,6 +217,36 @@ export function AssessmentAdminScreen({
     );
   }
 
+  const datesChanged = Boolean(
+    draft &&
+      selected &&
+      (draft.nameEn !== selected.nameEn ||
+        draft.nameTh !== selected.nameTh ||
+        draft.startsAt !== selected.startsAt ||
+        draft.endsAt !== selected.endsAt),
+  );
+  const changedLevels = Object.keys(levels).length;
+  const dirty = datesChanged || changedLevels > 0;
+  const discard = () => {
+    setLevels({});
+    if (selected) {
+      setDraft({
+        cycleId: selected.id,
+        nameEn: selected.nameEn,
+        nameTh: selected.nameTh,
+        startsAt: selected.startsAt,
+        endsAt: selected.endsAt,
+      });
+    }
+  };
+  const table = { jobRoles, competencies };
+  const exportButton = (
+    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap" onClick={exportMatrix}>
+      <Download size={14} className="text-brand" />
+      {t("action.exportCsv")}
+    </Button>
+  );
+
   const cycleName = (c: { nameEn: string; nameTh: string }) => (lang === "th" ? c.nameTh : c.nameEn);
 
   return (
@@ -287,33 +254,27 @@ export function AssessmentAdminScreen({
       <PageHeading
         title={tt("Manage assessments", "จัดการการประเมิน")}
         subtitle={tt(
-          "Set up each quarter's cycle before it starts, follow it while it runs, and look back at old ones.",
-          "ตั้งค่ารอบของแต่ละไตรมาสก่อนเริ่ม ติดตามระหว่างรอบ และย้อนดูรอบเก่าได้",
+          "Set up each quarter's dates and expected levels before it starts, follow it while it runs, and look back at old ones.",
+          "ตั้งวันที่และระดับที่คาดหวังของแต่ละไตรมาสก่อนเริ่ม ติดตามระหว่างรอบ และย้อนดูรอบเก่าได้",
         )}
         right={
-          tab === "cycles" ? (
-            <Button onClick={() => setNewDraft(nextCycleDraft(cycles[0]))}>
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditFramework && data.functionalSetsReady ? (
+              <Button variant="outline" disabled={busy} onClick={() => setCreating(true)}>
+                <Plus size={15} className="text-brand" />
+                {tt("New functional competency", "สร้างสมรรถนะเฉพาะ")}
+              </Button>
+            ) : null}
+            <Button onClick={startNew}>
               <Plus size={15} />
               {tt("New cycle", "สร้างรอบใหม่")}
             </Button>
-          ) : null
+          </div>
         }
       />
 
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
-      <Tabs
-        value={tab}
-        onChange={changeTab}
-        variant="underline"
-        className="mb-5"
-        options={[
-          { value: "cycles", label: tt("Cycles", "รอบการประเมิน") },
-          { value: "framework", label: tt("Expected levels", "ระดับที่คาดหวัง") },
-        ]}
-      />
-
-      {tab === "cycles" ? (
         <div className="grid items-start gap-5 lg:grid-cols-[280px_1fr]">
           {/* ------------------------------------------------ the list */}
           <Card className="overflow-hidden p-0">
@@ -397,12 +358,6 @@ export function AssessmentAdminScreen({
                 {phase === "upcoming" && draft ? (
                   <div className="mt-5 border-t border-line pt-5">
                     <CycleForm draft={draft} onChange={setDraft} />
-                    <div className="mt-5 flex justify-end">
-                      <Button disabled={busy || !cycleReady(draft)} onClick={() => submitCycle(draft)}>
-                        <Save size={15} />
-                        {tt("Save changes", "บันทึกการเปลี่ยนแปลง")}
-                      </Button>
-                    </div>
                   </div>
                 ) : (
                   <>
@@ -422,14 +377,75 @@ export function AssessmentAdminScreen({
                       <Lock size={12} />
                       {phase === "active"
                         ? tt(
-                            "This cycle has started, so its name and dates are locked. Changes go into the next cycle.",
-                            "รอบนี้เริ่มแล้ว จึงแก้ชื่อและวันที่ไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
+                            "This cycle has started, so its name, dates and expected levels are locked. Changes go into the next cycle.",
+                            "รอบนี้เริ่มแล้ว จึงแก้ชื่อ วันที่ และระดับที่คาดหวังไม่ได้ หากต้องการเปลี่ยนให้ตั้งในรอบถัดไป",
                           )
                         : tt("This cycle has ended. It is kept as a record.", "รอบนี้สิ้นสุดแล้ว เก็บไว้เป็นข้อมูลย้อนหลัง")}
                     </p>
                   </>
                 )}
               </Card>
+
+              {phase === "upcoming" && draft ? (
+                <>
+                  <Card className="overflow-hidden p-0">
+                    <CardHeader
+                      title={tt("Expected levels", "ระดับที่คาดหวัง")}
+                      subtitle={tt(
+                        "The level each career role should reach in this cycle. A dash means the role is not assessed on it. They can be changed until the cycle starts.",
+                        "ระดับที่แต่ละบทบาทควรทำได้ในรอบนี้ เครื่องหมาย – คือบทบาทนั้นไม่ถูกประเมินข้อนี้ แก้ได้จนถึงวันเริ่มรอบ",
+                      )}
+                      right={exportButton}
+                    />
+                    {canEditFramework ? null : <CannotEditLevels />}
+                    <LevelMatrix
+                      {...table}
+                      matrix={matrix}
+                      changes={levels}
+                      onChange={canEditFramework ? setLevels : undefined}
+                      disabled={busy}
+                    />
+                  </Card>
+                  {/* stays within reach while the table is scrolled */}
+                  <div
+                    aria-hidden={!dirty}
+                    inert={!dirty}
+                    className={cn(
+                      "sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-[0_12px_32px_rgb(16_24_40/.16)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none max-md:bottom-20",
+                      !dirty && "pointer-events-none translate-y-2 opacity-0",
+                    )}
+                  >
+                    <p className="text-sm font-semibold text-ink">
+                      {changedLevels
+                        ? tt(
+                            `${changedLevels} ${changedLevels === 1 ? "level" : "levels"} changed, not saved yet`,
+                            `แก้ระดับไป ${changedLevels} ช่อง ยังไม่ได้บันทึก`,
+                          )
+                        : tt("Changes not saved yet", "มีการแก้ไขที่ยังไม่ได้บันทึก")}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" disabled={busy} onClick={discard}>
+                        <RotateCcw size={14} />
+                        {tt("Discard", "ยกเลิกการแก้")}
+                      </Button>
+                      <Button size="sm" disabled={busy || !cycleReady(draft)} onClick={() => submitCycle(draft, levels, () => setLevels({}))}>
+                        <Save size={14} />
+                        {tt("Save changes", "บันทึกการเปลี่ยนแปลง")}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {phase !== "upcoming" ? (
+                <Fold
+                  title={tt("Expected levels", "ระดับที่คาดหวัง")}
+                  lead={tt("What this cycle is measured against. Locked since it started.", "เกณฑ์ที่ใช้วัดในรอบนี้ ล็อกตั้งแต่วันเริ่มรอบ")}
+                  right={exportButton}
+                >
+                  <LevelMatrix {...table} matrix={matrix} />
+                </Fold>
+              ) : null}
 
               {phase !== "upcoming" ? (
                 <Card className="overflow-hidden p-0">
@@ -535,184 +551,92 @@ export function AssessmentAdminScreen({
               <p className="text-sm text-muted">
                 {tt("Create a cycle to start the first assessment.", "สร้างรอบการประเมินเพื่อเริ่มการประเมินครั้งแรก")}
               </p>
-              <Button className="mt-4" onClick={() => setNewDraft(nextCycleDraft(cycles[0]))}>
+              <Button className="mt-4" onClick={startNew}>
                 <Plus size={15} />
                 {tt("New cycle", "สร้างรอบใหม่")}
               </Button>
             </Card>
           )}
         </div>
-      ) : null}
-
-      {tab === "framework" ? (
-        <>
-      <Card className="mt-5">
-        <CardHeader
-          title={tt("Expected level matrix", "ตารางระดับที่คาดหวัง")}
-          subtitle={tt("Competency × career role. A dash means that role is deliberately not assessed on that competency, so it never appears in their gap report. Functional competencies apply only to the positions that use them (Staff records → Position); positions without their own set use the default set.",
-            "สมรรถนะ × บทบาทสายอาชีพ เครื่องหมาย – หมายถึงตั้งใจไม่ประเมินสมรรถนะนั้นในบทบาทนี้ และจะไม่ปรากฏในรายงานส่วนต่าง สมรรถนะเฉพาะใช้กับตำแหน่งที่เลือกไว้เท่านั้น (ข้อมูลพนักงาน → ตำแหน่ง) ตำแหน่งที่ไม่ได้เลือกใช้ชุดเริ่มต้น",
-          )}
-          right={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" onClick={exportMatrix}>
-                <Download size={14} className="text-brand" />
-                {t("action.exportCsv")}
-              </Button>
-              {canEditFramework ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.functionalSetsReady || busy}
-                  title={
-                    data.functionalSetsReady
-                      ? undefined
-                      : tt("Needs database migration 0017", "ต้องรัน migration 0017 ของฐานข้อมูลก่อน")
-                  }
-                  onClick={() => setCreating(true)}
-                >
-                  <Plus size={14} className="text-brand" />
-                  {tt("New functional competency", "สร้างสมรรถนะเฉพาะ")}
-                </Button>
-              ) : null}
-            </div>
-          }
-        />
-        {!canEditFramework ? (
-          <div className="px-5 pb-3">
-            <Note>
-              {tt(
-                "Your role can see the framework but not change it — that needs “Manage competency framework”.",
-                "บทบาทของคุณดูกรอบสมรรถนะได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
-              )}
-            </Note>
-          </div>
-        ) : null}
-        <TableWrap>
-          <table className="w-full min-w-[820px] table-fixed border-collapse">
-            <thead>
-              <tr className="border-y border-line/70 bg-surface/60">
-                <Th className="sticky left-0 z-10 w-[170px] bg-surface px-3 py-2">
-                  {t("label.competency")}
-                </Th>
-                {jobRoles.map((r) => (
-                  <Th key={r.id} className="whitespace-normal px-1 py-2 text-center text-[11px] leading-tight">
-                    <span className="block">{r.name}</span>
-                    <span className="block text-[10px] font-normal text-line-2">
-                      {tt(`${r.employeeCount} people`, `${r.employeeCount} คน`)}
-                    </span>
-                  </Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {GROUPS.map((g) => {
-                const inGroup = competencies.filter((c) => c.group === g);
-                if (!inGroup.length) return null;
-                return (
-                  <Fragment key={g}>
-                    <tr className="bg-brand-tint/60">
-                      <Td
-                        colSpan={jobRoles.length + 1}
-                        className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-brand"
-                      >
-                        {t(GROUP_KEY[g])}
-                      </Td>
-                    </tr>
-                    {inGroup.map((c) => (
-                      <tr key={c.id} className="border-b border-line/60">
-                        <Td className="sticky left-0 z-10 bg-white px-3 py-1.5 font-semibold leading-snug">
-                          {competencyName(c)}
-                          {c.group === "FUNCTIONAL" && !c.defaultFunctional ? (
-                            <span className="block text-[10px] font-normal text-muted">
-                              {tt("chosen per position", "เลือกตามตำแหน่ง")}
-                            </span>
-                          ) : null}
-                        </Td>
-                        {jobRoles.map((role) => {
-                          const key = cellKey(role.id, c.id);
-                          const value = matrix[key] ?? null;
-                          return (
-                            <Td key={role.id} className="px-1 py-1.5 text-center">
-                              <div className="flex items-center justify-center">
-                                <Select
-                                  value={value === null ? "none" : String(value)}
-                                  disabled={!canEditFramework || busy}
-                                  onChange={(e) =>
-                                    requestCellChange(
-                                      role.id,
-                                      role.name,
-                                      // only the people this cell reaches: for a
-                                      // functional competency, those whose position includes it
-                                      affected[key] ?? 0,
-                                      c,
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={cn(
-                                    "h-7 w-full max-w-[60px] px-1 py-0 text-center text-xs",
-                                    value === null && "text-line-2",
-                                  )}
-                                  aria-label={`${c.nameEn} — ${role.name}`}
-                                >
-                                  <option value="none">
-                                    {tt("–", "–")}
-                                  </option>
-                                  {[1, 2, 3, 4].map((n) => (
-                                    <option key={n} value={n}>
-                                      {n}
-                                    </option>
-                                  ))}
-                                </Select>
-                              </div>
-                            </Td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableWrap>
-        <div className="border-t border-line/70 p-5">
-          <Note>
-            {tt(
-              "Each cell is saved as soon as you confirm it. – means that role is not assessed on that competency.",
-              "แต่ละช่องจะบันทึกทันทีที่ยืนยัน เครื่องหมาย – หมายถึงบทบาทนั้นไม่ถูกประเมินสมรรถนะนี้",
-            )}
-          </Note>
-        </div>
-      </Card>
-        </>
-      ) : null}
 
       {/* -------------------------------------------- create a new cycle */}
       <Modal
         open={Boolean(newDraft)}
         onClose={() => setNewDraft(null)}
         title={tt("New cycle", "สร้างรอบการประเมินใหม่")}
-        subtitle={tt(
-          "Filled in with the next quarter. The name and dates can be changed until the start date.",
-          "ระบบใส่ไตรมาสถัดไปไว้ให้แล้ว แก้ชื่อและวันที่ได้จนถึงวันเริ่ม",
-        )}
-        width="max-w-2xl"
+        subtitle={
+          step === "dates"
+            ? tt(
+                "Filled in with the next quarter. The name and dates can be changed until the start date.",
+                "ระบบใส่ไตรมาสถัดไปไว้ให้แล้ว แก้ชื่อและวันที่ได้จนถึงวันเริ่ม",
+              )
+            : cycles[0]
+              ? tt(
+                  `Copied from ${cycles[0].nameEn}. Change only what should be different; ${cycles[0].nameEn} keeps its own.`,
+                  `คัดลอกมาจาก${cycles[0].nameTh} แก้เฉพาะช่องที่ต้องการให้ต่าง ระดับของ${cycles[0].nameTh}จะไม่เปลี่ยน`,
+                )
+              : tt("The level each career role should reach.", "ระดับที่แต่ละบทบาทควรทำได้")
+        }
+        width="max-w-4xl"
+        fixedHeight
         footer={
-          <>
-            <Button variant="outline" onClick={() => setNewDraft(null)}>
-              {t("action.cancel")}
-            </Button>
-            <Button
-              disabled={busy || !newDraft || !cycleReady(newDraft)}
-              onClick={() => newDraft && submitCycle(newDraft, () => setNewDraft(null))}
-            >
-              <Plus size={15} />
-              {tt("Create cycle", "สร้างรอบ")}
-            </Button>
-          </>
+          step === "dates" ? (
+            <>
+              <Button variant="outline" onClick={() => setNewDraft(null)}>
+                {t("action.cancel")}
+              </Button>
+              <Button disabled={!newDraft || !cycleReady(newDraft)} onClick={() => setStep("levels")}>
+                {tt("Next: expected levels", "ถัดไป: ระดับที่คาดหวัง")}
+                <ArrowRight size={15} />
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" disabled={busy} onClick={() => setStep("dates")}>
+                <ArrowLeft size={15} />
+                {tt("Back", "ย้อนกลับ")}
+              </Button>
+              <Button
+                disabled={busy || !newDraft}
+                onClick={() => newDraft && submitCycle(newDraft, newLevels, () => setNewDraft(null))}
+              >
+                <Plus size={15} />
+                {tt(`Create ${newDraft?.nameEn ?? "cycle"}`, `สร้าง${newDraft?.nameTh ?? "รอบ"}`)}
+              </Button>
+            </>
+          )
         }
       >
-        {newDraft ? <CycleForm draft={newDraft} onChange={setNewDraft} /> : null}
+        {newDraft ? (
+          <div className="space-y-5">
+            <ol className="flex items-center gap-3 text-sm">
+              <StepMark n={1} on={step === "dates"} done={step === "levels"} label={tt("Name and dates", "ชื่อและวันที่")} />
+              <span aria-hidden className="h-px w-8 bg-line" />
+              <StepMark n={2} on={step === "levels"} label={tt("Expected levels", "ระดับที่คาดหวัง")} />
+              {step === "levels" ? (
+                <li className="ml-auto text-xs text-muted" aria-live="polite">
+                  {Object.keys(newLevels).length
+                    ? tt(`${Object.keys(newLevels).length} changed`, `แก้ไป ${Object.keys(newLevels).length} ช่อง`)
+                    : tt("Nothing changed", "ยังไม่ได้แก้")}
+                </li>
+              ) : null}
+            </ol>
+            {step === "dates" ? (
+              <CycleForm draft={newDraft} onChange={setNewDraft} />
+            ) : (
+              <>
+                {canEditFramework ? null : <CannotEditLevels />}
+                <LevelMatrix
+                  {...table}
+                  matrix={nextMatrix}
+                  changes={newLevels}
+                  onChange={canEditFramework ? setNewLevels : undefined}
+                  disabled={busy}
+                />
+              </>
+            )}
+          </div>
+        ) : null}
       </Modal>
 
       {/* ------------------------------------------- delete an upcoming cycle */}
@@ -738,92 +662,6 @@ export function AssessmentAdminScreen({
             `"${selected?.nameTh ?? ""}" ยังไม่เริ่ม จึงยังไม่มีใครให้คะแนนในรอบนี้`,
           )}
         </p>
-      </Modal>
-
-      {/* ---------------------------------------- confirm a matrix edit */}
-      <Modal
-        open={Boolean(pending)}
-        onClose={() => setPending(null)}
-        title={tt("Change the framework?", "ยืนยันการแก้ไขกรอบสมรรถนะ")}
-        width="max-w-lg"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPending(null)}>
-              {t("action.cancel")}
-            </Button>
-            <Button
-              variant={pending?.to === null ? "danger" : "primary"}
-              disabled={busy}
-              onClick={applyCellChange}
-            >
-              {pending?.to === null
-                ? tt("Stop assessing it", "ยืนยันไม่ประเมิน")
-                : tt("Save expected level", "บันทึกระดับที่คาดหวัง")}
-            </Button>
-          </>
-        }
-      >
-        {pending ? (
-          <div className="space-y-3 text-sm">
-            <p className="text-ink">
-              <span className="font-bold">{pending.jobRoleName}</span>{" "}
-              {tt("on", "ในสมรรถนะ")}{" "}
-              <span className="font-bold">{competencyName(pending.competency)}</span>:{" "}
-              <span className="font-medium">
-                {pending.from === null
-                  ? tt("Not assessed", "ไม่ประเมิน")
-                  : tt(`Level ${pending.from}`, `ระดับ ${pending.from}`)}
-              </span>{" "}
-              →{" "}
-              <span className="font-bold text-brand">
-                {pending.to === null
-                  ? tt("Not assessed", "ไม่ประเมิน")
-                  : tt(`Level ${pending.to}`, `ระดับ ${pending.to}`)}
-              </span>
-            </p>
-
-            <div className="flex items-start gap-3 rounded-xl border border-amber/40 bg-amber/10 p-4">
-              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber" />
-              <div className="min-w-0 space-y-1.5 leading-relaxed text-ink">
-                <p>
-                  {pending.competency.group === "FUNCTIONAL"
-                    ? tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person in this career role has" : "people in this career role have"} a position whose functional set includes this competency. Their gap report and assessment progress are all recalculated from this cell.`,
-                        `มีพนักงาน ${pending.employeeCount} คนในบทบาทนี้ที่ตำแหน่งของเขามีสมรรถนะนี้อยู่ในชุดสมรรถนะเฉพาะ รายงานส่วนต่าง และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
-                      )
-                    : tt(`${pending.employeeCount} ${pending.employeeCount === 1 ? "person holds" : "people hold"} this career role. Their gap report and assessment progress are all recalculated from this cell.`,
-                        `มีพนักงาน ${pending.employeeCount} คนอยู่ในบทบาทนี้ รายงานส่วนต่าง และความคืบหน้าการประเมินของพวกเขาจะถูกคำนวณใหม่จากช่องนี้`,
-                      )}
-                </p>
-                {pending.to === null ? (
-                  <p>
-                    {pending.scoredCount > 0
-                      ? tt(
-                          `${pending.scoredCount} of them already have a score for it this cycle. The score is kept but stops being counted — the competency disappears from their report rather than showing as a zero.`,
-                          `ในจำนวนนี้ ${pending.scoredCount} คนมีคะแนนในสมรรถนะนี้แล้วในรอบปัจจุบัน คะแนนจะยังถูกเก็บไว้แต่จะไม่ถูกนำมาคิด สมรรถนะนี้จะหายไปจากรายงานของเขา ไม่ใช่แสดงเป็นศูนย์`,
-                        )
-                      : tt(
-                          "Nobody has been scored on it yet, so nothing is lost.",
-                          "ยังไม่มีใครได้รับคะแนนในสมรรถนะนี้ จึงไม่มีข้อมูลใดสูญหาย",
-                        )}
-                  </p>
-                ) : pending.from === null ? (
-                  <p>
-                    {tt(
-                      "They are not measured on this competency today. After this they will be, and it counts as unscored until somebody rates it.",
-                      "ปัจจุบันพวกเขายังไม่ถูกประเมินสมรรถนะนี้ หลังจากบันทึกจะถูกประเมิน และจะนับว่ายังไม่มีคะแนนจนกว่าจะมีผู้ให้คะแนน",
-                    )}
-                  </p>
-                ) : (
-                  <p>
-                    {tt("Gap is the supervisor's score minus the expected level, so raising the bar can turn a “Competency Fit” into a “Development”.",
-                      "ส่วนต่างคำนวณจากคะแนนของหัวหน้าลบด้วยระดับที่คาดหวัง การยกระดับที่คาดหวังขึ้นอาจทำให้ผลเปลี่ยนจาก “ตรงตามมาตรฐาน” เป็น “ควรพัฒนา”",
-                    )}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : null}
       </Modal>
 
       <FunctionalCompetencyModal
@@ -933,6 +771,67 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
         <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
       </div>
     </div>
+  );
+}
+
+/** The running or ended cycle's levels: there to look up, folded so the people stay in view. */
+function Fold({ title, lead, right, children }: { title: string; lead: string; right: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex items-center gap-3 p-5">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <Lock size={16} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold text-ink">{title}</span>
+            <span className="block text-xs text-muted">{lead}</span>
+          </span>
+          <ChevronDown size={18} className={cn("shrink-0 text-muted transition-transform duration-200", open && "rotate-180")} />
+        </button>
+      </div>
+      <div
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {children}
+          <div className="flex justify-end border-t border-line/60 p-4">{right}</div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function CannotEditLevels() {
+  const { tt } = useT();
+  return (
+    <div className="px-5 pb-3">
+      <Note>
+        {tt(
+          "Your role can see the expected levels but not change them — that needs “Manage competency framework”.",
+          "บทบาทของคุณดูระดับที่คาดหวังได้แต่แก้ไขไม่ได้ ต้องมีสิทธิ์ “จัดการกรอบสมรรถนะ”",
+        )}
+      </Note>
+    </div>
+  );
+}
+
+function StepMark({ n, on, done, label }: { n: number; on: boolean; done?: boolean; label: string }) {
+  return (
+    <li aria-current={on ? "step" : undefined} className={cn("flex items-center gap-2", on ? "font-bold text-ink" : "text-muted")}>
+      <span
+        className={cn(
+          "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums",
+          on ? "bg-ink text-white" : done ? "bg-success/15 text-success" : "bg-surface text-muted",
+        )}
+      >
+        {n}
+      </span>
+      {label}
+    </li>
   );
 }
 

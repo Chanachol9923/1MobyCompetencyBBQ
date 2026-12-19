@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { dayNumber, dayToDate, streakFromDays } from "@/lib/streak";
 import { getCompetencyQuestions } from "@/server/assessment";
 import { awardBadge } from "@/server/badges";
-import { findCurrentCycle } from "@/server/competency";
+import { findCurrentCycle } from "@/server/current-cycle";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { answerSheet } from "@/server/course-test";
 import { AS_COOKIE, getGod, goTo, lookAt, type Change } from "@/server/god";

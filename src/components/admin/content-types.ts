@@ -261,29 +261,19 @@ export type CycleStatusRow = {
 export type AssessmentAdminData = {
   /** the cycle being looked at (`?cycle=`), else the current one */
   cycle: CycleSummary | null;
-  /** the cycle running today, which matrix edits are weighed against */
-  currentCycleId: string | null;
   /** every cycle, newest first */
   cycles: CycleListItem[];
   jobRoles: MatrixJobRole[];
   competencies: MatrixCompetency[];
   /**
+   * The expected levels of the cycle being looked at:
    * `"<jobRoleId>:<competencyId>"` → expected level. A key that is absent, or
    * present with `null`, both mean the same thing: that career role is **not
    * assessed** on that competency and it never appears in their gap report.
    */
   matrix: Record<string, number | null>;
-  /**
-   * Same key → how many people in that career role already carry a score for
-   * that competency in the open cycle. This is the blast radius of a change.
-   */
-  scored: Record<string, number>;
-  /**
-   * Same key → how many active people the cell reaches: the whole role for a
-   * core or managerial competency, only those whose position's functional set
-   * includes it for a functional one.
-   */
-  affected: Record<string, number>;
+  /** the same for the cycle to be created next: the levels of the latest one */
+  nextMatrix: Record<string, number | null>;
   /** migration 0017 has run: functional sets per position can be used */
   functionalSetsReady: boolean;
   employees: CycleStatusRow[];
@@ -330,25 +320,6 @@ export type FunctionalSetImpact = {
   /** scores already given this cycle on competencies that leave someone's set */
   scoresOrphaned: number;
 };
-
-/** What changing one matrix cell actually did, so the screen can say so. */
-export type ExpectedLevelOutcome = {
-  jobRoleName: string;
-  competencyNameEn: string;
-  competencyNameTh: string | null;
-  from: number | null;
-  to: number | null;
-  employeesAffected: number;
-  scoresOrphaned: number;
-};
-
-/**
- * The same shape every other action answers with — so the shared `ResultBanner`
- * renders it — plus what the change did, for the screen's own accounting.
- */
-export type ExpectedLevelResult =
-  | { ok: true; message: Bilingual; outcome: ExpectedLevelOutcome }
-  | { ok: false; error: Bilingual };
 
 /* =============================================================  /admin/lms */
 

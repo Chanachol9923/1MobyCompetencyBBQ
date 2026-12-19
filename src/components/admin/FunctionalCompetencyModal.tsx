@@ -114,8 +114,8 @@ export function FunctionalCompetencyModal({
       width="max-w-2xl"
       title={tt("New functional competency", "สร้างสมรรถนะเฉพาะตามสายงาน")}
       subtitle={tt(
-        "Nobody is assessed on it until a position chooses it (Staff records → Position). Every career role assessed on functional competencies expects level 3; change it in the matrix.",
-        "ยังไม่มีใครถูกประเมินจนกว่าจะเลือกให้ตำแหน่ง (ข้อมูลพนักงาน → ตำแหน่ง) ทุกบทบาทที่ประเมินสมรรถนะเฉพาะจะคาดหวังระดับ 3 แก้ไขได้ในตาราง",
+        "Nobody is assessed on it until a position chooses it (Staff records → Position). Every career role assessed on functional competencies expects level 3; change it in a cycle that has not started.",
+        "ยังไม่มีใครถูกประเมินจนกว่าจะเลือกให้ตำแหน่ง (ข้อมูลพนักงาน → ตำแหน่ง) ทุกบทบาทที่ประเมินสมรรถนะเฉพาะจะคาดหวังระดับ 3 แก้ไขได้ในรอบการประเมินที่ยังไม่เริ่ม",
       )}
       footer={
         <>

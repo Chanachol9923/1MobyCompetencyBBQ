@@ -17,7 +17,7 @@
  *    transaction and re-read the row inside it. The ledger is append-only: a
  *    revoked badge writes a compensating negative entry, it never deletes the
  *    original.
- *  - **`ExpectedLevel` decides who is assessed on what.** Setting a cell to null
+ *  - **A cycle's expected levels decide who is assessed on what.** Setting a cell to null
  *    removes a competency from every holder of that career role, across the
  *    whole product. The action reports how many people it touched so the screen
  *    can show the consequence rather than a silent "saved".
@@ -57,8 +57,6 @@ import type {
   CycleListItem,
   DepartmentProgressRow,
   EmployeeAdminData,
-  ExpectedLevelOutcome,
-  ExpectedLevelResult,
   JobRoleRow,
   LmsAdminData,
   MatrixCompetency,
@@ -74,7 +72,7 @@ import { enqueueDocumentText } from "@/server/pdf-text";
 import { fileType } from "@/components/learning/model";
 import { syncCourseAssignments } from "@/server/course-assignment";
 import { canSupervise, supervisorProblem } from "@/lib/org-rules";
-import { findCurrentCycle } from "@/server/competency";
+import { findCurrentCycle } from "@/server/current-cycle";
 import { getBadgePay, getBadgePoints, getPointSettings } from "@/server/point-rules";
 import {
   MAX_RULE_POINTS,
@@ -1761,7 +1759,7 @@ export async function remindEveryonePending(
 export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_USERS);
 
-  const [employees, departments, divisions, positions, jobRoles, expectedCounts] =
+  const [employees, departments, divisions, positions, jobRoles, rules] =
     await Promise.all([
       db.employee.findMany({
         orderBy: [{ active: "desc" }, { name: "asc" }],
@@ -1827,17 +1825,13 @@ export async function getEmployeeAdminData(): Promise<EmployeeAdminData> {
           _count: { select: { employees: true } },
         },
       }),
-      // one grouped query for the whole matrix rather than one per career role
-      db.expectedLevel.groupBy({
-        by: ["jobRoleId"],
-        where: { level: { not: null } },
-        _count: { _all: true },
-      }),
+      // the levels of the current cycle
+      loadAssessmentRules(),
     ]);
 
   const nameById = new Map(employees.map((e) => [e.id, e.name]));
   const assessedByRole = new Map(
-    expectedCounts.map((g) => [g.jobRoleId, g._count._all]),
+    [...rules.expected].map(([roleId, levels]) => [roleId, [...levels.values()].filter((l) => l !== null).length]),
   );
 
   const rows: AdminEmployeeRow[] = employees.map((e) => ({
@@ -2649,8 +2643,8 @@ export async function createJobRole(
     });
     revalidateContent();
     return done(
-      `"${d.name}" created. It is assessed on nothing until you set its expected levels on the Assessment screen.`,
-      `สร้างบทบาท "${d.name}" แล้ว จะยังไม่ถูกประเมินสมรรถนะใดจนกว่าจะกำหนดระดับที่คาดหวังในหน้าจัดการการประเมิน`,
+      `"${d.name}" created. It is assessed on nothing until you set its expected levels in a cycle that has not started (Assessment).`,
+      `สร้างบทบาท "${d.name}" แล้ว จะยังไม่ถูกประเมินสมรรถนะใดจนกว่าจะกำหนดระดับที่คาดหวังในรอบที่ยังไม่เริ่ม (หน้าจัดการการประเมิน)`,
       role.id,
     );
   });
@@ -3319,8 +3313,8 @@ const cellKey = (jobRoleId: string, competencyId: string) =>
 export async function getAssessmentAdminData(selectedId?: string): Promise<AssessmentAdminData> {
   await assertPermission(PERMISSIONS.MANAGE_CYCLE);
 
-  // `cycle` is the one running today: matrix edits are weighed against its scores.
-  // `selected` is the one being looked at, any cycle from the list.
+  // `selected` is the one being looked at, any cycle from the list; each
+  // carries its own expected levels
   const [cycle, allCycles, submittedCounts] = await Promise.all([
     currentCycleRow(),
     db.assessmentCycle.findMany({ orderBy: { startsAt: "desc" } }),
@@ -3345,8 +3339,13 @@ export async function getAssessmentAdminData(selectedId?: string): Promise<Asses
     [...allCycles].reverse().find((c) => cyclePhase(c) === "upcoming") ??
     null;
 
-  const rules = await loadAssessmentRules();
-  const [jobRoles, competencies, workforce, employeesByRole, scores] =
+  // a new cycle starts from the levels of the latest one
+  const latest = allCycles[0];
+  const [rules, latestRules] = await Promise.all([
+    loadAssessmentRules(selectedRow?.id),
+    loadAssessmentRules(latest?.id),
+  ]);
+  const [jobRoles, competencies, workforce] =
     await Promise.all([
       db.jobRole.findMany({
         orderBy: [{ sortOrder: "asc" }, { levelRank: "asc" }],
@@ -3381,63 +3380,21 @@ export async function getAssessmentAdminData(selectedId?: string): Promise<Asses
         },
       }),
       loadWorkforce(selectedRow?.id ?? null, rules),
-      db.employee.findMany({
-        where: { active: true },
-        select: { id: true, jobRoleId: true, positionId: true },
-      }),
-      // every score in the open cycle, so the blast radius of a matrix edit can
-      // be shown before it is applied rather than discovered afterwards
-      cycle
-        ? db.assessmentScore.findMany({
-            where: { assessment: { cycleId: cycle.id } },
-            select: {
-              competencyId: true,
-              assessment: { select: { subjectId: true } },
-            },
-          })
-        : Promise.resolve([]),
     ]);
 
   // every cell as the rules apply it, so a functional competency a role has
   // no row for shows the default level it is really assessed at
   const matrix: Record<string, number | null> = {};
+  const nextMatrix: Record<string, number | null> = {};
   let assessedCells = 0;
   for (const r of jobRoles) {
     for (const c of competencies) {
       const level = expectedCell(rules, r.id, c.id);
       matrix[cellKey(r.id, c.id)] = level;
+      nextMatrix[cellKey(r.id, c.id)] = expectedCell(latestRules, r.id, c.id);
       if (level !== null) assessedCells++;
     }
   }
-
-  // who a cell actually reaches: everyone in the role for core and
-  // managerial, but for a functional competency only the people whose
-  // position's functional set includes it
-  const competencyGroup = new Map(competencies.map((c) => [c.id, c.group]));
-  const reaches = (person: { jobRoleId: string; positionId: string | null }, competencyId: string) =>
-    competencyGroup.get(competencyId) !== "FUNCTIONAL" ||
-    functionalSetOf(rules, person.positionId).has(competencyId);
-  const affected: Record<string, number> = {};
-  for (const e of employeesByRole) {
-    for (const c of competencies) {
-      if (!reaches(e, c.id)) continue;
-      const key = cellKey(e.jobRoleId, c.id);
-      affected[key] = (affected[key] ?? 0) + 1;
-    }
-  }
-
-  const personById = new Map(employeesByRole.map((e) => [e.id, e]));
-  const scoredPairs = new Map<string, Set<string>>();
-  for (const s of scores) {
-    const person = personById.get(s.assessment.subjectId);
-    if (!person || !reaches(person, s.competencyId)) continue;
-    const key = cellKey(person.jobRoleId, s.competencyId);
-    const set = scoredPairs.get(key) ?? new Set<string>();
-    set.add(s.assessment.subjectId);
-    scoredPairs.set(key, set);
-  }
-  const scored: Record<string, number> = {};
-  for (const [key, people] of scoredPairs) scored[key] = people.size;
 
   const employees: CycleStatusRow[] = workforce.rows.map((r) => ({
     id: r.id,
@@ -3454,7 +3411,6 @@ export async function getAssessmentAdminData(selectedId?: string): Promise<Asses
 
   return {
     cycle: selectedRow ? toCycleSummary(selectedRow) : null,
-    currentCycleId: cycle?.id ?? null,
     cycles,
     jobRoles: jobRoles.map((r) => ({
       id: r.id,
@@ -3469,8 +3425,7 @@ export async function getAssessmentAdminData(selectedId?: string): Promise<Asses
         rules.competencies.find((x) => x.id === c.id)?.defaultFunctional ?? false,
     })) as MatrixCompetency[],
     matrix,
-    scored,
-    affected,
+    nextMatrix,
     functionalSetsReady: rules.ready,
     employees,
     counts: {
@@ -3491,7 +3446,51 @@ const cycleSchema = z.object({
   nameTh: shortText,
   startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
   endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date"),
+  /**
+   * The expected levels that should differ: from this cycle's as they are, or
+   * for a new one from the latest cycle's. 1-4, or null for "this role is not
+   * assessed on this competency".
+   */
+  levels: z
+    .array(
+      z.object({
+        jobRoleId: idSchema,
+        competencyId: idSchema,
+        level: z.union([z.number().int().min(1).max(4), z.null()]),
+      }),
+    )
+    .max(5000)
+    .optional()
+    .default([]),
 });
+
+/**
+ * The expected levels a cycle will have: every career role by every
+ * competency, taken from `fromCycleId` with the changes laid over. Every cell
+ * is written out, so a level shown on screen is the level stored.
+ */
+async function planLevels(
+  fromCycleId: string | undefined,
+  changes: { jobRoleId: string; competencyId: string; level: number | null }[],
+) {
+  const [rules, roles, competencies] = await Promise.all([
+    loadAssessmentRules(fromCycleId),
+    db.jobRole.findMany({ select: { id: true, name: true } }),
+    db.competency.findMany({ select: { id: true, nameEn: true } }),
+  ]);
+  const want = new Map(changes.map((c) => [cellKey(c.jobRoleId, c.competencyId), c.level]));
+  const moved: string[] = [];
+  const cells = roles.flatMap((r) =>
+    competencies.map((c) => {
+      const key = cellKey(r.id, c.id);
+      const was = expectedCell(rules, r.id, c.id);
+      const level = want.has(key) ? want.get(key)! : was;
+      if (level !== was) moved.push(`${r.name} on ${c.nameEn}: ${was ?? "not assessed"} → ${level ?? "not assessed"}`);
+      return { jobRoleId: r.id, competencyId: c.id, level };
+    }),
+  );
+  return { cells, moved };
+}
 
 const CYCLE_STARTED = fail(
   "This cycle has already started, so it can only be viewed. Create a new cycle instead.",
@@ -3501,9 +3500,11 @@ const CYCLE_STARTED = fail(
 /**
  * Creates a cycle, or changes one that has not started.
  *
- * A cycle is set up ahead of its quarter — names and dates — and is
- * frozen from its first day: everyone rates in the same window, and an
- * old cycle stays an honest record. Where a cycle stands comes from its dates
+ * A cycle is set up ahead of its quarter — names, dates and expected levels —
+ * and is frozen from its first day: everyone rates in the same window against
+ * the same levels, and an old cycle stays an honest record. The levels need
+ * `manage_framework` as well, because running a cycle and redefining what the
+ * company expects are separate jobs. Where a cycle stands comes from its dates
  * (`cyclePhase`); `status` is written to match for older readers.
  */
 export async function saveCycle(
@@ -3518,6 +3519,7 @@ export async function saveCycle(
       );
     }
     const d = parsed.data;
+    if (d.levels.length) await assertPermission(PERMISSIONS.MANAGE_FRAMEWORK);
     const startsAt = new Date(`${d.startsAt}T00:00:00.000Z`);
     const endsAt = new Date(`${d.endsAt}T00:00:00.000Z`);
     if (endsAt <= startsAt) {
@@ -3565,15 +3567,33 @@ export async function saveCycle(
       status: STATUS_OF_PHASE[cyclePhase({ startsAt, endsAt })],
     };
 
+    const latest = existing
+      ? null
+      : await db.assessmentCycle.findFirst({ orderBy: { startsAt: "desc" }, select: { id: true } });
+    const { cells, moved } = await planLevels(existing?.id ?? latest?.id, d.levels);
+    const detail =
+      `${d.startsAt} → ${d.endsAt}` +
+      (moved.length
+        ? `; expected levels: ${moved.slice(0, 12).join("; ")}${moved.length > 12 ? `; and ${moved.length - 12} more` : ""}`
+        : "");
+
     if (existing) {
-      await db.assessmentCycle.update({ where: { id: existing.id }, data });
+      await db.$transaction([
+        db.assessmentCycle.update({ where: { id: existing.id }, data }),
+        ...(moved.length
+          ? [
+              db.cycleExpectedLevel.deleteMany({ where: { cycleId: existing.id } }),
+              db.cycleExpectedLevel.createMany({ data: cells.map((c) => ({ ...c, cycleId: existing.id })) }),
+            ]
+          : []),
+      ]);
       await recordActivity({
         viewer,
         action: "Updated assessment cycle",
         targetType: "cycle",
         targetId: existing.id,
         targetLabel: d.nameEn,
-        detail: `${d.startsAt} → ${d.endsAt}`,
+        detail,
       });
       revalidateContent("/assessment");
       return done(`"${d.nameEn}" saved.`, `บันทึกรอบ "${d.nameTh}" แล้ว`);
@@ -3582,14 +3602,17 @@ export async function saveCycle(
     const key = await uniqueKey(slugify(d.nameEn, "cycle"), async (k) =>
       Boolean(await db.assessmentCycle.findUnique({ where: { key: k }, select: { id: true } })),
     );
-    const created = await db.assessmentCycle.create({ data: { key, ...data }, select: { id: true } });
+    const created = await db.assessmentCycle.create({
+      data: { key, ...data, expectedLevels: { createMany: { data: cells } } },
+      select: { id: true },
+    });
     await recordActivity({
       viewer,
       action: "Created assessment cycle",
       targetType: "cycle",
       targetId: created.id,
       targetLabel: d.nameEn,
-      detail: `${d.startsAt} → ${d.endsAt}`,
+      detail,
     });
     revalidateContent("/assessment");
     return done(
@@ -3623,149 +3646,4 @@ export async function deleteCycle(input: { cycleId: string }): Promise<ActionRes
     revalidateContent("/assessment");
     return done(`"${cycle.nameEn}" deleted.`, `ลบรอบ "${cycle.nameTh}" แล้ว`);
   });
-}
-
-const expectedLevelSchema = z.object({
-  jobRoleId: idSchema,
-  competencyId: idSchema,
-  /** 1-4, or null for "this role is not assessed on this competency" */
-  level: z.union([z.coerce.number().int().min(1).max(4), z.null()]),
-});
-
-/**
- * One cell of the expected-level matrix.
- *
- * This is the screen where the framework genuinely becomes editable, and it is
- * the most consequential write in the product: a null means that career role is
- * **not assessed** on that competency, so the competency disappears from the gap
- * report of everybody who holds the role — it is never rendered as a zero. Their
- * existing scores are not deleted; they simply stop being counted, which is why
- * the result says how many of them there were.
- */
-export async function setExpectedLevel(
-  input: z.input<typeof expectedLevelSchema>,
-): Promise<ExpectedLevelResult> {
-  let viewer: Viewer;
-  try {
-    viewer = await assertPermission(PERMISSIONS.MANAGE_FRAMEWORK);
-  } catch (err) {
-    if (err instanceof NotAuthorised) {
-      return fail(err.message, "คุณไม่มีสิทธิ์แก้ไขกรอบสมรรถนะ");
-    }
-    throw err;
-  }
-
-  const parsed = expectedLevelSchema.safeParse(input);
-  if (!parsed.success) {
-    return fail(
-      "An expected level is 1 to 4, or Not assessed.",
-      "ระดับที่คาดหวังต้องเป็น 1 ถึง 4 หรือ ไม่ประเมิน",
-    );
-  }
-  const { jobRoleId, competencyId, level } = parsed.data;
-
-  const [jobRole, competency, rules, inRole] = await Promise.all([
-    db.jobRole.findUnique({
-      where: { id: jobRoleId },
-      select: { id: true, name: true },
-    }),
-    db.competency.findUnique({
-      where: { id: competencyId },
-      select: { id: true, nameEn: true, nameTh: true, group: true },
-    }),
-    loadAssessmentRules(),
-    db.employee.findMany({
-      where: { jobRoleId, active: true },
-      select: { id: true, positionId: true },
-    }),
-  ]);
-  if (!jobRole) {
-    return fail("That career role no longer exists.", "ไม่พบบทบาทสายอาชีพนี้แล้ว");
-  }
-  if (!competency) {
-    return fail("That competency no longer exists.", "ไม่พบสมรรถนะนี้แล้ว");
-  }
-
-  // the level as it applies today, defaults included
-  const from = expectedCell(rules, jobRoleId, competencyId);
-  if (from === level) {
-    return fail(
-      "Nothing changed — that level is already set.",
-      "ไม่มีการเปลี่ยนแปลง ระดับนี้ตั้งไว้แล้ว",
-    );
-  }
-
-  // the people this cell reaches: the whole role, except that a functional
-  // competency only reaches those whose position's functional set includes it
-  const reached = inRole.filter(
-    (e) => competency.group !== "FUNCTIONAL" || functionalSetOf(rules, e.positionId).has(competencyId),
-  );
-  const employeesAffected = reached.length;
-
-  // how many of them carry a score for this competency today — the ones whose
-  // gap report changes shape the moment this is saved
-  const cycle = await currentCycleRow();
-  const scoresOrphaned = cycle && reached.length
-    ? await db.assessmentScore.count({
-        where: {
-          competencyId,
-          assessment: { cycleId: cycle.id, subjectId: { in: reached.map((e) => e.id) } },
-        },
-      })
-    : 0;
-
-  await db.expectedLevel.upsert({
-    where: { jobRoleId_competencyId: { jobRoleId, competencyId } },
-    create: { jobRoleId, competencyId, level },
-    update: { level },
-  });
-
-  await recordActivity({
-    viewer,
-    action:
-      level === null ? "Removed competency from career role" : "Set expected level",
-    targetType: "expectedLevel",
-    targetId: `${jobRoleId}:${competencyId}`,
-    targetLabel: `${jobRole.name} — ${competency.nameEn}`,
-    detail: `${from ?? "not assessed"} → ${level ?? "not assessed"}, ${employeesAffected} employee(s)`,
-  });
-  // what the position expects moved: their assigned courses follow
-  if (reached.length) {
-    await syncCourseAssignments(reached.map((e) => e.id)).catch((err) => console.error("course assignment failed", err));
-  }
-  revalidateContent("/assessment", "/dashboard", "/team-profile", "/reports", "/idp");
-
-  const outcome: ExpectedLevelOutcome = {
-    jobRoleName: jobRole.name,
-    competencyNameEn: competency.nameEn,
-    competencyNameTh: competency.nameTh,
-    from,
-    to: level,
-    employeesAffected,
-    scoresOrphaned,
-  };
-
-  if (level === null) {
-    return {
-      ok: true,
-      message: msg(
-        `${jobRole.name} is no longer assessed on "${competency.nameEn}". It disappears from ${employeesAffected} people's gap report${scoresOrphaned ? `, and ${scoresOrphaned} existing score(s) stop being counted` : ""}.`,
-        `บทบาท ${jobRole.name} จะไม่ถูกประเมินสมรรถนะ "${competency.nameTh ?? competency.nameEn}" อีกต่อไป จะหายไปจากรายงานช่องว่างของพนักงาน ${employeesAffected} คน${scoresOrphaned ? ` และคะแนนเดิม ${scoresOrphaned} รายการจะไม่ถูกนำมาคิด` : ""}`,
-      ),
-      outcome,
-    };
-  }
-
-  return {
-    ok: true,
-    message: msg(
-      from === null
-        ? `${jobRole.name} is now assessed on "${competency.nameEn}" at level ${level}. ${employeesAffected} people gain a competency they had not been measured on.`
-        : `${jobRole.name} now expects level ${level} on "${competency.nameEn}" (was ${from}). ${employeesAffected} people's gaps are recalculated.`,
-      from === null
-        ? `บทบาท ${jobRole.name} จะถูกประเมินสมรรถนะ "${competency.nameTh ?? competency.nameEn}" ที่ระดับ ${level} พนักงาน ${employeesAffected} คนจะมีสมรรถนะเพิ่มขึ้นหนึ่งรายการ`
-        : `บทบาท ${jobRole.name} คาดหวังระดับ ${level} ในสมรรถนะ "${competency.nameTh ?? competency.nameEn}" (เดิม ${from}) ระบบจะคำนวณช่องว่างของพนักงาน ${employeesAffected} คนใหม่`,
-    ),
-    outcome,
-  };
 }
