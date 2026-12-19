@@ -15,7 +15,7 @@ import { formatDuration, type DocumentCard, type ShortCard } from "./media-types
 import { Moby } from "./Moby";
 import { Summit } from "./QuestBar";
 import { pick } from "./model";
-import { MAP } from "./trail";
+import { MAP, mapOf } from "./trail";
 
 /** What is open on the course page. */
 export type LessonItem = { kind: "chapter" | "document"; id: string } | { kind: "test" };
@@ -187,7 +187,7 @@ export function CoursePath({
     <nav
       aria-label={tt("Course content", "เนื้อหาคอร์ส")}
       className="keep-light relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
-      style={{ background: MAP.ground }}
+      style={{ background: mapOf(biome.id).ground }}
     >
       <div className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 pt-3.5">
         <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -205,12 +205,12 @@ export function CoursePath({
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <PanelMap />
+        <PanelMap land={biome.id} />
         <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(0_0_0/.2)_transparent]">
           <ol ref={list} className="relative flex flex-col-reverse px-3 pb-2">
             {rows.map((r, i) => (
               <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: r.small ? ROW_CLEARED : ROW }}>
-                <Way color={biome.main} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
+                <Way land={biome.id} color={biome.main} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
                 {r.node(i % 2 ? "right" : "left")}
               </li>
             ))}
@@ -428,7 +428,8 @@ function Tick({ done, children }: { done: boolean; children: ReactNode }) {
 }
 
 /** The trail from one stop up to the next: a pale path with a dashed line, green once the stop is cleared. */
-function Way({ color, from, to, lit }: { color: string; from: number; to: number; lit: boolean }) {
+function Way({ land, color, from, to, lit }: { land: Biome["id"]; color: string; from: number; to: number; lit: boolean }) {
+  const MAP = mapOf(land);
   const d = `M${from} 101 C${from} 40 ${to} 62 ${to} -1`;
   const line = { d, fill: "none", vectorEffect: "non-scaling-stroke" as const };
   const box = "pointer-events-none absolute inset-x-0 bottom-5 h-full w-full overflow-visible";
@@ -588,7 +589,8 @@ function useWalk({
 }
 
 /** The ground behind the trail: a light green map with its contour lines and a few trees. It does not scroll. */
-function PanelMap() {
+function PanelMap({ land }: { land: Biome["id"] }) {
+  const MAP = mapOf(land);
   const tree = (x: number, y: number, s = 1) => (
     <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-2" y="-3" width="4" height="9" rx="1.500" fill={MAP.trunk} />

@@ -38,3 +38,16 @@ export const MAP = {
   hereEdge: "#e08a00",
   flag: "#ff6b4a",
 };
+
+/**
+ * The ground of the trail beside a lesson in its land's look (owner,
+ * 2026-12-19: a desert course had a green map): Core a meadow, Functional
+ * snow with pale pines, Managerial sand with palms.
+ */
+const LAND_GROUND = {
+  forest: {},
+  forge: { ground: "#eaf3fa", contour: "#d2e3f0", path: "#ffffff", pathEdge: "#cfdeeb", pathDash: "#a9bfd2", tree: "#6f9fc0", trunk: "#7d8d9c" },
+  peaks: { ground: "#fbf1dc", contour: "#f0dcb2", path: "#fffaf0", pathEdge: "#e9d3a4", pathDash: "#d0b37a", tree: "#8aa94f", trunk: "#a47a4a" },
+} as const;
+
+export const mapOf = (land: Biome["id"]) => ({ ...MAP, ...LAND_GROUND[land] });
