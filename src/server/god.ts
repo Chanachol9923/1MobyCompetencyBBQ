@@ -49,6 +49,7 @@ const ROOTS: [table: string, column: string][] = [
 /** What hangs off those; deleting the parent deletes them. */
 const KIDS: [table: string, column: string, parent: string][] = [
   ["ChapterProgress", "enrollmentId", "Enrollment"],
+  ["ItemProgress", "enrollmentId", "Enrollment"],
   ["GoalEvidence", "goalId", "IdpGoal"],
   ["AssessmentScore", "assessmentId", "Assessment"],
 ];

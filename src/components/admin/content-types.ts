@@ -323,14 +323,12 @@ export type FunctionalSetImpact = {
 
 /* =============================================================  /admin/lms */
 
-export type AdminChapterRow = {
+/** One piece of a chapter's content. */
+export type AdminItemRow = {
   id: string;
-  sortOrder: number;
   kind: ChapterKindValue;
   titleEn: string;
   titleTh: string | null;
-  summaryEn: string | null;
-  summaryTh: string | null;
   bodyEn: string | null;
   bodyTh: string | null;
   minutes: number;
@@ -338,6 +336,16 @@ export type AdminChapterRow = {
   /** the uploaded video or PDF, when there is one */
   mediaUrl: string | null;
   mediaBytes: number | null;
+};
+
+export type AdminChapterRow = {
+  id: string;
+  titleEn: string;
+  titleTh: string | null;
+  summaryEn: string | null;
+  summaryTh: string | null;
+  /** what it holds, in order */
+  items: AdminItemRow[];
   /** files a learner can take away */
   files: LessonFile[];
 };

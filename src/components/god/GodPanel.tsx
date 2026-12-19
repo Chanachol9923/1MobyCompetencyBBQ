@@ -415,6 +415,7 @@ const WHAT: Record<string, { en: string; th: string }> = {
   IdpGoal: { en: "goals", th: "เป้าหมาย" },
   Enrollment: { en: "courses started", th: "คอร์สที่เริ่ม" },
   ChapterProgress: { en: "chapters", th: "บทที่จบ" },
+  ItemProgress: { en: "videos and documents", th: "เนื้อหาที่จบ" },
   TestResult: { en: "tests", th: "แบบทดสอบ" },
   Certificate: { en: "certificates", th: "ใบรับรอง" },
   PathCompletion: { en: "journeys", th: "เส้นทางที่จบ" },

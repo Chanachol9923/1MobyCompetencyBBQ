@@ -68,12 +68,12 @@ async function aboutOf(key: string): Promise<About | null> {
     return file && isWord(file.name) ? { titleEn: file.name, titleTh: null, courseId: file.chapter.courseId, chapterId: file.chapterId, file: null } : null;
   }
   const url = key.slice(5);
-  const [file, chapter, doc] = await Promise.all([
+  const [file, item, doc] = await Promise.all([
     db.chapterFile.findFirst({ where: { url, chapter: open }, select: { name: true, chapterId: true, chapter: { select: { courseId: true } } } }),
-    db.chapter.findFirst({ where: { mediaUrl: url, kind: "PDF", ...open }, select: { id: true, titleEn: true, titleTh: true, courseId: true } }),
+    db.chapterItem.findFirst({ where: { mediaUrl: url, kind: { not: "VIDEO" }, chapter: open }, select: { titleEn: true, titleTh: true, chapter: { select: { id: true, courseId: true } } } }),
     db.learningDocument.findFirst({ where: { fileUrl: url, status: "PUBLISHED" }, select: { titleEn: true, titleTh: true, courseId: true } }),
   ]);
-  if (chapter) return { titleEn: chapter.titleEn, titleTh: chapter.titleTh, courseId: chapter.courseId, chapterId: chapter.id, file: { url, kind: "pdf" } };
+  if (item) return { titleEn: item.titleEn, titleTh: item.titleTh, courseId: item.chapter.courseId, chapterId: item.chapter.id, file: { url, kind: "pdf" } };
   if (doc) return { ...doc, chapterId: null, file: { url, kind: "pdf" } };
   const mime = file && fileType(file.name)?.mime;
   if (!file || !mime) return null;
@@ -111,18 +111,17 @@ const isPdf = (name: string) => fileType(name)?.mime === "application/pdf";
 
 const bookSelect = {
   id: true,
-  kind: true,
   titleEn: true,
   titleTh: true,
-  mediaUrl: true,
-  files: { orderBy: { sortOrder: "asc" as const }, select: { name: true, url: true } },
+  items: { where: { kind: { not: "VIDEO" as const }, mediaUrl: { not: null } }, orderBy: { sortOrder: "asc" as const }, select: { mediaUrl: true } },
+  files: { where: { inLesson: false }, orderBy: { sortOrder: "asc" as const }, select: { name: true, url: true } },
 };
 type BookChapter = {
   id: string;
-  kind: string;
   titleEn: string;
   titleTh: string | null;
-  mediaUrl: string | null;
+  /** its PDFs; the videos are left out */
+  items: { mediaUrl: string | null }[];
   files: { name: string; url: string }[];
 };
 
@@ -133,7 +132,7 @@ type BookChapter = {
 function bookOf(chapters: BookChapter[]): Omit<Section, "used">[] | null {
   const book: Omit<Section, "used">[] = [];
   chapters.forEach((ch, n) => {
-    const urls = [...(ch.kind === "PDF" && ch.mediaUrl ? [ch.mediaUrl] : []), ...ch.files.filter((f) => isPdf(f.name)).map((f) => f.url)];
+    const urls = [...ch.items.flatMap((i) => i.mediaUrl ?? []), ...ch.files.filter((f) => isPdf(f.name)).map((f) => f.url)];
     const about = { chapter: n + 1, titleEn: ch.titleEn, titleTh: ch.titleTh };
     for (const url of urls) {
       const key = `file:${url}`;

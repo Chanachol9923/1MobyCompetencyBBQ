@@ -23,7 +23,7 @@ import { CertificateViewer } from "@/components/learning/Certificate";
 import { CertificateScene } from "@/components/learning/CertificateScene";
 import type { CertificateData } from "@/components/learning/certificate-art";
 import { AiStudyPanel, type AiPanelHandle } from "@/components/learning/AiStudyPanel";
-import { ChapterContent, TranscriptList } from "@/components/learning/ChapterContent";
+import { ChapterContent, ChapterItems, TranscriptList, itemTitle } from "@/components/learning/ChapterContent";
 import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
@@ -63,7 +63,7 @@ import { cn } from "@/lib/utils";
 import type { PlayerView as PlayerData } from "@/server/learning";
 import type { Quest } from "@/server/plan-world";
 import {
-  completeChapterAction,
+  completeItemAction,
   type TestOutcome,
   type LmsError,
 } from "../actions";
@@ -107,11 +107,16 @@ const numberOf = (v: string | null | undefined) => (v && /^\d{1,6}$/.test(v) ? N
  * the study assistant.
  *
  * One thing is open at a time, a chapter, a document or the post-test, and the
- * address says which (`?chapter=`, `?doc=`, `?test=1`). Choosing from the
+ * address says which (`?chapter=` with `&item=` for a piece of its content,
+ * `?doc=`, `?test=1`). Choosing from the
  * contents replaces the address. Following a citation to something else adds to
  * it, so going back returns to where the learner was.
  *
- * Chapter completion, the two tests and the certificate are all server actions;
+ * A chapter holds one or more videos and documents, done one by one in any
+ * order; it is complete with the last of them, and only then does the next
+ * chapter open (owner, 2026-12-19). The server holds to the same order.
+ *
+ * Completion, the two tests and the certificate are all server actions;
  * this component holds nothing but which chapter is open and which modal is up.
  * A chapter the learner just finished is shown as done immediately and then
  * confirmed by `router.refresh()`, so the optimistic tick and the database
@@ -123,6 +128,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const router = useRouter();
   const search = useSearchParams();
   const [pending, startTransition] = useTransition();
+  const { notify } = useUi();
 
   const courseTitle = pick(lang, view.titleEn, view.titleTh);
   const chapters = view.chapters;
@@ -131,12 +137,27 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const [testOpen, setTestOpen] = useState<TestVariant | null>(null);
   /** chapters this visit finished, so the tick does not wait for the refresh */
   const [justDone, setJustDone] = useState<string[]>([]);
+  /** and the pieces of chapters */
+  const [justSeen, setJustSeen] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<LmsError | null>(null);
 
   const isDone = useCallback(
     (id: string) => justDone.includes(id) || Boolean(chapters.find((c) => c.id === id)?.done),
     [justDone, chapters],
+  );
+  const isItemDone = useCallback(
+    (id: string) => {
+      const of = chapters.find((c) => c.items.some((i) => i.id === id));
+      return justSeen.includes(id) || Boolean(of && (isDone(of.id) || of.items.find((i) => i.id === id)?.done));
+    },
+    [justSeen, chapters, isDone],
+  );
+  /** chapters open one after another; one finished before the order changed stays open */
+  const reach = chapters.findIndex((c) => !isDone(c.id));
+  const isLocked = useCallback(
+    (id: string) => reach >= 0 && chapters.findIndex((c) => c.id === id) > reach && !isDone(id),
+    [reach, chapters, isDone],
   );
 
   const doneCount = chapters.filter((c) => isDone(c.id)).length;
@@ -151,7 +172,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   /* ------------------------------------------------------- going on and on */
 
   const [playOn, setPlayOn] = usePlayOn();
-  /** the chapter that just came to its end, from which the next one follows by itself */
+  /** the piece that just came to its end, from which the next one follows by itself */
   const [from, setFrom] = useState<string | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
   /** Moby has gone to the chest on the way; it opens once it is there */
@@ -172,12 +193,24 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     ? { kind: "document", id: wantedDoc.id }
     : search?.get("test")
       ? { kind: "test" }
-      : { kind: "chapter", id: search?.get("chapter") ?? firstOpen };
+      : { kind: "chapter", id: search?.get("chapter") ?? firstOpen, item: search?.get("item") ?? undefined };
   // the chapter stays the one last studied while a document or the test is open
   const lastChapter = useRef(firstOpen);
-  const openChapter = item.kind === "chapter" ? chapters.find((c) => c.id === item.id) : undefined;
+  const wanted = item.kind === "chapter" ? chapters.find((c) => c.id === item.id) : undefined;
+  // an address to a chapter still locked opens the one to finish first
+  const openChapter = wanted && isLocked(wanted.id) ? chapters[reach] : wanted;
   if (openChapter) lastChapter.current = openChapter.id;
   const chapter = openChapter ?? chapters.find((c) => c.id === lastChapter.current) ?? chapters[0];
+  // the piece of it that is open: the one in the address, the one last open, or the
+  // first still to do, decided once so that finishing it does not move the page on
+  const lastPart = useRef(new Map<string, string>());
+  const parts = chapter?.items ?? [];
+  const part =
+    parts.find((i) => item.kind === "chapter" && i.id === item.item) ??
+    parts.find((i) => i.id === lastPart.current.get(chapter!.id)) ??
+    parts.find((i) => !isItemDone(i.id)) ??
+    parts[0];
+  if (part) lastPart.current.set(chapter!.id, part.id);
 
   // a place asked for in the address, then those asked for on the page
   const [place, setPlace] = useState<PlaceRequest | null>(() => {
@@ -185,7 +218,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
     const page = numberOf(search?.get("page"));
     // a page of a file is shown in the note, below
     if ((sec === null && page === null) || search?.get("file")) return null;
-    return { chapterId: search?.get("chapter"), documentId: search?.get("doc"), sec, page, n: 1 };
+    return { chapterId: search?.get("chapter"), itemId: search?.get("item"), documentId: search?.get("doc"), sec, page, n: 1 };
   });
   const here = useRef<Whereabouts>({});
   const stage = useRef<HTMLDivElement>(null);
@@ -196,11 +229,18 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   const openItem = useCallback((next: LessonItem, how: "replace" | "push" = "replace") => {
     const q = new URLSearchParams(
-      next.kind === "test" ? { test: "1" } : next.kind === "document" ? { doc: next.id } : { chapter: next.id },
+      next.kind === "test" ? { test: "1" } : next.kind === "document" ? { doc: next.id } : { chapter: next.id, ...(next.item ? { item: next.item } : {}) },
     );
     here.current = {};
     window.history[how === "push" ? "pushState" : "replaceState"](null, "", `?${q}`);
   }, []);
+
+  // the address says what is really open, or the page would move on by itself the
+  // moment the chapter it asked for opens
+  const turned = wanted && openChapter && wanted !== openChapter ? openChapter.id : null;
+  useEffect(() => {
+    if (turned) openItem({ kind: "chapter", id: turned });
+  }, [turned, openItem]);
 
   /** Bring the lesson into view when it has been scrolled away. */
   const showStage = useCallback(() => {
@@ -211,22 +251,36 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   }, []);
 
   const pickItem = (next: LessonItem, play = false) => {
+    if (next.kind === "chapter" && isLocked(next.id)) {
+      const first = chapters[reach]!;
+      return notify(
+        tt(
+          `Finish chapter ${reach + 1} first: ${first.titleEn}`,
+          `เรียนบทที่ ${reach + 1} ให้จบก่อน: ${first.titleTh ?? first.titleEn}`,
+        ),
+      );
+    }
     setFrom(null);
     if (next.kind !== "test") setAtChest(false);
-    setPlace(play && next.kind === "chapter" ? { chapterId: next.id, sec: 0, n: Date.now() } : null);
+    setPlace(play && next.kind === "chapter" ? { chapterId: next.id, itemId: next.item, sec: 0, n: Date.now() } : null);
     openItem(next);
     showStage();
   };
 
-  const itemId = item.kind === "test" ? "" : item.id;
+  const itemId = item.kind === "test" ? "" : item.kind === "document" ? item.id : (part?.id ?? "");
   const goTo = useCallback(
     (to: LessonPlace) => {
       setPlace((prev) => ({ ...to, n: (prev?.n ?? 0) + 1 }));
-      const id = to.documentId ?? to.chapterId;
-      if (id && id !== itemId) openItem({ kind: to.documentId ? "document" : "chapter", id }, "push");
+      if (to.documentId) {
+        if (to.documentId !== itemId) openItem({ kind: "document", id: to.documentId }, "push");
+        return showStage();
+      }
+      const at = chapters.find((c) => c.id === to.chapterId);
+      // words of the chapter itself are not in any one piece: what is open stays open
+      const piece = at?.items.find((i) => i.id === to.itemId) ?? at?.items.find((i) => i.id === itemId) ?? at?.items[0];
+      if (at && piece && piece.id !== itemId) openItem({ kind: "chapter", id: at.id, item: piece.id }, "push");
       // the chapter's own summary, further down, is where words without a moment or page stand
-      const inSummary =
-        !to.documentId && to.sec == null && to.page == null && chapters.find((c) => c.id === to.chapterId)?.kind === "VIDEO";
+      const inSummary = to.sec == null && to.page == null && at && (piece?.kind === "VIDEO" || (!to.itemId && at.items.length > 1));
       if (inSummary) window.setTimeout(() => document.getElementById("lesson-summary")?.scrollIntoView({ block: "center", behavior: "smooth" }), 120);
       else showStage();
     },
@@ -241,11 +295,30 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const chapterIndex = chapter
     ? chapters.findIndex((c) => c.id === chapter.id)
     : -1;
-  const chapterDone = chapter ? isDone(chapter.id) : false;
-  // finishing a chapter is acknowledged once, as it happens — not every time
-  // a finished chapter is opened again
-  const justFinished = useJustBecame(chapterDone, chapter?.id);
-  const nextChapter = chapters[chapterIndex + 1];
+  const partIndex = part ? parts.indexOf(part) : -1;
+  const partDone = part ? isItemDone(part.id) : false;
+  // finishing something is acknowledged once, as it happens — not every time
+  // it is opened again
+  const justFinished = useJustBecame(partDone, part?.id);
+  /** where the way goes from here: the rest of this chapter first, then the next one */
+  const onward = ((): { to: LessonItem; label: string } => {
+    const chapterTo = (c: PlayerData["chapters"][number], label: string) => ({
+      to: { kind: "chapter" as const, id: c.id, item: (c.items.find((i) => !isItemDone(i.id)) ?? c.items[0])?.id },
+      label,
+    });
+    const rest = parts[partIndex + 1] ?? (chapter && !isDone(chapter.id) ? parts.find((i) => i.id !== part?.id && !isItemDone(i.id)) : undefined);
+    if (chapter && rest) return { to: { kind: "chapter", id: chapter.id, item: rest.id }, label: `${tt("Next", "ต่อไป")}: ${chapterIndex + 1}.${parts.indexOf(rest) + 1}` };
+    const next = chapters[chapterIndex + 1];
+    if (next && !isLocked(next.id)) return chapterTo(next, tt("Next chapter", "บทถัดไป"));
+    if (reach >= 0 && reach !== chapterIndex && isDone(chapter!.id)) return chapterTo(chapters[reach]!, tt(`Go to chapter ${reach + 1}`, `ไปบทที่ ${reach + 1}`));
+    return { to: { kind: "test" }, label: tt("Go to the post-test", "ไปทำแบบทดสอบหลังเรียน") };
+  })();
+  /** back one step: the piece before, or the last of the chapter before */
+  const before = ((): LessonItem | null => {
+    if (chapter && partIndex > 0) return { kind: "chapter", id: chapter.id, item: parts[partIndex - 1]!.id };
+    const prev = chapters[chapterIndex - 1];
+    return prev && !isLocked(prev.id) ? { kind: "chapter", id: prev.id, item: prev.items.at(-1)?.id } : null;
+  })();
 
   const errorText = (code: LmsError) =>
     ({
@@ -278,23 +351,32 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         "Complete the courses this one builds on first.",
         "กรุณาเรียนคอร์สที่ต้องเรียนก่อนให้จบก่อน",
       ),
+      chapter_locked: tt(
+        "Finish the chapters before this one first.",
+        "กรุณาเรียนบทก่อนหน้าให้จบก่อน",
+      ),
     })[code];
 
   /* ----------------------------------------------------- chapter progress */
 
-  const completeChapter = useCallback(
-    (chapterId: string) => {
-      if (isDone(chapterId) || pending) return;
+  /** on their way to the server, so that nothing is sent twice */
+  const sending = useRef(new Set<string>());
+  const completeItem = useCallback(
+    (id: string, again = false) => {
+      if ((isItemDone(id) && !again) || sending.current.has(id)) return;
+      sending.current.add(id);
       setError(null);
       startTransition(async () => {
-        const result = await completeChapterAction({
-          slug: view.slug,
-          chapterId,
-        });
-        if (!result.ok) {
-          setError(result.error);
+        const result = await completeItemAction({ slug: view.slug, itemId: id }).catch(() => null);
+        sending.current.delete(id);
+        if (!result?.ok) {
+          setError(result?.error ?? "invalid");
           return;
         }
+        setJustSeen((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        // more of this chapter to go: its tick is enough
+        if (!result.data.chapterComplete) return router.refresh();
+        const chapterId = chapters.find((c) => c.items.some((i) => i.id === id))?.id ?? "";
         setJustDone((prev) =>
           prev.includes(chapterId) ? prev : [...prev, chapterId],
         );
@@ -324,8 +406,18 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isDone, pending, view.slug, courseTitle, tt, router],
+    [isItemDone, chapters, view.slug, courseTitle, tt, router],
   );
+  // everything in it was seen, but it never closed: what was left was taken out of
+  // the course meanwhile, so it is settled now
+  const settledOnce = useRef(new Set<string>());
+  const stuck = chapter && !chapter.done && parts.length > 0 && parts.every((i) => i.done) ? chapter.id : null;
+  useEffect(() => {
+    if (!stuck || settledOnce.current.has(stuck) || isDone(stuck)) return;
+    settledOnce.current.add(stuck);
+    completeItem(parts[0]!.id, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stuck]);
 
   /* ------------------------------------------------------ the certificate */
 
@@ -446,7 +538,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   /** some chapter of this course has slides, so the board is all of them in a row */
   const slides = useMemo(
-    () => view.chapters.some((c) => (c.kind === "PDF" && c.mediaUrl) || c.files.some((f) => fileType(f.name)?.mime === "application/pdf")),
+    () => view.chapters.some((c) => c.items.some((i) => i.kind === "PDF" && i.mediaUrl) || c.files.some((f) => fileType(f.name)?.mime === "application/pdf")),
     [view.chapters],
   );
 
@@ -528,7 +620,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   // the chest opens by itself when it is reached: at the end of the last
   // chapter, or on the way to the post-test (owner, 2026-12-17)
-  const ended = from !== null && item.kind === "chapter" && item.id === from;
+  const ended = from !== null && item.kind === "chapter" && part?.id === from;
   const chestWaits = !!quest?.chest?.points && quest.chest.state === "ready" && !chestTried;
   const reachesChest = chestWaits && (ended || item.kind === "test") && !testOpen && !award && !conquest;
   useEffect(() => {
@@ -553,7 +645,6 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   const backLink = <BackLink href="/lms" className="mb-3" />;
 
   // progress and problems go to the app-wide toast, like everywhere else
-  const { notify } = useUi();
   useEffect(() => {
     if (error === null) return;
     notify(errorText(error), "error");
@@ -568,13 +659,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
   }, [message, notify]);
   const banner = null;
 
-  if (!chapter) {
+  if (!chapter || !part) {
     return (
       <div className="mx-auto max-w-[1200px] p-6 lg:p-10">
         {backLink}
         <PageHeading title={courseTitle} />
         <Card className="p-8 text-center text-sm text-muted">
-          {tt("This course has no chapters yet", "หลักสูตรนี้ยังไม่มีบทเรียน")}
+          {chapters.length
+            ? tt("This chapter has nothing in it yet. Please come back later.", "บทนี้ยังไม่มีเนื้อหา กรุณากลับมาใหม่ภายหลัง")
+            : tt("This course has no chapters yet", "หลักสูตรนี้ยังไม่มีบทเรียน")}
         </Card>
       </div>
     );
@@ -600,8 +693,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             <h2 className="mt-4 text-2xl font-medium tracking-tight text-ink">{courseTitle}</h2>
             <p className="mt-2 max-w-[62ch] text-sm font-light text-muted">
               {tt(
-                "This course builds on others, so it opens once you have completed the courses below. Finish them in order and the content follows on.",
-                "หลักสูตรนี้ต่อยอดจากคอร์สอื่น จึงจะเปิดให้เรียนเมื่อคุณเรียนคอร์สด้านล่างจบแล้ว เรียนตามลำดับเพื่อให้เนื้อหาต่อเนื่องกัน",
+                "Levels are taken one at a time. This course opens once you have completed the courses below, from top to bottom.",
+                "เรียนไปทีละระดับ ข้ามไม่ได้ คอร์สนี้จะเปิดเมื่อคุณเรียนคอร์สด้านล่างจบ โดยเรียนจากบนลงล่าง",
               )}
             </p>
             <ul className="mt-5 space-y-2">
@@ -618,6 +711,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink">
+                        <span className="mr-2 rounded-md bg-surface px-1.5 py-0.5 text-xs text-muted">{tt(`Level ${r.level}`, `ระดับ ${r.level}`)}</span>
                         {pick(lang, r.titleEn, r.titleTh)}
                       </span>
                       <span className="mt-1.5 flex items-center gap-2">
@@ -663,9 +757,11 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       chapters={chapters}
       shorts={shorts}
       documents={documents}
-      open={item.kind === "chapter" ? { kind: "chapter", id: chapter.id } : item}
+      open={item.kind === "chapter" ? { kind: "chapter", id: chapter.id, item: part.id } : item}
       begun={settled}
       isDone={isDone}
+      isItemDone={isItemDone}
+      isLocked={isLocked}
       toReview={toReview}
       doneCount={doneCount}
       mobyAt={atChest ? "chest" : undefined}
@@ -764,11 +860,14 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       ? tt("Post-test and certificate", "แบบทดสอบหลังเรียนและใบรับรอง")
       : openDoc
         ? pick(lang, openDoc.titleEn, openDoc.titleTh)
-        : pick(lang, chapter.titleEn, chapter.titleTh);
+        : itemTitle(lang, chapter, part);
+  /** more than one thing in this chapter: each is numbered and named */
+  const several = parts.length > 1;
+  const partNo = `${chapterIndex + 1}.${partIndex + 1}`;
   const placeHere =
-    place && (openDoc ? place.documentId === openDoc.id : !place.documentId && place.chapterId === chapter.id) ? place : null;
+    place && (openDoc ? place.documentId === openDoc.id : !place.documentId && place.chapterId === chapter.id && (!place.itemId || place.itemId === part.id)) ? place : null;
   // a written document is its own summary
-  const summed = item.kind === "chapter" && (chapter.kind === "VIDEO" || Boolean(chapter.mediaUrl)) && (bullets.length > 0 || chapter.summaryEn);
+  const summed = item.kind === "chapter" && (several || part.kind === "VIDEO" || Boolean(part.mediaUrl)) && (bullets.length > 0 || chapter.summaryEn);
 
   return (
     <Ground biome={biome}>
@@ -831,7 +930,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
         </PanelWindow>
       ) : null}
       {mobyHost
-        ? createPortal(<AiStudyPanel course={view} chapter={chapter} document={openDoc} here={here} onGo={goToPlace} handle={ai} land={biome.id} />, mobyHost)
+        ? createPortal(<AiStudyPanel course={view} chapter={chapter} itemId={part.id} document={openDoc} here={here} onGo={goToPlace} handle={ai} land={biome.id} />, mobyHost)
         : null}
 
       {/* Wide: the lesson on the left, the contents and the assistant beside it.
@@ -844,7 +943,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             className={cn(
               "min-w-0 max-lg:order-1",
               // the video stays in sight on a phone while the chat or the transcript is read
-              item.kind === "chapter" && chapter.kind === "VIDEO" && "max-lg:sticky max-lg:z-20 max-lg:-mx-4 max-lg:bg-white sm:max-lg:mx-0",
+              item.kind === "chapter" && part.kind === "VIDEO" && "max-lg:sticky max-lg:z-20 max-lg:-mx-4 max-lg:bg-white sm:max-lg:mx-0",
               quiet ? "max-lg:top-0" : "max-lg:top-[60px]",
             )}
           >
@@ -931,15 +1030,16 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               <DocumentPanel key={openDoc.id} doc={openDoc} place={placeHere} here={here} onAsk={view.aiEnabled ? askAbout : undefined} onFinished={() => router.refresh()} />
             ) : (
               <ChapterContent
-                key={chapter.id}
+                key={part.id}
                 course={view}
                 chapter={chapter}
-                index={chapterIndex}
-                complete={chapterDone}
+                item={part}
+                number={several ? partNo : tt(`Chapter ${chapterIndex + 1}`, `บทที่ ${chapterIndex + 1}`)}
+                complete={partDone}
                 place={placeHere}
                 here={here}
-                onComplete={() => completeChapter(chapter.id)}
-                onEnd={() => setFrom(chapter.id)}
+                onComplete={() => completeItem(part.id)}
+                onEnd={() => setFrom(part.id)}
                 onAsk={view.aiEnabled ? askAbout : undefined}
               />
             )}
@@ -953,10 +1053,15 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                 <p className="mt-1 text-sm text-muted">
                   {openDoc
                     ? tt(`Document · ${openDoc.pages} pages`, `เอกสาร · ${openDoc.pages} หน้า`)
-                    : tt(
-                        `Chapter ${chapterIndex + 1} of ${chapters.length} · ${chapter.minutes} min`,
-                        `บทที่ ${chapterIndex + 1} จาก ${chapters.length} · ${chapter.minutes} นาที`,
-                      )}
+                    : several
+                      ? tt(
+                          `${partNo} · Chapter ${chapterIndex + 1} of ${chapters.length} · ${part.minutes} min`,
+                          `${partNo} · บทที่ ${chapterIndex + 1} จาก ${chapters.length} · ${part.minutes} นาที`,
+                        )
+                      : tt(
+                          `Chapter ${chapterIndex + 1} of ${chapters.length} · ${part.minutes} min`,
+                          `บทที่ ${chapterIndex + 1} จาก ${chapters.length} · ${part.minutes} นาที`,
+                        )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -964,13 +1069,13 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   <>
                     <Button
                       variant="outline"
-                      aria-label={tt("Previous chapter", "บทก่อนหน้า")}
-                      onClick={() => pickItem({ kind: "chapter", id: chapters[chapterIndex - 1]!.id })}
-                      disabled={chapterIndex <= 0}
+                      aria-label={tt("Previous", "ก่อนหน้า")}
+                      onClick={() => before && pickItem(before)}
+                      disabled={!before}
                     >
                       <ArrowLeft size={16} />
                     </Button>
-                    {chapterDone ? (
+                    {partDone ? (
                       <>
                         <span
                           className={cn(
@@ -981,29 +1086,32 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                           <CheckCircle2 size={17} className={cn(justFinished && "animate-celebrate")} /> {tt("Done", "เรียนจบแล้ว")}
                         </span>
                         <GoOn
-                          key={chapter.id}
+                          key={part.id}
                           biome={biome}
-                          auto={playOn && from === chapter.id && !chestOpen && !chestWaits}
+                          auto={playOn && from === part.id && !chestOpen && !chestWaits}
                           onStay={() => setFrom(null)}
-                          onGo={() => pickItem(nextChapter ? { kind: "chapter", id: nextChapter.id } : { kind: "test" }, true)}
+                          onGo={() => pickItem(onward.to, true)}
                         >
-                          {nextChapter ? tt("Next chapter", "บทถัดไป") : tt("Go to the post-test", "ไปทำแบบทดสอบหลังเรียน")}
+                          {onward.label}
                         </GoOn>
                       </>
                     ) : (
                       <>
-                        <Button disabled={pending} onClick={() => completeChapter(chapter.id)}>
+                        <Button disabled={pending} onClick={() => completeItem(part.id)}>
                           <IconSwap on={pending} whenOn={<Loader2 size={16} className="animate-spin" />} whenOff={<Check size={16} />} />
-                          {tt("Mark as done", "เรียนจบบทนี้แล้ว")}
+                          {tt("Mark as done", several ? `เรียน ${partNo} จบแล้ว` : "เรียนจบบทนี้แล้ว")}
                         </Button>
-                        <Button
-                          variant="outline"
-                          aria-label={tt("Next chapter", "บทถัดไป")}
-                          disabled={!nextChapter}
-                          onClick={() => nextChapter && pickItem({ kind: "chapter", id: nextChapter.id })}
-                        >
-                          <ArrowRight size={16} />
-                        </Button>
+                        {/* the rest of the chapter can be taken in any order; the next chapter waits for this one */}
+                        {several ? (
+                          <Button
+                            variant="outline"
+                            aria-label={tt("Next", "ถัดไป")}
+                            disabled={!parts[partIndex + 1]}
+                            onClick={() => pickItem({ kind: "chapter", id: chapter.id, item: parts[partIndex + 1]!.id })}
+                          >
+                            <ArrowRight size={16} />
+                          </Button>
+                        ) : null}
                       </>
                     )}
                   </>
@@ -1015,6 +1123,19 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               </div>
             </div>
           </div>
+
+          {several && item.kind === "chapter" ? (
+            <div className="min-w-0 max-lg:order-2 lg:mt-4">
+              <ChapterItems
+                key={chapter.id}
+                chapter={chapter}
+                number={chapterIndex + 1}
+                open={part.id}
+                isDone={isItemDone}
+                onOpen={(id) => pickItem({ kind: "chapter", id: chapter.id, item: id })}
+              />
+            </div>
+          ) : null}
 
           {/* -------------------------------------------- what it was about */}
           {quiet && item.kind === "chapter" ? (
@@ -1040,6 +1161,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
                   aria-hidden
                 />
                 <div className="min-w-0 max-w-[75ch]">
+                  {several ? <p className="text-sm text-muted">{tt(`About chapter ${chapterIndex + 1}`, `สรุปบทที่ ${chapterIndex + 1}`)}</p> : null}
                   <p className="font-bold leading-relaxed text-ink">{marked(summary)}</p>
                   <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-muted">
                     {bullets.map((b) => (
@@ -1059,10 +1181,10 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               <LessonFiles key={`files-${openDoc.id}`} title={title} own={{ url: openDoc.fileUrl, bytes: openDoc.fileBytes }} files={[]} boards={boards} onBoard={openNote} />
             ) : item.kind === "chapter" ? (
               <LessonFiles
-                key={`files-${chapter.id}`}
+                key={`files-${part.id}`}
                 title={title}
-                own={chapter.kind === "PDF" && chapter.mediaUrl ? { url: chapter.mediaUrl, bytes: chapter.mediaBytes ?? 0 } : null}
-                files={chapter.files.filter((f) => !f.inLesson || /\.pdf$/i.test(f.name))}
+                own={part.kind === "PDF" && part.mediaUrl ? { url: part.mediaUrl, bytes: part.mediaBytes ?? 0 } : null}
+                files={chapter.files}
                 board={`lesson:${chapter.id}`}
                 boards={boards}
                 slides={slides}
@@ -1071,7 +1193,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
               />
             ) : null}
             </div>
-            {item.kind === "chapter" ? <TranscriptList key={chapter.id} chapter={chapter} quote={placeHere} /> : null}
+            {item.kind === "chapter" ? <TranscriptList key={part.id} item={part} quote={placeHere} /> : null}
 
             {view.goals.length && !quiet ? (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-sm text-muted">
@@ -1095,7 +1217,7 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
           className={cn(
             "flex min-h-0 flex-col gap-2.5 max-lg:isolate max-lg:order-3 lg:sticky lg:top-[72px] lg:h-[calc(100dvh-164px)]",
             // the video, the bar above and the menu below leave the note this much, so its tools are in sight
-            side === "note" && item.kind === "chapter" && chapter.kind === "VIDEO"
+            side === "note" && item.kind === "chapter" && part.kind === "VIDEO"
               ? "max-lg:h-[clamp(350px,calc(100dvh-56.25vw-190px),620px)]"
               : "max-lg:h-[min(72dvh,620px)]",
             (quiet || testOpen) && "hidden",
@@ -1229,7 +1351,7 @@ function Ground({ biome, children }: { biome: Biome; children: ReactNode }) {
 
 const PLAY_ON = "1moby-play-on";
 
-/** Whether the next chapter follows by itself, as this browser was told. On unless it was turned off. */
+/** Whether what comes next follows by itself, as this browser was told. On unless it was turned off. */
 function usePlayOn() {
   const [on, setOn] = useState(true);
   useEffect(() => {
@@ -1260,7 +1382,7 @@ function GoOn({ biome, auto, onGo, onStay, children }: { biome: Biome; auto: boo
     <>
       {auto ? (
         <Button variant="outline" onClick={onStay}>
-          {tt("Stay here", "อยู่บทนี้ก่อน")}
+          {tt("Stay here", "อยู่ตรงนี้ก่อน")}
         </Button>
       ) : null}
       <button

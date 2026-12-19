@@ -766,7 +766,7 @@ export async function discardUpload(input: { url: string }): Promise<void> {
   if (!parsed.success) return;
   // only delete it if nothing points at it any more
   const uses = await Promise.all([
-    db.chapter.count({ where: { mediaUrl: parsed.data } }),
+    db.chapterItem.count({ where: { mediaUrl: parsed.data } }),
     db.chapterFile.count({ where: { url: parsed.data } }),
     db.shortVideo.count({ where: { videoUrl: parsed.data } }),
     db.shortVideo.count({ where: { posterUrl: parsed.data } }),

@@ -547,36 +547,34 @@ async function seedLearning() {
     });
 
     for (const [i, ch] of c.chapters.entries()) {
-      await db.chapter.upsert({
+      const words = {
+        titleEn: ch.title,
+        titleTh: ch.titleTh ?? null,
+        summaryEn: ch.summary,
+        summaryTh: ch.summaryTh ?? null,
+        bulletsEn: ch.bullets,
+        bulletsTh: ch.bulletsTh ?? [],
+        minutes: ch.minutes,
+      };
+      const chapter = await db.chapter.upsert({
         where: { courseId_sortOrder: { courseId: course.id, sortOrder: i } },
-        update: {
-          kind: chapterKind(ch).toUpperCase() as "VIDEO" | "PDF" | "ARTICLE",
-          titleEn: ch.title,
-          titleTh: ch.titleTh ?? null,
-          summaryEn: ch.summary,
-          summaryTh: ch.summaryTh ?? null,
-          bulletsEn: ch.bullets,
-          bulletsTh: ch.bulletsTh ?? [],
-          bodyEn: ch.body ?? null,
-          bodyTh: ch.bodyTh ?? null,
-          minutes: ch.minutes,
-          pages: ch.pages ?? null,
-        },
-        create: {
-          courseId: course.id,
-          sortOrder: i,
-          kind: chapterKind(ch).toUpperCase() as "VIDEO" | "PDF" | "ARTICLE",
-          titleEn: ch.title,
-          titleTh: ch.titleTh ?? null,
-          summaryEn: ch.summary,
-          summaryTh: ch.summaryTh ?? null,
-          bulletsEn: ch.bullets,
-          bulletsTh: ch.bulletsTh ?? [],
-          bodyEn: ch.body ?? null,
-          bodyTh: ch.bodyTh ?? null,
-          minutes: ch.minutes,
-          pages: ch.pages ?? null,
-        },
+        update: words,
+        create: { courseId: course.id, sortOrder: i, ...words },
+      });
+      // what it holds: one piece, under the id migration 0039 gives it
+      const content = {
+        kind: chapterKind(ch) === "video" ? ("VIDEO" as const) : ("PDF" as const),
+        titleEn: ch.title,
+        titleTh: ch.titleTh ?? null,
+        bodyEn: ch.body ?? null,
+        bodyTh: ch.bodyTh ?? null,
+        minutes: ch.minutes,
+        pages: ch.pages ?? null,
+      };
+      await db.chapterItem.upsert({
+        where: { id: `${chapter.id}-1` },
+        update: content,
+        create: { id: `${chapter.id}-1`, chapterId: chapter.id, ...content },
       });
     }
   }
@@ -698,10 +696,10 @@ async function seedLearningMedia() {
   // chapter has no file of its own yet, so an admin's upload is never replaced
   let videos = 0;
   for (const v of SAMPLE_CHAPTER_VIDEOS) {
-    const res = await db.chapter.updateMany({
+    const res = await db.chapterItem.updateMany({
       where: {
-        course: { slug: v.course },
-        sortOrder: v.sortOrder,
+        chapter: { course: { slug: v.course }, sortOrder: v.sortOrder },
+        sortOrder: 0,
         kind: "VIDEO",
         OR: [{ mediaUrl: null }, { mediaUrl: v.url }],
       },

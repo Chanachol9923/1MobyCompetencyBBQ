@@ -17,7 +17,8 @@ import {
 import { Button, Card, Select } from "@/components/ui";
 import { BackLink } from "@/components/ui/BackLink";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
-import { ChapterEditor, filesOnTheWay, isBlankChapter, useChapterUploader, type ChapterDraft } from "@/components/admin/ChapterEditor";
+import { ChapterEditor } from "@/components/admin/studio/ChapterEditor";
+import { filesOnTheWay, isBlankChapter, isEmptyItem, useChapterUploader, type ChapterDraft } from "@/components/admin/studio/chapter-draft";
 import { PAPER_SIZE, QuestionBankPanel, useQuestionBank } from "@/components/admin/CourseTestEditor";
 import { DocumentsAdmin, ShortsAdmin } from "@/components/admin/MediaAdminScreen";
 import { coverStyle } from "@/components/admin/shared";
@@ -80,7 +81,7 @@ export function CourseEditor({
 
   const savedKey = useMemo(() => JSON.stringify(payloadOf(course.id, saved)), [course.id, saved]);
   const courseDirty = JSON.stringify(payloadOf(course.id, draft)) !== savedKey;
-  const uploading = draft.chapters.reduce((n, c) => n + (c.upload ? 1 : 0) + filesOnTheWay(c), 0);
+  const uploading = draft.chapters.reduce((n, c) => n + filesOnTheWay(c), 0);
   const dirty = courseDirty || bank.dirty;
 
   const patch = (p: Partial<CourseDraft>) => {
@@ -196,27 +197,38 @@ export function CourseEditor({
         );
         return false;
       }
-      // a chapter that was new has an id now; typing done meanwhile is kept
-      const idOf = new Map(kept.map((ch, i) => [ch.uid, res.chapterIds[i] ?? ch.id]));
-      const withIds = (d: CourseDraft): CourseDraft => ({
-        ...d,
-        chapters: d.chapters.map((ch) => ({ ...ch, id: idOf.get(ch.uid) ?? ch.id })),
-      });
+      // what was new has an id now, chapters and content alike; typing done meanwhile is kept
+      const idOf = new Map(
+        kept.flatMap((ch, i) => [
+          [ch.uid, res.chapterIds[i] ?? ch.id] as const,
+          ...ch.items.map((it, k) => [it.uid, res.itemIds[i]?.[k] ?? it.id] as const),
+        ]),
+      );
+      const identify = (chs: ChapterDraft[]) =>
+        chs.map((ch) => ({
+          ...ch,
+          id: idOf.get(ch.uid) ?? ch.id,
+          items: ch.items.map((it) => ({ ...it, id: idOf.get(it.uid) ?? it.id })),
+        }));
+      const withIds = (d: CourseDraft): CourseDraft => ({ ...d, chapters: identify(d.chapters) });
       // what the save removed is gone from the server, files included, so there
       // is nothing to go back to
-      const sentFiles = new Set([...sent.chapters.flatMap((ch) => [ch.media?.url, ...ch.files.map((f) => f.url)]), sent.cover]);
-      const sentIds = new Set(kept.map((ch) => ch.id));
+      const sentFiles = new Set([...sent.chapters.flatMap((ch) => [...ch.items.map((i) => i.media?.url), ...ch.files.map((f) => f.url)]), sent.cover]);
+      const sentIds = new Set(kept.flatMap((ch) => [ch.id, ...ch.items.map((i) => i.id)]));
       const gone =
         (isPicture(saved.cover) && !sentFiles.has(saved.cover)) ||
         saved.chapters.some(
-          (ch) => !sentIds.has(ch.id) || (ch.media && !sentFiles.has(ch.media.url)) || ch.files.some((f) => !sentFiles.has(f.url)),
+          (ch) =>
+            !sentIds.has(ch.id) ||
+            ch.items.some((i) => !sentIds.has(i.id) || (i.media && !sentFiles.has(i.media.url))) ||
+            ch.files.some((f) => !sentFiles.has(f.url)),
         );
       if (gone) history.clear();
-      else history.everywhere((chs) => chs.map((ch) => ({ ...ch, id: idOf.get(ch.uid) ?? ch.id })));
+      else history.everywhere(identify);
       setDraft(withIds);
       setSaved(withIds(sent));
       for (const ch of kept) {
-        if (ch.media) fresh.current.delete(ch.media.url);
+        for (const i of ch.items) if (i.media) fresh.current.delete(i.media.url);
         for (const f of ch.files) fresh.current.delete(f.url);
       }
       fresh.current.delete(sent.cover);
@@ -241,6 +253,14 @@ export function CourseEditor({
   async function setStatus(status: AdminCourseRow["status"]) {
     if (status === "PUBLISHED" && !chapters.length) {
       refuse("chapters", tt("Add at least one chapter before publishing.", "เพิ่มบทเรียนอย่างน้อย 1 บทก่อนเผยแพร่"));
+      return;
+    }
+    const hollow = draft.chapters.findIndex((ch) => !isBlankChapter(ch) && !ch.items.length);
+    if (status === "PUBLISHED" && hollow >= 0) {
+      refuse(
+        "chapters",
+        tt(`Chapter ${hollow + 1} has nothing in it. Add a video or a PDF, or remove it.`, `บทที่ ${hollow + 1} ยังไม่มีเนื้อหา เพิ่มวิดีโอหรือ PDF หรือลบบทนี้ออก`),
+      );
       return;
     }
     setBusy(status === "PUBLISHED" ? "publish" : "status");
@@ -286,9 +306,7 @@ export function CourseEditor({
   /* ------------------------------------------------------- what is missing */
 
   const chapters = draft.chapters.filter((ch) => !isBlankChapter(ch));
-  const empty = chapters.filter((ch) =>
-    !ch.media && !ch.upload && !(ch.kind === "PDF" && (ch.bodyEn.trim() || ch.bodyTh.trim())),
-  ).length;
+  const empty = chapters.filter((ch) => !ch.items.length || ch.items.some((i) => isEmptyItem(i) && !i.upload)).length;
   const shorts = media.shorts.filter((s) => s.courseId === course.id).length;
   const documents = media.documents.filter((d) => d.courseId === course.id).length;
   const questions = bank.rows === null ? course.questionCount : bank.count;
@@ -317,7 +335,7 @@ export function CourseEditor({
       key: "files",
       done: chapters.length > 0 && empty === 0,
       text: empty
-        ? tt(`${empty} chapters have nothing in them yet`, `ยังไม่มีเนื้อหา ${empty} บท`)
+        ? tt(`${empty} chapters still lack a video or PDF`, `ยังขาดวิดีโอหรือ PDF ${empty} บท`)
         : tt("Every chapter has its content", "มีเนื้อหาครบทุกบท"),
       section: "chapters",
     },
@@ -333,7 +351,7 @@ export function CourseEditor({
   /** the course's videos, chapters first, for a cover taken from one of them */
   const clips = [
     ...chapters.flatMap((ch) =>
-      ch.kind === "VIDEO" && ch.media ? [{ url: ch.media.url, title: (lang === "th" && ch.titleTh) || ch.titleEn }] : [],
+      ch.items.flatMap((i) => (i.kind === "VIDEO" && i.media ? [{ url: i.media.url, title: (lang === "th" && i.titleTh) || i.titleEn || ch.titleEn }] : [])),
     ),
     ...media.shorts.flatMap((s) =>
       s.courseId === course.id ? [{ url: s.videoUrl, title: `Shorts: ${(lang === "th" && s.titleTh) || s.titleEn}` }] : [],

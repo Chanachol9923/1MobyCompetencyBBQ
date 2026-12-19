@@ -46,6 +46,7 @@ const body = z.object({
   courseId: z.string().min(1).max(64),
   /** what is open in front of them, and where in it they are */
   chapterId: z.string().max(64).optional(),
+  itemId: z.string().max(64).optional(),
   documentId: z.string().max(64).optional(),
   sec: z.number().min(0).max(100_000).optional(),
   page: z.number().int().min(1).max(10_000).optional(),
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
 
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return text(400, "Bad request.");
-  const { courseId, chapterId, documentId, sec, page, question, lang, history } = parsed.data;
+  const { courseId, chapterId, itemId, documentId, sec, page, question, lang, history } = parsed.data;
   const reply = chatLangOf(question, parsed.data.chatLang ?? lang);
   const say = (en: string, th: string) => (reply === "th" ? th : en);
 
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
   const [all, reach, plan, toCome] = await Promise.all([coursePassages(course.id, lang), reachSoon, planSoon, toComeSoon]);
   const stillToCome = toCome && !plan.smallTalk && !plan.pointsBack && plan.scope === "topic";
   const reached = all.filter((p) => !p.chapterId || reach.chapters.has(p.chapterId));
-  const here = documentId ? { documentId, page } : { chapterId, sec: sec === undefined ? undefined : Math.floor(sec), page };
+  const here = documentId ? { documentId, page } : { chapterId, itemId, sec: sec === undefined ? undefined : Math.floor(sec), page };
   const now = passageAt(reached, here);
 
   let picked: Passage[] = [];
@@ -140,6 +141,7 @@ export async function POST(request: Request) {
       sources.push({
         id,
         chapterId: p.chapterId,
+        itemId: u.itemId ?? p.itemId ?? null,
         chapterNo: p.chapterNo,
         documentId: p.documentId,
         file: p.file ?? null,

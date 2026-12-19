@@ -50,7 +50,9 @@ export type LmsError =
   /** the question bank changed after the paper was handed out */
   | "paper_changed"
   /** a course this one requires is not completed yet */
-  | "prerequisites";
+  | "prerequisites"
+  /** the chapters before it are not finished yet */
+  | "chapter_locked";
 
 export type LmsResult<T> = { ok: true; data: T } | { ok: false; error: LmsError };
 
@@ -134,12 +136,14 @@ async function awardOnce(input: {
 
 /* --------------------------------------------------------- chapter progress */
 
-const chapterSchema = z.object({
+const itemSchema = z.object({
   slug: z.string().trim().min(1).max(200),
-  chapterId: z.string().trim().min(1).max(200),
+  itemId: z.string().trim().min(1).max(200),
 });
 
 export type ChapterResult = {
+  /** the last of its chapter's content: the chapter is done with it */
+  chapterComplete: boolean;
   progress: number;
   courseComplete: boolean;
   /** 0 when the chapter was already done, so nothing was awarded again */
@@ -153,17 +157,23 @@ export type ChapterResult = {
 /**
  * "เมื่อผู้เรียนเรียนจบใน LMS ระบบสามารถอัปเดตสถานะใน IDP อัตโนมัติ".
  *
+ * A piece of content seen to its end is kept on its own (`ItemProgress`); the
+ * chapter is done once it has no other left, and only that pays. Within a
+ * chapter the order is free, but a chapter opens only after the ones before it
+ * (owner, 2026-12-19). Asked again about something done already, it settles a
+ * chapter whose last unseen content was taken out of the course meanwhile.
+ *
  * Each chapter earns its points the first time it is finished. Marking the last
  * one closes the enrolment, hands over any badge it completes and tells the learner that the development goal built on this course is now
  * done — which earns that goal's own points, once per goal. The goal's own percentage is *derived* from these chapter rows, so
  * nothing is written onto it — the notification is the only new fact.
  */
-export async function completeChapterAction(
-  input: z.infer<typeof chapterSchema>,
+export async function completeItemAction(
+  input: z.infer<typeof itemSchema>,
 ): Promise<LmsResult<ChapterResult>> {
-  const parsed = chapterSchema.safeParse(input);
+  const parsed = itemSchema.safeParse(input);
   if (!parsed.success) return fail("invalid");
-  const { slug, chapterId } = parsed.data;
+  const { slug, itemId } = parsed.data;
 
   let viewer;
   try {
@@ -180,26 +190,32 @@ export async function completeChapterAction(
       titleEn: true,
       titleTh: true,
       status: true,
-      chapters: { select: { id: true } },
+      chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, items: { select: { id: true } } } },
     },
   });
   if (!course || course.status !== "PUBLISHED") return fail("not_found");
-  // the chapter id came from the browser, so it is checked against the course
-  if (!course.chapters.some((c) => c.id === chapterId)) return fail("not_found");
+  // the id came from the browser, so it is checked against the course
+  const at = course.chapters.findIndex((c) => c.items.some((i) => i.id === itemId));
+  const chapter = course.chapters[at];
+  if (!chapter) return fail("not_found");
+  const chapterId = chapter.id;
 
   // the courses this one builds on come first (someone already in it carries on)
   if ((await unmetPrerequisites(employeeId, course.id)).length) return fail("prerequisites");
 
   // the pre-test comes first: chapters open only once a baseline is on record.
   // Someone who was already part-way through before it was required carries on.
-  const [pre, started] = await Promise.all([
+  const [pre, finishedRows] = await Promise.all([
     db.testResult.findUnique({
       where: { employeeId_courseId_kind: { employeeId, courseId: course.id, kind: "PRE" } },
       select: { id: true },
     }),
-    db.chapterProgress.count({ where: { enrollment: { employeeId, courseId: course.id } } }),
+    db.chapterProgress.findMany({ where: { enrollment: { employeeId, courseId: course.id } }, select: { chapterId: true } }),
   ]);
-  if (!pre && started === 0) return fail("pretest_required");
+  if (!pre && finishedRows.length === 0) return fail("pretest_required");
+  const before = new Set(finishedRows.map((r) => r.chapterId));
+  // chapters come one after another; one finished before the order changed stays open
+  if (!before.has(chapterId) && course.chapters.slice(0, at).some((c) => !before.has(c.id))) return fail("chapter_locked");
 
   const enrollment = await db.enrollment.upsert({
     where: { employeeId_courseId: { employeeId, courseId: course.id } },
@@ -207,6 +223,25 @@ export async function completeChapterAction(
     create: { employeeId, courseId: course.id },
     select: { id: true, completedAt: true },
   });
+
+  await db.itemProgress.createMany({ data: [{ enrollmentId: enrollment.id, itemId }], skipDuplicates: true });
+  const seen = await db.itemProgress.count({ where: { enrollmentId: enrollment.id, item: { chapterId } } });
+  const chapterComplete = before.has(chapterId) || seen >= chapter.items.length;
+  if (!chapterComplete) {
+    // more of this chapter to go: kept, and nothing else moves
+    revalidatePath(`/lms/${slug}`);
+    return {
+      ok: true,
+      data: {
+        chapterComplete,
+        progress: courseProgress(before.size, course.chapters.length, enrollment.completedAt),
+        courseComplete: false,
+        pointsAwarded: 0,
+        badges: [],
+        goals: [],
+      },
+    };
+  }
 
   // only a chapter that was not done before pays; someone revisiting one they
   // finished under the old rules is not paid for it again
@@ -296,7 +331,7 @@ export async function completeChapterAction(
           : "100%",
       });
     }
-  } else {
+  } else if (fresh.count) {
     await recordActivity({
       viewer,
       action: "Completed chapter",
@@ -311,6 +346,7 @@ export async function completeChapterAction(
   return {
     ok: true,
     data: {
+      chapterComplete,
       progress: courseProgress(done, total, finished ? new Date() : null),
       courseComplete: finished,
       pointsAwarded,

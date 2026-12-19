@@ -45,6 +45,8 @@ type QuizQuestion = {
   /** where in the chapter the answer is, and the line that says it */
   sec?: number | null;
   page?: number | null;
+  /** the piece of the chapter it is in */
+  itemId?: string | null;
   /** the PDF that comes with the chapter, when the page is in one */
   file?: { url: string; name: string } | null;
   quote?: string | null;
@@ -177,6 +179,7 @@ export type AiPanelHandle = { ask: (question: string) => void };
 export function AiStudyPanel({
   course,
   chapter,
+  itemId,
   document: openDoc,
   here,
   onGo,
@@ -185,6 +188,8 @@ export function AiStudyPanel({
 }: {
   course: Course;
   chapter: Chapter;
+  /** the piece of the chapter that is open */
+  itemId: string | undefined;
   /** the document of the course that is open instead of the chapter */
   document: DocumentCard | null;
   here: RefObject<Whereabouts>;
@@ -307,7 +312,8 @@ export function AiStudyPanel({
   };
 
   const summarize = () => {
-    const t = openDoc ? null : chapter.transcript;
+    // one written ahead of time is of one video; a chapter with more to it is read as a whole
+    const t = openDoc || chapter.items.length !== 1 ? null : chapter.items[0]!.transcript;
     const summary = t ? (lang === "th" ? t.summaryTh : t.summaryEn) : null;
     if (!t || !summary) {
       // nothing written ahead of time: the assistant reads it now
@@ -349,6 +355,7 @@ export function AiStudyPanel({
           courseId: course.courseId,
           chapterId: chapter.id,
           documentId: openDoc?.id,
+          itemId: openDoc ? undefined : itemId,
           ...here.current,
           question,
           lang: menuLang,
@@ -864,7 +871,7 @@ function QuizItem({
           {question.quote || question.sec != null ? (
             <button
               type="button"
-              onClick={() => onGo({ chapterId, file: question.file?.url, sec: question.sec, page: question.page, quote: question.quote })}
+              onClick={() => onGo({ chapterId, itemId: question.itemId, file: question.file?.url, sec: question.sec, page: question.page, quote: question.quote })}
               className="mt-1.5 inline-flex min-h-7 items-center gap-1 rounded-full bg-brand-tint px-2.5 text-xs font-bold text-brand transition-colors hover:bg-brand hover:text-white max-lg:min-h-11"
             >
               {question.sec != null ? <PlayCircle size={13} /> : <FileText size={13} />}
@@ -1003,7 +1010,7 @@ function AnswerText({
 const bare = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** The thing a source is in: a chapter, a file that comes with it, or a document. */
-const partOf = (s: AnswerSource) => s.file?.url ?? s.documentId ?? s.chapterId;
+const partOf = (s: AnswerSource) => s.file?.url ?? s.documentId ?? s.itemId ?? s.chapterId;
 
 /** "1:12" for a video, "p. 3" for a document, or nothing. */
 const spotOf = (s: AnswerSource, say: (en: string, th: string) => string) =>
@@ -1011,6 +1018,7 @@ const spotOf = (s: AnswerSource, say: (en: string, th: string) => string) =>
 
 const placeOf = (s: AnswerSource): LessonPlace => ({
   chapterId: s.chapterId || null,
+  itemId: s.itemId,
   documentId: s.documentId,
   file: s.file?.url,
   sec: s.sec,
@@ -1021,6 +1029,7 @@ const placeOf = (s: AnswerSource): LessonPlace => ({
 /** A place in an earlier course is on that course's own page. */
 const hrefOf = (s: AnswerSource) => {
   const q = new URLSearchParams({ chapter: s.chapterId });
+  if (s.itemId) q.set("item", s.itemId);
   if (s.sec !== null) q.set("t", String(s.sec));
   if (s.page !== null) q.set("page", String(s.page));
   if (s.file) q.set("file", s.file.name);

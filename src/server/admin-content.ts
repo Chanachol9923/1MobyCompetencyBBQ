@@ -82,7 +82,7 @@ import {
   type PointRules,
   type PointSwitch,
 } from "@/lib/point-rules";
-import { chapterKind, MAX_CHAPTER_FILES } from "@/components/learning/model";
+import { chapterKind, MAX_CHAPTER_FILES, MAX_CHAPTER_ITEMS } from "@/components/learning/model";
 import { COMPETENCY_GROUPS, tallyByGroup } from "@/components/profile/gap";
 import { cyclePhase, STATUS_OF_PHASE, todayIso } from "@/lib/cycle-phase";
 import { pathOf } from "@/lib/course-path";
@@ -2769,19 +2769,15 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
           orderBy: { sortOrder: "asc" },
           select: {
             id: true,
-            sortOrder: true,
-            kind: true,
             titleEn: true,
             titleTh: true,
             summaryEn: true,
             summaryTh: true,
-            bodyEn: true,
-            bodyTh: true,
-            minutes: true,
-            pages: true,
-            mediaUrl: true,
-            mediaBytes: true,
-            files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true, inLesson: true } },
+            items: {
+              orderBy: { sortOrder: "asc" },
+              select: { id: true, kind: true, titleEn: true, titleTh: true, bodyEn: true, bodyTh: true, minutes: true, pages: true, mediaUrl: true, mediaBytes: true },
+            },
+            files: { where: { inLesson: false }, orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
           },
         },
         _count: {
@@ -2822,7 +2818,7 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
     aiEnabled: c.aiEnabled,
     level: c.level,
     pathOrder: c.pathOrder,
-    chapters: c.chapters.map((ch) => ({ ...ch, kind: chapterKind(ch.kind) })),
+    chapters: c.chapters.map((ch) => ({ ...ch, items: ch.items.map((i) => ({ ...i, kind: chapterKind(i.kind) })) })),
     enrolledCount: c._count.enrollments,
     completedCount: completedByCourse.get(c.id) ?? 0,
     certificateCount: c._count.certificates,
@@ -2846,14 +2842,13 @@ export async function getLmsAdminData(): Promise<LmsAdminData> {
   };
 }
 
-const chapterSchema = z.object({
-  /** a cuid for a chapter that already exists, empty for a new one */
+/** One piece of a chapter's content: a video, a PDF or a written document. */
+const itemSchema = z.object({
+  /** kept when it exists already, also when it moves to another chapter: its progress goes with it */
   id: z.string().max(64).optional().default(""),
   kind: z.enum(["VIDEO", "PDF"]),
   titleEn: shortText,
   titleTh: optionalText,
-  summaryEn: z.string().trim().max(1000).optional().default(""),
-  summaryTh: z.string().trim().max(1000).optional().default(""),
   /** the text of a document that has no PDF; blank lines separate paragraphs */
   bodyEn: z.string().trim().max(20000).optional().default(""),
   bodyTh: z.string().trim().max(20000).optional().default(""),
@@ -2868,6 +2863,17 @@ const chapterSchema = z.object({
     .or(z.literal(""))
     .default(""),
   mediaBytes: z.coerce.number().int().min(0).max(500 * 1024 * 1024).optional().default(0),
+});
+
+const chapterSchema = z.object({
+  /** a cuid for a chapter that already exists, empty for a new one */
+  id: z.string().max(64).optional().default(""),
+  titleEn: shortText,
+  titleTh: optionalText,
+  summaryEn: z.string().trim().max(1000).optional().default(""),
+  summaryTh: z.string().trim().max(1000).optional().default(""),
+  /** what it holds, in order */
+  items: z.array(itemSchema).max(MAX_CHAPTER_ITEMS),
   /** files to take away, in order; leaving this out leaves them as they are */
   files: z
     .array(
@@ -2875,8 +2881,6 @@ const chapterSchema = z.object({
         name: z.string().trim().min(1).max(200),
         url: z.string().max(600).regex(BLOB_URL),
         bytes: z.coerce.number().int().min(0).max(500 * 1024 * 1024).default(0),
-        /** played or read as a further part of the lesson, not only taken away */
-        inLesson: z.boolean().optional().default(false),
       }),
     )
     .max(MAX_CHAPTER_FILES)
@@ -2934,16 +2938,17 @@ const saveCourseSchema = courseFields.extend({
 });
 
 /**
- * Saving also says which course it was and the ids of its chapters in order, so
- * an editor that stays open saves the same chapters again instead of new ones.
+ * Saving also says which course it was and the ids of its chapters and their
+ * content in order, so an editor that stays open saves the same ones again
+ * instead of new ones.
  */
 export type SavedCourse =
-  | { ok: true; message: Bilingual; courseId: string; chapterIds: string[] }
+  | { ok: true; message: Bilingual; courseId: string; chapterIds: string[]; /** by chapter, in order */ itemIds: string[][] }
   | Extract<ActionResult, { ok: false }>;
 
 const BAD_COURSE = fail(
-  "A course needs a title and a category.",
-  "หลักสูตรต้องมีชื่อและหมวดหมู่",
+  "Something is missing: the course, each chapter and each piece of content need a title.",
+  "ข้อมูลยังไม่ครบ คอร์ส บทเรียน และเนื้อหาทุกชิ้นต้องมีชื่อ",
 );
 
 /**
@@ -2984,15 +2989,26 @@ async function placeOnPath(
  * mark everybody's finished lessons unfinished. `Chapter` is unique on
  * (course, sortOrder), so every surviving row is pushed out of the way first and
  * then dropped onto its final position — otherwise swapping chapters 1 and 2
- * collides halfway through.
+ * collides halfway through. What a chapter holds is reconciled the same way, and
+ * may move from one chapter to another without losing anybody's progress.
  */
 export async function saveCourse(
   input: z.input<typeof saveCourseSchema>,
 ): Promise<SavedCourse> {
   return guarded<Extract<SavedCourse, { ok: true }>>(PERMISSIONS.MANAGE_LMS, async (viewer) => {
     const parsed = saveCourseSchema.safeParse(input);
-    if (!parsed.success) return BAD_COURSE;
-    const { courseId, chapters, path, ...d } = parsed.data;
+    if (!parsed.success) {
+      // a title is what is missing nearly always; anything else names its chapter
+      const other = parsed.error.issues.find((i) => i.path.at(-1) !== "titleEn");
+      if (!other) return BAD_COURSE;
+      const chapter = other.path[0] === "chapters" && typeof other.path[1] === "number" ? other.path[1] + 1 : null;
+      return chapter
+        ? fail(`Something in chapter ${chapter} could not be saved. Check its files and numbers.`, `มีบางอย่างในบทที่ ${chapter} บันทึกไม่ได้ ลองตรวจไฟล์และตัวเลขในบทนั้น`)
+        : fail("Something in the course details could not be saved. Please check them.", "มีบางอย่างในรายละเอียดคอร์สบันทึกไม่ได้ กรุณาตรวจอีกครั้ง");
+    }
+    const { courseId, path, ...d } = parsed.data;
+    // a chapter takes as long as what it holds
+    const chapters = d.chapters.map((c) => ({ ...c, minutes: c.items.reduce((a, i) => a + i.minutes, 0) }));
     // the time it takes, from its chapters: whole hours, at least one
     const hours = Math.max(1, Math.round(chapters.reduce((a, c) => a + (c.minutes || 0), 0) / 60));
 
@@ -3015,6 +3031,16 @@ export async function saveCourse(
     if (courseId && !existing) {
       return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
     }
+    // nobody could finish an empty chapter, nor the course with it
+    const hollow = chapters.findIndex((c) => !c.items.length);
+    if (existing?.status === "PUBLISHED" && (hollow >= 0 || !chapters.length)) {
+      return hollow >= 0
+        ? fail(
+            `Chapter ${hollow + 1} has nothing in it. Add a video or a PDF, or remove the chapter, because learners are taking this course.`,
+            `บทที่ ${hollow + 1} ยังไม่มีเนื้อหา กรุณาเพิ่มวิดีโอหรือ PDF หรือลบบทนี้ออก เพราะคอร์สนี้เปิดให้เรียนอยู่`,
+          )
+        : fail("A published course needs at least one chapter.", "คอร์สที่เผยแพร่อยู่ต้องมีอย่างน้อย 1 บท");
+    }
 
     const data = {
       titleEn: d.titleEn,
@@ -3036,13 +3062,19 @@ export async function saveCourse(
     const before = existing
       ? await db.chapter.findMany({
           where: { courseId: existing.id },
-          select: { id: true, mediaUrl: true, files: { select: { url: true } } },
+          select: {
+            id: true,
+            items: { select: { id: true, mediaUrl: true } },
+            files: { where: { inLesson: false }, select: { url: true } },
+          },
         })
       : [];
+    const ownItems = new Set(before.flatMap((b) => b.items.map((i) => i.id)));
 
-    const { id, chapterIds } = await db.$transaction(async (tx) => {
+    const { id, chapterIds, itemIds } = await db.$transaction(async (tx) => {
       let target = existing?.id ?? "";
       const chapterIds: string[] = [];
+      const itemIds: string[][] = [];
       if (target) {
         await tx.course.update({ where: { id: target }, data });
       } else {
@@ -3060,7 +3092,9 @@ export async function saveCourse(
       }
 
       const keptIds = chapters.map((c) => c.id).filter(Boolean);
-      await tx.chapter.deleteMany({
+      // what stays is written first and the rest goes last: content that moves out
+      // of a chapter being removed must not be taken away with it
+      const removeRest = () => tx.chapter.deleteMany({
         where: { courseId: target, id: { notIn: keptIds.length ? keptIds : ["-"] } },
       });
       // park the survivors above every final position so re-ordering cannot clash
@@ -3072,17 +3106,11 @@ export async function saveCourse(
       for (const [index, ch] of chapters.entries()) {
         const body = {
           sortOrder: index,
-          kind: ch.kind,
           titleEn: ch.titleEn,
           titleTh: ch.titleTh || null,
           summaryEn: ch.summaryEn || null,
           summaryTh: ch.summaryTh || null,
-          bodyEn: ch.bodyEn || null,
-          bodyTh: ch.bodyTh || null,
           minutes: ch.minutes,
-          pages: ch.kind === "PDF" ? (ch.pages ?? null) : null,
-          mediaUrl: ch.mediaUrl || null,
-          mediaBytes: ch.mediaUrl ? ch.mediaBytes : null,
         };
         if (ch.id) {
           await tx.chapter.update({ where: { id: ch.id }, data: body });
@@ -3091,6 +3119,28 @@ export async function saveCourse(
           const added = await tx.chapter.create({ data: { ...body, courseId: target }, select: { id: true } });
           chapterIds.push(added.id);
         }
+        const ids: string[] = [];
+        for (const [sortOrder, item] of ch.items.entries()) {
+          const content = {
+            chapterId: chapterIds[index]!,
+            sortOrder,
+            kind: item.kind,
+            titleEn: item.titleEn,
+            titleTh: item.titleTh || null,
+            bodyEn: item.bodyEn || null,
+            bodyTh: item.bodyTh || null,
+            minutes: item.minutes,
+            pages: item.kind === "PDF" ? (item.pages ?? null) : null,
+            mediaUrl: item.mediaUrl || null,
+            mediaBytes: item.mediaUrl ? item.mediaBytes : null,
+          };
+          // an id from elsewhere is not this course's to write over
+          if (ownItems.has(item.id)) {
+            await tx.chapterItem.update({ where: { id: item.id }, data: content });
+            ids.push(item.id);
+          } else ids.push((await tx.chapterItem.create({ data: content, select: { id: true } })).id);
+        }
+        itemIds.push(ids);
         if (ch.files) {
           const chapterId = chapterIds[index]!;
           await tx.chapterFile.deleteMany({ where: { chapterId } });
@@ -3098,19 +3148,23 @@ export async function saveCourse(
         }
       }
 
-      return { id: target, chapterIds };
-    });
+      const keptItems = itemIds.flat();
+      await tx.chapterItem.deleteMany({ where: { chapter: { courseId: target }, id: { notIn: keptItems.length ? keptItems : ["-"] } } });
+      await removeRest();
+      return { id: target, chapterIds, itemIds };
+    }, { timeout: 30_000 });
     await placeOnPath(id, existing, path);
 
     const kept = new Set(
       chapters.flatMap((c) => [
-        c.mediaUrl,
+        ...c.items.map((i) => i.mediaUrl),
         // not mentioned in this save: still there
         ...(c.files ?? before.find((b) => b.id === c.id)?.files ?? []).map((f) => f.url),
       ]),
     );
     // every chapter video gets subtitles and a summary, made once per file
-    const videos = chapters.filter((c) => c.kind === "VIDEO" && c.mediaUrl).map((c) => c.mediaUrl);
+    const content = chapters.flatMap((c) => c.items).filter((i) => i.mediaUrl);
+    const videos = content.filter((i) => i.kind === "VIDEO").map((i) => i.mediaUrl);
     if (videos.length) {
       await Promise.all(videos.map((u) => enqueueTranscript(u)));
       // new words to listen for: the subtitles are checked again, then re-summarised
@@ -3120,16 +3174,16 @@ export async function saveCourse(
       await kickTranscription();
     }
     // and every PDF of a chapter is read, once per file, for the assistant
-    const pdfs = chapters.flatMap((c) => [
-      ...(c.kind === "PDF" && c.mediaUrl ? [c.mediaUrl] : []),
-      ...(c.files ?? []).filter((f) => fileType(f.name)?.mime === "application/pdf").map((f) => f.url),
-    ]);
+    const pdfs = [
+      ...content.filter((i) => i.kind === "PDF").map((i) => i.mediaUrl),
+      ...chapters.flatMap((c) => (c.files ?? []).filter((f) => fileType(f.name)?.mime === "application/pdf").map((f) => f.url)),
+    ];
     if (pdfs.length) {
       await Promise.all(pdfs.map((u) => enqueueDocumentText(u)));
       await kickTranscription();
     }
     await removeBlobs(
-      before.flatMap((b) => [b.mediaUrl, ...b.files.map((f) => f.url)]).filter((u): u is string => !!u && !kept.has(u)),
+      before.flatMap((b) => [...b.items.map((i) => i.mediaUrl), ...b.files.map((f) => f.url)]).filter((u): u is string => !!u && !kept.has(u)),
     );
     // likewise the old cover picture; `removeBlobs` passes over a gradient
     if (existing?.cover && existing.cover !== d.cover) await removeBlobs([existing.cover]);
@@ -3149,6 +3203,7 @@ export async function saveCourse(
       ok: true,
       courseId: id,
       chapterIds,
+      itemIds,
       message: existing
         ? msg(`"${d.titleEn}" is saved.`, `บันทึก "${d.titleTh || d.titleEn}" แล้ว`)
         : msg(
@@ -3179,11 +3234,20 @@ export async function setCourseStatus(
         titleEn: true,
         titleTh: true,
         status: true,
+        chapters: { orderBy: { sortOrder: "asc" }, select: { _count: { select: { items: true } } } },
         _count: { select: { chapters: true, enrollments: true } },
       },
     });
     if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
 
+    // nobody could finish a chapter with nothing in it
+    const hollow = course.chapters.findIndex((c) => c._count.items === 0);
+    if (status === "PUBLISHED" && hollow >= 0) {
+      return fail(
+        `Chapter ${hollow + 1} of "${course.titleEn}" has nothing in it. Add a video or a PDF to it first.`,
+        `บทที่ ${hollow + 1} ของ "${course.titleTh ?? course.titleEn}" ยังไม่มีเนื้อหา กรุณาเพิ่มวิดีโอหรือ PDF ก่อน`,
+      );
+    }
     if (status === "PUBLISHED" && course._count.chapters === 0) {
       return fail(
         `"${course.titleEn}" has no chapters yet. Add at least one before publishing.`,
@@ -3283,10 +3347,10 @@ export async function deleteCourse(
 
     const files = await db.chapter.findMany({
       where: { courseId: course.id },
-      select: { mediaUrl: true, files: { select: { url: true } } },
+      select: { items: { select: { mediaUrl: true } }, files: { select: { url: true } } },
     });
     await db.course.delete({ where: { id: course.id } });
-    await removeBlobs([...files.flatMap((f) => [f.mediaUrl, ...f.files.map((x) => x.url)]), course.cover]);
+    await removeBlobs([...files.flatMap((f) => [...f.items.map((x) => x.mediaUrl), ...f.files.map((x) => x.url)]), course.cover]);
     await recordActivity({
       viewer,
       action: "Deleted course",

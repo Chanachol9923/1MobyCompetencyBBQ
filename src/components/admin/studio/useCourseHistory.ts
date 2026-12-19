@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
-import { chapterPayload, type ChapterDraft } from "@/components/admin/ChapterEditor";
+import { chapterPayload, type ChapterDraft } from "@/components/admin/studio/chapter-draft";
 import type { QuestionRow } from "@/components/admin/CourseTestEditor";
 import type { CourseDraft } from "@/components/admin/studio/course-draft";
 import type { CourseSection } from "@/components/admin/studio/sections";
@@ -20,13 +20,21 @@ const contentOf = ({ draft, rows }: Snap) =>
     { ...draft, chapters: draft.chapters.map((ch) => ({
         ...chapterPayload(ch),
         id: ch.uid,
+        items: ch.items.map((i) => ({
+          ...i,
+          id: i.uid,
+          // a file on its way counts by its name: choosing it is one step, its arrival none
+          media: i.upload?.name ?? i.media?.url ?? "",
+          upload: null,
+          uploadError: null,
+        })),
         // by key, not by address: adding a file is one step, its arrival is none
         files: ch.files.map((f) => [f.key, f.name]),
       })) },
     rows,
   ]);
 const shapeOf = ({ draft, rows }: Snap) =>
-  [...draft.chapters.flatMap((c) => [c.uid, ...c.files.map((f) => f.key)]), "|", ...(rows ?? []).map((r) => r.key)].join();
+  [...draft.chapters.flatMap((c) => [c.uid, ...c.items.map((i) => i.uid), ...c.files.map((f) => f.key)]), "|", ...(rows ?? []).map((r) => r.key)].join();
 
 /**
  * Undo and redo for everything the course editor holds: details, chapters and

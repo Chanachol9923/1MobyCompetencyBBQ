@@ -105,7 +105,7 @@ export const WALK_COURSE = {
   cover: true,
   chapters: {
     orderBy: { sortOrder: "asc" },
-    select: { id: true, kind: true, titleEn: true, titleTh: true, minutes: true },
+    select: { id: true, titleEn: true, titleTh: true, minutes: true, items: { orderBy: { sortOrder: "asc" }, select: { kind: true } } },
   },
 } as const satisfies Prisma.CourseSelect;
 export type WalkCourse = Prisma.CourseGetPayload<{ select: typeof WALK_COURSE }>;
@@ -215,7 +215,7 @@ export function walk(rec: LearnerRecord, legs: Leg[], begunStaysOpen = false) {
       stop(test("PRE"), began, open, worth(POINT_REF.preTest, c.id, rec.rules.preTest)),
       ...c.chapters.map((ch) =>
         stop(
-          { id: ch.id, kind: chapterKind(ch.kind), titleEn: ch.titleEn, titleTh: ch.titleTh, minutes: ch.minutes },
+          { id: ch.id, kind: chapterKind(ch.items[0]?.kind ?? "VIDEO"), titleEn: ch.titleEn, titleTh: ch.titleTh, minutes: ch.minutes },
           finished.has(ch.id),
           open && began,
           worth(POINT_REF.chapter, ch.id, rec.rules.chapter),

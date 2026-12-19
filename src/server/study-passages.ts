@@ -26,16 +26,20 @@ export type Unit = {
   end?: number;
   /** the page of a PDF */
   page: number | null;
+  /** the piece of the chapter that says it, when it is not the passage's own */
+  itemId?: string | null;
 };
 
 export type Passage = {
   /** the chapter, or "" for a document of the course's library */
   chapterId: string;
+  /** which piece of the chapter's content it is in; null for the chapter's own summary */
+  itemId?: string | null;
   chapterNo: number;
   documentId: string | null;
   /** a PDF that comes with the chapter, its slides for one; the pages are then those of the file */
   file?: { url: string; name: string };
-  /** the chapter's or the document's name */
+  /** the chapter's or the document's name, or that of the piece it is in when the chapter has several */
   title: string;
   /** another course, studied before this one, when the passage is from there */
   courseSlug?: string;
@@ -173,11 +177,11 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
         summaryTh: true,
         bulletsEn: true,
         bulletsTh: true,
-        bodyEn: true,
-        bodyTh: true,
-        mediaUrl: true,
-        kind: true,
-        files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true } },
+        items: {
+          orderBy: { sortOrder: "asc" },
+          select: { id: true, kind: true, titleEn: true, titleTh: true, bodyEn: true, bodyTh: true, mediaUrl: true },
+        },
+        files: { where: { inLesson: false }, orderBy: { sortOrder: "asc" }, select: { name: true, url: true } },
       },
     }),
     db.learningDocument.findMany({
@@ -186,9 +190,9 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
       select: { id: true, titleEn: true, titleTh: true, fileUrl: true },
     }),
   ]);
-  const urls = chapters.map((c) => c.mediaUrl).filter((u): u is string => !!u);
+  const urls = chapters.flatMap((c) => c.items.map((i) => i.mediaUrl)).filter((u): u is string => !!u);
   const pdfsOf = (c: (typeof chapters)[number]) =>
-    c.files.filter((f) => f.url !== c.mediaUrl && fileType(f.name)?.mime === "application/pdf");
+    c.files.filter((f) => c.items.every((i) => i.mediaUrl !== f.url) && fileType(f.name)?.mime === "application/pdf");
   const [pdfText, transcripts] = await Promise.all([
     db.documentText.findMany({
       where: { fileUrl: { in: [...urls, ...chapters.flatMap(pdfsOf).map((f) => f.url), ...documents.map((d) => d.fileUrl)] }, status: "READY" },
@@ -219,7 +223,7 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
       title: thFirst ? (c.titleTh ?? c.titleEn) : c.titleEn,
     };
     const names = `${c.titleEn} ${c.titleTh ?? ""}`;
-    const cues = c.mediaUrl ? (cuesOf.get(c.mediaUrl) ?? []) : [];
+    const said = c.items.flatMap((item) => (item.mediaUrl ? (cuesOf.get(item.mediaUrl) ?? []) : []).map((cue) => ({ cue, itemId: item.id })));
 
     // the chapter's own words, in the language its page shows; the other one only helps the search
     const bullets = thFirst && c.bulletsTh.length ? c.bulletsTh : c.bulletsEn;
@@ -230,10 +234,12 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
     ].map(({ text, also }): Unit => {
       // the video usually says it too, in one language or the other: point at
       // that moment rather than at the list
-      const said = cues
-        .map((cue) => ({ cue, share: Math.max(overlap(text, cue.text), overlap(also ?? "", cue.text)) }))
+      const best = said
+        .map((s) => ({ ...s, share: Math.max(overlap(text, s.cue.text), overlap(also ?? "", s.cue.text)) }))
         .sort((a, b) => b.share - a.share)[0];
-      return { text, sec: said && said.share >= 0.6 ? Math.floor(said.cue.startMs / 1000) : null, page: null };
+      return best && best.share >= 0.6
+        ? { text, sec: Math.floor(best.cue.startMs / 1000), page: null, itemId: best.itemId }
+        : { text, sec: null, page: null };
     });
     if (own.length) {
       passages.push({
@@ -243,41 +249,48 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
       });
     }
 
-    const body = (thFirst ? c.bodyTh : null) ?? c.bodyEn ?? "";
-    const other = (thFirst ? c.bodyEn : c.bodyTh)?.split(/\n{2,}/) ?? [];
-    body
-      .split(/\n{2,}/)
-      .filter((para) => para.trim())
-      .forEach((para, n) => {
-        passages.push({
-          ...base,
-          units: sentences(para).map((text) => ({ text, sec: null, page: null })),
-          search: `${names}\n${other[n] ?? ""}`,
+    for (const item of c.items) {
+      const name = (thFirst ? item.titleTh : null) ?? item.titleEn;
+      const within = { ...base, itemId: item.id, title: c.items.length > 1 ? name : base.title };
+      const words = c.items.length > 1 ? `${names} ${item.titleEn} ${item.titleTh ?? ""}` : names;
+
+      const body = (thFirst ? item.bodyTh : null) ?? item.bodyEn ?? "";
+      const other = (thFirst ? item.bodyEn : item.bodyTh)?.split(/\n{2,}/) ?? [];
+      body
+        .split(/\n{2,}/)
+        .filter((para) => para.trim())
+        .forEach((para, n) => {
+          passages.push({
+            ...within,
+            units: sentences(para).map((text) => ({ text, sec: null, page: null })),
+            search: `${words}\n${other[n] ?? ""}`,
+          });
         });
-      });
 
-    let group: typeof cues = [];
-    const flush = () => {
-      if (!group.length) return;
-      passages.push({
-        ...base,
-        units: group.map((g) => ({
-          text: g.text,
-          sec: Math.floor(g.startMs / 1000),
-          end: Math.ceil(g.endMs / 1000),
-          page: null,
-        })),
-        search: names,
-      });
-      group = [];
-    };
-    for (const cue of cues) {
-      if (group.length && cue.startMs - group[0]!.startMs >= SPEECH_MS) flush();
-      group.push(cue);
+      const cues = item.mediaUrl ? (cuesOf.get(item.mediaUrl) ?? []) : [];
+      let group: typeof cues = [];
+      const flush = () => {
+        if (!group.length) return;
+        passages.push({
+          ...within,
+          units: group.map((g) => ({
+            text: g.text,
+            sec: Math.floor(g.startMs / 1000),
+            end: Math.ceil(g.endMs / 1000),
+            page: null,
+          })),
+          search: words,
+        });
+        group = [];
+      };
+      for (const cue of cues) {
+        if (group.length && cue.startMs - group[0]!.startMs >= SPEECH_MS) flush();
+        group.push(cue);
+      }
+      flush();
+
+      if (item.kind !== "VIDEO" && item.mediaUrl) addPages(within, item.mediaUrl, words);
     }
-    flush();
-
-    if (c.kind !== "VIDEO" && c.mediaUrl) addPages(base, c.mediaUrl, names);
     for (const f of pdfsOf(c)) addPages({ ...base, file: f }, f.url, `${names}\n${f.name}`);
   });
 
@@ -299,7 +312,7 @@ export async function coursePassages(courseId: string, lang: Lang): Promise<Pass
 /* ------------------------------------------------ where the learner is now */
 
 /** What is open in front of the learner as they ask. */
-export type Here = { chapterId?: string; documentId?: string; sec?: number; page?: number };
+export type Here = { chapterId?: string; itemId?: string; documentId?: string; sec?: number; page?: number };
 
 const isOpen = (p: Passage, here: Here) =>
   here.documentId ? p.documentId === here.documentId : Boolean(here.chapterId) && p.chapterId === here.chapterId;
@@ -307,7 +320,7 @@ const isOpen = (p: Passage, here: Here) =>
 /** The passage being watched or read right now: the last one that starts at or before this moment or page. */
 export function passageAt(passages: Passage[], here: Here): Passage | null {
   // the page or the moment is the lesson's own, not one of the files beside it
-  const open = passages.filter((p) => !p.file && isOpen(p, here));
+  const open = passages.filter((p) => !p.file && isOpen(p, here) && (!here.itemId || p.itemId === here.itemId));
   if (here.page !== undefined) return open.find((p) => p.units[0]?.page === here.page) ?? null;
   if (here.sec !== undefined) {
     return open.filter((p) => p.units[0]?.sec !== null && p.units[0]!.sec! <= here.sec! + 2 && p.units.length > 0).at(-1) ?? null;
@@ -406,6 +419,8 @@ export async function earlierPassages(earlier: LearnerReach["earlier"], query: s
 export type ReviewSpot = {
   /** "" when it is in a document */
   chapterId: string;
+  /** the piece of the chapter it is in, when it is in one */
+  itemId: string | null;
   chapterNo: number;
   documentId: string | null;
   /** the chapter's or the document's name, by language */
@@ -461,6 +476,7 @@ export async function findReviewSpots(courseId: string, texts: string[]): Promis
         )[0];
     return {
       chapterId: best.chapterId,
+      itemId: placed?.itemId ?? null,
       chapterNo: best.chapterNo,
       documentId: best.documentId,
       title: names.get(best.documentId ?? best.chapterId)!,

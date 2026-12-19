@@ -18,7 +18,9 @@ import { pick } from "./model";
 import { MAP, mapOf } from "./trail";
 
 /** What is open on the course page. */
-export type LessonItem = { kind: "chapter" | "document"; id: string } | { kind: "test" };
+export type LessonItem =
+  /** `item` is the piece of the chapter; the one they stopped at when left out */
+  { kind: "chapter"; id: string; item?: string } | { kind: "document"; id: string } | { kind: "test" };
 
 /** How a stop on the way stands, in one word and one colour. */
 type Standing = "clear" | "here" | "todo" | "locked";
@@ -26,6 +28,8 @@ type Standing = "clear" | "here" | "todo" | "locked";
 const ROW = 92;
 /** one that is cleared is drawn smaller */
 const ROW_CLEARED = 76;
+/** one piece of the open chapter's content, listed over its stop */
+const ITEM = 44;
 /** from the foot of a row to where the path runs through it */
 const FOOT = 20;
 /** where the middle of a stop is, out of 100 across; left and right in turn */
@@ -50,6 +54,8 @@ export function CoursePath({
   open,
   begun,
   isDone,
+  isItemDone,
+  isLocked,
   toReview,
   doneCount,
   mobyAt,
@@ -71,6 +77,9 @@ export function CoursePath({
   /** the pre-test is behind them */
   begun: boolean;
   isDone: (chapterId: string) => boolean;
+  isItemDone: (itemId: string) => boolean;
+  /** the chapters before it are not finished yet */
+  isLocked: (chapterId: string) => boolean;
   /** chapters and documents marked after a failed post-test */
   toReview: Set<string>;
   doneCount: number;
@@ -93,10 +102,11 @@ export function CoursePath({
   const cleared = doneCount + Number(begun) + Number(passed);
   const at = !begun ? "pre" : open.kind === "test" ? "test" : open.id;
 
-  type Row = { key: string; lit: boolean; small: boolean; node: (side: "left" | "right") => ReactNode };
+  type Row = { key: string; lit: boolean; small: boolean; /** what stands over the stop, and how tall it is */ over?: { node: ReactNode; height: number }; node: (side: "left" | "right") => ReactNode };
   const rows: Row[] = [];
-  const stop = ({ key, ...o }: {
+  const stop = ({ key, over, ...o }: {
     key: string;
+    over?: Row["over"];
     kind: keyof typeof STOP_ICON;
     title: string;
     note: string;
@@ -108,6 +118,7 @@ export function CoursePath({
   }) =>
     rows.push({
       key,
+      over,
       lit: o.done,
       small: o.done && !o.active,
       node: (side) => (
@@ -130,19 +141,47 @@ export function CoursePath({
     locked: false,
     onPress: () => begun && onOpen({ kind: "test" }),
   });
-  chapters.forEach((c, i) =>
+  chapters.forEach((c, i) => {
+    const here = begun && isOpen("chapter", c.id);
+    const shut = !begun || isLocked(c.id);
+    const videos = c.items.filter((it) => it.kind === "VIDEO").length;
+    const what =
+      c.items.length > 1
+        ? tt(`${c.items.length} items`, `เนื้อหา ${c.items.length} ชิ้น`)
+        : videos
+          ? tt("Video", "วิดีโอ")
+          : tt("Document", "เอกสาร");
     stop({
       key: c.id,
-      kind: c.kind,
+      kind: videos ? "VIDEO" : "PDF",
       title: pick(lang, c.titleEn, c.titleTh),
-      note: `${tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)} · ${c.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร")} ${tt(`${c.minutes} min`, `${c.minutes} นาที`)}`,
+      note:
+        begun && shut
+          ? tt("finish the chapter before it first", "เรียนบทก่อนหน้าให้จบก่อน")
+          : `${tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)} · ${what} ${tt(`${c.minutes} min`, `${c.minutes} นาที`)}`,
       done: isDone(c.id),
-      active: begun && isOpen("chapter", c.id),
-      locked: !begun,
+      active: here,
+      locked: shut,
       review: toReview.has(c.id),
+      over:
+        here && c.items.length > 1
+          ? {
+              height: c.items.length * ITEM + 10,
+              node: (
+                <ItemList
+                  chapter={c}
+                  number={i + 1}
+                  color={biome.main}
+                  open={open.kind === "chapter" ? open.item : undefined}
+                  isDone={isItemDone}
+                  onOpen={(item) => onOpen({ kind: "chapter", id: c.id, item })}
+                />
+              ),
+            }
+          : undefined,
       onPress: () => begun && onOpen({ kind: "chapter", id: c.id }),
-    }),
-  );
+    });
+  });
   const chest = quest?.chest;
   if (chest && chest.points) {
     const ready = chest.state === "ready" || (chest.state === "locked" && allDone && begun);
@@ -209,9 +248,12 @@ export function CoursePath({
         <div ref={scroller} className="scroll-thin absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-color:rgb(0_0_0/.2)_transparent]">
           <ol ref={list} className="relative flex flex-col-reverse px-3 pb-2">
             {rows.map((r, i) => (
-              <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: r.small ? ROW_CLEARED : ROW }}>
+              <li key={r.key} className="relative transition-[height] duration-500 ease-in-out" style={{ height: (r.small ? ROW_CLEARED : ROW) + (r.over?.height ?? 0) }}>
                 <Way land={biome.id} color={biome.main} from={i % 2 ? RIGHT : LEFT} to={i + 1 === rows.length ? gate : i % 2 ? LEFT : RIGHT} lit={r.lit} />
-                {r.node(i % 2 ? "right" : "left")}
+                {r.over?.node}
+                <div className="absolute inset-x-0 bottom-0" style={{ height: r.small ? ROW_CLEARED : ROW }}>
+                  {r.node(i % 2 ? "right" : "left")}
+                </div>
               </li>
             ))}
             <li className="relative pb-4 pt-5">
@@ -299,6 +341,61 @@ export function CoursePath({
 }
 
 /* -------------------------------------------------------------------- parts */
+
+/** What the open chapter holds: 1.1, 1.2, ... in order, over its stop. */
+function ItemList({
+  chapter,
+  number,
+  color,
+  open,
+  isDone,
+  onOpen,
+}: {
+  chapter: PlayerChapter;
+  number: number;
+  color: string;
+  open: string | undefined;
+  isDone: (itemId: string) => boolean;
+  onOpen: (itemId: string) => void;
+}) {
+  const { tt, lang } = useT();
+  return (
+    <ol
+      aria-label={tt(`Content of chapter ${number}`, `เนื้อหาในบทที่ ${number}`)}
+      className="animate-board-in absolute inset-x-0 top-0 z-10 overflow-hidden rounded-xl bg-white shadow-[0_6px_18px_rgb(16_24_40/.14)]"
+    >
+      {chapter.items.map((it, i) => {
+        const on = it.id === open;
+        const done = isDone(it.id);
+        const Icon = it.kind === "VIDEO" ? Play : FileText;
+        return (
+          <li key={it.id} style={{ height: ITEM }} className={cn(i > 0 && "border-t border-line/60")}>
+            <button
+              type="button"
+              aria-current={on ? "step" : undefined}
+              onClick={() => onOpen(it.id)}
+              className={cn(
+                "flex h-full w-full items-center gap-2.5 px-3 text-left text-[13px] outline-none transition-colors hover:bg-ink/5 focus-visible:bg-ink/5",
+                on && "bg-ink/[.06]",
+              )}
+            >
+              <span
+                className={cn("grid h-6 min-w-8 shrink-0 place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums", done || on ? "text-white" : "bg-[#e9eef3] text-ink")}
+                style={done ? { background: MAP.done } : on ? { background: color } : undefined}
+              >
+                {done ? <Check size={13} strokeWidth={3.6} aria-label={tt("Done", "จบแล้ว")} /> : `${number}.${i + 1}`}
+              </span>
+              <span className={cn("min-w-0 flex-1 truncate", on ? "font-bold" : "font-medium")}>{pick(lang, it.titleEn, it.titleTh)}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted">
+                <Icon size={12} /> {tt(`${it.minutes} min`, `${it.minutes} นาที`)}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 /** One stop: the thing itself on one side, what it is and how it stands on the other. */
 function StopRow({

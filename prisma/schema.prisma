@@ -652,6 +652,9 @@ model CourseQuestion {
   @@index([courseId, sortOrder])
 }
 
+/// A chapter is a box: a name, what it is about, and the content it holds
+/// (`ChapterItem`). `kind`, `body*`, `pages` and `media*` are from when a chapter
+/// was one file; nothing reads them since 0039, a later migration drops them.
 model Chapter {
   id        String      @id @default(cuid())
   courseId  String
@@ -665,18 +668,44 @@ model Chapter {
   bulletsTh String[]    @default([])
   bodyEn    String?
   bodyTh    String?
+  /// the sum of its content's minutes, written on save
   minutes   Int         @default(0)
   pages     Int?
-  /// the uploaded video or PDF for this chapter; null keeps the built-in preview
   mediaUrl  String?
   mediaBytes Int?
 
   course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   progress ChapterProgress[]
+  items    ChapterItem[]
   files    ChapterFile[]
 
   @@unique([courseId, sortOrder])
   @@index([courseId])
+}
+
+/// One piece of a chapter's content: a video, a PDF or a written document. All
+/// alike, in order (1.1, 1.2, ...); a chapter is done once each of them is.
+model ChapterItem {
+  id         String      @id @default(cuid())
+  chapterId  String
+  sortOrder  Int         @default(0)
+  kind       ChapterKind @default(VIDEO)
+  titleEn    String
+  titleTh    String?
+  /// the text of a document that has no PDF
+  bodyEn     String?
+  bodyTh     String?
+  minutes    Int         @default(0)
+  pages      Int?
+  /// the uploaded video or PDF; null keeps the built-in preview
+  mediaUrl   String?
+  mediaBytes Int?
+
+  chapter  Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  progress ItemProgress[]
+
+  @@index([chapterId, sortOrder])
+  @@index([mediaUrl])
 }
 
 /// A file a learner can take away from a chapter: a handout, slides, a template
@@ -687,7 +716,7 @@ model ChapterFile {
   name      String
   url       String
   bytes     Int      @default(0)
-  /// played or read as a further part of the lesson (a video or a PDF), not only taken away
+  /// from before 0039: a further part of the lesson. Those are `ChapterItem`s now and these rows are passed over
   inLesson  Boolean  @default(false)
   createdAt DateTime @default(now())
 
@@ -706,6 +735,7 @@ model Enrollment {
   employee Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   chapters ChapterProgress[]
+  items    ItemProgress[]
 
   @@unique([employeeId, courseId])
   @@index([courseId])
@@ -721,6 +751,20 @@ model ChapterProgress {
 
   @@id([enrollmentId, chapterId])
   @@index([chapterId])
+}
+
+/// One piece of content seen to its end. `ChapterProgress` follows once the
+/// chapter has no other left; points and badges count chapters, never these.
+model ItemProgress {
+  enrollmentId String
+  itemId       String
+  completedAt  DateTime @default(now())
+
+  enrollment Enrollment  @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  item       ChapterItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([enrollmentId, itemId])
+  @@index([itemId])
 }
 
 enum TestKind {

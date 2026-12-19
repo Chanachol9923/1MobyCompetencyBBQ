@@ -5,6 +5,8 @@
  */
 export type LessonPlace = {
   chapterId?: string | null;
+  /** which piece of the chapter; the first one when left out */
+  itemId?: string | null;
   documentId?: string | null;
   /** a PDF that comes with the chapter: it opens in the note, and the lesson stays where it is */
   file?: string | null;

@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { completeChapterAction, recordTestAction } from "@/app/(app)/lms/actions";
+import { completeItemAction, recordTestAction } from "@/app/(app)/lms/actions";
 import { openPlanChestAction } from "@/app/(app)/idp/actions";
 import { db } from "@/lib/db";
 import { dayNumber, dayToDate, streakFromDays } from "@/lib/streak";
@@ -190,21 +190,27 @@ async function takeTest(courseId: string, slug: string, kind: "PRE" | "POST") {
 async function forward(employeeId: string, slug: string, how: "step" | "chapters" | "pass"): Promise<string> {
   const course = await db.course.findUnique({
     where: { slug },
-    select: { id: true, chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true } } },
+    select: { id: true, chapters: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true, items: { orderBy: { sortOrder: "asc" }, select: { id: true, titleEn: true } } } } },
   });
   if (!course) throw new Error("not_found");
-  const [tests, progress] = await Promise.all([
+  const [tests, progress, items] = await Promise.all([
     db.testResult.findMany({ where: { employeeId, courseId: course.id }, select: { kind: true, score: true } }),
     db.chapterProgress.findMany({ where: { enrollment: { employeeId, courseId: course.id } }, select: { chapterId: true } }),
+    db.itemProgress.findMany({ where: { enrollment: { employeeId, courseId: course.id } }, select: { itemId: true } }),
   ]);
+  const seen = new Set(items.map((i) => i.itemId));
   const done = new Set(progress.map((p) => p.chapterId));
   if (!done.size && !tests.some((t) => t.kind === "PRE")) {
     await takeTest(course.id, slug, "PRE");
     if (how === "step") return "Pre-test";
   }
   for (const c of course.chapters.filter((x) => !done.has(x.id))) {
-    await must(await completeChapterAction({ slug, chapterId: c.id }));
-    if (how === "step") return c.titleEn;
+    // one step is one piece of its content; the last of them closes the chapter
+    const left = c.items.filter((i) => !seen.has(i.id));
+    for (const i of left.length ? left : c.items.slice(0, 1)) {
+      await must(await completeItemAction({ slug, itemId: i.id }));
+      if (how === "step") return c.items.length > 1 ? i.titleEn : c.titleEn;
+    }
   }
   if (how === "chapters") return "";
   if (how === "step" && tests.some((t) => t.kind === "POST" && t.score >= 70)) return "nothing left";

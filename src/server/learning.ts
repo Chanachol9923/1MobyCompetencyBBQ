@@ -143,7 +143,7 @@ export async function getCatalogue(
     ...(filters.category === "ALL" ? {} : { category: filters.category }),
     ...(filters.kind === "ALL"
       ? {}
-      : { chapters: { some: { kind: filters.kind === "VIDEO" ? "VIDEO" : { not: "VIDEO" } } } }),
+      : { chapters: { some: { items: { some: { kind: filters.kind === "VIDEO" ? "VIDEO" : { not: "VIDEO" } } } } } }),
     ...(q
       ? {
           OR: [
@@ -172,7 +172,7 @@ export async function getCatalogue(
         cover: true,
         level: true,
         // one join for the page, not one query per card
-        chapters: { select: { kind: true } },
+        chapters: { select: { items: { select: { kind: true } } } },
       },
     }),
     // every enrolment this person has in the published catalogue, so both the
@@ -200,7 +200,7 @@ export async function getCatalogue(
   }
 
   const courses: CatalogueCourse[] = rows.map((c) => {
-    const kinds = KIND_ORDER.filter((k) => c.chapters.some((ch) => chapterKind(ch.kind) === k));
+    const kinds = KIND_ORDER.filter((k) => c.chapters.some((ch) => ch.items.some((i) => chapterKind(i.kind) === k)));
     const progress = progressByCourse.get(c.id) ?? 0;
     return {
       id: c.id,
@@ -246,27 +246,39 @@ export async function getCatalogue(
 
 /* -------------------------------------------------------------- the player */
 
+/** One piece of a chapter's content: a video, a PDF or a written document. */
+export type PlayerItem = {
+  id: string;
+  kind: ChapterKind;
+  titleEn: string;
+  titleTh: string | null;
+  bodyEn: string | null;
+  bodyTh: string | null;
+  minutes: number;
+  pages: number | null;
+  /** the uploaded video or PDF; without one a video plays its built-in preview */
+  mediaUrl: string | null;
+  mediaBytes: number | null;
+  /** the video's subtitles and summary, once they exist */
+  transcript: ChapterTranscript | null;
+  done: boolean;
+};
+
 export type PlayerChapter = {
   id: string;
   sortOrder: number;
-  kind: ChapterKind;
   titleEn: string;
   titleTh: string | null;
   summaryEn: string | null;
   summaryTh: string | null;
   bulletsEn: string[];
   bulletsTh: string[];
-  bodyEn: string | null;
-  bodyTh: string | null;
+  /** all of its content together */
   minutes: number;
-  pages: number | null;
-  /** the uploaded video or PDF; without one the chapter plays its built-in preview */
-  mediaUrl: string | null;
-  mediaBytes: number | null;
+  /** what it holds, in order; numbered 1.1, 1.2, ... on screen */
+  items: PlayerItem[];
   /** files to take away */
   files: LessonFile[];
-  /** the video's subtitles and summary, once they exist */
-  transcript: ChapterTranscript | null;
   done: boolean;
 };
 
@@ -376,20 +388,18 @@ export async function getPlayerView(
         select: {
           id: true,
           sortOrder: true,
-          kind: true,
           titleEn: true,
           titleTh: true,
           summaryEn: true,
           summaryTh: true,
           bulletsEn: true,
           bulletsTh: true,
-          bodyEn: true,
-          bodyTh: true,
           minutes: true,
-          pages: true,
-          mediaUrl: true,
-          mediaBytes: true,
-          files: { orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true, inLesson: true } },
+          items: {
+            orderBy: { sortOrder: "asc" },
+            select: { id: true, kind: true, titleEn: true, titleTh: true, bodyEn: true, bodyTh: true, minutes: true, pages: true, mediaUrl: true, mediaBytes: true },
+          },
+          files: { where: { inLesson: false }, orderBy: { sortOrder: "asc" }, select: { name: true, url: true, bytes: true } },
         },
       },
     },
@@ -402,6 +412,7 @@ export async function getPlayerView(
       select: {
         completedAt: true,
         chapters: { select: { chapterId: true } },
+        items: { select: { itemId: true } },
       },
     }),
     db.testResult.findMany({
@@ -429,9 +440,10 @@ export async function getPlayerView(
   ]);
 
   const done = new Set(enrollment?.chapters.map((c) => c.chapterId) ?? []);
+  const seen = new Set(enrollment?.items.map((i) => i.itemId) ?? []);
 
   // subtitles and summaries for the chapter videos, one query for the course
-  const videoUrls = course.chapters.filter((c) => c.kind === "VIDEO" && c.mediaUrl).map((c) => c.mediaUrl!);
+  const videoUrls = course.chapters.flatMap((c) => c.items).filter((i) => i.kind === "VIDEO" && i.mediaUrl).map((i) => i.mediaUrl!);
   const transcripts = videoUrls.length
     ? await db.mediaTranscript.findMany({
         where: { mediaUrl: { in: videoUrls } },
@@ -487,8 +499,13 @@ export async function getPlayerView(
     aiEnabled: course.aiEnabled,
     chapters: course.chapters.map((ch) => ({
       ...ch,
-      kind: chapterKind(ch.kind),
-      transcript: ch.mediaUrl ? (transcriptByUrl.get(ch.mediaUrl) ?? null) : null,
+      items: ch.items.map((i) => ({
+        ...i,
+        kind: chapterKind(i.kind),
+        transcript: i.mediaUrl ? (transcriptByUrl.get(i.mediaUrl) ?? null) : null,
+        // what was added to a chapter already finished does not open it again
+        done: done.has(ch.id) || seen.has(i.id),
+      })),
       done: done.has(ch.id),
     })),
     boards: boards.map((b) => ({ key: b.key, updatedAt: b.updatedAt.toISOString() })),

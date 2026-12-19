@@ -83,6 +83,7 @@ export function useSpotText() {
 
 export const placeOfSpot = (s: ReviewSpot): LessonPlace => ({
   chapterId: s.chapterId || null,
+  itemId: s.itemId,
   documentId: s.documentId,
   sec: s.sec,
   page: s.page,

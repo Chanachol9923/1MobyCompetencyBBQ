@@ -17,12 +17,14 @@ const mmss = (ms: number) => {
 
 /** What a transcript is a transcript of: a course chapter or a short. */
 async function contextOf(mediaUrl: string) {
-  const chapter = await db.chapter.findFirst({
+  const item = await db.chapterItem.findFirst({
     where: { mediaUrl },
-    select: { titleEn: true, titleTh: true, course: { select: { titleEn: true, titleTh: true } } },
+    select: { titleEn: true, titleTh: true, chapter: { select: { titleEn: true, titleTh: true, course: { select: { titleEn: true, titleTh: true } } } } },
   });
-  if (chapter) {
-    return `Course: ${chapter.course.titleTh ?? chapter.course.titleEn} (${chapter.course.titleEn})\nChapter: ${chapter.titleTh ?? chapter.titleEn} (${chapter.titleEn})`;
+  if (item) {
+    const { chapter } = item;
+    const own = item.titleEn === chapter.titleEn ? "" : `\nVideo: ${item.titleTh ?? item.titleEn} (${item.titleEn})`;
+    return `Course: ${chapter.course.titleTh ?? chapter.course.titleEn} (${chapter.course.titleEn})\nChapter: ${chapter.titleTh ?? chapter.titleEn} (${chapter.titleEn})${own}`;
   }
   const short = await db.shortVideo.findFirst({ where: { videoUrl: mediaUrl }, select: { titleEn: true, titleTh: true } });
   return short ? `Short video: ${short.titleTh ?? short.titleEn} (${short.titleEn})` : "A training video";
@@ -51,8 +53,9 @@ export function firstJson(text: string): unknown {
  * tell which word was meant.
  */
 async function referenceOf(mediaUrl: string) {
-  const chapter = await db.chapter.findFirst({
-    where: { mediaUrl },
+  const item = await db.chapterItem.findFirst({ where: { mediaUrl }, select: { chapterId: true, titleEn: true, titleTh: true } });
+  const chapter = item && await db.chapter.findUnique({
+    where: { id: item.chapterId },
     select: {
       titleEn: true,
       titleTh: true,
@@ -70,6 +73,7 @@ async function referenceOf(mediaUrl: string) {
         `Course: ${chapter.course.titleTh ?? ""} (${chapter.course.titleEn})`,
         chapter.course.descriptionTh ?? "",
         `Chapter: ${chapter.titleTh ?? ""} (${chapter.titleEn})`,
+        `Video: ${item.titleTh ?? ""} (${item.titleEn})`,
         chapter.summaryTh ?? "",
         chapter.summaryEn ?? "",
         ...chapter.bulletsTh,
@@ -303,6 +307,7 @@ export async function isStillToCome(
       summaryTh: true,
       bulletsEn: true,
       bulletsTh: true,
+      items: { orderBy: { sortOrder: "asc" }, select: { titleEn: true, titleTh: true } },
       course: { select: { titleEn: true, titleTh: true } },
     },
   });
@@ -313,6 +318,7 @@ export async function isStillToCome(
         c.course.titleTh ?? "",
         c.titleEn,
         c.titleTh ?? "",
+        ...c.items.map((i) => `${i.titleEn} ${i.titleTh ?? ""}`),
         c.summaryEn ?? "",
         c.summaryTh ?? "",
         ...c.bulletsEn,

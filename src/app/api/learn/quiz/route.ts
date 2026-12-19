@@ -38,6 +38,8 @@ type QuizQuestionOut = {
   page: number | null;
   /** the PDF beside the lesson that page is in */
   file: { url: string; name: string } | null;
+  /** the piece of the chapter it is in */
+  itemId: string | null;
   quote: string | null;
 };
 
@@ -71,6 +73,7 @@ function clean(raw: unknown, lines: Line[]): QuizQuestionOut[] {
       sec: from?.sec ?? null,
       page: from?.page ?? null,
       file: from?.file ?? null,
+      itemId: from?.itemId ?? null,
       quote: from?.text.slice(0, 400) ?? null,
     });
   }
@@ -113,7 +116,7 @@ export async function POST(request: Request) {
   const passages = wholeOf(await coursePassages(courseId, pageLang ?? lang), { chapterId }, 24);
   const lines: Line[] = [];
   let length = 0;
-  for (const u of passages.flatMap((p) => p.units.map((unit) => ({ ...unit, file: p.file })))) {
+  for (const u of passages.flatMap((p) => p.units.map((unit) => ({ ...unit, file: p.file, itemId: unit.itemId ?? p.itemId })))) {
     if (length > 20_000) break;
     lines.push(u);
     length += u.text.length;

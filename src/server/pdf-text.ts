@@ -25,12 +25,17 @@ export async function enqueueDocumentText(fileUrl: string) {
 }
 
 /**
- * The PDFs that come with a chapter, such as its slides, are read too. Every run
+ * The PDFs of a chapter are read: those that are its content and those that come with it, such as its slides. Every run
  * looks for the ones nobody has queued, so it does not matter how they got there.
  */
 async function enqueueChapterFiles() {
-  const files = await db.chapterFile.findMany({ distinct: ["url"], select: { name: true, url: true } });
-  const pdfs = files.filter((f) => fileType(f.name)?.mime === "application/pdf" && BLOB_URL.test(f.url)).map((f) => f.url);
+  const [files, items] = await Promise.all([
+    db.chapterFile.findMany({ distinct: ["url"], select: { name: true, url: true } }),
+    db.chapterItem.findMany({ where: { kind: { not: "VIDEO" }, mediaUrl: { not: null } }, distinct: ["mediaUrl"], select: { mediaUrl: true } }),
+  ]);
+  const pdfs = [
+    ...new Set([...files.filter((f) => fileType(f.name)?.mime === "application/pdf").map((f) => f.url), ...items.map((i) => i.mediaUrl!)]),
+  ].filter((u) => BLOB_URL.test(u));
   if (!pdfs.length) return;
   const known = new Set((await db.documentText.findMany({ where: { fileUrl: { in: pdfs } }, select: { fileUrl: true } })).map((d) => d.fileUrl));
   const fresh = pdfs.filter((u) => !known.has(u));

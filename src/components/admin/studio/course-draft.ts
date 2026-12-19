@@ -1,4 +1,4 @@
-import { chapterFromRow, chapterPayload, isBlankChapter, type ChapterDraft } from "@/components/admin/ChapterEditor";
+import { chapterFromRow, chapterPayload, isBlankChapter, type ChapterDraft } from "@/components/admin/studio/chapter-draft";
 import type { AdminCourseRow, CompetencyGroupValue } from "@/components/admin/content-types";
 
 export const COVERS = [

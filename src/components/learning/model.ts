@@ -119,11 +119,11 @@ export type LessonFile = {
   name: string;
   url: string;
   bytes: number;
-  /** a further part of the lesson (a video or a PDF) after the chapter's own, not only a file to take away */
-  inLesson?: boolean;
 };
 
 export const MAX_CHAPTER_FILES = 20;
+/** videos and documents in one chapter */
+export const MAX_CHAPTER_ITEMS = 30;
 
 /**
  * What may be given away with a chapter, by the end of its name: a computer

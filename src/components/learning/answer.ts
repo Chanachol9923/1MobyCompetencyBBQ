@@ -14,6 +14,8 @@ export type AnswerSource = {
   id: string;
   /** "" when it is in a document */
   chapterId: string;
+  /** the piece of the chapter it is in; absent in answers from before chapters had several */
+  itemId?: string | null;
   chapterNo: number;
   documentId: string | null;
   /** a PDF that comes with the chapter; the page is then one of its own */
@@ -107,7 +109,7 @@ export function placesOf(cite: string[], byId: Map<string, AnswerSource>): Answe
   for (const id of cite) {
     const s = byId.get(id);
     if (!s) continue;
-    const key = `${s.courseSlug}|${s.documentId}|${s.chapterId}|${s.file?.url ?? ""}|${s.page}|${s.sec === null ? "" : Math.floor(s.sec / 20)}`;
+    const key = `${s.courseSlug}|${s.documentId}|${s.chapterId}|${s.itemId ?? ""}|${s.file?.url ?? ""}|${s.page}|${s.sec === null ? "" : Math.floor(s.sec / 20)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(s);
