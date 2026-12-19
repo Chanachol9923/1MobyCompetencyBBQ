@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import { LITE_COOKIE, LITE_DAYS } from "@/lib/lite-cookie";
+import { LITE_COOKIE, LITE_DAYS, OLD_LITE_COOKIE } from "@/lib/lite-cookie";
 
-/** Frames longer than this count as a stutter (under 20 frames a second). */
-const SLOW_FRAME = 50;
-/** One look lasts this long; it is judged only if the tab stayed in front. */
-const WINDOW = 4000;
-/** Two slow looks in a row switch to light, so one heavy moment does not. */
-const STRIKES = 2;
+/** Frames longer than this count as a stutter (under 15 frames a second). */
+const SLOW_FRAME = 66;
+/** One look lasts this long; it is judged only if the window stayed in front and focused. */
+const WINDOW = 5000;
+/** Three slow looks in a row switch to light, so a heavy moment or two does not
+ *  (owner, 2026-12-20: a computer that was not slow got the light look). */
+const STRIKES = 3;
+/** This many processor threads or more is not a weak computer: a stutter there
+ *  is a heavy moment (a page compiling, the window half hidden), never a reason. */
+const STRONG_CPU = 8;
 /** Stop measuring after this long on a page: what lags shows early. */
 const WATCH_FOR = 120_000;
 
@@ -42,8 +46,11 @@ function drawsInSoftware() {
 export function LiteWatch() {
   useEffect(() => {
     const root = document.documentElement;
+    document.cookie = `${OLD_LITE_COOKIE}=; path=/; max-age=0; samesite=lax`;
     if ("lite" in root.dataset) return;
     if (drawsInSoftware()) return goLight();
+    // a graphics card and a strong processor: always the full look
+    if ((navigator.hardwareConcurrency ?? 0) >= STRONG_CPU) return;
 
     let raf = 0;
     let last = 0;
@@ -59,7 +66,7 @@ export function LiteWatch() {
       last = t;
     };
     const tick = (t: number) => {
-      if (document.visibilityState !== "visible") {
+      if (document.visibilityState !== "visible" || !document.hasFocus()) {
         // a hidden tab is not drawn; start over when it comes back
         raf = requestAnimationFrame((n) => (reset(n), (raf = requestAnimationFrame(tick))));
         return;
@@ -72,7 +79,7 @@ export function LiteWatch() {
       if (t - started >= WINDOW) {
         // a page standing still draws few frames; only judge a busy one
         const fps = (frames * 1000) / (t - started);
-        const stutters = frames >= 20 && (slow / frames > 0.3 || fps < 24);
+        const stutters = frames >= 20 && (slow / frames > 0.4 || fps < 20);
         strikes = stutters ? strikes + 1 : 0;
         if (strikes >= STRIKES) return goLight();
         reset(t);

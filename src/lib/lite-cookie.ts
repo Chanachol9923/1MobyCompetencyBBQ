@@ -6,5 +6,8 @@
  * computer is measured again, so one that got a new graphics driver gets the
  * full look back.
  */
-export const LITE_COOKIE = "1moby-lite";
+export const LITE_COOKIE = "1moby-lite2";
+/** The first name, set too easily on computers that were not slow (owner,
+ *  2026-12-20); it is no longer read and `LiteWatch` clears it. */
+export const OLD_LITE_COOKIE = "1moby-lite";
 export const LITE_DAYS = 7;
