@@ -3,7 +3,7 @@
 import { rewardPicture } from "@/lib/reward-picture";
 import { useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
-import { TrailScene } from "@/components/learning/TrailScene";
+import { RewardScene } from "@/components/reward/RewardScene";
 import {
   AnimatedNumber,
   Button,
@@ -84,9 +84,9 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
 
       {/* ----------------------------------------------------------- banner */}
       {/* the same art as the course overview's banner (owner, 2026-12-20): the
-          trail picture, washed white from the left under the numbers */}
+          picture, its way ending at a vector treasure chest, washed white from the left under the numbers */}
       <div className="keep-light relative isolate overflow-hidden rounded-3xl px-6 py-8 text-ink sm:px-10 sm:py-10">
-        <TrailScene className="absolute inset-0 -z-10 size-full" />
+        <RewardScene className="absolute inset-0 -z-10 size-full" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white/95 via-white/75 to-white/0 max-md:via-white/85" />
         <p className="text-sm font-bold text-muted">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
         {/* after a redemption the balance counts down to its new value, so
