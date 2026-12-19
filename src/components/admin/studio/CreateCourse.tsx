@@ -2,15 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Modal, Select } from "@/components/ui";
+import { Button, Field, Input, Modal } from "@/components/ui";
 import { COVERS, hasThai } from "@/components/admin/studio/course-draft";
 import { editHref } from "@/components/admin/studio/sections";
 import { saveCourse } from "@/server/admin-content";
 import { useT } from "@/lib/i18n";
 
 /**
- * Only a name (owner, 2026-12-18): the course is created as a draft straight
- * away and its editor opens, where chapters and their files are added.
+ * Only a name (owner, 2026-12-19): the course is created as a draft straight
+ * away and its editor opens, where everything else is set, the level too.
+ * Publishing asks for what is still missing.
  */
 export function CreateCourse({
   open,
@@ -24,9 +25,6 @@ export function CreateCourse({
   const { t, tt } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
-  // every course has a level, and the person picks it here, nothing from the filters (owner, 2026-12-18)
-  const [picked, setPicked] = useState("");
-  const chosen = picked ? Number(picked) : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -34,7 +32,6 @@ export function CreateCourse({
     if (busy) return;
     const title = name.trim();
     if (!title) return setError(tt("Give the course a name first.", "กรุณาตั้งชื่อคอร์สก่อน"));
-    if (!chosen) return setError(tt("Pick its level.", "กรุณาเลือกระดับของคอร์ส"));
     setError(null);
     startTransition(async () => {
       const res = await saveCourse({
@@ -44,7 +41,6 @@ export function CreateCourse({
         titleTh: hasThai(title) ? title : "",
         descriptionEn: "",
         descriptionTh: "",
-        level: chosen,
         cover: COVERS[coverIndex % COVERS.length]!,
         chapters: [],
       }).catch(() => null);
@@ -101,23 +97,6 @@ export function CreateCourse({
                 setError(null);
               }}
             />
-          </Field>
-          <Field label={tt("Level", "ระดับ")} className="mt-4">
-            <Select
-              value={picked}
-              aria-invalid={Boolean(error) && !picked}
-              onChange={(e) => {
-                setPicked(e.target.value);
-                setError(null);
-              }}
-            >
-              <option value="">{tt("Select a level", "เลือกระดับ")}</option>
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {tt(`Level ${n}`, `ระดับ ${n}`)}
-                </option>
-              ))}
-            </Select>
           </Field>
           {error ? (
             <p role="alert" className="mt-1.5 text-sm text-accent">

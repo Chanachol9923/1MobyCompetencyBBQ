@@ -2946,6 +2946,10 @@ export type SavedCourse =
   | { ok: true; message: Bilingual; courseId: string; chapterIds: string[]; /** by chapter, in order */ itemIds: string[][] }
   | Extract<ActionResult, { ok: false }>;
 
+const NO_PLACE = fail(
+  "A published course needs a competency and a level. Set them under Details.",
+  "คอร์สที่เผยแพร่ต้องมีสมรรถนะและระดับ กรุณาเลือกในหน้ารายละเอียด",
+);
 const BAD_COURSE = fail(
   "Something is missing: the course, each chapter and each piece of content need a title.",
   "ข้อมูลยังไม่ครบ คอร์ส บทเรียน และเนื้อหาทุกชิ้นต้องมีชื่อ",
@@ -3031,6 +3035,7 @@ export async function saveCourse(
     if (courseId && !existing) {
       return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
     }
+    if (existing?.status === "PUBLISHED" && (!d.competencyId || !d.level)) return NO_PLACE;
     // nobody could finish an empty chapter, nor the course with it
     const hollow = chapters.findIndex((c) => !c.items.length);
     if (existing?.status === "PUBLISHED" && (hollow >= 0 || !chapters.length)) {
@@ -3234,11 +3239,16 @@ export async function setCourseStatus(
         titleEn: true,
         titleTh: true,
         status: true,
+        competencyId: true,
+        level: true,
         chapters: { orderBy: { sortOrder: "asc" }, select: { _count: { select: { items: true } } } },
         _count: { select: { chapters: true, enrollments: true } },
       },
     });
     if (!course) return fail("That course no longer exists.", "ไม่พบหลักสูตรนี้แล้ว");
+
+    // without both it has no place on a learning path and is never assigned
+    if (status === "PUBLISHED" && (!course.competencyId || !course.level)) return NO_PLACE;
 
     // nobody could finish a chapter with nothing in it
     const hollow = course.chapters.findIndex((c) => c._count.items === 0);

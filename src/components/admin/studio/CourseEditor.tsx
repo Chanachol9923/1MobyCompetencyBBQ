@@ -251,6 +251,15 @@ export function CourseEditor({
 
   /** Publishing takes what is on screen; hiding or archiving leaves edits as they are. */
   async function setStatus(status: AdminCourseRow["status"]) {
+    if (status === "PUBLISHED" && (!draft.competencyId || !draft.level)) {
+      refuse(
+        "details",
+        draft.competencyId
+          ? tt("Pick a level before publishing.", "เลือกระดับก่อนเผยแพร่")
+          : tt("Pick a competency and a level before publishing.", "เลือกสมรรถนะและระดับก่อนเผยแพร่"),
+      );
+      return;
+    }
     if (status === "PUBLISHED" && !chapters.length) {
       refuse("chapters", tt("Add at least one chapter before publishing.", "เพิ่มบทเรียนอย่างน้อย 1 บทก่อนเผยแพร่"));
       return;
