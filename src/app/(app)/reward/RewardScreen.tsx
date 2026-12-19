@@ -2,7 +2,7 @@
 
 import { rewardPicture } from "@/lib/reward-picture";
 import { useMemo, useState, useTransition } from "react";
-import { Search } from "lucide-react";
+import { Coins, Search } from "lucide-react";
 import {
   AnimatedNumber,
   Button,
@@ -82,9 +82,12 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
       <ResultBanner result={result} onDismiss={() => setResult(null)} />
 
       {/* ----------------------------------------------------------- banner */}
-      {/* in the IDP map's look (owner, 2026-12-19): sky, a strip of sea, and the chest drawn by nano banana */}
+      {/* in the IDP map's look (owner, 2026-12-19): sky and a strip of sea */}
       <div className="reward-head keep-light relative overflow-hidden rounded-[28px] px-6 pb-16 pt-6 text-[#0d2a4a] sm:px-8 sm:pb-8 sm:pt-7">
-        <img src="/reward/chest.webp" alt="" aria-hidden className="pointer-events-none absolute bottom-3 right-4 h-[58%] max-h-36 object-contain sm:right-10 sm:h-[78%] sm:max-h-44" />
+        {/* a plain icon, not the drawn chest (owner, 2026-12-20: minimal) */}
+        <span aria-hidden className="pointer-events-none absolute right-5 top-5 grid size-14 place-items-center rounded-2xl bg-white/90 text-[#1f6fd1] shadow-[0_4px_14px_rgb(13_42_74/.12)] sm:right-10 sm:top-1/2 sm:size-20 sm:-translate-y-1/2 sm:rounded-3xl">
+          <Coins className="size-7 sm:size-10" strokeWidth={1.8} />
+        </span>
         <p className="text-sm font-bold opacity-75">{tt("Points remaining", "คะแนนคงเหลือ")}</p>
         {/* after a redemption the balance counts down to its new value, so
             spending points is seen, not just stated */}
