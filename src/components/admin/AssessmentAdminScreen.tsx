@@ -262,7 +262,7 @@ export function AssessmentAdminScreen({
             {canEditFramework && data.functionalSetsReady ? (
               <Button variant="outline" disabled={busy} onClick={() => setCreating(true)}>
                 <Plus size={15} className="text-brand" />
-                {tt("New functional competency", "สร้างสมรรถนะเฉพาะ")}
+                {tt("New functional competency", "สร้างสมรรถนะด้านสายงาน")}
               </Button>
             ) : null}
             <Button onClick={startNew}>

@@ -372,7 +372,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     <InfoTip
                       text={tt(
                         "How many competencies the supervisor scored at or above the expected level, counted separately for Core, Functional and Managerial. Self-assessment scores are not counted; a category shows — until the supervisor has scored it.",
-                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกตามหมวดหมู่หลัก ตามสายงาน และการบริหาร ไม่นับคะแนนประเมินตนเอง หมวดหมู่ที่หัวหน้ายังไม่ประเมินจะแสดง —",
+                        "จำนวนสมรรถนะที่หัวหน้าให้คะแนนถึงระดับที่คาดหวังหรือสูงกว่า นับแยกเป็นด้านหลัก ด้านสายงาน และด้านการบริหาร ไม่นับคะแนนประเมินตนเอง ด้านที่หัวหน้ายังไม่ประเมินจะแสดง —",
                       )}
                     />
                   </Th>
@@ -603,7 +603,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 [t("label.division"), detail.divisionName ?? "—"],
                 [t("label.reportTo"), detail.managerName ?? "—"],
                 ...detail.groups.map((g) => [
-                  tt(`${t(groupDictKey(g.group))} on target`, `${t(groupDictKey(g.group))}ที่ถึงเป้า`),
+                  tt(`${t(groupDictKey(g.group))} on target`, `สมรรถนะ${t(groupDictKey(g.group))}ที่ถึงเป้า`),
                   g.scored
                     ? tt(`${g.met} of ${g.total}`, `${g.met} จาก ${g.total} ข้อ`)
                     : "—",

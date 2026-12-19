@@ -170,7 +170,7 @@ export function IdpView({
             <p className="line-clamp-2 max-w-[60ch] text-xs text-white/75 lg:text-sm">
               {tt(
                 "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
-                "แต่ละเกาะคือสมรรถนะหนึ่งหมวดหมู่ แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+                "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
               )}
             </p>
           </div>
@@ -199,7 +199,7 @@ export function IdpView({
         title={tt("Individual Development Plan", "แผนพัฒนารายบุคคล")}
         subtitle={tt(
           "Each island is a competency category, each landmark on it one competency. Walk its trail to raise it.",
-          "แต่ละเกาะคือสมรรถนะหนึ่งหมวดหมู่ แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
+          "แต่ละเกาะคือหนึ่งด้าน แต่ละจุดบนเกาะคือหนึ่งสมรรถนะ เดินตามเส้นทางข้างในให้ครบเพื่อเพิ่มระดับ",
         )}
       />
 

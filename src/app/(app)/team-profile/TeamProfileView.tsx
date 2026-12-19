@@ -406,13 +406,13 @@ export function TeamProfileView({
         <p className="mt-1 mb-4 text-sm text-muted">
           {tt(
             "Pick a category. The chart and the heat map below both show that category.",
-            "เลือกหมวดหมู่ กราฟและฮีตแมปด้านล่างจะแสดงเฉพาะหมวดหมู่ที่เลือก",
+            "เลือกด้านที่ต้องการดู กราฟและฮีตแมปด้านล่างจะแสดงเฉพาะด้านนั้น",
           )}
         </p>
 
         <div
           role="tablist"
-          aria-label={tt("Category", "หมวดหมู่")}
+          aria-label={tt("Category", "ด้าน")}
           className="relative z-10 -mb-px flex gap-1 overflow-x-auto"
         >
           {groupChoices.map((g) => {

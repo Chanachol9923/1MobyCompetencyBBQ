@@ -54,7 +54,7 @@ export function ResultStep({
       {/* ------------------------------------------------ group by group */}
       <Card>
         <CardHeader
-          title={tt("Result by category", "ผลการประเมินแยกตามหมวดหมู่")}
+          title={tt("Result by category", "ผลการประเมินแยกตามด้าน")}
           subtitle={tt(
             "Each competency has its own score from 1 to 4, against the level this career role expects.",
             "แต่ละสมรรถนะมีคะแนนของตัวเอง 1–4 เทียบกับระดับที่คาดหวังของบทบาทนี้",

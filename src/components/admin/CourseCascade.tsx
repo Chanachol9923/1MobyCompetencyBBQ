@@ -37,9 +37,9 @@ export function CourseCascade({
 
   return (
     <div className="grid gap-4">
-      <Step n={1} done={Boolean(category)} label={t("label.category")}>
+      <Step n={1} done={Boolean(category)} label={t("label.group")}>
         <Select
-          aria-label={t("label.category")}
+          aria-label={t("label.group")}
           value={category}
           onChange={(e) => {
             setCategory(e.target.value as CompetencyGroupValue | "");
@@ -47,7 +47,7 @@ export function CourseCascade({
             onChange("", "");
           }}
         >
-          <option value="">{tt("Select a category", "เลือกหมวดหมู่")}</option>
+          <option value="">{tt("Select a category", "เลือกด้าน")}</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {t(CATEGORY_KEY[c])}
@@ -57,9 +57,9 @@ export function CourseCascade({
       </Step>
       <Step n={2} done={Boolean(competency)} label={t("label.competency")}>
         {!category ? (
-          <Locked text={tt("Pick a category first", "เลือกหมวดหมู่ก่อน")} />
+          <Locked text={tt("Pick a category first", "เลือกด้านก่อน")} />
         ) : !inCategory.length ? (
-          <Locked text={tt("No courses in this category yet", "หมวดนี้ยังไม่มีคอร์ส")} />
+          <Locked text={tt("No courses in this category yet", "ด้านนี้ยังไม่มีคอร์ส")} />
         ) : (
           <Select
             aria-label={t("label.competency")}

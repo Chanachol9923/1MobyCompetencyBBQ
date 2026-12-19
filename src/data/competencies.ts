@@ -36,9 +36,9 @@ export const GROUP_LABEL: Record<Group, string> = {
 };
 
 export const GROUP_LABEL_TH: Record<Group, string> = {
-  core: "สมรรถนะหลัก",
-  functional: "สมรรถนะตามสายงาน",
-  managerial: "สมรรถนะการบริหาร",
+  core: "ด้านหลัก",
+  functional: "ด้านสายงาน",
+  managerial: "ด้านการบริหาร",
 };
 
 /** English definitions and indicators, matched to the framework by id. */

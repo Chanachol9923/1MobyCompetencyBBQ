@@ -2710,7 +2710,7 @@ export const LEARNING_PATHS: LearningPath[] = [
     description:
       "Five courses and one engineering project for Operation and Senior Operation staff building depth in the Functional competencies.",
     descriptionTh:
-      "ห้าหลักสูตรและหนึ่งโปรเจกต์สำหรับพนักงานระดับปฏิบัติการและปฏิบัติการอาวุโส ที่ต้องการสร้างความลึกในสมรรถนะตามสายงาน",
+      "ห้าหลักสูตรและหนึ่งโปรเจกต์สำหรับพนักงานระดับปฏิบัติการและปฏิบัติการอาวุโส ที่ต้องการสร้างความลึกในสมรรถนะด้านสายงาน",
     targetLevel: "Level 1–2: Operation",
     targetLevelTh: "ระดับ 1–2: ปฏิบัติการ",
     audience: "Executive / Senior / Specialist",

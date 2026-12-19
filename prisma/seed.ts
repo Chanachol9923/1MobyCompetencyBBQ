@@ -797,7 +797,7 @@ async function seedComms() {
       titleEn: cycle ? `${cycle.nameEn} assessment cycle is open` : "The assessment cycle is open",
       titleTh: cycle ? `เปิดรอบการประเมิน ${cycle.nameTh} แล้ว` : "เปิดรอบการประเมินแล้ว",
       bodyEn: `Please complete your self assessment before ${fmt(closes, "en-GB")}. Managers review their teams before the cycle closes. Start with Core and Functional.`,
-      bodyTh: `กรุณาทำแบบประเมินตนเองให้เสร็จก่อน ${fmt(closes, "th-TH")} หัวหน้าจะประเมินทีมก่อนปิดรอบ แนะนำให้เริ่มจากสมรรถนะหลักและสมรรถนะตามสายงาน`,
+      bodyTh: `กรุณาทำแบบประเมินตนเองให้เสร็จก่อน ${fmt(closes, "th-TH")} หัวหน้าจะประเมินทีมก่อนปิดรอบ แนะนำให้เริ่มจากสมรรถนะด้านหลักและด้านสายงาน`,
       channel: "BOTH" as const,
       status: "PUBLISHED" as const,
       publishedAt: new Date(cycle?.startsAt ?? now),

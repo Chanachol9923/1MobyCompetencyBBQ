@@ -274,7 +274,7 @@ export function SkyMap({
       ) : null}
 
       <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[60] text-center max-md:hidden">
-        <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-ink shadow">{tt("Pick a category to see its competencies", "เลือกหมวดหมู่เพื่อดูสมรรถนะในหมวดหมู่นั้น")}</span>
+        <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-ink shadow">{tt("Pick a category to see its competencies", "เลือกด้านเพื่อดูสมรรถนะในด้านนั้น")}</span>
       </p>
     </div>
   );

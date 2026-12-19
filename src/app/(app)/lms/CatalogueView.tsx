@@ -286,7 +286,7 @@ export function CatalogueView({
                   )}
                   hint={tt(
                     "Try a different search term, category or content type.",
-                    "ลองเปลี่ยนคำค้นหา หมวดหมู่ หรือประเภทเนื้อหา",
+                    "ลองเปลี่ยนคำค้นหา ด้าน หรือประเภทเนื้อหา",
                   )}
                 />
               </Card>

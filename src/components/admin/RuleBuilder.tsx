@@ -235,13 +235,13 @@ function ConditionRow({
         ) : null}
         {info.cat ? (
           <label className={label}>
-            {tt("Category", "หมวดหมู่")}
+            {tt("Category", "ด้าน")}
             <select
               value={c.cat ?? ""}
               onChange={(e) => onChange({ ...c, cat: (e.target.value || undefined) as Category | undefined })}
               className={cn(box, "mt-1 block w-full")}
             >
-              <option value="">{tt("Any category", "ทุกหมวดหมู่")}</option>
+              <option value="">{tt("Any category", "ทุกด้าน")}</option>
               {(Object.keys(CATEGORY_NAME) as Category[]).map((k) => (
                 <option key={k} value={k}>
                   {CATEGORY_NAME[k]}

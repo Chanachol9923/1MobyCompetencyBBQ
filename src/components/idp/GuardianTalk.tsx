@@ -36,7 +36,7 @@ const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> =
     sealed: (at, tt) =>
       tt(
         `There is room to grow here (${at}), but no trail has been laid yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
+        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีเส้นทาง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   forge: {
@@ -53,7 +53,7 @@ const LINES: Record<Biome["id"], Record<Told, (at: string, tt: TT) => string>> =
     sealed: (at, tt) =>
       tt(
         `There is room to grow here (${at}), but no trail is cut through the ice yet: there is no course for it. It opens by itself when one is added. Until then, ask your supervisor how else to practise.`,
-        `ด้านนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีทางผ่านน้ำแข็ง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
+        `สมรรถนะนี้ยังพัฒนาได้อีก (${at}) แต่ยังไม่มีทางผ่านน้ำแข็ง เพราะยังไม่มีคอร์ส มีเมื่อไรจะเปิดให้เอง ระหว่างนี้ลองถามหัวหน้าว่าฝึกแบบอื่นได้ไหม`,
       ),
   },
   peaks: {

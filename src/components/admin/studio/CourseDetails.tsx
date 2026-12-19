@@ -80,9 +80,9 @@ export function CourseDetails({
           "ระบบจะมอบหมายให้พนักงานที่ผลประเมินสมรรถนะนี้ต่ำกว่าระดับที่เลือก และตำแหน่งคาดหวังอย่างน้อยระดับนี้",
         )}
       >
-        <Step n={1} done={Boolean(draft.category)} label={t("label.category")}>
+        <Step n={1} done={Boolean(draft.category)} label={t("label.group")}>
           <Select
-            aria-label={t("label.category")}
+            aria-label={t("label.group")}
             value={draft.category}
             // the competency belongs to the category, so it starts over; the level stays,
             // since every course has one (owner, 2026-12-18)
@@ -90,7 +90,7 @@ export function CourseDetails({
               onChange({ category: e.target.value as CompetencyGroupValue, competencyId: "", path: [] })
             }
           >
-            {draft.category ? null : <option value="">{tt("Select a category", "เลือกหมวดหมู่")}</option>}
+            {draft.category ? null : <option value="">{tt("Select a category", "เลือกด้าน")}</option>}
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {t(CATEGORY_KEY[c])}
@@ -102,10 +102,10 @@ export function CourseDetails({
           n={2}
           done={Boolean(draft.competencyId)}
           label={t("label.competency")}
-          aside={draft.category ? tt(`${options.length} to choose from`, `มีให้เลือก ${options.length} ด้าน`) : undefined}
+          aside={draft.category ? tt(`${options.length} to choose from`, `มีให้เลือก ${options.length} สมรรถนะ`) : undefined}
         >
           {!draft.category ? (
-            <Locked text={tt("Pick a category first", "เลือกหมวดหมู่ก่อน")} />
+            <Locked text={tt("Pick a category first", "เลือกด้านก่อน")} />
           ) : options.length ? (
             <Select
               aria-label={t("label.competency")}
@@ -122,7 +122,7 @@ export function CourseDetails({
               ))}
             </Select>
           ) : (
-            <Locked text={tt("This category has no competencies", "หมวดนี้ยังไม่มีสมรรถนะ")} />
+            <Locked text={tt("This category has no competencies", "ด้านนี้ยังไม่มีสมรรถนะ")} />
           )}
         </Step>
         <Step n={3} done={Boolean(draft.level)} label={tt("Brings learners up to", "พาผู้เรียนไปถึงระดับ")}>

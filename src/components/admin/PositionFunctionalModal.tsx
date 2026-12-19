@@ -114,10 +114,10 @@ export function PositionFunctionalModal({
       open={Boolean(position)}
       onClose={onClose}
       width="max-w-xl"
-      title={tt(`Functional competencies — ${position?.name ?? ""}`, `สมรรถนะเฉพาะตามสายงาน — ${position?.name ?? ""}`)}
+      title={tt(`Functional competencies — ${position?.name ?? ""}`, `สมรรถนะด้านสายงาน — ${position?.name ?? ""}`)}
       subtitle={tt(
         "Core and managerial competencies follow the career role. Functional ones follow the position; the expected level still comes from the career role.",
-        "สมรรถนะหลักและสมรรถนะการบริหารขึ้นกับบทบาทสายอาชีพ ส่วนสมรรถนะเฉพาะขึ้นกับตำแหน่ง โดยระดับที่คาดหวังยังมาจากบทบาทสายอาชีพ",
+        "สมรรถนะด้านหลักและด้านการบริหารขึ้นกับบทบาทสายอาชีพ ส่วนด้านสายงานขึ้นกับตำแหน่ง โดยระดับที่คาดหวังยังมาจากบทบาทสายอาชีพ",
       )}
       footer={
         <>
@@ -141,7 +141,7 @@ export function PositionFunctionalModal({
           <Note>
             {tt(
               "Choosing functional competencies per position needs database migration 0017, which has not been applied yet. Everyone uses the default set until then.",
-              "การเลือกสมรรถนะเฉพาะตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูลซึ่งยังไม่ได้รัน ระหว่างนี้ทุกคนใช้ชุดเริ่มต้น",
+              "การเลือกสมรรถนะด้านสายงานตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูลซึ่งยังไม่ได้รัน ระหว่างนี้ทุกคนใช้ชุดเริ่มต้น",
             )}
           </Note>
         </div>

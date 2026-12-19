@@ -34,9 +34,9 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "role.admin": { en: "Administrator", th: "ผู้ดูแลระบบ" },
 
   // competency groups
-  "group.core": { en: "Core", th: "สมรรถนะหลัก" },
-  "group.functional": { en: "Functional", th: "สมรรถนะตามสายงาน" },
-  "group.managerial": { en: "Managerial", th: "สมรรถนะการบริหาร" },
+  "group.core": { en: "Core", th: "ด้านหลัก" },
+  "group.functional": { en: "Functional", th: "ด้านสายงาน" },
+  "group.managerial": { en: "Managerial", th: "ด้านการบริหาร" },
 
   // rating scale
   "rating.1": { en: "Unacceptable", th: "ต้องปรับปรุงเร่งด่วน" },
@@ -121,6 +121,8 @@ export const DICT: Record<string, { en: string; th: string }> = {
   "label.title": { en: "Title", th: "หัวข้อ" },
   "label.description": { en: "Description", th: "คำอธิบาย" },
   "label.category": { en: "Category", th: "หมวดหมู่" },
+  /** Core, Functional or Managerial: a side (ด้าน) that holds competencies (สมรรถนะ) */
+  "label.group": { en: "Category", th: "ด้าน" },
   "label.competency": { en: "Competency", th: "สมรรถนะ" },
   "label.channel": { en: "Channel", th: "ช่องทาง" },
   "label.audience": { en: "Audience", th: "กลุ่มผู้รับ" },

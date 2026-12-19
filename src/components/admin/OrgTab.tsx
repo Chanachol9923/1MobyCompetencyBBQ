@@ -211,7 +211,7 @@ export function OrgTab({
               {entity === "position" ? <Th>{tt("Career role", "บทบาทสายอาชีพ")}</Th> : null}
               <Th>{t("label.headcount")}</Th>
               {showFunctional ? (
-                <Th>{tt("Functional competencies", "สมรรถนะเฉพาะ")}</Th>
+                <Th>{tt("Functional competencies", "สมรรถนะด้านสายงาน")}</Th>
               ) : null}
               <Th className="text-right">{t("label.actions")}</Th>
             </tr>
@@ -254,7 +254,7 @@ export function OrgTab({
                         tone="brand"
                         aria-label={tt(
                           `Functional competencies of ${r.name}`,
-                          `สมรรถนะเฉพาะของ ${r.name}`,
+                          `สมรรถนะด้านสายงานของ ${r.name}`,
                         )}
                         onClick={() => setFunctionalFor(r)}
                       >

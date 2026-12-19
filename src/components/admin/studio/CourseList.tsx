@@ -162,7 +162,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
 
       {/* category, then competency, then level, each a row of boxes (owner, 2026-12-18) */}
       <section aria-label={tt("Filter courses", "ตัวกรองคอร์ส")} className="mb-5 rounded-2xl border border-line bg-surface/60 px-4 py-1">
-        <FilterRow boxes label={t("label.category")}>
+        <FilterRow boxes label={t("label.group")}>
           {(["all", ...CATEGORIES] as const).map((g) => (
             <FilterBox
               key={g}
@@ -173,8 +173,8 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
                 setCategory(category === g ? "all" : g);
                 setCompetency("all");
               }}
-              mark={g === "all" ? <Layers size={15} /> : t(CATEGORY_KEY[g]).charAt(0)}
-              label={g === "all" ? tt("All categories", "ทุกหมวดหมู่") : t(CATEGORY_KEY[g])}
+              mark={g === "all" ? <Layers size={15} /> : g.charAt(0)}
+              label={g === "all" ? tt("All categories", "ทุกด้าน") : t(CATEGORY_KEY[g])}
               count={courses.filter((c) => g === "all" || c.category === g).length}
             />
           ))}
@@ -183,7 +183,7 @@ export function CourseList({ data, media }: { data: LmsAdminData; media: MediaAd
           {category === "all" ? (
             <p className="flex min-h-12 items-center gap-2 text-sm text-muted">
               <Lock size={14} />
-              {tt("Pick a category first", "เลือกหมวดหมู่ก่อน")}
+              {tt("Pick a category first", "เลือกด้านก่อน")}
             </p>
           ) : (
             <>

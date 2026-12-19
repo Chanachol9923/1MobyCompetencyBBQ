@@ -44,7 +44,7 @@ const fail = (en: string, th: string): { ok: false; error: Bilingual } => ({ ok:
 
 const NOT_READY = fail(
   "Functional competencies per position need database migration 0017, which has not been applied yet.",
-  "สมรรถนะเฉพาะตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูล ซึ่งยังไม่ได้รัน",
+  "สมรรถนะด้านสายงานตามตำแหน่งต้องใช้ migration 0017 ของฐานข้อมูล ซึ่งยังไม่ได้รัน",
 );
 
 async function guard(permission: (typeof PERMISSIONS)[keyof typeof PERMISSIONS]): Promise<Viewer | { ok: false; error: Bilingual }> {
@@ -108,7 +108,7 @@ async function plan(input: z.input<typeof setSchema>): Promise<Planned> {
   if (!parsed.success) {
     return fail(
       "Choose at least one functional competency, or go back to the default set.",
-      "เลือกสมรรถนะเฉพาะอย่างน้อยหนึ่งรายการ หรือกลับไปใช้ชุดเริ่มต้น",
+      "เลือกสมรรถนะด้านสายงานอย่างน้อยหนึ่งรายการ หรือกลับไปใช้ชุดเริ่มต้น",
     );
   }
   const rules = await loadAssessmentRules();
@@ -123,7 +123,7 @@ async function plan(input: z.input<typeof setSchema>): Promise<Planned> {
   if (next && next.some((id) => !functional.has(id))) {
     return fail(
       "Only functional competencies can be chosen for a position.",
-      "เลือกได้เฉพาะสมรรถนะเฉพาะตามสายงาน (Functional) เท่านั้น",
+      "เลือกได้เฉพาะสมรรถนะด้านสายงาน (Functional) เท่านั้น",
     );
   }
 
@@ -242,14 +242,14 @@ export async function setPositionFunctionalSet(input: z.input<typeof setSchema>)
   const warn = impact.notBriefSize
     ? msg(
         ` Note: the brief asks for ${BRIEF_SET_SIZE} functional competencies per position; this one has ${impact.setSize}.`,
-        ` หมายเหตุ: brief กำหนดสมรรถนะเฉพาะ ${BRIEF_SET_SIZE} รายการต่อตำแหน่ง ตำแหน่งนี้มี ${impact.setSize} รายการ`,
+        ` หมายเหตุ: brief กำหนดสมรรถนะด้านสายงาน ${BRIEF_SET_SIZE} รายการต่อตำแหน่ง ตำแหน่งนี้มี ${impact.setSize} รายการ`,
       )
     : msg("", "");
   return {
     ok: true,
     message: msg(
       `"${position.name}" now uses ${next ? "its own functional set" : "the default functional set"}. ${impact.peopleChanged} of ${impact.people} people are assessed on something different${impact.scoresOrphaned ? `, and ${impact.scoresOrphaned} existing score(s) stop being counted` : ""}.${warn.en}`,
-      `ตำแหน่ง "${position.name}" ใช้${next ? "ชุดสมรรถนะเฉพาะของตำแหน่งเอง" : "ชุดสมรรถนะเฉพาะเริ่มต้น"}แล้ว พนักงาน ${impact.peopleChanged} จาก ${impact.people} คนจะถูกประเมินต่างจากเดิม${impact.scoresOrphaned ? ` และคะแนนเดิม ${impact.scoresOrphaned} รายการจะไม่ถูกนำมาคิด` : ""}${warn.th}`,
+      `ตำแหน่ง "${position.name}" ใช้${next ? "ชุดสมรรถนะด้านสายงานของตำแหน่งเอง" : "ชุดสมรรถนะด้านสายงานเริ่มต้น"}แล้ว พนักงาน ${impact.peopleChanged} จาก ${impact.people} คนจะถูกประเมินต่างจากเดิม${impact.scoresOrphaned ? ` และคะแนนเดิม ${impact.scoresOrphaned} รายการจะไม่ถูกนำมาคิด` : ""}${warn.th}`,
     ),
   };
 }

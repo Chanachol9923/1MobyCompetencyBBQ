@@ -323,7 +323,7 @@ function Person({ state, busy, run }: { state: GodState | null; busy: string | n
         <p className="mb-2 text-xs text-white/75">{tt("Gives every competency one score from both sides, and assigns courses from it.", "ให้คะแนนเท่ากันทุกสมรรถนะทั้งสองฝั่ง แล้วมอบหมายคอร์สตามผลให้")}</p>
         <div className="flex flex-wrap gap-1.5">
           {([1, 2, 3, 4] as const).map((n) => (
-            <Key key={n} off={off} onPress={() => void run("assess", () => godAssess(n), true)}>{tt(`All ${n}`, `ได้ ${n} ทุกด้าน`)}</Key>
+            <Key key={n} off={off} onPress={() => void run("assess", () => godAssess(n), true)}>{tt(`All ${n}`, `ได้ ${n} ทุกสมรรถนะ`)}</Key>
           ))}
           <Key red off={off} onPress={() => void run("assess", () => godAssess(null), true)}>{tt("Not assessed", "ยังไม่ประเมิน")}</Key>
         </div>
