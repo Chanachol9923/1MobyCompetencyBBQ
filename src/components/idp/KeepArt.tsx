@@ -18,10 +18,14 @@ const SPRITES: Record<Biome["id"], [number, number][]> = {
   peaks: [[300, 217], [300, 261], [300, 268], [253, 286], [300, 227], [300, 242]],
 };
 const FILE: Record<Biome["id"], string> = { forest: "forest", forge: "ice", peaks: "desert" };
+/** Which sprite each place takes. On the ice the lighthouse comes last: the island's
+ *  own picture already has one, so a second in the middle read oddly; the ice arch
+ *  takes its place (owner, 2026-12-20). */
+const ORDER: Record<Biome["id"], number[]> = { forest: [0, 1, 2, 3, 4, 5], forge: [0, 1, 5, 3, 4, 2], peaks: [0, 1, 2, 3, 4, 5] };
 
 /** The landmark, its foot on the ground line at y 166, and where its flag stands. */
 function Landmark({ id, shape }: { id: Biome["id"]; shape: number }): [ReactNode, [number, number]] {
-  const n = shape % 6;
+  const n = ORDER[id][shape % 6]!;
   const [w, h] = SPRITES[id][n]!;
   const k = Math.min(190 / w, 172 / h);
   const rw = w * k;
