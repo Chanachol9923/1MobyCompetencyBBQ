@@ -242,19 +242,24 @@ export function CoursePath({
   const walker = useRef<HTMLLIElement>(null);
   // Moby stands where the person is: at the dot of the video or file open now,
   // else at the stop (a test, the chest); between dots it walks the path
+  /** where on the path the k-th dot of row i lies (i + how far towards the next stop) */
+  const dotParam = (i: number, k: number) => {
+    const r = rows[i]!;
+    const base = r.small ? ROW_CLEARED : ROW;
+    const height = base + r.dots!.length * DOT;
+    return i + wayParam((height - base - DOT * (k + 0.5) + 6 + FOOT) / height);
+  };
   const dotAt = (() => {
     if (mobyAt) return -1;
     const mine = (d: Dot) => d.on;
     if (!resume && open.kind !== "chapter") return -1;
     const i = rows.findIndex((r) => r.dots?.some(mine));
     if (i < 0) return -1;
-    const r = rows[i]!;
-    const k = r.dots!.findIndex(mine);
-    const base = r.small ? ROW_CLEARED : ROW;
-    const height = base + r.dots!.length * DOT;
-    return i + wayParam((height - base - DOT * (k + 0.5) + 6 + FOOT) / height);
+    return dotParam(i, rows[i]!.dots!.findIndex(mine));
   })();
-  const walking = useWalk({ scroller, list, walker, to: dotAt >= 0 ? dotAt : rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length });
+  // every place Moby can stand: the stops and the dots between them
+  const nodes = rows.flatMap((r, i) => [i, ...(r.dots ?? []).map((_, k) => dotParam(i, k))]);
+  const walking = useWalk({ scroller, list, walker, to: dotAt >= 0 ? dotAt : rows.findIndex((r) => r.key === (mobyAt ?? at)), count: rows.length, nodes });
 
   return (
     <nav
@@ -451,7 +456,7 @@ function ContentDot({
         className={cn(
           "pointer-events-none absolute top-1/2 max-w-[150px] -translate-y-1/2 truncate rounded-lg bg-white px-2 py-1 text-[11px] font-medium text-ink shadow-[0_2px_8px_rgb(16_24_40/.16)] transition-opacity duration-150",
           right ? "right-[calc(100%+6px)]" : "left-[calc(100%+6px)]",
-          dot.on && !dot.single ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+          "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
         )}
       >
         {dot.name}
@@ -515,10 +520,11 @@ function StopRow({
         <span className={cn("relative mb-3 transition-transform duration-200", !locked && "group-hover:-translate-y-1 group-hover:scale-105")}>{art}</span>
       </span>
       <span className={cn("flex min-w-0 flex-1", side === "right" && "justify-end")}>
-        {/* the same small sign for every stop: its name and a mark; the rest unfolds when pointed at (owner, 2026-12-17) */}
+        {/* the same small sign for every stop: its name and a mark, shown only when
+            pointed at or focused (owner, 2026-12-19: always shown it was too busy) */}
         <span
           className={cn(
-            "block max-w-full rounded-xl px-2.5 py-1.5 transition-[background-color,color,box-shadow] duration-200",
+            "block max-w-full rounded-xl px-2.5 py-1.5 opacity-0 transition-[opacity,background-color,color,box-shadow] duration-200 group-hover:opacity-100 group-focus-visible:opacity-100",
             active ? "bg-white shadow-[0_6px_18px_rgb(16_24_40/.16)] ring-2" : "bg-white/85 shadow-[0_1px_3px_rgb(16_24_40/.08)] group-hover:bg-white group-focus-visible:bg-white",
           )}
           style={active ? ({ "--tw-ring-color": biome.main } as React.CSSProperties) : undefined}
@@ -638,10 +644,10 @@ function StopDot({ state, icon, color, summit, number }: { state: "done" | "here
       {number ? (
         <span
           aria-hidden
-          className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white px-1 text-[10px] font-bold tabular-nums text-white"
+          className="absolute -right-4 -top-3 grid h-7 place-items-center whitespace-nowrap rounded-full border-2 border-white px-2 text-[13px] font-bold leading-none tabular-nums text-white shadow-[0_2px_5px_rgb(16_24_40/.2)]"
           style={{ background: state === "locked" ? "#8592a0" : color }}
         >
-          {number}
+          Ch.{number}
         </span>
       ) : null}
     </span>
@@ -664,14 +670,19 @@ function useWalk({
   walker,
   to,
   count,
+  nodes,
 }: {
   scroller: React.RefObject<HTMLDivElement | null>;
   list: React.RefObject<HTMLOListElement | null>;
   walker: React.RefObject<HTMLLIElement | null>;
   to: number;
   count: number;
+  /** the stops and the dots, in order along the path */
+  nodes: number[];
 }) {
   const at = useRef<number | null>(null);
+  const places = useRef(nodes);
+  places.current = nodes;
   const placeAt = useRef<((t: number) => number) | null>(null);
   const moving = useRef(false);
   const [walking, setWalking] = useState(false);
@@ -683,7 +694,7 @@ function useWalk({
     if (!el || !ol || !me || !count) return;
 
     /** puts Moby at a point of the path, 2.5 being halfway from the third stop to the fourth; returns its height */
-    const put = (t: number) => {
+    const put = (t: number, hop = 0) => {
       if (!ol.children.length) return 0;
       const i = Math.max(0, Math.min(count - 1, Math.floor(t)));
       const k = t - i;
@@ -695,7 +706,7 @@ function useWalk({
       // stops (at a small dot of content) lower, just beside the dot
       const onStop = Math.max(0, 1 - k / 0.2);
       const aside = onStop * ((50 - x) / (50 - LEFT)) * 36 + (1 - onStop) * 24;
-      const lift = 30 + onStop * 36;
+      const lift = 30 + onStop * 36 + hop;
       me.style.transform = `translate(${(row.offsetLeft + (row.offsetWidth * x) / 100 + aside).toFixed(1)}px, ${(foot - lift).toFixed(1)}px)`;
       me.style.opacity = "1";
       return foot - 36;
@@ -709,7 +720,15 @@ function useWalk({
       el.scrollTop = middle(put(goal));
     } else if (goal !== at.current) {
       const from = at.current;
-      const ms = Math.min(3200, 850 + Math.abs(goal - from) * 520);
+      // inside one chapter (its stop and its dots) Moby hops, one short jump to
+      // each dot on the way (owner, 2026-12-19); further it walks the path
+      const inside = Math.floor(from + 1e-6) === Math.floor(goal + 1e-6);
+      const lo = Math.min(from, goal);
+      const hi = Math.max(from, goal);
+      const between = places.current.filter((n) => n > lo + 1e-4 && n < hi - 1e-4);
+      const hops = inside ? [...(goal > from ? between : between.reverse()), goal] : [];
+      const HOP_MS = 420;
+      const ms = inside ? hops.length * HOP_MS : Math.min(3200, 850 + Math.abs(goal - from) * 520);
       const body = me.firstElementChild as HTMLElement;
       const top = el.scrollTop;
       let began = 0;
@@ -724,10 +743,23 @@ function useWalk({
       const step = (time: number) => {
         began ||= time;
         const k = Math.min(1, (time - began) / ms);
-        const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
-        const t = from + (goal - from) * e;
+        let t: number;
+        let hop = 0;
+        if (inside) {
+          // which jump, and how far through it
+          const n = Math.min(hops.length - 1, Math.floor(k * hops.length));
+          const j = k >= 1 ? 1 : k * hops.length - n;
+          const a = n ? hops[n - 1]! : from;
+          const b = hops[n]!;
+          const e = 1 - (1 - j) ** 2;
+          t = a + (b - a) * e;
+          hop = Math.sin(Math.PI * j) * 16;
+        } else {
+          const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+          t = from + (goal - from) * e;
+        }
         at.current = t;
-        const y = put(t);
+        const y = put(t, hop);
         // it looks where it is going; drawn facing left
         const now = me.getBoundingClientRect().left;
         if (Math.abs(now - x) > 0.4) body.style.transform = now > x ? "scaleX(-1)" : "none";
