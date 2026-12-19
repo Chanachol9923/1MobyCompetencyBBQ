@@ -101,6 +101,10 @@ export function CoursePath({
   const total = chapters.length + 2;
   const cleared = doneCount + Number(begun) + Number(passed);
   const at = !begun ? "pre" : open.kind === "test" ? "test" : open.id;
+  // A post-test that is not open yet (chapters left) is only being looked at:
+  // the person is still at the next thing to watch or read, and Moby stays there.
+  const resumeChapter = open.kind === "test" && begun && !allDone ? chapters.find((x) => !isDone(x.id) && !isLocked(x.id)) : undefined;
+  const resume = resumeChapter ? (resumeChapter.items.find((it) => !isItemDone(it.id)) ?? resumeChapter.items[0])?.id ?? null : null;
 
   /** one video or file of a chapter: a small dot on the path up to the chapter's stop */
   type Dot = { id: string; label: string; name: string; done: boolean; on: boolean; locked: boolean; single: boolean; onPress: () => void };
@@ -154,7 +158,7 @@ export function CoursePath({
     onPress: () => begun && onOpen({ kind: "test" }),
   });
   chapters.forEach((c, i) => {
-    const here = begun && isOpen("chapter", c.id);
+    const here = begun && (isOpen("chapter", c.id) || resumeChapter?.id === c.id);
     const shut = !begun || isLocked(c.id);
     const videos = c.items.filter((it) => it.kind === "VIDEO").length;
     const what =
@@ -172,7 +176,7 @@ export function CoursePath({
         label: c.items.length > 1 ? `${i + 1}.${k + 1}` : `${i + 1}`,
         name: pick(lang, it.titleEn, it.titleTh),
         done: isItemDone(it.id),
-        on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : false),
+        on: here && (open.kind === "chapter" ? (open.item ?? c.items[0]?.id) === it.id : it.id === resume),
         locked: shut,
         single: c.items.length === 1,
         onPress: () => begun && !shut && onOpen({ kind: "chapter", id: c.id, item: it.id }),
@@ -224,7 +228,7 @@ export function CoursePath({
     title: tt("Post-test", "แบบทดสอบหลังเรียน"),
     note: passed ? tt("Certificate earned", "ได้ใบรับรองแล้ว") : allDone ? tt("Ready to take", "พร้อมทำแล้ว") : tt("After every chapter", "เปิดเมื่อเรียนครบทุกบท"),
     done: passed,
-    active: begun && open.kind === "test",
+    active: begun && allDone && open.kind === "test",
     locked: !allDone || !begun,
     onPress: () => begun && onOpen({ kind: "test" }),
   });
@@ -236,11 +240,13 @@ export function CoursePath({
   // Moby stands where the person is: at the dot of the video or file open now,
   // else at the stop (a test, the chest); between dots it walks the path
   const dotAt = (() => {
-    if (mobyAt || open.kind !== "chapter") return -1;
-    const i = rows.findIndex((r) => r.dots?.some((d) => d.on));
+    if (mobyAt) return -1;
+    const mine = (d: Dot) => d.on;
+    if (!resume && open.kind !== "chapter") return -1;
+    const i = rows.findIndex((r) => r.dots?.some(mine));
     if (i < 0) return -1;
     const r = rows[i]!;
-    const k = r.dots!.findIndex((d) => d.on);
+    const k = r.dots!.findIndex(mine);
     const base = r.small ? ROW_CLEARED : ROW;
     const height = base + r.dots!.length * DOT;
     return i + wayParam((height - base - DOT * (k + 0.5) + 6 + FOOT) / height);
