@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { heatColor } from "@/components/charts";
 import { useT } from "@/lib/i18n";
 import { cn, initials } from "@/lib/utils";
@@ -64,6 +65,22 @@ export function HeatMapTable({
    */
   const minWidth = 140 + competencies.length * 46;
 
+  // where the chosen row is, for the sliding outline
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = rowsRef.current;
+    if (!box) return;
+    const place = () => {
+      const el = selectedId ? box.querySelector<HTMLElement>(`[data-row="${CSS.escape(selectedId)}"]`) : null;
+      setMark(el ? { top: el.offsetTop, height: el.offsetHeight } : null);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [selectedId, members]);
+
   return (
     <div
       className={cn("scroll-thin overflow-x-auto px-1 pb-1", className)}
@@ -96,7 +113,15 @@ export function HeatMapTable({
         </div>
 
         {/* --------------------------------------------------------- rows */}
-        <div className="mt-1 flex flex-col gap-1">
+        <div ref={rowsRef} className="relative mt-1 flex flex-col gap-1">
+          {/* one outline that slides to the chosen row, instead of jumping (owner, 2026-12-19) */}
+          {mark ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 rounded-md outline outline-2 outline-offset-1 outline-brand transition-[transform,height] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+              style={{ transform: `translateY(${mark.top}px)`, height: mark.height }}
+            />
+          ) : null}
           {members.map((m, row) => {
             const active = selectedId === m.id;
             const cells = (
@@ -158,8 +183,6 @@ export function HeatMapTable({
             const rowClass = cn(
               "grid w-full gap-1 rounded-md",
               onSelect && "cursor-pointer transition-colors hover:bg-surface/70",
-              // drawn outside the cells, in the gap between rows, so no cell covers it
-              active && "outline outline-2 outline-offset-1 outline-brand",
             );
 
             return onSelect ? (
@@ -168,6 +191,7 @@ export function HeatMapTable({
                 type="button"
                 role="row"
                 aria-current={active || undefined}
+                data-row={m.id}
                 onClick={() => onSelect(m.id)}
                 className={rowClass}
                 style={columns}

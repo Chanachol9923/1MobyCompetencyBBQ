@@ -1,5 +1,6 @@
 "use client";
 
+import { SmoothPanel } from "@/components/ui/SmoothPanel";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -484,6 +485,8 @@ export function TeamProfileView({
         </h2>
 
         <div className="rounded-2xl bg-brand p-4">
+        {/* a soft swap when another person is chosen (owner, 2026-12-19) */}
+        <SmoothPanel swapKey={selected.id}>
           {/* header */}
           <div className="flex flex-wrap items-center gap-4 rounded-xl bg-white p-4">
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-line-2/60 text-lg font-bold text-white">
@@ -718,7 +721,8 @@ export function TeamProfileView({
               )}
             </button>
           )}
-        </div>
+                </SmoothPanel>
+</div>
       </section>
 
       {/* ------------------------------------------- team learning progress */}
