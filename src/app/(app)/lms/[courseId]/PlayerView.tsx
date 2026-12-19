@@ -172,7 +172,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
 
   /* ------------------------------------------------------- going on and on */
 
-  const [playOn, setPlayOn] = usePlayOn();
+  // the next chapter always follows by itself (owner, 2026-12-19: no switch)
+  const playOn = true;
   /** the piece that just came to its end, from which the next one follows by itself */
   const [from, setFrom] = useState<string | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
@@ -767,8 +768,6 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
       doneCount={doneCount}
       mobyAt={atChest ? "chest" : undefined}
       passed={passedNow}
-      playOn={playOn}
-      onPlayOn={setPlayOn}
       onOpen={pickItem}
       onChest={() => setChestOpen(true)}
       onConquest={() => setConquest(true)}
@@ -1332,28 +1331,6 @@ function Ground({ biome, children }: { biome: Biome; children: ReactNode }) {
   );
 }
 
-const PLAY_ON = "1moby-play-on";
-
-/** Whether what comes next follows by itself, as this browser was told. On unless it was turned off. */
-function usePlayOn() {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    try {
-      setOn(localStorage.getItem(PLAY_ON) !== "0");
-    } catch {
-      // private window: the default
-    }
-  }, []);
-  const set = (next: boolean) => {
-    setOn(next);
-    try {
-      localStorage.setItem(PLAY_ON, next ? "1" : "0");
-    } catch {
-      // holds for this visit
-    }
-  };
-  return [on, set] as const;
-}
 
 /**
  * On to the next part. Right after finishing one it goes by itself when the

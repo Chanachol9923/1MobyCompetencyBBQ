@@ -60,8 +60,6 @@ export function CoursePath({
   doneCount,
   mobyAt,
   passed,
-  playOn,
-  onPlayOn,
   onOpen,
   onChest,
   onConquest,
@@ -87,8 +85,6 @@ export function CoursePath({
   mobyAt?: string;
   passed: boolean;
   /** go on to the next chapter by itself */
-  playOn: boolean;
-  onPlayOn: (on: boolean) => void;
   onOpen: (item: LessonItem) => void;
   onChest: () => void;
   onConquest: () => void;
@@ -98,8 +94,6 @@ export function CoursePath({
   const extras = useRef<HTMLDivElement>(null);
   const isOpen = (kind: LessonItem["kind"], id?: string) => open.kind === kind && (kind === "test" || (open as { id: string }).id === id);
   const allDone = doneCount === chapters.length;
-  const total = chapters.length + 2;
-  const cleared = doneCount + Number(begun) + Number(passed);
   // the pre-test's result is looked at from its own stop, so Moby goes there
   const lookingBack = open.kind === "test" && open.pre === true;
   const at = !begun || lookingBack ? "pre" : open.kind === "test" ? "test" : open.id;
@@ -267,20 +261,6 @@ export function CoursePath({
       className="keep-light relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line text-ink"
       style={{ background: mapOf(biome.id).ground }}
     >
-      <div className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 pt-3.5">
-        <div className="flex items-baseline justify-between gap-3 text-sm">
-          <b>{tt("Stops cleared", "ด่านที่เคลียร์แล้ว")}</b>
-          <b className="tabular-nums" style={{ color: biome.main }}>
-            {cleared}/{total}
-          </b>
-        </div>
-        {/* one piece for every stop, so what is left can be counted */}
-        <div aria-hidden className="mt-2 flex gap-1">
-          {[begun, ...chapters.map((c) => isDone(c.id)), passed].map((d, i) => (
-            <i key={i} className="h-2 flex-1 rounded-full transition-colors duration-500" style={{ background: d ? biome.main : "#e3e8ee" }} />
-          ))}
-        </div>
-      </div>
 
       <div className="relative min-h-0 flex-1">
         <PanelMap land={biome.id} />
@@ -355,8 +335,11 @@ export function CoursePath({
         </div>
       </div>
 
+      {/* the documents and Shorts of the course, under the trail (owner, 2026-12-19:
+          no stop counter over it and no "go on by itself" switch under it) */}
+      {documents.length || shorts.length ? (
       <div className="relative z-10 flex shrink-0 items-center gap-2 border-t border-line bg-white px-3 py-2 text-xs text-muted">
-        {documents.length || shorts.length ? (
+        {(
           <button
             type="button"
             onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })}
@@ -370,21 +353,9 @@ export function CoursePath({
               .filter(Boolean)
               .join(" · ")}
           </button>
-        ) : null}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={playOn}
-          onClick={() => onPlayOn(!playOn)}
-          title={tt("After a chapter, the next one starts by itself", "เรียนจบบทแล้วไปบทถัดไปให้เอง")}
-          className="ml-auto flex min-h-9 items-center gap-2 rounded-lg px-2 font-medium hover:bg-ink/5"
-        >
-          {tt("Go on by itself", "เรียนต่ออัตโนมัติ")}
-          <span aria-hidden className={cn("relative h-5 w-9 rounded-full transition-colors duration-200", !playOn && "bg-[#cfd6de]")} style={playOn ? { background: biome.main } : undefined}>
-            <i className={cn("absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200", playOn && "translate-x-4")} />
-          </span>
-        </button>
+        )}
       </div>
+      ) : null}
     </nav>
   );
 }
@@ -720,15 +691,15 @@ function useWalk({
       el.scrollTop = middle(put(goal));
     } else if (goal !== at.current) {
       const from = at.current;
-      // inside one chapter (its stop and its dots) Moby hops, one short jump to
-      // each dot on the way (owner, 2026-12-19); further it walks the path
-      const inside = Math.floor(from + 1e-6) === Math.floor(goal + 1e-6);
+      // Moby hops along the path, one short jump onto each stop and dot on the
+      // way (owner, 2026-12-19), quicker per jump when there are many
       const lo = Math.min(from, goal);
       const hi = Math.max(from, goal);
       const between = places.current.filter((n) => n > lo + 1e-4 && n < hi - 1e-4);
-      const hops = inside ? [...(goal > from ? between : between.reverse()), goal] : [];
-      const HOP_MS = 420;
-      const ms = inside ? hops.length * HOP_MS : Math.min(3200, 850 + Math.abs(goal - from) * 520);
+      const hops = [...(goal > from ? between : between.reverse()), goal];
+      // calm, about 0.7 s a jump (owner, 2026-12-19: it ran too fast)
+      const HOP_MS = Math.max(480, Math.min(720, 5200 / hops.length));
+      const ms = hops.length * HOP_MS;
       const body = me.firstElementChild as HTMLElement;
       const top = el.scrollTop;
       let began = 0;
@@ -743,21 +714,13 @@ function useWalk({
       const step = (time: number) => {
         began ||= time;
         const k = Math.min(1, (time - began) / ms);
-        let t: number;
-        let hop = 0;
-        if (inside) {
-          // which jump, and how far through it
-          const n = Math.min(hops.length - 1, Math.floor(k * hops.length));
-          const j = k >= 1 ? 1 : k * hops.length - n;
-          const a = n ? hops[n - 1]! : from;
-          const b = hops[n]!;
-          const e = 1 - (1 - j) ** 2;
-          t = a + (b - a) * e;
-          hop = Math.sin(Math.PI * j) * 16;
-        } else {
-          const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
-          t = from + (goal - from) * e;
-        }
+        // which jump, and how far through it
+        const n = Math.min(hops.length - 1, Math.floor(k * hops.length));
+        const j = k >= 1 ? 1 : k * hops.length - n;
+        const a = n ? hops[n - 1]! : from;
+        const b = hops[n]!;
+        const t = a + (b - a) * (1 - (1 - j) ** 2);
+        const hop = Math.sin(Math.PI * j) * 30;
         at.current = t;
         const y = put(t, hop);
         // it looks where it is going; drawn facing left
