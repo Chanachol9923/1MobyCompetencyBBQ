@@ -335,7 +335,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
       ) : null}
 
       {/* ---------------------------------------------- users + activity */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5">
             <h3 className="text-2xl font-bold text-ink">
@@ -352,11 +352,12 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
             />
           </div>
           <TableWrap scroll>
-            <table className="w-full min-w-[760px] xl:min-w-0 border-collapse">
+            {/* fixed columns, so a long name or department shortens instead of pushing the table sideways */}
+            <table className="w-full table-fixed border-collapse">
               <thead>
                 <tr className="border-y border-line/70 bg-white">
                   <Th>{t("label.employee")}</Th>
-                  <Th className="w-48">
+                  <Th className="w-[24%]">
                     {tt("Progress", "ความคืบหน้า")}
                     <InfoTip
                       align="left"
@@ -366,7 +367,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       )}
                     />
                   </Th>
-                  <Th>
+                  <Th className="w-[138px]">
                     {tt("On target", "ถึงเป้า")}
                     <InfoTip
                       text={tt(
@@ -375,8 +376,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       )}
                     />
                   </Th>
-                  <Th>{t("label.department")}</Th>
-                  <Th className="text-right">{t("label.actions")}</Th>
+                  <Th className="w-[108px] text-right">{t("label.actions")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -386,11 +386,14 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       <div className="flex items-center gap-3">
                         <span className="size-8 shrink-0 rounded-full bg-line-2/60" />
                         <span className="min-w-0">
-                          <span className="block truncate font-bold">{p.name}</span>
+                          <span className="block truncate font-bold" title={p.name}>{p.name}</span>
                           <span className="block truncate text-[10px] text-muted">
                             {p.jobRoleName}
                             {p.positionName ? ` · ${p.positionName}` : ""}
                           </span>
+                          {p.departmentName ? (
+                            <span className="block truncate text-[10px] text-muted">{p.departmentName}</span>
+                          ) : null}
                         </span>
                       </div>
                     </Td>
@@ -404,7 +407,6 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                     <Td>
                       <GroupCounts groups={p.groups} />
                     </Td>
-                    <Td className="text-muted">{p.departmentName ?? "—"}</Td>
                     <Td>
                       <div className="flex justify-end gap-2">
                         <IconAction
@@ -429,7 +431,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                 ))}
                 {filtered.length === 0 ? (
                   <tr>
-                    <Td colSpan={5} className="py-8 text-center text-muted">
+                    <Td colSpan={4} className="py-8 text-center text-muted">
                       {t("admin.noMatch")}
                     </Td>
                   </tr>
@@ -524,13 +526,13 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
           )}
         />
         <TableWrap>
-          <table className="w-full min-w-[720px] xl:min-w-0 border-collapse">
+          <table className="w-full border-collapse">
             <thead>
               <tr className="border-y border-line/70">
                 <Th>{t("label.department")}</Th>
                 <Th>{t("label.employee")}</Th>
                 <Th>{tt("Assessed", "ประเมินแล้ว")}</Th>
-                <Th className="w-56">{t("label.progress")} (%)</Th>
+                <Th className="w-[30%]">{t("label.progress")} (%)</Th>
                 <Th className="text-right">{t("label.status")}</Th>
               </tr>
             </thead>
