@@ -6,8 +6,8 @@
  * colour. Stored as small JSON in `Badge.design`; `BadgeArt` draws it.
  */
 
-export const BASES = ["circle", "seal", "scallop", "hexagon", "shield", "diamond", "octagon", "square"] as const;
-export const RIBBONS = ["none", "band", "wide", "arc", "frown", "chevron", "double", "tails"] as const;
+export const BASES = ["circle", "seal", "scallop", "hexagon", "shield", "diamond", "octagon", "square", "starburst", "rosette", "stars"] as const;
+export const RIBBONS = ["none", "band", "wide", "arc", "frown", "chevron", "double", "tails", "banner", "splay", "flags", "over", "lanyard"] as const;
 export type BaseShape = (typeof BASES)[number];
 export type RibbonShape = (typeof RIBBONS)[number];
 export type Part = "base" | "ribbon" | "icon" | "text";

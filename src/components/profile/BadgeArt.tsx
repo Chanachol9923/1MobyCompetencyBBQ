@@ -33,10 +33,38 @@ const BASE_PATH: Record<BaseShape, string> = {
   diamond: `M${poly(4, 49, -90)}Z`,
   octagon: `M${poly(8, 46, -112.5)}Z`,
   square: "M36 12 H84 Q102 12 102 30 V78 Q102 96 84 96 H36 Q18 96 18 78 V30 Q18 12 36 12 Z",
+  // long sharp points, a fine frill, and a frilled ring of stars round a disc
+  starburst: ring(56, (a) => (Math.round((a / (Math.PI * 2)) * 56) % 2 ? 37.5 : 47)),
+  rosette: ring(288, (a) => 43 + 3.6 * Math.abs(Math.sin(18 * a))),
+  stars: ring(240, (a) => 45 + 2 * Math.cos(20 * a)),
 };
+
+/** Bases with a round middle: how far from the centre the words may reach, and the thin ring drawn inside. */
+const ROUND: Partial<Record<BaseShape, { words: number; rim: number }>> = {
+  starburst: { words: 38, rim: 33.5 },
+  rosette: { words: 41, rim: 36.5 },
+  stars: { words: 38, rim: 0 },
+};
+
+/** The ring of stars of the "stars" base: a pale band between the frill and the disc. */
+const STARS = { ring: 41, disc: 33, at: 37 };
+const star = (x: number, y: number, r: number) =>
+  "M" +
+  Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const d = i % 2 ? r * 0.45 : r;
+    return `${(x + d * Math.cos(a)).toFixed(1)},${(y + d * Math.sin(a)).toFixed(1)}`;
+  }).join("L") +
+  "Z";
+const STAR_PATH = Array.from({ length: 12 }, (_, i) => {
+  const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+  return star(CX + STARS.at * Math.cos(a), CY + STARS.at * Math.sin(a), 3.1);
+}).join("");
 
 /** Half the width of a base at height y (inside its outline). */
 function halfWidth(base: BaseShape, y: number): number {
+  const round = ROUND[base];
+  if (round) return Math.sqrt(Math.max(0, round.words ** 2 - (y - CY) ** 2));
   if (base === "square") return y < 12 || y > 96 ? 0 : 42;
   if (base === "shield") {
     if (y < 19 || y > 100) return y < 19 ? 30 : 0;
@@ -78,7 +106,10 @@ function fit(base: BaseShape, text: string, y: number, size: number, spacing: nu
 }
 
 /** Where the count sits on each ribbon, from the ribbon's own line. */
-const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, wide: 0, arc: 4, frown: -4, chevron: 12, double: 0, tails: 0 };
+const COUNT_AT: Record<Exclude<RibbonShape, "none">, number> = { band: 0, wide: 0, arc: 4, frown: -4, chevron: 12, double: 0, tails: 0, banner: 15, splay: 18, flags: 18, over: 18, lanyard: 18 };
+
+/** Ribbons that leave the foot of the badge free: the cycle sits there, in a pill that stays put. */
+const AT_FOOT: ReadonlySet<RibbonShape> = new Set(["none", "splay", "flags", "over", "lanyard"]);
 
 function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; color: number; behind: boolean }) {
   const t = tone.ribbon(color);
@@ -94,6 +125,52 @@ function Ribbon({ shape, y, color, behind }: { shape: RibbonShape; y: number; co
       <circle cx={CX} cy={y} r={14} fill={t.fill} stroke={t.shade} strokeWidth={2} />
     );
   }
+  if (shape === "banner")
+    // one broad flag hanging off the foot, with room for the cycle
+    return behind ? null : (
+      <g>
+        <path d={`M24 ${y + 4} H30 V${y - 2} Z M96 ${y + 4} H90 V${y - 2} Z`} fill={t.shade} />
+        <path d={`M24 ${y + 4} H96 V${y + 35} L60 ${y + 27} L24 ${y + 35} Z`} fill={t.fill} />
+      </g>
+    );
+  if (shape === "splay")
+    // a pair of tails spread out from under the base, as on a rosette
+    return behind ? (
+      <g fill={t.fill}>
+        <path d={`M28 ${y - 8} L56 ${y + 4} L43 ${y + 35} L34 ${y + 25} L17 ${y + 27} Z`} />
+        <path d={`M92 ${y - 8} L64 ${y + 4} L77 ${y + 35} L86 ${y + 25} L103 ${y + 27} Z`} />
+        <path d={`M34 ${y - 6} L56 ${y + 4} L52 ${y + 13} L31 ${y + 4} Z M86 ${y - 6} L64 ${y + 4} L68 ${y + 13} L89 ${y + 4} Z`} fill={t.shade} />
+      </g>
+    ) : null;
+  if (shape === "flags")
+    // a ribbon passing behind the middle: only its two ends show
+    return behind ? (
+      <g fill={t.fill}>
+        <path d={`M-1 ${y - 43} H60 V${y - 19} H-1 L8 ${y - 31} Z`} />
+        <path d={`M121 ${y - 43} H60 V${y - 19} H121 L112 ${y - 31} Z`} />
+      </g>
+    ) : null;
+  if (shape === "over")
+    // arched over the top, folded back behind at both ends
+    return behind ? (
+      <g fill={t.shade}>
+        <path d={`M2 ${y - 52} L24 ${y - 60} V${y - 40} L4 ${y - 33} L9 ${y - 44} Z`} />
+        <path d={`M118 ${y - 52} L96 ${y - 60} V${y - 40} L116 ${y - 33} L111 ${y - 44} Z`} />
+      </g>
+    ) : (
+      <path d={`M11 ${y - 57} Q60 ${y - 108} 109 ${y - 57} L103 ${y - 41} Q60 ${y - 84} 17 ${y - 41} Z`} fill={t.fill} />
+    );
+  if (shape === "lanyard")
+    // the strap of a medal, coming down from both corners to a ring at the top
+    return behind ? (
+      <g>
+        <path d={`M6 ${y - 90} H34 L66 ${y - 54} L50 ${y - 44} Z`} fill={t.fill} />
+        <path d={`M114 ${y - 90} H86 L54 ${y - 54} L70 ${y - 44} Z`} fill={t.fill} />
+        <path d={`M16 ${y - 90} H24 L58 ${y - 49} L52 ${y - 46} Z M104 ${y - 90} H96 L62 ${y - 49} L68 ${y - 46} Z`} fill={t.shade} />
+      </g>
+    ) : (
+      <circle cx={CX} cy={y - 75} r={5} fill="none" stroke={t.fill} strokeWidth={3} />
+    );
   if (behind) {
     // folded ends behind the band
     if (shape === "chevron" || shape === "wide" || shape === "double") return null;
@@ -156,15 +233,20 @@ export function BadgeArt({
   const ry = 84 + design.y.ribbon;
   // a second line lifts the icon and the text a little, clear of the ribbon
   const two = size >= 36 && !!design.t2;
-  const iconY = (two ? 28 : 31) + design.y.icon;
-  const textY = (two ? 60 : 66) + design.y.text;
+  // the ring of stars leaves a smaller middle, so its icon is smaller and sits lower
+  const inner = design.base === "stars";
+  const pic = inner ? 26 : 32;
+  // ...and a ribbon over the top moves both down, clear of it
+  const under = design.ribbon === "over" ? 9 : 0;
+  const iconY = (two ? 28 : 31) + (inner ? 10 : under) + design.y.icon;
+  const textY = (two ? 60 : 66) + (inner ? 2 : under) + design.y.text;
   // two lines: the first is the title unless changed, the second only when written
   const words = size >= 36 ? (design.t1 ?? title ?? "").toUpperCase() : "";
   const second = size >= 36 ? (design.t2 ?? "").toUpperCase() : "";
   const line1 = fit(design.base, words, textY, 9, 0.6);
   const line2 = fit(design.base, second, textY + (words ? 10 : 0), 7, 0.5);
   const showCount = !!label;
-  const countY = design.ribbon === "none" ? 102 : ry + COUNT_AT[design.ribbon];
+  const countY = design.ribbon === "none" || AT_FOOT.has(design.ribbon) ? (design.ribbon === "splay" ? 93 : 102) : ry + COUNT_AT[design.ribbon];
   const shape = BASE_PATH[design.base];
 
   return (
@@ -191,19 +273,29 @@ export function BadgeArt({
       <g clipPath={`url(#${id}-in)`}>
         <ellipse cx={CX} cy={CY - 40} rx={60} ry={34} fill="#fff" opacity={0.06} />
       </g>
-      <path
-        d={shape}
-        fill="none"
-        stroke={b.rim}
-        strokeOpacity={0.55}
-        strokeWidth={1.4}
-        vectorEffect="non-scaling-stroke"
-        transform={`translate(${CX} ${CY}) scale(.84) translate(${-CX} ${-CY})`}
-      />
+      {inner ? (
+        <>
+          <circle cx={CX} cy={CY} r={STARS.ring} fill={b.rim} />
+          <path d={STAR_PATH} fill={b.deep} />
+          <circle cx={CX} cy={CY} r={STARS.disc} fill={b.fill} />
+        </>
+      ) : ROUND[design.base] ? (
+        <circle cx={CX} cy={CY} r={ROUND[design.base]!.rim} fill="none" stroke={b.rim} strokeOpacity={0.7} strokeWidth={1.8} />
+      ) : (
+        <path
+          d={shape}
+          fill="none"
+          stroke={b.rim}
+          strokeOpacity={0.55}
+          strokeWidth={1.4}
+          vectorEffect="non-scaling-stroke"
+          transform={`translate(${CX} ${CY}) scale(.84) translate(${-CX} ${-CY})`}
+        />
+      )}
       </g>
       <g data-part="icon">
-        <circle cx={CX} cy={iconY} r={19} fill={tone.icon(design.c.icon)} opacity={0.16} />
-        <Icon x={CX - 16} y={iconY - 16} width={32} height={32} color={tone.icon(design.c.icon)} strokeWidth={2.4} />
+        <circle cx={CX} cy={iconY} r={inner ? 16 : 19} fill={tone.icon(design.c.icon)} opacity={0.16} />
+        <Icon x={CX - pic / 2} y={iconY - pic / 2} width={pic} height={pic} color={tone.icon(design.c.icon)} strokeWidth={2.4} />
       </g>
       {words || second ? (
         <g data-part="text" fill={tone.text(design.c.text)} fontWeight={800} textAnchor="middle">
@@ -232,8 +324,8 @@ export function BadgeArt({
       {showCount ? (
         <g key={label} data-part="ribbon" className="badge-count-roll">
           {/* a ribbon too narrow for the words carries them on a small pill */}
-          {design.ribbon === "none" || design.ribbon === "tails" || design.ribbon === "chevron" || design.ribbon === "double" ? (
-            <rect x={CX - 34} y={countY - 11} width={68} height={22} rx={11} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={2} />
+          {AT_FOOT.has(design.ribbon) || design.ribbon === "tails" || design.ribbon === "chevron" || design.ribbon === "double" ? (
+            <rect x={CX - 41} y={countY - 11} width={82} height={22} rx={11} fill={tone.ribbon(design.c.ribbon).fill} stroke="#fff" strokeWidth={2} />
           ) : null}
           <text
             x={CX}
