@@ -27,7 +27,7 @@ import type {
 } from "./types";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
-/** The reward's picture: one of ours drawn by nano banana, a picture an administrator gave, or a gift. */
+/** The reward's picture: one of our photos (Unsplash, free licence), a picture an administrator gave, or a gift. */
 const PICTURES = new Set(["voucher", "gold", "tshirt", "tumbler", "gift"]);
 const pictureOf = (image: string | null | undefined) =>
   image && /^https:\/\//.test(image) ? image : `/reward/${image && PICTURES.has(image) ? image : "gift"}.webp`;
@@ -126,9 +126,10 @@ export function RewardScreen({ data }: { data: RewardScreenData }) {
               const affordable = balance >= r.points;
               const disabled = !affordable || r.stock === 0 || busy;
               return (
-                <div key={r.id} className="reward-card flex flex-col overflow-hidden rounded-[22px] border border-line bg-[var(--color-card)]">
-                  <div className="grid h-40 place-items-center bg-surface">
-                    <img src={pictureOf(r.image)} alt="" aria-hidden className="h-28 w-40 object-contain drop-shadow-[0_8px_10px_rgb(13_42_74/.15)]" />
+                <div key={r.id} className="reward-card group flex flex-col overflow-hidden rounded-[22px] border border-line bg-[var(--color-card)]">
+                  {/* a real photo of the reward, edge to edge (owner, 2026-12-19) */}
+                  <div className="h-44 overflow-hidden bg-surface">
+                    <img src={pictureOf(r.image)} alt="" aria-hidden loading="lazy" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                   </div>
                   <div className="flex flex-1 flex-col p-4">
                     <p className="text-base font-bold leading-snug text-ink">{name(r)}</p>
