@@ -23,7 +23,7 @@ import { CertificateViewer } from "@/components/learning/Certificate";
 import { CertificateScene } from "@/components/learning/CertificateScene";
 import type { CertificateData } from "@/components/learning/certificate-art";
 import { AiStudyPanel, type AiPanelHandle } from "@/components/learning/AiStudyPanel";
-import { ChapterContent, ChapterItems, TranscriptList, itemTitle } from "@/components/learning/ChapterContent";
+import { ChapterContent, TranscriptList, itemTitle } from "@/components/learning/ChapterContent";
 import { DocumentPanel } from "@/components/learning/DocumentPanel";
 import type { LessonPlace, PlaceRequest, Whereabouts } from "@/components/learning/lesson-place";
 import { findQuote } from "@/components/learning/quote-match";
@@ -1121,18 +1121,8 @@ function Player({ view, quest, shorts, documents, postTestPoints }: PlayerProps)
             </div>
           </div>
 
-          {several && item.kind === "chapter" ? (
-            <div className="min-w-0 max-lg:order-2 lg:mt-4">
-              <ChapterItems
-                key={chapter.id}
-                chapter={chapter}
-                number={chapterIndex + 1}
-                open={part.id}
-                isDone={isItemDone}
-                onOpen={(id) => pickItem({ kind: "chapter", id: chapter.id, item: id })}
-              />
-            </div>
-          ) : null}
+          {/* no list of the chapter's pieces under the lesson (owner, 2026-12-19):
+              Next and the dots on the path are the way through them */}
 
           {/* -------------------------------------------- what it was about */}
           {quiet && item.kind === "chapter" ? (

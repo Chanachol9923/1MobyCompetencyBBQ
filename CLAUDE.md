@@ -260,7 +260,7 @@ Signing in from a script on the localhost page:
   - A chapter is complete when everything in it is, and only that pays and counts (`ChapterProgress`, `completeItemAction`). Inside a chapter the order is free; **a chapter opens only once the ones before it are complete**, on the server too. One finished earlier stays open.
   - What is added to a chapter somebody finished does not open it again. Content moved to another chapter keeps its id and everybody's progress.
   - While a chapter holds one thing, the two share a name and the screens say "Chapter 2", never "2.1".
-  - Learner: `?chapter=&item=`; the pieces are small dots on the path in `CoursePath` and a row under the lesson (`ChapterItems`). Moby, the quiz and the subtitles point at the item.
+  - Learner: `?chapter=&item=`; the pieces are small dots on the path in `CoursePath`; there is no list of them under the lesson (owner, 2026-12-19: Next and the path are enough). Moby, the quiz and the subtitles point at the item.
   - Every chapter of a published course holds something; saving or publishing one that does not is refused.
 - **A chapter can carry files to take away** (`ChapterFile`, up to 20 of any usual kind; `ChapterFiles` in the course editor, `LessonFiles` under the lesson). The chapter's own PDF is offered there by itself.
   - Each has a Share button. It opens the system's own list, so the file goes to a person or to any note app; no app is named (owner, 2026-12-17). Where the system has no such list or refuses the kind of file, the link is copied. A web page cannot open GoodNotes by itself.
