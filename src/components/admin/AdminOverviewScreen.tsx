@@ -5,11 +5,14 @@ import Link from "next/link";
 import {
   BookOpen,
   CalendarClock,
+  BellRing,
+  Check,
   ChevronRight,
   ClipboardList,
+  Info,
+  Loader2,
   Download,
   Gift,
-  Mail,
   Megaphone,
   ScrollText,
   UserCog,
@@ -60,6 +63,9 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
   const [detail, setDetail] = useState<OverviewEmployeeRow | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [busy, startTransition] = useTransition();
+  /** the row whose reminder is on its way, and the rows reminded since the page opened */
+  const [sending, setSending] = useState<string | null>(null);
+  const [reminded, setReminded] = useState<Set<string>>(() => new Set());
 
   const { cycle, counts, departments, employees, activity } = data;
 
@@ -176,7 +182,13 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
   }
 
   function remind(p: OverviewEmployeeRow) {
-    startTransition(async () => setResult(await remindEmployee({ employeeId: p.id })));
+    setSending(p.id);
+    startTransition(async () => {
+      const res = await remindEmployee({ employeeId: p.id });
+      setSending(null);
+      if (res.ok) setReminded((had) => new Set(had).add(p.id));
+      setResult(res);
+    });
   }
 
   return (
@@ -357,7 +369,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
               <thead>
                 <tr className="border-y border-line/70 bg-white">
                   <Th>{t("label.employee")}</Th>
-                  <Th className="w-[24%]">
+                  <Th className="w-[19%]">
                     {tt("Progress", "ความคืบหน้า")}
                     <InfoTip
                       align="left"
@@ -367,7 +379,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       )}
                     />
                   </Th>
-                  <Th className="w-[138px]">
+                  <Th className="w-[176px]">
                     {tt("On target", "ถึงเป้า")}
                     <InfoTip
                       text={tt(
@@ -376,7 +388,7 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       )}
                     />
                   </Th>
-                  <Th className="w-[108px] text-right">{t("label.actions")}</Th>
+                  <Th className="w-[96px] text-right">{t("label.actions")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -408,22 +420,49 @@ export function AdminOverviewScreen({ data }: { data: AdminOverviewData }) {
                       <GroupCounts groups={p.groups} />
                     </Td>
                     <Td>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-1.5">
                         <IconAction
-                          aria-label={`${tt("Open", "เปิด")} ${p.name}`}
+                          title={tt("View details", "ดูรายละเอียด")}
+                          aria-label={`${tt("View details of", "ดูรายละเอียดของ")} ${p.name}`}
                           onClick={() => setDetail(p)}
                         >
-                          <ChevronRight size={15} />
+                          <Info size={16} />
                         </IconAction>
                         {canRemind ? (
-                          <IconAction
-                            tone="brand"
-                            disabled={busy || p.selfSubmitted}
-                            aria-label={`${t("action.sendReminder")} — ${p.name}`}
-                            onClick={() => remind(p)}
-                          >
-                            <Mail size={15} />
-                          </IconAction>
+                          p.selfSubmitted ? (
+                            // nothing to remind: say so instead of a dead button
+                            <span
+                              title={tt("Self assessment already submitted", "ส่งการประเมินตนเองแล้ว")}
+                              aria-label={`${p.name}: ${tt("self assessment already submitted", "ส่งการประเมินตนเองแล้ว")}`}
+                              className="grid size-8 place-items-center rounded-lg text-success max-lg:size-11"
+                            >
+                              <Check size={16} strokeWidth={2.5} />
+                            </span>
+                          ) : (
+                            <IconAction
+                              tone="brand"
+                              disabled={busy}
+                              title={
+                                reminded.has(p.id)
+                                  ? tt("Reminder sent. Press to send again", "ส่งการเตือนแล้ว กดเพื่อส่งอีกครั้ง")
+                                  : tt("Remind them to do their self assessment (in the app's bell)", "เตือนให้ทำการประเมินตนเอง (ส่งเข้ากระดิ่งในระบบ)")
+                              }
+                              aria-label={`${t("action.sendReminder")}: ${p.name}`}
+                              onClick={() => remind(p)}
+                              className={cn(
+                                "disabled:cursor-wait disabled:opacity-60",
+                                reminded.has(p.id) && "border-success/40 bg-success/10 text-success hover:bg-success/15",
+                              )}
+                            >
+                              {sending === p.id ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : reminded.has(p.id) ? (
+                                <Check size={16} strokeWidth={2.5} />
+                              ) : (
+                                <BellRing size={16} />
+                              )}
+                            </IconAction>
+                          )
                         ) : null}
                       </div>
                     </Td>
@@ -683,21 +722,22 @@ const GROUP_SHORT: Record<GroupTally["group"], { en: string; th: string }> = {
 function GroupCounts({ groups }: { groups: GroupTally[] }) {
   const { tt } = useT();
   if (!groups.length) return <span className="text-muted">—</span>;
+  // one grid for the three lines, so the names and the counts each line up
   return (
-    <ul className="space-y-0.5 text-xs">
+    <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 text-[11px] leading-[1.35]">
       {groups.map((g) => (
-        <li key={g.group} className="flex items-baseline justify-between gap-3 whitespace-nowrap">
-          <span className="text-muted">{tt(GROUP_SHORT[g.group].en, GROUP_SHORT[g.group].th)}</span>
-          <b
+        <Fragment key={g.group}>
+          <dt className="truncate text-muted">{tt(GROUP_SHORT[g.group].en, GROUP_SHORT[g.group].th)}</dt>
+          <dd
             className={cn(
-              "tabular-nums",
+              "min-w-[2.4rem] text-right font-bold tabular-nums",
               !g.scored ? "text-muted" : g.met === g.scored ? "text-success" : "text-ink",
             )}
           >
             {g.scored ? `${g.met}/${g.total}` : "—"}
-          </b>
-        </li>
+          </dd>
+        </Fragment>
       ))}
-    </ul>
+    </dl>
   );
 }
