@@ -8,10 +8,12 @@ import { db } from "@/lib/db";
  * device too and a video is only ever finished at its end.
  */
 
-/** The fastest a video plays before it has been finished, with room for a slow clock. */
-const FASTEST = 2;
+/** A video plays at its own speed and no faster; a little room for a slow clock. */
+const FASTEST = 1.05;
 /** Seconds that are not argued about: the first save may come a little late. */
-const GRACE = 10;
+const GRACE = 20;
+/** The same between one save and the next, for a slow connection. */
+const LATE = 5;
 /** A video stops a moment short of the length its file claims. */
 const END_SLACK = 2;
 
@@ -21,7 +23,7 @@ const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
 
 /**
  * Keeps where they are. `reachedSec` only ever grows, and never faster than the
- * video could have played since it was first opened. Returns what is now kept,
+ * video could have played since the last save, nor since it was first opened. Returns what is now kept,
  * or null when there is no such video.
  */
 export async function keepWatch(
@@ -41,7 +43,8 @@ export async function keepWatch(
   // the first time, or the file was replaced by another since
   const old = row?.mediaUrl === item.mediaUrl ? row : null;
   const durationSec = Math.max(old?.durationSec ?? 0, input.durationSec);
-  const possible = GRACE + (old ? ((Date.now() - old.startedAt.getTime()) / 1000) * FASTEST : 0);
+  const since = (t: Date) => ((Date.now() - t.getTime()) / 1000) * FASTEST;
+  const possible = old ? Math.min(GRACE + since(old.startedAt), old.reachedSec + LATE + since(old.updatedAt)) : GRACE;
   const reachedSec = Math.max(old?.reachedSec ?? 0, clamp(input.reachedSec, Math.min(possible, durationSec)));
   const lastSec = clamp(input.lastSec, durationSec);
 

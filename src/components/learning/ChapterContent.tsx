@@ -184,7 +184,7 @@ function UploadedVideoPanel({ course, item, number, complete, place, here, onRea
           <span className="size-3 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
           {tt(
             `Making subtitles for this video… ${transcript.percent}%`,
-            `กำลังสร้างคำบรรยายของวิดีโอนี้… ${transcript.percent}%`,
+            `กำลังทำคำบรรยายของวิดีโอนี้… ${transcript.percent}%`,
           )}
         </p>
       ) : null}
@@ -249,9 +249,9 @@ export function TranscriptList({ item, quote }: { item: PlayerItem; /** the line
       >
         <span className="inline-flex items-center gap-2">
           <FileText size={15} className="text-brand" />
-          {tt("Transcript", "ข้อความในวิดีโอ")}
+          {tt("Transcript", "คำบรรยาย")}
           <span className="text-xs font-normal text-muted">
-            {tt(`${cues.length} lines`, `${cues.length} ท่อน`)}
+            {tt(`${cues.length} lines`, `${cues.length} บรรทัด`)}
           </span>
         </span>
         <ChevronRight size={16} className={cn("text-muted transition-transform", open && "rotate-90")} />
@@ -380,7 +380,7 @@ function VideoPanel({ course, chapter, item, number, complete, onComplete, onEnd
         aria-label={
           playing
             ? tt("Pause", "หยุดชั่วคราว")
-            : tt("Play", "เล่นบทเรียน")
+            : tt("Play", "เล่น")
         }
         className="absolute inset-0 grid place-items-center"
       >
@@ -417,7 +417,7 @@ function VideoPanel({ course, chapter, item, number, complete, onComplete, onEnd
               ? tt("Playing…", "กำลังเล่น…")
               : pos >= 100
                 ? tt("Finished", "ดูจบแล้ว")
-                : tt("Paused", "หยุดชั่วคราว")}
+                : tt("Paused", "หยุดอยู่")}
           </span>
           <span>{Math.round(pos)}%</span>
         </div>

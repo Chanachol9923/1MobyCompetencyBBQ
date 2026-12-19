@@ -36,14 +36,15 @@ import { useCaptionsPref } from "./captions-pref";
 import { clock } from "./lesson-place";
 
 /**
- * The player of a lesson's video. It cannot be skipped (owner, 2026-12-20): the
- * learner moves freely up to the furthest moment they have played, and not past
- * it, until the video has been finished once. Then it is an ordinary player.
+ * The player of a lesson's video. Until it has been finished it cannot be
+ * hurried (owner, 2026-12-20): the learner moves freely up to the furthest
+ * moment they have played and never past it, and it plays at its own speed,
+ * never faster. Once finished it is an ordinary player, speeds and all.
  *
- * The rule is kept in one place, `onSeeking` below, whatever did the seeking:
- * our own bar, a phone's own full screen, a media key or a browser extension.
- * `src/server/video-watch.ts` keeps the furthest moment, and only a video
- * played to its end counts as finished there.
+ * Two places keep the rule, whatever did it, be it our own bar, a phone's own
+ * full screen, a media key or a browser extension: `onSeeking` for a jump, and
+ * `tooFar` for anything that runs ahead of the clock. `src/server/video-watch.ts`
+ * keeps the furthest moment, and only a video played to its end counts there.
  */
 
 const STEP = 5;
@@ -53,9 +54,8 @@ const SAVE_MS = 10_000;
 const IDLE_MS = 2600;
 /** A video stops a moment short of the length its file claims. */
 const END = 1;
-const SPEEDS = [0.75, 1, 1.25, 1.5];
-/** Once the video has been finished, hurrying through it again is fine. */
-const FREE_SPEEDS = [...SPEEDS, 2];
+/** Offered once the video has been finished; before that there is only its own. */
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const VOLUME_KEY = "1moby-volume";
 
 /** Where each video was left in this visit: newer than what the page was loaded with. */
@@ -91,7 +91,7 @@ type Props = {
   src: string;
   /** where they were, as the page was loaded */
   watch: Watched | null;
-  /** finished once: every moment is open */
+  /** finished once: every moment and every speed is open */
   complete: boolean;
   /** the address of its subtitles, once there are any */
   captionsSrc: string | null;
@@ -117,6 +117,10 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
   useEffect(() => {
     free.current = complete;
   }, [complete]);
+  const [menu, setMenu] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  /** when the picture was last seen to move, to tell playing from skipping */
+  const seen = useRef(0);
   const told = useRef(-1);
   const finishing = useRef(false);
 
@@ -129,8 +133,6 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
   const [broken, setBroken] = useState(false);
   const [full, setFull] = useState(false);
   const [awake, setAwake] = useState(true);
-  const [menu, setMenu] = useState(false);
-  const [speed, setSpeed] = useState(1);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [note, setNote] = useState<{ text: string; locked: boolean; n: number } | null>(null);
@@ -143,8 +145,18 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
   /** the last moment that may be gone to */
   const limit = useCallback(() => {
     const d = video.current?.duration || 0;
-    return free.current ? d : Math.min(reached.current, d);
+    return free.current || reached.current >= d - END ? d : Math.min(reached.current, d);
   }, []);
+  /** Further on than it can have played since it was last seen: somebody is hurrying it. */
+  const tooFar = (v: HTMLVideoElement) => {
+    if (free.current) return false;
+    const since = seen.current ? (performance.now() - seen.current) / 1000 : 0;
+    return v.currentTime > limit() + since * 1.1 + 0.5;
+  };
+  const holdBack = (v: HTMLVideoElement) => {
+    v.currentTime = limit();
+    sayLocked();
+  };
 
   const say = useCallback((text: string, locked = false) => setNote({ text, locked, n: Date.now() }), []);
   useEffect(() => {
@@ -156,10 +168,10 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
     () =>
       say(
         reached.current < 1
-          ? tt("This video cannot be skipped. Watch it from the start.", "วิดีโอนี้กดข้ามไม่ได้ ต้องดูตั้งแต่ต้น")
+          ? tt("This video cannot be skipped. Watch it from the start.", "วิดีโอนี้ข้ามไม่ได้ เริ่มดูตั้งแต่ต้นนะ")
           : tt(
               `You have watched up to ${clock(reached.current)}. Keep watching to go further.`,
-              `คุณดูถึง ${clock(reached.current)} ต้องดูต่อก่อนจึงจะไปไกลกว่านี้ได้`,
+              `คุณดูถึง ${clock(reached.current)} ดูต่อจากตรงนี้ก่อน แล้วค่อยไปช่วงหลัง`,
             ),
         true,
       ),
@@ -175,8 +187,8 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
     const el = bar.current;
     if (!v || !el || !v.duration) return;
     el.style.setProperty("--at", String(Math.min(1, v.currentTime / v.duration)));
-    el.style.setProperty("--reach", String(free.current ? 1 : Math.min(1, reached.current / v.duration)));
-  }, []);
+    el.style.setProperty("--reach", String(Math.min(1, limit() / v.duration)));
+  }, [limit]);
   useEffect(() => {
     if (!playing) return;
     let frame = 0;
@@ -230,7 +242,8 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
   }, [keep]);
 
   const finish = useCallback(async () => {
-    if (free.current || finishing.current) return;
+    if (finishing.current) return;
+    if (free.current) return void keep();
     finishing.current = true;
     // the server has to know it was played before it is asked to call it finished
     for (let go = 0; go < 3 && !(await keep()); go++) await new Promise((r) => window.setTimeout(r, 1500));
@@ -251,7 +264,8 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
   const opened = (v: HTMLVideoElement) => {
     setBroken(false);
     setLength(v.duration);
-    v.playbackRate = speed;
+    // kept as played to its end
+    if (start && start.durationSec > 0 && start.reachedSec >= start.durationSec - END) reached.current = v.duration;
     // unless that was the very end
     const last = Math.min(start?.lastSec ?? 0, free.current ? v.duration : reached.current);
     const back = last > 3 && last < v.duration - 3;
@@ -304,7 +318,7 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
     const at = video.current?.currentTime ?? 0;
     const ok = seek(at + by);
     // at the very front there is nowhere to go, and that is worth a word
-    if (!ok && limit() - at < 1 && !free.current) return sayLocked();
+    if (!ok && limit() - at < 1 && limit() < (video.current?.duration ?? 0)) return sayLocked();
     setNudge((n) => ({ by, n: (n?.n ?? 0) + 1 }));
   };
 
@@ -465,9 +479,10 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
     setHover(null);
     wake();
   };
-  const overLocked = hover !== null && !complete && hover > front + 0.5;
-  const atFront = !complete && front - now < 1;
-  const behind = !complete && front - now > 12;
+  /** all of it was played: nothing left to hold back */
+  const whole = complete || (length > 0 && front >= length - END);
+  const overLocked = hover !== null && !whole && hover > front + 0.5;
+  const behind = !whole && front - now > 3;
 
   const tool =
     "grid size-9 shrink-0 place-items-center rounded-lg text-white transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-white pointer-coarse:size-11 [@media(hover:hover)]:hover:bg-white/15";
@@ -498,18 +513,17 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
         ref={video}
         src={src}
         playsInline
+        disableRemotePlayback
         preload="metadata"
         className="absolute inset-0 size-full object-contain"
         onLoadedMetadata={(e) => opened(e.currentTarget)}
         onSeeking={(e) => {
           const v = e.currentTarget;
           // whatever did it, nobody gets past what they have played
-          if (v.currentTime > limit() + 0.3) {
-            v.currentTime = limit();
-            sayLocked();
-          }
+          if (v.currentTime > limit() + 0.3) holdBack(v);
         }}
         onSeeked={(e) => {
+          seen.current = performance.now();
           setNow(e.currentTarget.currentTime);
           paint();
           // moved while it stands still: nothing else would keep it
@@ -517,19 +531,24 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
           if (e.currentTarget.paused) settle.current = window.setTimeout(() => void keep(), 600);
         }}
         onRateChange={(e) => {
-          const v = e.currentTarget;
-          const most = Math.max(...(free.current ? FREE_SPEEDS : SPEEDS));
-          if (v.playbackRate > most) v.playbackRate = most;
-          else setSpeed(v.playbackRate);
+          // never faster than it was made, until it has been finished
+          if (!free.current && e.currentTarget.playbackRate > 1) e.currentTarget.playbackRate = 1;
+          else setSpeed(e.currentTarget.playbackRate);
         }}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           if (v.seeking) return;
-          reach(v.currentTime, v.duration);
+          if (tooFar(v)) return holdBack(v);
+          // only playing moves the furthest moment on
+          if (!v.paused) {
+            seen.current = performance.now();
+            reach(v.currentTime, v.duration);
+          }
           setNow(v.currentTime);
-          onTime?.(v.currentTime, free.current ? v.duration : reached.current);
+          onTime?.(v.currentTime, limit());
         }}
         onPlay={() => {
+          seen.current = performance.now();
           setPlaying(true);
           setEnded(false);
           wake();
@@ -539,11 +558,15 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
           void keep();
         }}
         onWaiting={() => setWaiting(true)}
-        onPlaying={() => setWaiting(false)}
+        onPlaying={() => {
+          seen.current = performance.now();
+          setWaiting(false);
+        }}
         onCanPlay={() => setWaiting(false)}
         onError={() => setBroken(true)}
         onEnded={(e) => {
           const v = e.currentTarget;
+          if (tooFar(v)) return holdBack(v);
           reach(v.duration, v.duration);
           setPlaying(false);
           setEnded(true);
@@ -627,7 +650,8 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
             />
           )}
         </button>
-        <MidStep by={STEP} label={tt("Forward 5 seconds", "ไปข้างหน้า 5 วินาที")} onClick={() => (wake(), step(STEP))} />
+        {/* no way forward until all of it was seen; its place is kept so that play stays in the middle */}
+        <MidStep by={STEP} hidden={!whole} label={tt("Forward 5 seconds", "ไปข้างหน้า 5 วินาที")} onClick={() => (wake(), step(STEP))} />
       </div>
       {spinning ? (
         <span role="status" aria-label={tt("Loading", "กำลังโหลด")} className="pointer-events-none absolute inset-0 grid place-items-center">
@@ -654,7 +678,7 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
           <p className="max-w-sm text-xs leading-relaxed text-white/70">
             {tt(
               "Check your connection and try again. If it still fails, use “Report a problem” in the menu.",
-              "ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง ถ้ายังไม่ได้ กด “รายงานปัญหา” ในเมนู",
+              "เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง ถ้ายังไม่ได้ กด “แจ้งปัญหา” ในเมนู",
             )}
           </p>
           <button
@@ -698,7 +722,7 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
           aria-valuemax={Math.round(length)}
           aria-valuenow={Math.round(now)}
           aria-valuetext={
-            complete
+            whole
               ? tt(`${clock(now)} of ${clock(length)}`, `${clock(now)} จาก ${clock(length)}`)
               : tt(`${clock(now)} of ${clock(length)}, watched up to ${clock(front)}`, `${clock(now)} จาก ${clock(length)} ดูถึง ${clock(front)}`)
           }
@@ -725,7 +749,7 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
             <i className="player-reach" />
             <i className="player-at" />
           </span>
-          {!complete && length ? <span aria-hidden className="player-edge" /> : null}
+          {!whole && length ? <span aria-hidden className="player-edge" /> : null}
           <span aria-hidden className="player-knob" />
           {hover !== null && length ? (
             <span
@@ -748,16 +772,7 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
             />
           </button>
           <BarStep by={-STEP} className={tool} label={tt("Back 5 seconds (←)", "ย้อนกลับ 5 วินาที (←)")} onClick={() => step(-STEP)} />
-          <BarStep
-            by={STEP}
-            className={cn(tool, atFront && "text-white/45")}
-            label={
-              atFront
-                ? tt("This is as far as you have watched", "อยู่ที่จุดที่ดูถึงแล้ว")
-                : tt("Forward 5 seconds (→)", "ไปข้างหน้า 5 วินาที (→)")
-            }
-            onClick={() => step(STEP)}
-          />
+          {whole ? <BarStep by={STEP} className={tool} label={tt("Forward 5 seconds (→)", "ไปข้างหน้า 5 วินาที (→)")} onClick={() => step(STEP)} /> : null}
           <button
             type="button"
             onClick={() => loud(volume || 1, !(muted || volume === 0))}
@@ -802,16 +817,18 @@ export function VideoPlayer({ ref, itemId, src, watch, complete, captionsSrc, on
                 <IconSwap on={captions} whenOn={<Captions size={20} />} whenOff={<CaptionsOff size={20} />} />
               </button>
             ) : null}
-            <SpeedMenu
-              open={menu}
-              setOpen={setMenu}
-              speed={speed}
-              speeds={complete ? FREE_SPEEDS : SPEEDS}
-              onPick={setRate}
-              className={tool}
-              label={tt("Speed", "ความเร็ว")}
-              normal={tt("Normal", "ปกติ")}
-            />
+            {complete ? (
+              <SpeedMenu
+                open={menu}
+                setOpen={setMenu}
+                speed={speed}
+                speeds={SPEEDS}
+                onPick={setRate}
+                className={tool}
+                label={tt("Speed", "ความเร็ว")}
+                normal={tt("Normal", "ปกติ")}
+              />
+            ) : null}
             <button
               type="button"
               onClick={fullScreen}
@@ -850,13 +867,16 @@ function BarStep({ by, label, className, onClick }: { by: number; label: string;
 }
 
 /** Big enough for a thumb, on either side of play. */
-function MidStep({ by, label, onClick }: { by: number; label: string; onClick: () => void }) {
+function MidStep({ by, label, hidden, onClick }: { by: number; label: string; hidden?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="pointer-events-auto hidden size-12 place-items-center rounded-full bg-black/60 transition-transform active:scale-95 pointer-coarse:grid"
+      className={cn(
+        "pointer-events-auto hidden size-12 place-items-center rounded-full bg-black/60 transition-transform active:scale-95 pointer-coarse:grid",
+        hidden && "invisible",
+      )}
     >
       <StepIcon by={by} size={27} />
     </button>
