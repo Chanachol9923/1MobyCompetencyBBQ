@@ -1,5 +1,6 @@
 "use client";
 
+import { rewardPicture } from "@/lib/reward-picture";
 import { useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import {
@@ -27,10 +28,7 @@ import type {
 } from "./types";
 import { SmoothPanel } from "@/components/ui/SmoothPanel";
 
-/** The reward's picture: one of our photos (Unsplash, free licence), a picture an administrator gave, or a gift. */
-const PICTURES = new Set(["voucher", "gold", "tshirt", "tumbler", "gift"]);
-const pictureOf = (image: string | null | undefined) =>
-  image && /^https:\/\//.test(image) ? image : `/reward/${image && PICTURES.has(image) ? image : "gift"}.webp`;
+const pictureOf = rewardPicture;
 
 /**
  * The reward catalogue and the viewer's own redemption history.

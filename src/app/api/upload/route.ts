@@ -33,6 +33,9 @@ export async function POST(request: Request): Promise<NextResponse> {
           if (kind !== "image") throw new Error("Only images can be attached to a report.");
         } else if (/^learning\/(shorts|documents|chapters|posters|files)\//.test(pathname)) {
           await assertPermission(PERMISSIONS.MANAGE_LMS);
+        } else if (/^rewards\/pictures\//.test(pathname)) {
+          await assertPermission(PERMISSIONS.MANAGE_REWARDS);
+          if (kind !== "image") throw new Error("A reward's picture must be an image.");
         } else {
           throw new Error("Unexpected upload location.");
         }

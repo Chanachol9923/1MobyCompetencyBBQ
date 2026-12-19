@@ -15,7 +15,8 @@ export type UploadFolder =
   | "posters"
   | "files"
   | "screenshots"
-  | "evidence";
+  | "evidence"
+  | "pictures";
 
 /** A safe, readable file name: the random suffix keeps it unique. */
 function blobPath(folder: UploadFolder, file: File | Blob, fallback: string) {
@@ -26,7 +27,7 @@ function blobPath(folder: UploadFolder, file: File | Blob, fallback: string) {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(-80);
-  const root = folder === "screenshots" || folder === "evidence" ? "reports" : "learning";
+  const root = folder === "screenshots" || folder === "evidence" ? "reports" : folder === "pictures" ? "rewards" : "learning";
   return `${root}/${folder}/${clean || fallback}`;
 }
 

@@ -17,6 +17,7 @@ import {
   Trash2,
   TrendingUp,
   Undo2,
+  Upload,
 } from "lucide-react";
 import {
   Button,
@@ -40,6 +41,8 @@ import {
   coverStyle,
   formatDateTime,
 } from "@/components/admin/shared";
+import { checkFile, uploadMedia } from "@/components/admin/media-upload";
+import { isUploadedPicture, rewardPicture } from "@/lib/reward-picture";
 import { BadgesPanel } from "@/components/admin/BadgesPanel";
 import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
 import type { RewardTab } from "@/components/admin/reward-tabs";
@@ -114,6 +117,8 @@ type Draft = {
   points: string;
   stock: string;
   preset: PresetKey;
+  /** a picture the administrator uploaded; empty uses our photo for the kind */
+  photo: string;
 };
 
 const emptyDraft = (): Draft => ({
@@ -122,6 +127,7 @@ const emptyDraft = (): Draft => ({
   points: "500",
   stock: "10",
   preset: "voucher",
+  photo: "",
 });
 
 /** The tabs of managing rewards, in labelled groups split by a thin line. */
@@ -164,6 +170,64 @@ function RewardNav({
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Shrink a photo to at most 1200 px wide, as a JPEG, before it is uploaded. */
+async function shrink(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1200 / bmp.width);
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/jpeg", 0.86));
+}
+
+/**
+ * The reward's picture in the form: what the card will show, with a button to
+ * upload one's own (owner, 2026-12-19) and one to go back to our photo.
+ */
+function RewardPhoto({ photo, kind, onPhoto }: { photo: string; kind: PresetKey; onPhoto: (url: string) => void }) {
+  const { tt } = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ en: string; th: string } | null>(null);
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    const wrong = checkFile(file, "image");
+    if (wrong) return setError(wrong);
+    setError(null);
+    setBusy(true);
+    try {
+      onPhoto(await uploadMedia(await shrink(file), "image", "pictures", undefined, "reward.jpg"));
+    } catch {
+      setError({ en: "That picture did not upload. Please try again.", th: "อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <p className="mb-1.5 text-sm font-bold text-ink">{tt("Picture", "รูปภาพ")}</p>
+      <div className="relative h-40 overflow-hidden rounded-xl bg-surface">
+        <img src={rewardPicture(photo || kind)} alt="" className={cn("size-full object-cover transition-opacity", busy && "opacity-50")} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <label className={cn("inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 font-bold text-ink hover:bg-surface", busy && "pointer-events-none opacity-60")}>
+          <Upload size={15} />
+          {busy ? tt("Uploading…", "กำลังอัปโหลด…") : photo ? tt("Upload another", "อัปโหลดรูปอื่น") : tt("Upload a picture", "อัปโหลดรูป")}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        {photo ? (
+          <button type="button" onClick={() => onPhoto("")} className="min-h-9 font-bold text-muted hover:text-ink">
+            {tt("Use our photo", "ใช้รูปของระบบ")}
+          </button>
+        ) : (
+          <span className="text-xs text-muted">{tt("Or keep our photo for this kind. JPG, PNG or WebP.", "หรือใช้รูปของระบบตามประเภท รองรับ JPG, PNG, WebP")}</span>
+        )}
+      </div>
+      {error ? <p role="alert" className="mt-1 text-xs font-bold text-accent">{tt(error.en, error.th)}</p> : null}
     </div>
   );
 }
@@ -267,7 +331,8 @@ export function RewardAdminScreen({
       nameTh: r.nameTh ?? "",
       points: String(r.points),
       stock: String(r.stock),
-      preset: presetFor(r.image).key,
+      preset: (isUploadedPicture(r.image) ? PRESETS.find((p) => p.tone === r.tone) ?? PRESETS[0] : presetFor(r.image)).key,
+      photo: isUploadedPicture(r.image) ? r.image : "",
     });
     setEditing(r);
     setOpen(true);
@@ -281,7 +346,7 @@ export function RewardAdminScreen({
       points: draft.points,
       stock: draft.stock,
       tone: preset.tone,
-      image: preset.key,
+      image: draft.photo || preset.key,
     };
     const target = editing;
     runForm(
@@ -423,10 +488,7 @@ export function RewardAdminScreen({
                       <tr key={r.id} className="border-b border-line/60 last:border-0">
                         <Td>
                           <div className="flex items-center gap-3">
-                            <span
-                              className="size-9 shrink-0 rounded-lg"
-                              style={coverStyle(r.tone ?? "")}
-                            />
+                            <img src={rewardPicture(r.image)} alt="" aria-hidden className="size-9 shrink-0 rounded-lg object-cover" />
                             <span className="min-w-0">
                               <span className="block font-bold">{name(r)}</span>
                             </span>
@@ -707,6 +769,7 @@ export function RewardAdminScreen({
           </p>
         ) : null}
         <div className="grid gap-4">
+          <RewardPhoto photo={draft.photo} kind={draft.preset} onPhoto={(url) => set("photo", url)} />
           <Field twin={twin(draft.nameTh, draft.nameEn, "en", "name of a reward", (v) => set("nameEn", v))} label={`${tt("Reward title (English)", "ชื่อของรางวัล (อังกฤษ)")} *`}>
             <Input
               value={draft.nameEn}
@@ -752,12 +815,7 @@ export function RewardAdminScreen({
             </Field>
           </div>
           <div className="flex items-center gap-3 rounded-xl bg-surface p-3">
-            <span
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-white"
-              style={coverStyle(draftPreset.tone)}
-            >
-              <draftPreset.icon size={18} />
-            </span>
+            <img src={rewardPicture(draft.photo || draftPreset.key)} alt="" aria-hidden className="size-10 shrink-0 rounded-lg object-cover" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink">
                 {(lang === "th" ? draft.nameTh || draft.nameEn : draft.nameEn) ||

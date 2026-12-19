@@ -23,6 +23,7 @@
  *    can show the consequence rather than a silent "saved".
  */
 
+import { isUploadedPicture } from "@/lib/reward-picture";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -336,7 +337,14 @@ const rewardFields = z.object({
   points: z.coerce.number().int().min(0).max(1_000_000),
   stock: z.coerce.number().int().min(0).max(100_000),
   tone: z.string().trim().max(120).optional().default(""),
-  image: z.string().trim().max(40).optional().default(""),
+  // a kind of our own photo ("voucher"), or a picture uploaded to our Blob storage
+  image: z
+    .string()
+    .trim()
+    .max(400)
+    .refine((v) => /^[a-z-]{0,40}$/.test(v) || isUploadedPicture(v))
+    .optional()
+    .default(""),
 });
 
 const createRewardSchema = rewardFields;
