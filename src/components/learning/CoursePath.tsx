@@ -116,6 +116,10 @@ export function CoursePath({
   const stop = ({ key, ...o }: {
     key: string;
     kind: keyof typeof STOP_ICON;
+    /** what the stop is, always shown over its name: "Chapter 2", "Test" */
+    kicker?: string;
+    /** a chapter's number, on its mark */
+    number?: number;
     title: string;
     note: string;
     done: boolean;
@@ -133,7 +137,7 @@ export function CoursePath({
           {...o}
           side={side}
           biome={biome}
-          art={<StopDot state={o.done ? "done" : o.locked ? "locked" : o.active ? "here" : "open"} icon={STOP_ICON[o.kind]} color={biome.main} summit={o.kind === "POST"} />}
+          art={<StopDot state={o.done ? "done" : o.locked ? "locked" : o.active ? "here" : "open"} icon={STOP_ICON[o.kind]} color={biome.main} summit={o.kind === "POST"} number={o.number} />}
         />
       ),
     });
@@ -141,6 +145,7 @@ export function CoursePath({
   stop({
     key: "pre",
     kind: "PRE",
+    kicker: tt("Test", "แบบทดสอบ"),
     title: tt("Pre-test", "แบบทดสอบก่อนเรียน"),
     note: tt("Where you start from", "วัดจุดเริ่มต้น"),
     done: begun,
@@ -175,6 +180,8 @@ export function CoursePath({
     stop({
       key: c.id,
       kind: videos ? "VIDEO" : "PDF",
+      kicker: `${tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)}${c.items.length > 1 ? ` · ${tt(`${c.items.length} parts`, `${c.items.length} ชิ้น`)}` : ""}`,
+      number: i + 1,
       title: pick(lang, c.titleEn, c.titleTh),
       note:
         begun && shut
@@ -213,6 +220,7 @@ export function CoursePath({
   stop({
     key: "test",
     kind: "POST",
+    kicker: tt("Test", "แบบทดสอบ"),
     title: tt("Post-test", "แบบทดสอบหลังเรียน"),
     note: passed ? tt("Certificate earned", "ได้ใบรับรองแล้ว") : allDone ? tt("Ready to take", "พร้อมทำแล้ว") : tt("After every chapter", "เปิดเมื่อเรียนครบทุกบท"),
     done: passed,
@@ -448,6 +456,7 @@ function StopRow({
   side,
   biome,
   art,
+  kicker,
   title,
   note,
   done,
@@ -460,6 +469,7 @@ function StopRow({
   side: "left" | "right";
   biome: Biome;
   art: ReactNode;
+  kicker?: string;
   title: string;
   note: string;
   done: boolean;
@@ -504,6 +514,11 @@ function StopRow({
           )}
           style={active ? ({ "--tw-ring-color": biome.main } as React.CSSProperties) : undefined}
         >
+          {kicker ? (
+            <span className="block text-[10px] font-bold uppercase leading-tight tracking-wide" style={{ color: locked ? "#8592a0" : biome.main }}>
+              {kicker}
+            </span>
+          ) : null}
           <span className="flex items-center gap-2">
             <span className={cn("line-clamp-2 min-w-0 text-[13px] font-medium leading-snug", locked && "text-muted")}>{title}</span>
             <Mark standing={call ? "ready" : standing} here={biome.main} />
@@ -597,7 +612,7 @@ function Way({ land, color, from, to, lit }: { land: Biome["id"]; color: string;
 }
 
 /** A stop on the trail, round and flat: a tick once cleared, a padlock while shut, a flag at the top. */
-function StopDot({ state, icon, color, summit }: { state: "done" | "here" | "open" | "locked"; icon: LucideIcon; color: string; summit?: boolean }) {
+function StopDot({ state, icon, color, summit, number }: { state: "done" | "here" | "open" | "locked"; icon: LucideIcon; color: string; summit?: boolean; number?: number }) {
   const Icon = state === "done" ? Check : state === "locked" ? Lock : summit ? Flag : icon;
   const fill = state === "done" ? MAP.done : state === "here" ? MAP.here : state === "open" ? "#fff" : "#e3e8ee";
   const ink = state === "open" ? color : state === "locked" ? "#8592a0" : "#fff";
@@ -610,6 +625,16 @@ function StopDot({ state, icon, color, summit }: { state: "done" | "here" | "ope
       >
         <Icon size={state === "done" ? 22 : 19} strokeWidth={state === "done" ? 3.4 : 2.4} fill={Icon === Play ? "currentColor" : "none"} className={Icon === Play ? "translate-x-px" : undefined} />
       </span>
+      {/* a chapter's number, on a tab at its top, so a big stop reads as a chapter */}
+      {number ? (
+        <span
+          aria-hidden
+          className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white px-1 text-[10px] font-bold tabular-nums text-white"
+          style={{ background: state === "locked" ? "#8592a0" : color }}
+        >
+          {number}
+        </span>
+      ) : null}
     </span>
   );
 }
