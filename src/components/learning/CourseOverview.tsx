@@ -1,94 +1,172 @@
 "use client";
 
-import { ClipboardCheck, FileText, PlayCircle } from "lucide-react";
+import { Award, Check, ClipboardCheck, FileText, Lock, MessageCircle, PlayCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { pick } from "./model";
+import { TrailScene } from "./TrailScene";
 import type { PlayerChapter } from "@/server/learning";
 import type { Biome } from "@/components/idp/biomes";
 
 /**
- * What a course holds, seen before the pre-test (owner, 2026-12-19: on coming
- * into a course the person should see all of it first; then: not too much, with
- * room to breathe). The course, one line of facts, the one button, and its
- * chapters with the names of what is in each.
+ * The course before the pre-test (owner, 2026-12-19, with a picture to follow):
+ * a banner with the side, the course and its progress over the land's picture;
+ * under it the course content, chapter by chapter with every video and document
+ * numbered 01, 02 on a line; beside it one card with the next step and its
+ * button.
  */
 export function CourseOverview({
+  side,
   title,
   description,
   chapters,
   biome,
+  passMark,
   goal,
+  ai,
   onStart,
 }: {
+  /** Core, Functional or Managerial */
+  side: string;
   title: string;
   description: string | null;
   chapters: PlayerChapter[];
   biome: Biome;
+  passMark: number;
   /** the plan goal this course is for, if it is: "People, level 3 to 4" */
   goal: string | null;
+  /** Moby can be asked in this course */
+  ai: boolean;
   onStart: () => void;
 }) {
   const { tt, lang } = useT();
+  const steps = chapters.length + 2;
   const minutes = chapters.reduce((a, c) => a + c.minutes, 0);
-  const facts = [
-    tt(`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`, `${chapters.length} บท`),
-    minutes ? (minutes >= 60 ? tt(`${Math.floor(minutes / 60)} h ${minutes % 60} min`, `${Math.floor(minutes / 60)} ชม. ${minutes % 60} นาที`) : tt(`${minutes} min`, `${minutes} นาที`)) : null,
-    tt("Certificate", "มีใบรับรอง"),
-  ].filter(Boolean);
+  const files = chapters.some((c) => c.files.length);
+  let n = 0;
 
   return (
-    <div className="rounded-2xl border border-line bg-card px-6 py-8 shadow-[0_1px_2px_rgb(16_24_40/.05)] lg:px-10 lg:py-10">
-      {goal ? (
-        <p className="text-xs font-semibold" style={{ color: biome.main }}>
-          {tt("In your development plan", "อยู่ในแผนพัฒนาของคุณ")} · {goal}
-        </p>
-      ) : null}
-      <h1 className="mt-2 text-balance text-2xl font-bold leading-snug tracking-tight text-ink lg:text-[28px]">{title}</h1>
-      {description ? <p className="mt-3 line-clamp-3 max-w-[60ch] text-[15px] leading-relaxed text-muted">{description}</p> : null}
-      <p className="mt-3 text-sm text-muted">{facts.join(" · ")}</p>
+    <div>
+      {/* the course */}
+      <header className="relative isolate overflow-hidden rounded-3xl">
+        <TrailScene land={biome.id} className="absolute inset-0 -z-10 size-full" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white/95 via-white/75 to-white/0 max-md:via-white/85" />
+        <div className="max-w-[620px] px-6 py-9 sm:px-10 sm:py-12">
+          <p className="text-sm font-bold uppercase tracking-[0.14em]" style={{ color: biome.main }}>
+            {side}
+          </p>
+          <h1 className="mt-2 text-balance text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-[34px]">{title}</h1>
+          {description ? <p className="mt-3 max-w-[56ch] text-[15px] leading-relaxed text-ink/75">{description}</p> : null}
+          <div className="mt-6 max-w-[440px] rounded-2xl bg-white/85 px-4 py-3 shadow-[0_1px_3px_rgb(16_24_40/.08)]">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="text-ink/80">{tt(`Course progress: 0 / ${steps} steps`, `ความคืบหน้า: 0 / ${steps} ขั้น`)}</span>
+              <span className="whitespace-nowrap font-semibold text-ink">{tt("Not started", "ยังไม่เริ่ม")}</span>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-ink/10" />
+          </div>
+        </div>
+      </header>
 
-      <div className="mt-8">
-        <button
-          type="button"
-          onClick={onStart}
-          className="inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
-          style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
-        >
-          <ClipboardCheck size={18} /> {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")}
-        </button>
-        <p className="mt-3 text-sm text-muted">{tt("Taken once, no pass mark.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน")}</p>
-      </div>
+      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        {/* what is in it */}
+        <section aria-labelledby="content" className="max-xl:order-2">
+          <h2 id="content" className="text-xl font-bold text-ink">
+            {tt("Course content", "เนื้อหาในคอร์ส")}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {[
+              tt(`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`, `${chapters.length} บท`),
+              minutes ? (minutes >= 60 ? tt(`${Math.floor(minutes / 60)} h ${minutes % 60} min`, `${Math.floor(minutes / 60)} ชม. ${minutes % 60} นาที`) : tt(`${minutes} min`, `${minutes} นาที`)) : null,
+              tt("opens after the pre-test", "เปิดหลังทำแบบทดสอบก่อนเรียน"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
 
-      <section aria-labelledby="inside" className="mt-10 border-t border-line pt-8">
-        <h2 id="inside" className="text-sm font-bold text-ink">
-          {tt("In this course", "ในคอร์สนี้")}
-        </h2>
-        <ol className="mt-5 space-y-6">
-          {chapters.map((c, i) => (
-            <li key={c.id} className="flex gap-4">
-              <span className="grid h-7 shrink-0 place-items-center rounded-full px-2.5 text-xs font-bold text-white" style={{ background: biome.main }}>
-                Ch.{i + 1}
-              </span>
-              <div className="min-w-0 pt-0.5">
-                <p className="text-[15px] font-semibold leading-snug text-ink">{pick(lang, c.titleEn, c.titleTh)}</p>
-                {c.items.length > 1 ? (
-                  <ul className="mt-2 space-y-1.5">
-                    {c.items.map((it) => {
-                      const Icon = it.kind === "VIDEO" ? PlayCircle : FileText;
-                      return (
-                        <li key={it.id} className="flex items-start gap-2 text-sm text-muted">
-                          <Icon size={15} className="mt-0.5 shrink-0" aria-label={it.kind === "VIDEO" ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร")} />
-                          <span className="min-w-0">{pick(lang, it.titleEn, it.titleTh)}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
+          <div className="mt-6 space-y-7">
+            {chapters.map((c, i) => (
+              <div key={c.id}>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="min-w-0 text-[13px] font-bold uppercase tracking-wide text-ink">
+                    {tt(`Chapter ${i + 1}`, `บทที่ ${i + 1}`)}: {pick(lang, c.titleEn, c.titleTh)}
+                  </h3>
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+                    {tt(`${c.items.length} ${c.items.length === 1 ? "item" : "items"}`, `${c.items.length} ชิ้น`)} · {i === 0 ? tt("First", "บทแรก") : tt("Locked", "ยังล็อก")}
+                  </span>
+                </div>
+                <ol className="mt-3 space-y-2.5">
+                  {c.items.map((it) => {
+                    n += 1;
+                    const video = it.kind === "VIDEO";
+                    const length = it.minutes ? tt(`${it.minutes} min`, `${it.minutes} นาที`) : it.pages ? tt(`${it.pages} pages`, `${it.pages} หน้า`) : null;
+                    return (
+                      <li key={it.id} className="relative flex items-stretch gap-3">
+                        {/* the line it is on */}
+                        <span aria-hidden className="relative w-5 shrink-0">
+                          <span className="absolute -bottom-2.5 -top-2.5 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-ink/20" />
+                          <span className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-card" style={{ borderColor: it.done ? biome.main : "#c3ccd6" }} />
+                        </span>
+                        <div className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-[0_1px_2px_rgb(16_24_40/.04)]">
+                          <span className="w-9 shrink-0 text-2xl font-bold tabular-nums leading-none" style={{ color: biome.main }}>
+                            {String(n).padStart(2, "0")}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{pick(lang, it.titleEn, it.titleTh)}</p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {video ? tt("Video", "วิดีโอ") : tt("Document", "เอกสาร")}
+                              {length ? ` · ${length}` : ""}
+                            </p>
+                          </div>
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted">
+                            {it.done ? <Check size={16} strokeWidth={3} style={{ color: biome.main }} /> : <Lock size={15} />}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+            ))}
+          </div>
+        </section>
+
+        {/* the next step */}
+        <aside className="max-xl:order-1 xl:sticky xl:top-[88px]">
+          <div className="rounded-3xl border border-line bg-card p-5 shadow-[0_8px_28px_rgb(16_24_40/.08)]">
+            <p className="text-[15px] font-bold text-ink">{tt("Start here · Step 1", "เริ่มที่นี่ · ขั้นที่ 1")}</p>
+            <div className="mt-4 grid aspect-[16/9] place-items-center overflow-hidden rounded-2xl max-xl:hidden" style={{ background: `linear-gradient(135deg, ${biome.bright}, ${biome.main})` }}>
+              <span className="grid size-16 place-items-center rounded-full bg-white/90 shadow-lg" style={{ color: biome.main }}>
+                <ClipboardCheck size={30} />
+              </span>
+            </div>
+            <p className="mt-4 text-base font-semibold text-ink">{tt("Pre-test", "แบบทดสอบก่อนเรียน")}</p>
+            <p className="mt-0.5 text-sm text-muted">{tt("Taken once, no pass mark. It opens chapter 1.", "ทำครั้งเดียว ไม่มีเกณฑ์ผ่าน ทำแล้วบทที่ 1 จะเปิด")}</p>
+            <button
+              type="button"
+              onClick={onStart}
+              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white transition-transform active:translate-y-0.5"
+              style={{ background: biome.main, boxShadow: `0 4px 0 ${biome.edge}` }}
+            >
+              {tt("Start the pre-test", "เริ่มทำแบบทดสอบก่อนเรียน")} <PlayCircle size={18} />
+            </button>
+            <ul className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm text-ink/80">
+              <Meta icon={<Award size={16} />} text={tt(`Certificate at ${passMark}% in the post-test`, `ได้ใบรับรองเมื่อทำแบบทดสอบหลังเรียนได้ ${passMark}%`)} />
+              {files ? <Meta icon={<FileText size={16} />} text={tt("Slides and files to take away", "มีสไลด์และไฟล์ให้ดาวน์โหลด")} /> : null}
+              {ai ? <Meta icon={<MessageCircle size={16} />} text={tt("Ask Moby while you learn", "ถาม Moby ได้ระหว่างเรียน")} /> : null}
+              {goal ? <Meta icon={<Check size={16} />} text={`${tt("In your plan", "อยู่ในแผนของคุณ")}: ${goal}`} /> : null}
+            </ul>
+          </div>
+        </aside>
+      </div>
     </div>
+  );
+}
+
+function Meta({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <li className={cn("flex items-start gap-2.5")}>
+      <span className="mt-0.5 shrink-0 text-muted">{icon}</span>
+      <span className="min-w-0">{text}</span>
+    </li>
   );
 }
